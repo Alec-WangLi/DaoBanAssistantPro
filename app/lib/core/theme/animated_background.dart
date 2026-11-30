@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import '../glass/glass.dart';
+import '../lifecycle.dart';
 import 'app_colors.dart';
 
 /// 缓慢流动的中性渐变光晕背景（液态玻璃氛围感）。
@@ -21,7 +22,13 @@ import 'app_colors.dart';
 /// [freezeWhenBlurDisabled] 为真时，省电档一开（[glassBlurDisabled]）就**停下**，
 /// 只留当前这一帧。那个档的语义是「这台机器不做贵的合成」，而背景只要还在动，页面上
 /// 每一层 `BackdropFilter` 就得每帧重算 —— 模糊都关了却继续推动背景，等于把省下来的
-/// 又花回去。默认 false：响铃界面只出现几秒、光晕本来就是它的主角，没必要改它。
+/// 又花回去。现有两个调用点（日历页、响铃页）都传 true —— 响铃页从前以为它只出现几秒
+/// 不必管，可省电档本来就是「这台机器什么都不该白烧」的承诺，响铃一次亮十几分钟不算短。
+/// 默认 false 只为「不传 = 行为与从前一字不差」。
+///
+/// 它同时**跟随 App 生命周期**：退到后台（paused / hidden / detached）就停表，回前台
+/// 从原处续上。`lifecycleState == null` 一律当运行 —— flutter_test 从不设这个值，
+/// 写成「只认 resumed」会让 `glow_layer_test` 与 `calendar_liquid_test` 的时序断言全红。
 ///
 /// **驱动方式是按毫秒级的定时器，不是 `AnimationController..repeat()`** —— 这一条是
 /// 这个类最要紧的地方，别改回去：
@@ -58,7 +65,8 @@ class FlowingBackground extends StatefulWidget {
   State<FlowingBackground> createState() => _FlowingBackgroundState();
 }
 
-class _FlowingBackgroundState extends State<FlowingBackground> {
+class _FlowingBackgroundState extends State<FlowingBackground>
+    with WidgetsBindingObserver {
   /// 一个来回的总时长（与从前 `AnimationController` 的 26 秒一致）。
   static const Duration _period = Duration(seconds: 26);
 
@@ -73,10 +81,15 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     glassBlurDisabled.addListener(_syncRun);
     widget.pauseWhen?.addListener(_syncRun);
     _syncRun();
   }
+
+  /// 退到后台就停表、回前台从原处续上（`_t` 不重置）。判据见 `appInBackground`。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _syncRun();
 
   @override
   void didUpdateWidget(FlowingBackground old) {
@@ -89,7 +102,8 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
   }
 
   void _syncRun() {
-    final frozen = (widget.freezeWhenBlurDisabled && glassBlurDisabled.value) ||
+    final frozen = appInBackground() ||
+        (widget.freezeWhenBlurDisabled && glassBlurDisabled.value) ||
         (widget.pauseWhen?.value ?? false);
     if (frozen) {
       _timer?.cancel();
@@ -107,6 +121,7 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     glassBlurDisabled.removeListener(_syncRun);
     widget.pauseWhen?.removeListener(_syncRun);
     _timer?.cancel();

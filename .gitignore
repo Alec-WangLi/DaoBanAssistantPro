@@ -31,6 +31,9 @@
 /app/android/key.properties
 /app/android/keystore/
 
+# ---- Gradle / Kotlin 构建状态（可再生的会话缓存，不入库）----
+/app/android/.kotlin/
+
 # ---- 头脑风暴可视化陪跑（可再生草稿，不入库）----
 /.superpowers/
 

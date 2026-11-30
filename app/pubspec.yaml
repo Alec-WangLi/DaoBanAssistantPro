@@ -1,7 +1,7 @@
 name: shiftassistantpro
 description: 倒班助手Pro — Flutter 倒班排班助手（本地离线，液态玻璃设计）
 publish_to: 'none'
-version: 0.14.5+220
+version: 0.14.6+221
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -31,7 +31,9 @@ dependencies:
   lunar_plus: ^1.7.1
   shared_preferences: ^2.5.6
 
-  cupertino_icons: ^2.0.0
+  # cupertino_icons 已移除：全仓 0 处 `CupertinoIcons`，它只是白白把 252 KB 的字体
+  # 打进包（2026-11-30 功耗审计 A1）。`package:flutter/cupertino.dart` 是 SDK 自带、
+  # 与这个包无关，`CupertinoPicker` 照用。
   archive: ^4.7.1
 
 dev_dependencies:

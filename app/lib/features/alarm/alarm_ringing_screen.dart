@@ -217,6 +217,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
       child: PopScope(canPop: false, child: Scaffold(
         backgroundColor: AppTokens.bgDark,
         body: FlowingBackground(
+          // 省电档里别推光晕：那一档连模糊都关了，背景还动就是把它省下的又花回去。
+          freezeWhenBlurDisabled: true,
           child: SafeArea(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,

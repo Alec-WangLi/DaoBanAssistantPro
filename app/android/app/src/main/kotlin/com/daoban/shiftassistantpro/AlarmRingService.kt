@@ -112,6 +112,14 @@ class AlarmRingService : Service() {
     @Suppress("DEPRECATION")
     private fun wakeScreen() {
         try {
+            // **先放掉上一轮那把**：两条闹钟在 15 分钟窗口内先后到点会进同一个
+            // Service 实例，从前直接把新锁赋给 `wakeLock`，第一把就成了孤儿 ——
+            // 要等它自己的 16 分钟超时才到期，用户关掉第二条响铃后屏幕还亮着。
+            // ⚠️ **不能写成 `if (isHeld) return`**：每次 `onStartCommand` 都必须拿到
+            // 一个**比 `autoStopMs` 更长的新窗口**（理由见下面那段注释），提前 return
+            // 会让「仅震动」档重新出现「一直震」。
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wakeLock = null
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             val wl = pm.newWakeLock(
                 PowerManager.FULL_WAKE_LOCK

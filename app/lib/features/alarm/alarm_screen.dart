@@ -8,6 +8,7 @@ import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/layout.dart';
 import '../../core/l10n.dart';
+import '../../core/lifecycle.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_action_button.dart';
@@ -46,7 +47,18 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     WidgetsBinding.instance.addObserver(this);
     _cleanupExpired();
     // 页面可见期间每分钟重建一次，让刚响过的闹钟自动从列表消失。
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+    _syncTick();
+  }
+
+  /// 退到后台就停表、回前台再起（判据见 `appInBackground`；`null` 当运行）。
+  /// 后台时列表没人看，一分钟一次的 `setState` 纯属白烧电。
+  void _syncTick() {
+    if (appInBackground()) {
+      _tick?.cancel();
+      _tick = null;
+      return;
+    }
+    _tick ??= Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
   }
@@ -60,6 +72,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncTick();
     if (state == AppLifecycleState.resumed) {
       _cleanupExpired();
       if (mounted) setState(() {});

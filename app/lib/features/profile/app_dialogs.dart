@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+'v0.14.6\n'
+    '· 修：两条闹钟前后脚响过之后，关掉闹钟屏幕可能还自己亮几分钟 —— 后一次响铃会漏掉前一次那把「屏幕常亮」，要等它自己的 16 分钟用完才放；现在每次响铃都先收掉上一次的\n'
+    '· 低内存机器（自动进入省电档的那一档）上，响铃页那层缓慢流动的光晕改成静止 —— 与日历页同一条规矩：不做重效果，就别再推着它\n'
+    '· App 退到后台后，光晕与闹钟页不再有看不见的刷新（纯省电，没有观感变化）\n'
+    '· 安装包小了约 110 KB：去掉一个从未用到的图标字体\n'
+    '\n'
 'v0.14.5\n'
     '· 换月（‹ › 箭头与年月选择器）在 120Hz 手机上更顺了：转场里新旧两页网格以前每帧都要重画一遍，现在只画一次。实测「少一帧」的帧从 37.5% 降到 26.5%，明显卡顿从 11.7% 降到 2.7%\n'
     '· 60Hz 手机上观感不变，也没有新增任何设置项\n'
@@ -95,14 +101,15 @@ const String _changelogZh =
     '· 修：深色模式下还有些图标是黑的 —— 根因是主题没给图标兜底色，没单独取色的图标一律被画成纯黑；现在跟随正文（深色下近白），「关于」页、我的页那些列表图标都恢复可见\n'
     '· 修：时间 / 年份选择器在小窗里会差几个像素溢出；滚轮高度改成按剩余空间自适应\n'
     '\n'
-'v0.13.23\n'
-    '· 日期选择（统计导出的起止日期、新建闹钟、添加待办、添加时段）翻月快了：点中间的年月标题直接弹出月份选择，不用再一下一下点箭头\n'
-    '· 同一处的左右箭头换成了玻璃圆钮，与统计页顶栏一套；深色下不再发黑 —— 原来是黑箭头压在深底上，几乎看不见\n'
-    '· 修：这些弹层翻月时高度不再跟着 30 / 31 天跳来跳去，固定按六周排\n'
-    '\n'
     ;
 
 const String _changelogEn =
+'v0.14.6\n'
+    '· Fix: after two alarms rang in quick succession, the screen could stay awake for several minutes after you dismissed them - the second ring dropped the first one keep-awake, which only expired 16 minutes later. Each ring now releases the previous one first\n'
+    '· On low-memory phones (the ones that drop to the power-save tier automatically), the ringing screen flowing glow now holds still - the same rule the calendar follows: if the tier skips heavy compositing, do not keep pushing the background\n'
+    '· Once the app is in the background, the glow and the alarm page no longer refresh invisibly (pure power saving, nothing changes on screen)\n'
+    '· The download shrank by about 110 KB: one icon font that was never used is gone\n'
+    '\n'
 'v0.14.5\n'
     '· Month switching (the ‹ › arrows and the month picker) is smoother on 120Hz phones: the transition used to repaint both grids on every frame, and now paints each one once. Frames falling to half the refresh rate dropped from 37.5% to 26.5%, and visible stutters from 11.7% to 2.7%\n'
     '· Nothing changes on 60Hz phones, and there are no new settings\n'
@@ -148,11 +155,6 @@ const String _changelogEn =
     '· Every sheet that slides up from the bottom now has the little drag handle at the top — the time / date / month / year pickers were missing it and looked different from the rest\n'
     '· Fix: some icons were still black in dark mode — the theme never set a fallback icon colour, so every icon without an explicit colour was drawn pure black; icons now follow the body ink (near white in dark), bringing back the row icons on About, My and elsewhere\n'
     '· Fix: the time / year pickers could overflow by a few pixels in small windows; the wheel now takes the remaining space\n'
-    '\n'
-'v0.13.23\n'
-    '· Date picking (export range, new alarm, new todo, new shift span) is faster: tap the year-month title to jump straight to a month instead of stepping with the arrows\n'
-    '· The arrows there are now glass step buttons, the same as the Statistics period bar, and no longer turn black in dark mode — they used to be black on a dark sheet, nearly invisible\n'
-    '· Fix: those sheets no longer change height as a month goes from 30 to 31 days — the grid is pinned at six weeks\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
