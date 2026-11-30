@@ -124,8 +124,9 @@ void main() {
     // 再逐条决定转不转正 —— 与小窗那两格同一条路。
     //
     // ⚠️ 折叠屏尺寸**不许估**（v0.6.4 把小窗估成 360×360、实际 200×400 的教训）。
-    // 701×841 / 424×820 是 Pixel Fold 口径，国产折叠屏（小米 MIX Fold、华为 Mate X）
-    // 未必一样；转 strict 之前用 `avdmanager list device` 或真机 `dumpsys` 核一遍。
+    // 三个尺寸常量在 `visual_harness.dart`（`kFoldOpenSize` / `kFoldCoverSize` /
+    // `kTabletSize`），与出图工装共用同一份；换口径之前先用真机 `dumpsys` 或
+    // `avdmanager list device` 核一遍。
     (label: '宽屏·标准·中', size: Size(1280, 800), font: AppFontSize.standard, lang: 'zh', strict: true),
     (label: '宽屏·特大·中', size: Size(1280, 800), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
     // ⚠️ **横屏这一格仍是冒烟**（2026-11-30 首轮量到 10 条，全是同一处）：
@@ -134,10 +135,10 @@ void main() {
     // `Expanded` 先吃干剩余，`Flexible` 分到 0。根因已定位、修法未定；
     // **修好之后把这一格改成 `strict: true`**，别让它一直是冒烟。
     (label: '横屏·标准·中', size: Size(900, 420), font: AppFontSize.standard, lang: 'zh', strict: false),
-    (label: '折叠展开·标准·中', size: Size(701, 841), font: AppFontSize.standard, lang: 'zh', strict: true),
-    (label: '折叠展开·特大·中', size: Size(701, 841), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
-    (label: '折叠外屏·标准·中', size: Size(424, 820), font: AppFontSize.standard, lang: 'zh', strict: true),
-    (label: '平板竖持·标准·中', size: Size(800, 1280), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '折叠展开·标准·中', size: kFoldOpenSize, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '折叠展开·特大·中', size: kFoldOpenSize, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '折叠外屏·标准·中', size: kFoldCoverSize, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '平板竖持·标准·中', size: kTabletSize, font: AppFontSize.standard, lang: 'zh', strict: true),
   ];
 
   // 收进列表、**最后一次性报**（见文件末尾那条汇总用例）—— 在循环里当场 fail

@@ -173,6 +173,58 @@ void main() {
     }
   }
 
+  // 「折叠屏 / 平板竖持」（2026-11-30 新增）。
+  //
+  // 折叠展开态（701×841）是「宽且不矮」里最极端的一档 —— 比 420×900 宽 67%、
+  // 比 1280×800 窄 45%，同时踩「两栏并排」与「内容被拉伸」两种版式风险；折叠外屏
+  // （424×820）则是「窄而长」，比 320×640 更极端；平板竖持（800×1280）与既有的
+  // wide（1280×800）是两条分支（内容区 800 vs 1280）。
+  //
+  // **不做成 `visualVariants` 的新变体**：那会给 67 屏各加四档（+268 张），而真正
+  // 需要人眼的只有这六屏 —— 与 wide/car 同一个权衡。
+  //
+  // 折叠展开另出一份**特大字号**：这一档最容易暴露信息密度问题（v0.14.7 的六行月份
+  // 正是「同一屏在两个维度同时到极限」才漏出去的）。
+  //
+  // 尺寸常量在 `visual_harness.dart`（`kFoldOpenSize` 等），与 `text_fit_guard_test`
+  // 共用同一份 —— 换口径只改那一处。
+  for (final cfg in const <({String suffix, Size size, AppFontSize font})>[
+    (suffix: 'fold_open', size: kFoldOpenSize, font: AppFontSize.standard),
+    (suffix: 'fold_open_xl', size: kFoldOpenSize, font: AppFontSize.extraLarge),
+    (suffix: 'fold_cover', size: kFoldCoverSize, font: AppFontSize.standard),
+    (suffix: 'tablet', size: kTabletSize, font: AppFontSize.standard),
+  ]) {
+    for (final slug in const <String>[
+      '00_home_shell',
+      '01_calendar',
+      '05_todos',
+      '02_editor',
+      '06_alarm',
+      '07_profile',
+    ]) {
+      final screen = visualScreens.firstWhere((s) => s.slug == slug,
+          orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+      visualTest('${screen.title} · ${cfg.suffix}', (tester) async {
+        failOnOverflow(tester);
+        final db = await freshDb();
+        final extraPrefs = <String, Object>{
+          ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+          ...screenExtraPrefs(screen.slug),
+        };
+        if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+        await renderScreen(
+          tester,
+          name: '${screen.slug}_${cfg.suffix}',
+          home: await screen.build(db),
+          overrides: <Override>[databaseProvider.overrideWithValue(db)],
+          size: cfg.size,
+          fontSize: cfg.font,
+          extraPrefs: extraPrefs,
+        );
+      });
+    }
+  }
+
   // 「向下滚动后」：首屏之下的内容（权限卡、自定义闹钟列表……）也要拍得到，
   // 清单见 `visualScrollDown`。只出浅色 / 深色两档——滚动后要看的是**版式与
   // 文案**，跟语言、横竖屏无关，每档都出一份只是把图数翻倍。

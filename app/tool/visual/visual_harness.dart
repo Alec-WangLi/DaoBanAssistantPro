@@ -56,6 +56,22 @@ export '../../test/support/plugin_channels.dart';
 /// 渲染画布：6.8" 级别手机的常见逻辑尺寸（K90 Pro Max 一类）。
 const Size kVisualSize = Size(420, 900);
 
+/// 折叠屏**展开态**（内屏竖持）。
+///
+/// 这是「宽且不矮」里最极端的一档：比 [kVisualSize] 宽 67%、比 1280×800 窄 45%，
+/// 同时踩「两栏并排」与「内容被拉伸」两种版式风险 —— 此前工装里没有任何一档是它。
+///
+/// ⚠️ **数值不许估**（v0.6.4 把小窗估成 360×360、实际 200×400 的教训）。下面三个是
+/// Pixel Fold 一类的口径，国产折叠屏（小米 MIX Fold、华为 Mate X）未必一样 ——
+/// 换口径之前先用真机 `adb shell dumpsys activity` 或 `avdmanager list device` 量。
+const Size kFoldOpenSize = Size(701, 841);
+
+/// 折叠屏**折叠态的外屏**：窄而长，比 320×640 更极端。
+const Size kFoldCoverSize = Size(424, 820);
+
+/// 10 寸平板**竖持**。与既有的 wide（1280×800）是两条分支 —— 内容区宽 800 而不是 1280。
+const Size kTabletSize = Size(800, 1280);
+
 /// 出图倍率。2.0 让文字边缘干净，同时 PNG 还不至于大到没法一眼看完。
 const double kVisualDpr = 2.0;
 
