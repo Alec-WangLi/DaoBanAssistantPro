@@ -108,9 +108,10 @@ void main() {
     await disposeCalendar(tester);
   });
 
-  testWidgets('360×780 六行月：整月三十天，卡片内容都装得进定高盒子', (tester) async {
-    // 「其他班组」收成一行、段距收紧之后，度量与渲染必须仍然一一对应：
+  testWidgets('360×780 六行月：整月三十天，卡片都不许在卡内滚动', (tester) async {
     // 只要有一天的内容高过定高，卡内就会静默滚动、最后一行被裁。
+    // 量的是**卡内滚动余量**而不是「内容高 vs 某个常量」：正常档内边距 12、
+    // 被网格预算压住时 8，两种节奏下「装得下」的判据都是「没有东西可滚」。
     pinNow(DateTime(2026, 11, 30));
     tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
     addTearDown(tester.view.resetPadding);
@@ -118,9 +119,17 @@ void main() {
         width: 360, height: 780);
 
     final box = find.byKey(const Key('info-card-box'));
-    final content = find.byKey(const Key('info-card-content'));
+    double cardRoom() {
+      double room = 0;
+      for (final e
+          in find.descendant(of: box, matching: find.byType(Scrollable)).evaluate()) {
+        final s = (e as StatefulElement).state as ScrollableState;
+        if (s.position.axis == Axis.vertical) room += s.position.maxScrollExtent;
+      }
+      return room;
+    }
+
     final cardH = tester.getSize(box).height;
-    final inner = cardH - (AppTokens.spaceMd * 2 + 2);
 
     final days = DateTime(appNow().year, appNow().month + 1, 0).day;
     for (var d = 1; d <= days; d++) {
@@ -128,8 +137,8 @@ void main() {
       await tester.pump();
       expect(tester.getSize(box).height, closeTo(cardH, 0.01),
           reason: '$d 日：卡片高度不许随选中哪天变（动了网格就跟着抖）');
-      expect(tester.getSize(content).height, lessThanOrEqualTo(inner),
-          reason: '$d 日：内容高过卡片内高 $inner，最后一行会被卡边裁掉');
+      expect(cardRoom(), lessThan(0.01),
+          reason: '$d 日：卡片自己在滚 —— 内容被卡边裁掉了');
     }
 
     await disposeCalendar(tester);

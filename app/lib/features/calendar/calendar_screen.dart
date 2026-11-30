@@ -140,6 +140,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   static const _weekdayH = 26.0; // 周标题行高
   static const _cellInset = AppTokens.gapHair; // 格子/玻璃块统一内缩
 
+  /// 信息卡外层的内边距：顶部 8，底部给悬浮导航胶囊让位 96（胶囊 64 + 32 余量）。
+  ///
+  /// 竖屏版式要拿它算「卡片最多能有多高」（见 `build` 里的 `cardBudget`），
+  /// 两处必须同源 —— 只改 `_infoCard` 的 padding 而不改预算，网格会多/少让高度。
+  static const _kInfoCardTopPad = 8.0;
+  static const _kInfoCardBottomInset = 96.0;
+
+  /// 被「网格优先」压住时，卡片至少还要有这多高，否则不做截断（退回网格滚动）。
+  /// 120 是「日期行 + 农历 + 班次行」三段的量级 —— 再矮就只剩一行字了。
+  static const _kMinInfoCardHeight = 120.0;
+
   /// 格子卡片与选中块的圆角：**必须同源**。
   ///
   /// 选中块就盖在同一格上（同 inset、同尺寸），圆角差一档，四个角就会露出底下
@@ -943,14 +954,46 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           return Column(
             children: [
               _header(context),
-              // **小窗（高 < 480dp）不画网格，只留今日信息卡。**
-              //
-              // 这个尺寸下两者都想要的结果是两者都看不清：200×400 的窗口里
-              // 网格只塞得下两三行格子、还被压扁，而「哪天被调过」这个标记
-              // 本来就在信息卡上 —— 卡留下、信息就齐了。
-              // 各机型小窗的默认尺寸 400×640 高 640 > 480，**不受影响**。
-              if (!layout.isShort) grid,
-              _infoCard(context, chain, compact: layout.isShort),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    // **小窗（高 < 480dp）不画网格，只留今日信息卡。**
+                    //
+                    // 这个尺寸下两者都想要的结果是两者都看不清：200×400 的窗口里
+                    // 网格只塞得下两三行格子、还被压扁，而「哪天被调过」这个标记
+                    // 本来就在信息卡上 —— 卡留下、信息就齐了。
+                    // 各机型小窗的默认尺寸 400×640 高 640 > 480，**不受影响**。
+                    final bool showGrid = !layout.isShort;
+
+                    // **网格优先**：卡片最多能有多高 = 剩余高度 − 六行格子的可读下限
+                    // − 卡片自己的上下留白。超过就按这个预算截断（见 `_infoCard`），
+                    // 于是「特大字号 + 六行月份」也不会再把最后一行裁给卡片。
+                    //
+                    // 预算小到连一张卡都放不下（极矮的窗口）时给 null —— 退回旧行为
+                    // （网格滚），别拿几十 dp 的卡片去截内容。
+                    double? cardBudget;
+                    if (showGrid) {
+                      final double gridMin =
+                          _weekdayH + _weekRows * _minCellH + 2;
+                      final double budget = c.maxHeight -
+                          gridMin -
+                          _kInfoCardTopPad -
+                          _kInfoCardBottomInset;
+                      cardBudget =
+                          budget >= _kMinInfoCardHeight ? budget : null;
+                    }
+
+                    return Column(
+                      children: [
+                        if (showGrid) grid,
+                        _infoCard(context, chain,
+                            compact: layout.isShort,
+                            maxOuterHeight: cardBudget),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ],
           );
         })),
@@ -2465,8 +2508,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   /// 底部玻璃信息卡（完整分行）。
+  ///
+  /// [maxOuterHeight] 是「网格优先」给卡片的高度上限（竖屏版式算好传进来；
+  /// 右栏 / 小窗传 null = 不设上限）。卡片自然高度超过它时按它截断，并把卡内
+  /// 节奏收紧一档（内边距 12→8、段距 8→4），把当天的内容装回去 —— 于是
+  /// 「特大字号 + 六行月份」也不会再把网格最后一行裁掉。
   Widget _infoCard(BuildContext context, ScheduleChain? chain,
-      {bool inSidePane = false, bool compact = false}) {
+      {bool inSidePane = false, bool compact = false, double? maxOuterHeight}) {
     final lunar = lunarOf(_selected);
     // 这天的请假 / 加班（全局日级记录）。没有记录时整块不画。
     final extra =
@@ -2697,9 +2745,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         0;
 
     // 卡片内容。做成**闭包**而不是直接赋值：它在 `LayoutBuilder` 里才建出来
-    // （卡片宽度要等布局阶段才知道），闭包顺手把上面这些派生值都捕获了，
-    // 不必为此抽一层参数长长的私有方法。
-    Widget buildContent() => Column(
+    // （卡片宽度与「当天富余多少」都要等布局阶段才知道），闭包顺手把上面这些
+    // 派生值都捕获了，不必为此抽一层参数长长的私有方法。
+    //
+    // [sectionGap] 由调用点按「当天富余」算好：普通日子把空出来的那截均摊到三段
+    // 间距上，卡片下半截就不会永远空着；被网格预算压住时收到 4。
+    // [showCrews] 同理 —— 被压住且当天装不下时，整段「其他班组」收掉，
+    // 而不是让它被卡底滚出去（那看起来就是「内容少了一截」）。
+    Widget buildContent(double sectionGap, bool showCrews) => Column(
       key: const Key('info-card-content'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2753,7 +2806,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             ],
           ],
         ),
-        const SizedBox(height: AppTokens.spaceSm),
+        SizedBox(height: sectionGap),
         // 节假日徽章自占一行、农历独占下一行。
         //
         // 这两条曾经并排过，理由是「徽章自占一行的话，放假那天卡片凭空高 24，
@@ -2775,9 +2828,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             color: lunar.isLegalHoliday ? AppTokens.holiday : muted,
           ),
         ),
-        // 段与段之间一律用 8（v0.14.7 从 12 收；4px 栅格上，见
-        // `info_card_metrics.dart` 的 `_gapBetweenSections` —— 两处必须同步）。
-        const SizedBox(height: AppTokens.spaceSm),
+        // 段与段之间的间距由调用点算好（普通日子把当天富余均摊进来，被网格预算
+        // 压住时收到 4）—— 基线值与 `info_card_metrics.dart` 的 `_gapAfterDate` /
+        // `_gapBetweenSections` 同步：**卡片高度仍按 8 的基线算**，均摊只花富余。
+        SizedBox(height: sectionGap),
         // 班次名、时间、闹钟**同一行**。分开写要两行（一行文字 + 它的间距，
         // 约 26dp），而卡片内部可用高度只有 210dp —— 六班组那种排满的日子
         // 本来就已经被底边裁掉一截（v0.6.7 实测 224dp）。
@@ -2940,8 +2994,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             style: AppTokens.microText.copyWith(color: primary),
           ),
         ],
-        if (daySchedule != null && daySchedule.teamCount > 1) ...[
-          const SizedBox(height: AppTokens.spaceSm),
+        if (showCrews) ...[
+          SizedBox(height: sectionGap),
           // 标签与色块同一行：标签独占一行要白占 12 + 16 + 6 = 34dp。
           //
           // v0.14.7 起色块**永远一行**（约 22dp 高），放不下就横向滚动 —— 从前
@@ -2974,8 +3028,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: <Widget>[
+                        // `showCrews` 在调用点已经保证非空（见那里的判据）。
                         for (final (i, chip)
-                            in _otherCrewChips(daySchedule, _selected).indexed) ...[
+                            in _otherCrewChips(daySchedule!, _selected).indexed) ...[
                           if (i > 0) const SizedBox(width: AppTokens.spaceSm),
                           chip,
                         ],
@@ -2995,8 +3050,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         // 底栏时要给悬浮胶囊让出高度（竖屏 96，短屏 76）；右栏时胶囊在
         // 屏幕底部、与这一栏无关，只需要常规留白。竖屏的 96 = 胶囊高 64
         // + 32 余量：84 时卡片底边几乎贴在胶囊上（v0.6.7 用户实测），
-        // 又放开了 12。
-        : const EdgeInsets.fromLTRB(16, 8, 16, 96);
+        // 又放开了 12。顶部 8 与 `build` 里算卡片预算用的是同一组常量。
+        : const EdgeInsets.fromLTRB(
+            16, _kInfoCardTopPad, 16, _kInfoCardBottomInset);
 
     // 卡片外框宽度要量出来才能算高度（内容区宽度决定农历与色块各占几行），
     // 而宽度只有这里才知道 —— 所以在内边距**里面**再套一层 LayoutBuilder。
@@ -3009,11 +3065,77 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               ? null
               : _cardMetricsFor(context, chain, constraints.maxWidth);
 
-          final content = buildContent();
+          // ── 「网格优先」的上限（v0.14.8）────────────────────────────────
+          // 卡片自然高度（当月最满的一天）超过竖屏给的预算时按预算截断，并收紧
+          // 卡内节奏（内边距 12→8、段距 8→4）把当天的内容装回去。预算由 `build`
+          // 里的 `cardBudget` 算好传进来；右栏 / 小窗传 null（不设上限）。
+          final double? natural = metrics?.outerHeight;
+          final bool tight = !inSidePane &&
+              maxOuterHeight != null &&
+              natural != null &&
+              natural > maxOuterHeight;
+          final double? cardHeight =
+              metrics == null ? null : (tight ? maxOuterHeight : natural);
+
+          final double vPad = tight ? AppTokens.spaceSm : AppTokens.spaceMd;
+
+          // ── 段间距：把当天的富余均摊出去（v0.14.8）────────────────────
+          // 卡高是按当月**最满的一天**定的（点日期不许抖），普通日子于是空出
+          // 一截。从前那截由「本月统计」填着，那一行下架之后卡片下半截看着像
+          // 少了内容 —— 现在把富余均摊到「日期 / 农历 / 班次 / 其他班组」之间的
+          // 三个间距上（每个最多 +12），最满的那天自然回到 8dp 基线。
+          //
+          // `dayContentHeights` 是**保守**高度（给待办徽章与「已调班」胶囊都留了
+          // 位），所以算出来的富余只会偏多：最坏情况是卡片底部多留几个 dp，不会
+          // 把内容顶出定高。被网格预算压住（tight）时不均摊，间距收到 4。
+          // ── 段间距：把当天的富余均摊出去（v0.14.8）────────────────────
+          // 卡高是按当月**最满的一天**定的（点日期不许抖），普通日子于是空出
+          // 一截。从前那截由「本月统计」填着，那一行下架之后卡片下半截看着像
+          // 少了内容 —— 现在把富余均摊到「日期 / 农历 / 班次 / 其他班组」之间的
+          // 间距上（每个最多 +20），最满的那天自然回到基线。
+          //
+          // `dayContentHeights` 是**保守**高度（给待办徽章与「已调班」胶囊都留了
+          // 位），所以算出来的富余只会偏多：最坏情况是卡片底部多留几个 dp，不会
+          // 把内容顶出定高。
+          //
+          // 两档节奏（还是同一套算式）：正常内边距 12 / 段距 8；被网格预算压住时
+          // 收成 8 / 4。**两种节奏都要均摊** —— 只收紧不均摊的话，像「大字号」
+          // 那种只差 1dp 就被判定为「被压住」的档位，卡片反而会空出一大截。
+          final int measuredGaps = 2 +
+              ((daySchedule != null && daySchedule.teamCount > 1) ? 1 : 0);
+          final double baseGap = tight ? AppTokens.spaceXs : AppTokens.spaceSm;
+          final double inner = (cardHeight ?? 0) -
+              (tight ? AppTokens.spaceSm * 2 + 2 : AppTokens.spaceMd * 2 + 2);
+          final int day = _selected.day;
+          final double contentH = metrics != null &&
+                  day >= 1 &&
+                  day <= metrics.dayContentHeights.length
+              ? metrics.dayContentHeights[day - 1]
+              : 0;
+
+          // 被压住、当天内容又装不进收紧后的卡内高：**整段**收掉「其他班组」，
+          // 而不是让它被卡底滚出去（看起来就是「内容少了一截」）。判据用保守
+          // 高度，只会更早收掉、不会迟。
+          bool showCrews = measuredGaps > 2;
+          if (showCrews && tight && contentH > inner) showCrews = false;
+
+          double sectionGap = baseGap;
+          if (metrics != null) {
+            // 度量用的是 8dp 基线；换成收紧档（4）时把差额补回来，再算富余。
+            final double contentAtBase = contentH -
+                measuredGaps * AppTokens.spaceSm +
+                measuredGaps * baseGap;
+            final double slack = math.max(0, inner - contentAtBase - 1);
+            final int gaps =
+                math.max(1, showCrews ? measuredGaps : measuredGaps - 1);
+            sectionGap += math.min(slack / gaps, AppTokens.spaceXl);
+          }
+
+          final content = buildContent(sectionGap, showCrews);
 
           // 底栏时面板必须**撑满**那个定高盒子。`Stack` 默认 `StackFit.loose`，
           // 只给非定位子节点松约束，面板于是缩到内容高度；而左侧色条是
-          // `Positioned(top/bottom: spaceMd)`，量的却是外面那个定高盒子 —— 两边
+          // `Positioned(top/bottom: vPad)`，量的却是外面那个定高盒子 —— 两边
           // 各按各的高度走，色条就比卡片长出几十 dp、垂在空白里（v0.6.6 用户
           // 实测：卡片 126 高，色条 212 高）。给面板一层定高，两者才对得上。
           //
@@ -3021,12 +3143,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           // 所以不套这层（`metrics` 为 null → 高度交给内容），色条跟着面板走本来就是对的。
           final panel = GlassTile(
             key: const Key('info-card-panel'),
-            padding: const EdgeInsets.fromLTRB(AppTokens.spaceXl,
-                AppTokens.spaceMd, AppTokens.spaceLg, AppTokens.spaceMd),
+            padding: EdgeInsets.fromLTRB(
+                AppTokens.spaceXl, vPad, AppTokens.spaceLg, vPad),
             child: inSidePane
                 ? content
-                // 兜底：字号被系统放大到装不下时，卡片内部滚动，而不是溢出成
-                // 黄黑条纹。正常字号下内容矮于卡片，这一层不产生任何滚动。
+                // 兜底：字号被系统放大到装不下（或被网格预算压住）时，卡片内部
+                // 滚动，而不是溢出成黄黑条纹。正常字号下内容矮于卡片，这一层
+                // 不产生任何滚动。
                 : SingleChildScrollView(child: content),
           );
 
@@ -3034,14 +3157,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             children: [
               SizedBox(
                 key: const Key('info-card-box'),
-                height: metrics?.outerHeight,
+                height: cardHeight,
                 child: panel,
               ),
               Positioned(
                 left: 0,
-                // 上下与面板内边距（spaceMd）一致，色条才是「卡片内高」而不是靠边。
-                top: AppTokens.spaceMd,
-                bottom: AppTokens.spaceMd,
+                // 上下与面板内边距一致，色条才是「卡片内高」而不是靠边。
+                top: vPad,
+                bottom: vPad,
                 width: 6,
                 child: DecoratedBox(
                   key: const Key('info-card-accent-bar'),

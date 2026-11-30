@@ -49,7 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-    'v0.14.7\n'
+        'v0.14.8\n'
+    '· 特大字号 + 六行的月份：日历最后一行不再被信息卡裁掉 —— 卡片会按「给网格留足六行」自动让位，并收紧卡内间距把当天的内容装回去（实在装不下的那天，「其他班组」会整段收起，而不是露出半行）\n'
+    '· 今日信息卡不再「下半截空一片」：普通日子会把多出来的高度均摊到各段之间，内容铺满卡片；点日期时卡片高度不变，上面的日历也不会抖\n'
+    '\n'
+'v0.14.7\n'
     '· 日历：六行的月份（比如这个 11 月）里，月末那一行不再被底部的今日信息卡裁掉 —— 整月一屏看全，不用再往下滑\n'
     '· 今日信息卡：底部那行「本月统计」下架了（统计页的环形图里是同一份数据）；「其他班组」收成一行，班组再多也不折行，卡片更紧凑\n'
     '· 六行月份里日历格子会略矮一点点（每行约 3dp），换来的是整月完整显示\n'
@@ -98,13 +102,14 @@ const String _changelogZh =
     '· 修：快速滑动底栏滑块时，它总落后手指一截、跟不上 —— 现在透镜与手指的位置 1:1（分段器、开关同样受益）\n'
     '· 恢复上一版误改的「滑动时不提起」：滑动时仍会像以前一样鼓起来（上一版判断错了，问题在跟手，不在鼓起）\n'
     '\n'
-'v0.13.25\n'
-    '· 修：底栏滑块（分段器、开关也一样）一滑就鼓成一枚球、顶出胶囊 —— 现在只有「按住」才鼓起来，普通滑动只在轨道里跟着走\n'
-    '\n'
     ;
 
 const String _changelogEn =
-    'v0.14.7\n'
+            'v0.14.8\n'
+    '· Extra-large text + six-row months: the last week is no longer clipped by the today card - the card now gives way so the calendar keeps all six rows, tightening its own spacing to keep the day content (on days that still do not fit, the Other crews row is dropped whole instead of being cut in half)\n'
+    '· The today card no longer leaves its lower half empty: on ordinary days the spare height is spread between the sections, so the content fills the card - and the card height still never changes when you tap a day, so the calendar above stays put\n'
+    '\n'
+'v0.14.7\n'
     '· Calendar: in six-row months (this November, for example) the last week is no longer clipped by the today card at the bottom - the whole month fits on one screen, no scrolling\n'
     '· Today card: the monthly tally line at the bottom is gone (the stats page shows the same numbers in its ring chart), and Other crews now stays on a single line, so a crowded schedule no longer makes the card taller\n'
     '· In six-row months the day cells are a touch shorter (about 3dp per row) in exchange for showing the whole month\n'
@@ -152,9 +157,6 @@ const String _changelogEn =
 'v0.13.26\n'
     '· Fix: when swiping the bottom slider quickly it lagged behind your finger - the lens now sits 1:1 under your finger (same for the segmented control and switches)\n'
     '· Restored the previous build\'s accidental change: the lens lifts while sliding again, as it always did (that diagnosis was wrong - the problem was tracking, not the lift)\n'
-    '\n'
-'v0.13.25\n'
-    '· Fix: the bottom slider (and the segmented control / switches) ballooned out of its track as soon as you swiped - now it only lifts while you press and hold, and a normal slide just travels inside the track\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
