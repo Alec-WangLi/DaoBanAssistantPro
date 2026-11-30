@@ -14,8 +14,12 @@
 //      典型是 `ListTile`：副标题写 `maxLines: 2` 而不加 `isThreeLine`，Tile 会把
 //      第二行直接裁掉，而段落自己认为「我没被截」。
 //
-// 档位矩阵见下面的 `_configs`：**我们提供的每一档 × 两个保证宽度 × 中英双语**。
+// 档位矩阵见下面的 `configs`：**我们提供的每一档 × 两个保证宽度 × 中英双语**。
 // 深色档不改变文字排版，不单独跑。
+//
+// 另有一组**宽屏 / 折叠 / 平板**七格（2026-11-30 新增）。首轮冒烟结果：宽屏、折叠展开、
+// 折叠外屏、平板竖持这**六格在 67 屏上零发现**，已转 `strict: true`；只有横屏 900×420
+// 仍是冒烟，原因见下面那一格自己的注释。
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +112,32 @@ void main() {
     (label: '420·特大·中', size: Size(420, 900), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
     (label: '小窗·标准·中', size: Size(200, 400), font: AppFontSize.standard, lang: 'zh', strict: false),
     (label: '小窗·特大·中', size: Size(200, 400), font: AppFontSize.extraLarge, lang: 'zh', strict: false),
+
+    // ── 宽屏 / 折叠 / 平板（2026-11-30 新增，**先冒烟**）──
+    //
+    // 起因：上面 16 格只有 320 / 360 / 420 / 200 四个宽度，**宽屏从来没进过文字护栏** ——
+    // 39 屏在 900×420 / 1280×800 下会不会把字吃掉，此前只有 `render_screens` 那 12 张
+    // 要人眼看的图，一条断言都没有。v0.14.7 的教训正是「某一档没进工装 = 结构性地看不见」。
+    //
+    // **全部 strict:false 是有意的**：宽屏下的版式问题可能是一大批（v0.14.7 那种量级），
+    // 一上来就判失败会红成一片，分不清「真有问题」还是「判据不合适」。跑一轮把发现列出来，
+    // 再逐条决定转不转正 —— 与小窗那两格同一条路。
+    //
+    // ⚠️ 折叠屏尺寸**不许估**（v0.6.4 把小窗估成 360×360、实际 200×400 的教训）。
+    // 701×841 / 424×820 是 Pixel Fold 口径，国产折叠屏（小米 MIX Fold、华为 Mate X）
+    // 未必一样；转 strict 之前用 `avdmanager list device` 或真机 `dumpsys` 核一遍。
+    (label: '宽屏·标准·中', size: Size(1280, 800), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '宽屏·特大·中', size: Size(1280, 800), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    // ⚠️ **横屏这一格仍是冒烟**（2026-11-30 首轮量到 10 条，全是同一处）：
+    // 闹钟页空态那句「还没有自定义闹钟…」在 900×420 下被压成 0 高 ——
+    // `alarm_screen.dart:167` 的 `Flexible(fit: loose)` 与上面的 `Expanded` 抢空间，
+    // `Expanded` 先吃干剩余，`Flexible` 分到 0。根因已定位、修法未定；
+    // **修好之后把这一格改成 `strict: true`**，别让它一直是冒烟。
+    (label: '横屏·标准·中', size: Size(900, 420), font: AppFontSize.standard, lang: 'zh', strict: false),
+    (label: '折叠展开·标准·中', size: Size(701, 841), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '折叠展开·特大·中', size: Size(701, 841), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '折叠外屏·标准·中', size: Size(424, 820), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '平板竖持·标准·中', size: Size(800, 1280), font: AppFontSize.standard, lang: 'zh', strict: true),
   ];
 
   // 收进列表、**最后一次性报**（见文件末尾那条汇总用例）—— 在循环里当场 fail
