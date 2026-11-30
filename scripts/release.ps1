@@ -291,6 +291,14 @@ if ($NotesFile) {
 }
 Write-Host "[5/6] 发布说明: $($notes.Substring($root.Length + 1))"
 
+# 占位稿不许发出去：模板里那句「（待补充…）」一旦留在正文里，用户看到的就是一个
+# 没有更新说明的发布页 —— v0.14.7 / v0.14.8 各犯过一次（自动生成模板之后没回头改，
+# 脚本照发）。这里把它变成硬闸：先写好「本次更新」再发。
+$notesText = Get-Content -Path $notes -Raw -Encoding UTF8
+if ($notesText -match '（待补充') {
+    throw "发布说明还是模板占位稿（$($notes.Substring($root.Length + 1))） —— 把「本次更新」写完再重跑，别让用户看到一个没有更新说明的发布页。"
+}
+
 # ---------- 5. 确认 ----------
 $tag = "v$Version"
 $title = "倒班助手Pro $tag"
