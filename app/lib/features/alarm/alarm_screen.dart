@@ -147,36 +147,41 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             _sectionTitleRow(L10n.upcoming30),
             Expanded(child: _shiftAlarmSection(context, chain, shiftAlarms)),
             const SizedBox(height: 8),
-            _sectionTitleRow(L10n.customAlarms),
-            // 没有自定义闹钟时**不占 Expanded**：标题 + 空态压到最下面，把中间的
-            // 空间全给上面的班次列表（50/50 平分时空态白占半个屏）。
-            // 用 `Flexible(loose)` 而不是裸的 `Padding`：极矮的窗（900×420、
-            // 200×400）里这几块加起来会撑破 Column，loose 让它按剩余空间收缩。
-            // 贴底就得给悬浮按钮条让位，否则那句提示正好被压住（老坑）。
+            // 小窗 + 没有自定义闹钟：这一段（小节标题 + 空态）**整段不画**。
+            // 理由同下面空态分支的长注释 —— 200×400 特大字号下它和悬浮按钮条
+            // 争不出地方来。
+            if (!(alarms.isEmpty && _isTinyWindow(context)))
+              _sectionTitleRow(L10n.customAlarms),
             // 没有自定义闹钟时**不占 Expanded**：标题 + 空态压到最下面，把中间的
             // 空间全给上面的班次列表（50/50 平分时空态白占半个屏）。
             //
-            // **默认走非 flex 的 `Padding`** —— 非 flex 子件先按自然高度排完，
+            // **一律走非 flex 的 `Padding`** —— 非 flex 子件先按自然高度排完，
             // 上面那个 `Expanded` 的列表就会吃掉全部剩余空间，这块于是真的贴着
             // 底部（v0.13.20 用 `Flexible` 时它和列表平分剩余空间，提示停在屏幕
-            // 中间，2026-11-25 用户实测报的就是这个）。
+            // 中间，2026-11-25 用户实测报的就是这个）。贴底就得给悬浮按钮条让位，
+            // 否则那句提示正好被压住（老坑）。
             //
-            // **只在矮窗（高 < 480）退回可压缩的版本**：200×400 那种小窗里固定
-            // 内容比屏幕还高，非 flex 会直接把 Column 撑破（视觉工装量到过）。
-            // 贴底就得给悬浮按钮条让位，否则那句提示正好被压住（老坑）。
+            // ⚠️ **2026-12-01 去掉了一个对「矮窗」的 fallback**。它原本写的是
+            // 「高 < 480 时退回 `Flexible(loose)`，否则小窗里固定内容比屏幕还高、
+            // 非 flex 会撑破 Column」。探针量到的盒子链证明那个 fallback 错了 **两层**：
+            //   ① `Expanded` 与 `Flexible` 的 flex 都是 1，两者**五五分成** ——
+            //      正是这里要避免的「空态白占半个屏」，被 fallback 又请了回来；
+            //   ② 分到的那一份是 131.5dp，而这里贴底的留白
+            //      （`kFloatingActionInset - spaceLg`）也正好是 131.5dp ——
+            //      留白把空间吃干，文字被压成 **0 高**：900×420 与 200×400 上
+            //      那句「还没有自定义闹钟…」一个字都没画出来（`text_fit_guard`
+            //      的「横屏·标准·中」当场红，10 处）。
+            // 去掉之后 900×420 / 420×900 / 200×400（标准字号）三档都通过；
+            // 只有 **200×400 + 特大字号** 会溢出 14dp —— 那一条另行处理
+            // （见下面空态分支：小窗里整段不画），不是把这个 fallback 请回来。
             if (alarms.isEmpty)
-              AppLayout.of(context).isShort
-                  ? Flexible(
-                      fit: FlexFit.loose,
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                              bottom: kFloatingActionInset - AppTokens.spaceLg),
-                          child: _customAlarmSection(context, alarms),
-                        ),
-                      ),
-                    )
+              _isTinyWindow(context)
+                  // 200×400 + 特大字号：贴底留白 131.5 + 那行字 + 两个小节标题加起来
+                  // 比 400 高 **14dp**，非 flex 会溢出（`failOnOverflow` 当场量到）。
+                  // 留白又砍不得 —— 砍了这句话就钻到悬浮按钮条底下（那条按钮条
+                  // 在 200×400 里照画不误，顶边距屏底 148）。所以小窗里这一句不画：
+                  // 用户的入口是按钮条上的「新建闹钟」，那颗一直都在。
+                  ? const SizedBox.shrink()
                   : Padding(
                       padding: const EdgeInsets.only(
                           bottom: kFloatingActionInset - AppTokens.spaceLg),

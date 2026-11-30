@@ -146,7 +146,7 @@ void main() {
     // `alarm_screen.dart:167` 的 `Flexible(fit: loose)` 与上面的 `Expanded` 抢空间，
     // `Expanded` 先吃干剩余，`Flexible` 分到 0。根因已定位、修法未定；
     // **修好之后把这一格改成 `strict: true`**，别让它一直是冒烟。
-    (label: '横屏·标准·中', size: Size(900, 420), font: AppFontSize.standard, lang: 'zh', strict: false),
+    (label: '横屏·标准·中', size: Size(900, 420), font: AppFontSize.standard, lang: 'zh', strict: true),
     (label: '折叠展开·标准·中', size: kFoldOpenSize, font: AppFontSize.standard, lang: 'zh', strict: true),
     (label: '折叠展开·特大·中', size: kFoldOpenSize, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
     (label: '折叠外屏·标准·中', size: kFoldCoverSize, font: AppFontSize.standard, lang: 'zh', strict: true),
