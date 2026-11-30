@@ -49,7 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-        'v0.14.8\n'
+        'v0.14.9\n'
+    '· 修：横着拿手机时，闹钟页里「还没有自定义闹钟，点下方「新建闹钟」添加」那句提示被挤成了零高度，一个字都看不见 —— 现在横屏正常显示\n'
+    '· 小窗（分屏 / 悬浮小窗）里放不下这一段，改为不显示它；「新建闹钟」按钮一直在底部，加闹钟不受影响\n'
+    '\n'
+'v0.14.8\n'
     '· 特大字号 + 六行的月份：日历最后一行不再被信息卡裁掉 —— 卡片会按「给网格留足六行」自动让位，并收紧卡内间距把当天的内容装回去（实在装不下的那天，「其他班组」会整段收起，而不是露出半行）\n'
     '· 今日信息卡不再「下半截空一片」：普通日子会把多出来的高度均摊到各段之间，内容铺满卡片；点日期时卡片高度不变，上面的日历也不会抖\n'
     '\n'
@@ -98,14 +102,14 @@ const String _changelogZh =
 'v0.13.27\n'
     '· 「版本更新」这个弹窗现在先给最近三版，更早的点下面的「展开更早的」再看 —— 十条长文一次画出来，对老机型是实打实的压力：有用户反复开关三四次之后，弹窗里的字碎成一片、接着整页上下翻转（重启就恢复）。收起来之后，这一屏也读得清爽些\n'
     '\n'
-'v0.13.26\n'
-    '· 修：快速滑动底栏滑块时，它总落后手指一截、跟不上 —— 现在透镜与手指的位置 1:1（分段器、开关同样受益）\n'
-    '· 恢复上一版误改的「滑动时不提起」：滑动时仍会像以前一样鼓起来（上一版判断错了，问题在跟手，不在鼓起）\n'
-    '\n'
     ;
 
 const String _changelogEn =
-            'v0.14.8\n'
+            'v0.14.9\n'
+    '· Fix: in landscape, the alarm page hint "No custom alarms yet - tap New alarm below to add one" was squeezed to zero height and showed nothing at all; it now renders properly\n'
+    '· In a small window (split screen or a floating window) there is no room for that section, so it is hidden there; the New alarm button stays pinned at the bottom, so adding one is unaffected\n'
+    '\n'
+'v0.14.8\n'
     '· Extra-large text + six-row months: the last week is no longer clipped by the today card - the card now gives way so the calendar keeps all six rows, tightening its own spacing to keep the day content (on days that still do not fit, the Other crews row is dropped whole instead of being cut in half)\n'
     '· The today card no longer leaves its lower half empty: on ordinary days the spare height is spread between the sections, so the content fills the card - and the card height still never changes when you tap a day, so the calendar above stays put\n'
     '\n'
@@ -153,10 +157,6 @@ const String _changelogEn =
     '\n'
 'v0.13.27\n'
     '· The update log now opens with the latest three versions; tap "Show earlier versions" underneath for the rest. Drawing ten long entries at once is real pressure on older phones - one user saw the text break into fragments and then the whole page flip, three or four opens in a row (a restart clears it). It also reads more clearly this way\n'
-    '\n'
-'v0.13.26\n'
-    '· Fix: when swiping the bottom slider quickly it lagged behind your finger - the lens now sits 1:1 under your finger (same for the segmented control and switches)\n'
-    '· Restored the previous build\'s accidental change: the lens lifts while sliding again, as it always did (that diagnosis was wrong - the problem was tracking, not the lift)\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
