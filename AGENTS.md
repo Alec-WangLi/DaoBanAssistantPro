@@ -185,9 +185,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.5(+220) 测试版**：**换月转场**在 120Hz 上更顺 —— `calendar_screen._monthSlide` 给每个月份页加 `RepaintBoundary`（key 带 tag + 月份），转场不再每帧重录两页共 84 格；`calendar_frame_budget_test` 新增 1 条钉住边界。真机 20 次换月：活跃帧准时 50.8% → **70.8%**、抖动 11.7% → **2.7%**（三轮复测 71~73% / 0.7~3.6%）；代价是转场期间 CPU +31%（渲染了更多帧，每次换月约 +30ms）。单测 1452 → **1453**。基线数据与采集脚本在 `work/perf/`（gitignore，未入库）。
 - **v0.14.4(+219) 测试版**：**闹钟渐响**（用户反馈）—— `AlarmSound.kt` 起播时按开关做 0→1 音量斜坡（100ms/档、20 秒），两条响铃链路共用一个 `Playback` 句柄，停止统一走 `Playback.stop()`（先摘计时器再 release），`VIBRATE_ONLY` 天然跳过、试听不受影响；开关在「我的 → 渐响」默认关，键 `fadeInRingtone`（原生读 `flutter.fadeInRingtone`）。**issue #13**：导出默认区间夹到今天 + `_pickTo` 补 `lastDate`（选择器本来就按 first/last 置灰）。顺带修 `AlarmRingService.onStartCommand` 重入时旧播放器没停的隐患。**底层大修**（原本停在 v0.14.3 未提交）：flutter_local_notifications 17→23、drift 2.20→2.35、AGP 9.1.1、compileSdk 37 —— v23 的 `resolvePlatformSpecificImplementation` 在无原生实现时抛 `LateInitializationError`，收进 `_androidImpl()` / `_cancelAllNotifications()`，否则全套 39 条红。单测 1449 → **1452**。
 - **v0.14.2(+217) 测试版**：把 §6 剩下的五条护栏补完，**无用户可见变化**。时钟守门的扫描根扩到 `test/`+`tool/`（43 处 `DateTime.now()` 改走 `appNow()`，放行 `appNow = DateTime.now` 这条还原写法）；`glass_pill` 与 `calendar_screen._circleIcon` 重复的玻璃配方收进 `AppTokens.glassChip*`（**440 张出图逐像素相同**）；新增 `solid_accent_guard_test`（抓到 3 处装饰竖条，已具名豁免）；两个选择器补进屏单（`84`/`85`）；省电档补「中性纯色底两档逐像素相同」断言。单测 1445 → **1448**，出图 450 张。
-- **v0.14.0(+215) 正式版**：v0.13 二十七个测试版收口。三样新东西 —— **统计页**（月 / 年、自绘环形图 / 构成条 / 月度工时柱、CSV 导出）、**请假 / 加班**（`shift_day_extras`、类型与备注、整天请假压闹钟）、**数据备份**（`.dshbackup` 导出 / 导入，`NEW_TASK|CLEAR_TASK` 重启不杀进程）；一条老命脉 —— **闹钟不丢**（先排后清、6 小时巡检只往前挪、启动快照 + 退出原因取证、日志整页 + 诊断包）。交付物见 `docs/changelog/v0.14.md`；本版代码侧只动了更新日志 / 帮助文案 + 备份导入的回滚顺序，单测基线 1429 → **1433**。**发布需主 checkout 构建 + 用户真机点头后才打 tag。**
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

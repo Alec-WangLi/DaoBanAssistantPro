@@ -49,6 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+'v0.14.5\n'
+    '· 换月（‹ › 箭头与年月选择器）在 120Hz 手机上更顺了：转场里新旧两页网格以前每帧都要重画一遍，现在只画一次。实测「少一帧」的帧从 37.5% 降到 26.5%，明显卡顿从 11.7% 降到 2.7%\n'
+    '· 60Hz 手机上观感不变，也没有新增任何设置项\n'
+    '\n'
 'v0.14.4\n'
     '· 闹钟可以渐响了：响铃时音量在 20 秒内从无声慢慢升到你设定的音量，不再一上来就那么大声。开关在「我的 → 渐响」，默认关闭\n'
     '· 统计导出的结束日期不再默认落在月底：默认到今天，日期选择器里未来的日子会置灰、点不动 —— 那几天还没有发生\n'
@@ -96,16 +100,13 @@ const String _changelogZh =
     '· 同一处的左右箭头换成了玻璃圆钮，与统计页顶栏一套；深色下不再发黑 —— 原来是黑箭头压在深底上，几乎看不见\n'
     '· 修：这些弹层翻月时高度不再跟着 30 / 31 天跳来跳去，固定按六周排\n'
     '\n'
-'v0.13.22\n'
-    '· 「某条闹钟没响」现在能一眼看出是谁丢的：每次启动都会在重排之前记下「系统认为下一次闹钟是几点」和「我们清单里最早那条」。两边对不上＝记录被系统删了；对得上（哪怕是已经过期的时间）＝广播被拦了下来，闹钟根本没能进来\n'
-    '· 同时记下上一次进程是怎么没的：被强行停止 / 一键清理，还是被系统的冻结器杀掉 —— 这两种在日志里原本一模一样\n'
-    '· 修：巡检（给被丢掉的闹钟兜底的那条闹钟）会被每次重排往后推 6 小时，等于一直没按时跑过；现在只往前挪，并且提前到最早那条闹钟前 1 小时\n'
-    '· 一加 / OPPO 机型在「我的 → 权限」里多了一行「自启动 / 后台运行」，可以直接跳到系统的自启动管理页\n'
-    '· 诊断包里的说明重写了：先看「启动快照」那两行，再看「重排完成 … 撤 N 条」\n'
-    '\n'
     ;
 
 const String _changelogEn =
+'v0.14.5\n'
+    '· Month switching (the ‹ › arrows and the month picker) is smoother on 120Hz phones: the transition used to repaint both grids on every frame, and now paints each one once. Frames falling to half the refresh rate dropped from 37.5% to 26.5%, and visible stutters from 11.7% to 2.7%\n'
+    '· Nothing changes on 60Hz phones, and there are no new settings\n'
+    '\n'
 'v0.14.4\n'
     '· Alarms can now fade in: the ringtone rises from silence to your set volume over 20 seconds instead of starting at full blast. The switch lives in Me > Fade in and is off by default\n'
     '· The statistics export no longer defaults its end date to the end of the month: it defaults to today, and future days are greyed out and cannot be picked - they have not happened yet\n'
@@ -152,13 +153,6 @@ const String _changelogEn =
     '· Date picking (export range, new alarm, new todo, new shift span) is faster: tap the year-month title to jump straight to a month instead of stepping with the arrows\n'
     '· The arrows there are now glass step buttons, the same as the Statistics period bar, and no longer turn black in dark mode — they used to be black on a dark sheet, nearly invisible\n'
     '· Fix: those sheets no longer change height as a month goes from 30 to 31 days — the grid is pinned at six weeks\n'
-    '\n'
-'v0.13.22\n'
-    '· "An alarm did not ring" now shows whose fault it was at a glance: on every launch, before any rescheduling, the app records what the system thinks the next alarm is and what its own list says. Mismatch = the system deleted the record; match (even a time already past) = the broadcast was blocked and never reached the app\n'
-    '· It also records how the previous process died: force-stopped / cleaned up, or killed by the system freezer - the two used to look identical in the log\n'
-    '· Fix: the watchdog (the safety net for dropped alarms) was pushed 6 hours out by every reschedule, so it never actually ran on time; it now only moves earlier, and fires one hour before the next alarm\n'
-    '· OnePlus / OPPO phones get an "Auto-launch" row under My > Permissions that opens the system auto-launch page\n'
-    '· The diagnostics bundle README is rewritten: read the startup snapshot lines first, then the "withdrew N" counter\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

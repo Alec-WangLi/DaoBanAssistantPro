@@ -180,4 +180,29 @@ void main() {
     expect(n, lessThanOrEqualTo(20), reason: '标准档那棵树不该被这一轮碰到；实测：$n');
     await _disposeCalendar(tester);
   });
+
+  testWidgets('换月：新旧两页网格各自包在重绘边界里（120Hz 不每帧重录整页）',
+      (tester) async {
+    // 2026-11-30 真机基线：小米 120Hz 上换月有 46.7% 的帧只跑到 60fps，而滚动 99%
+    // 准时。根因是转场里两页共 84 个格子**每帧重新录制**一遍（内容其实没变，只是被
+    // 平移 + 淡入淡出）。重绘边界让录制只在切换那一帧发生一次。这条钉的是「边界还
+    // 在」—— 删掉它真机又会退回半速，而在 widget 测试里重建数看不出来。
+    await _pumpCalendar(tester, liquid: false);
+    final DateTime month = DateTime(kAnchor.year, kAnchor.month, 1);
+    final DateTime prev = DateTime(month.year, month.month - 1, 1);
+    String boundary(DateTime m) => 'month-boundary-grid-${m.year}-${m.month}';
+
+    expect(find.byKey(ValueKey<String>(boundary(month))), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.chevron_left_outlined));
+    await tester.pump(const Duration(milliseconds: 60)); // 转场进行中（durMed=220ms）
+
+    expect(find.byKey(ValueKey<String>(boundary(month))), findsOneWidget,
+        reason: '旧月份的网格页在转场里还要滑出去，也必须有自己的重绘边界');
+    expect(find.byKey(ValueKey<String>(boundary(prev))), findsOneWidget,
+        reason: '新月份的网格页要有重绘边界');
+
+    await tester.pumpAndSettle();
+    await _disposeCalendar(tester);
+  });
 }

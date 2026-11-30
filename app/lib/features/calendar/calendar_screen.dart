@@ -621,7 +621,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 begin: Offset(0.06 * dir, 0),
                 end: Offset.zero,
               ).animate(animation),
-              child: child,
+              // 重绘边界：转场里两页网格的内容**不变**，只是被平移 + 淡入淡出。
+              // 不设边界的话，每一帧都要把两页共 84 个格子重新录一遍 —— 120Hz 上
+              // 单帧预算只有 8.33ms，2026-11-30 真机基线实测换月有 46.7% 的帧
+              // 只跑到 60fps（小米 120Hz / Android 17）。加了边界，录制只在切换
+              // 那一帧发生一次，之后每帧只改图层的变换与透明度。
+              //
+              // key 带月份：转场里新旧两页同时在树上，共用 key 会撞。
+              child: RepaintBoundary(
+                key: ValueKey(
+                    'month-boundary-$tag-${pane.month.year}-${pane.month.month}'),
+                child: child,
+              ),
             ),
             ),
           );
