@@ -172,3 +172,31 @@ Pages 单文件上限 25 MiB，当前 APK 约 23 MiB —— 再涨约 2 MiB 就�
 过滤 AndroidX / Material 自带的翻译资源，不碰按名字引用的东西，不需要 `keep.xml`，也不需要常设真机验证。
 再不够才轮到 `--split-debug-info`，那时必须同时做符号归档（`dist/symbols/vX.Y.Z/`）并把排障流程改成
 `flutter symbolize`。在此之前，§5 坑四说的「改放 Cloudflare R2」仍是兜底出路。
+
+## 8. GitHub 首页的 README 版本号：8b 步一起同步（2026-11-30）
+
+**现象**：发到 v0.14.8 之后，GitHub 首页 README 的「📦 下载」还写着「正式版 v0.14.0、测试版 v0.13.27」，
+而官网、`latest.json`、Releases 全是对的。
+
+**根因不是「忘了改」，是三件事叠在一起**：
+
+1. GitHub 首页渲染的是**默认分支（main）的 README**；版本号是在 beta 的版本提升提交里改的。
+2. main 只在发正式版时合并一次，而 8b 步只同步 `latest.json` —— README 从来不进这一格。于是
+   「测试版 vX」从 v0.14.0 发布那一刻（当时 beta 的现状是 0.13.27）起就冻住了，一共落后 8 个测试版。
+3. `site_copy_test` 只断言 `readme contains 'v$appVersion'`。main 上 appVersion = 0.14.0，而下载行里
+   就有「正式版 v0.14.0」—— **正式版号替测试版号挡了枪**，护栏一直是绿的（假护栏的典型：断言宽到
+   永远能被别的内容满足）。
+
+**定下来的做法**：
+
+- 8b 步切到 main 改 `latest.json` 的同时，把 README 下载行里**本次发布那个通道**的号改掉，两个文件
+  进**同一个提交**；推完回读 `raw.githubusercontent.com/…/main/README.md` 核对（与「发完 curl
+  latest.json」同一规矩）。
+- `site_copy_test` 改成解析那一行：正式版末位必须是 0、两个号不能相同、`appVersion` 必须是其中之一；
+  **在 main 上**再加一条「测试版号 == latest.json 的 prerelease」——只改其中一个就红。
+
+**还挡不住什么**：两个都忘了改的极端情况没有护栏，由 8b 步的自动同步兜着；绕过脚本手改 main 时，
+护栏会在下一次 main 的 CI 上红。
+
+**顺带记一笔**：main 的 README 正文（功能描述）本来就停在最近一个正式版，这是分支纪律的正常结果，
+不要为了「首页看起来最新」把 beta 的正文合并过去。

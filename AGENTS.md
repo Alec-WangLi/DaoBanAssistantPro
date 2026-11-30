@@ -61,7 +61,12 @@
 - **`main` 只在发正式版（`Z = 0`）时收一次合并**（`--no-ff`），正式版 tag 打在 main 上。
 - **`latest.json` 的 `stable` 只认 main 上那份**：beta 那份停在旧值是正常的。脚本 8b 步会切到 main、
   **只改本次发布那个通道的字段**再推回 —— **别整份覆盖**（会把 stable 打回旧版，v0.11.0 就是这么丢的）。
-- **发完必须 curl 一次 main 的 `latest.json`** 核对版本号：脚本打印的「发布成功」只覆盖 Release 上传那一步。
+- **GitHub 首页渲染的是 `main` 的 README，而测试版号是在 beta 上改的**：8b 步会把 main 上
+  「📦 下载」那一行的版本号也改掉，并与 `latest.json` 放进**同一个提交**。不改的话首页会一直停在
+  上一版（v0.14.1~v0.14.8 八版都写着「测试版 v0.13.27」，2026-11-30 用户发现）。
+  `site_copy_test` 在 main 上会拿它跟 `latest.json` 的 prerelease 对，只改一处就红。
+- **发完必须 curl 一次 main 的 `latest.json` 和 README 下载行** 核对版本号：脚本打印的「发布成功」只覆盖
+  Release 上传那一步（8b 步末尾会自动回读 README，但别只看它、也别跳过）。
 - `ci.yml` 的 `EXPECTED_TESTS` 是**分支相关项**（beta 与 main 两个数），改一边记得另一边；
   **基线只认 CI 日志里那行「用例数 N」**，推算值不算。
 - main 的 CI 已随 v0.13.0 收敛，红了按真 bug 查（旧的「比 beta 少 148 行」结论已作废）。

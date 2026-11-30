@@ -11,9 +11,11 @@
       5. 人工确认后创建 GitHub Release 并上传 APK（资产名自动为 ASCII：<仓库名>-v<版本>.apk）
       6. 通过 GitHub API 验证并打印下载地址
       7. 更新仓库根目录 latest.json 发布清单（App「检查更新」限流兜底）并提交推送；
-         **若当前分支不是 main，再把这份清单同步一份到 main** —— App 的兜底通道读的
+         **若当前分支不是 main，再把这份清单同步到 main** —— App 的兜底通道读的
          是 main 上那份（`raw.githubusercontent.com/<owner>/<repo>/main/latest.json`），
-         而测试版是在 beta 之类分支上发的。这一步失败只告警、不影响已完成的发布
+         而测试版是在 beta 之类分支上发的。**同一步也把 main 上 README「📦 下载」那行的
+         版本号改掉**（GitHub 首页渲染的是 main 的 README，不改就一直停在上一版），
+         推完回读线上那份核对。这一步失败只告警、不影响已完成的发布
 
 .PARAMETER Version
     手动指定版本号（如 0.3.0）。缺省时从 pubspec.yaml 读取。
@@ -496,23 +498,72 @@ if ($repo) {
             $mainManifest | Add-Member -Force -MemberType NoteProperty -Name 'updatedAt' -Value ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
             [System.IO.File]::WriteAllText($manifestPath, ($mainManifest | ConvertTo-Json -Depth 4), [System.Text.UTF8Encoding]::new($false))
 
-            if (@(git status --porcelain -- latest.json).Count -gt 0) {
-                git add latest.json | Out-Null
-                git commit -m "chore(release): 更新发布清单至 v$Version（同步 $branchNow）" | Out-Null
+            # ---- 8b-2. 首页 README 的「下载行」跟着一起同步 ----
+            #
+            # GitHub 首页渲染的是**默认分支（main）的 README**，而版本号是在 beta 的
+            # 版本提升提交里改的；main 只在发正式版时合并一次。于是首页的「测试版 vX」
+            # 从上一个正式版起就冻住了 —— v0.14.1~v0.14.8 八版，首页都还写着
+            # 「测试版 v0.13.27」（2026-11-30 用户发现）。
+            #
+            # 与 latest.json 同一个原则：**只改本次发布那个通道的号**，另一个号原样留着。
+            # 两个文件在**同一个提交**里落 main，`site_copy_test` 在 main 上会拿
+            # README 的测试版号跟 latest.json 的 prerelease 对 —— 只改一处就红。
+            $readmePath = Join-Path $root 'README.md'
+            $readmeText = [System.IO.File]::ReadAllText($readmePath)
+            $downloadRx = '最新 \*\*正式版 v(?<stable>[0-9]+\.[0-9]+\.[0-9]+)\*\*、\*\*测试版 v(?<pre>[0-9]+\.[0-9]+\.[0-9]+)\*\*'
+            $downloadMatch = [regex]::Match($readmeText, $downloadRx)
+            if (-not $downloadMatch.Success) {
+                throw "README 里找不到下载行（期望「最新 **正式版 vX.Y.Z**、**测试版 vA.B.C**」），首页版本号没法同步"
+            }
+            $stableVer = $downloadMatch.Groups['stable'].Value
+            $preVer = $downloadMatch.Groups['pre'].Value
+            if ($channel -eq 'prerelease') { $preVer = $Version } else { $stableVer = $Version }
+            $newLine = "最新 **正式版 v$stableVer**、**测试版 v$preVer**"
+            $readmeNew = $readmeText.Substring(0, $downloadMatch.Index) + $newLine + $readmeText.Substring($downloadMatch.Index + $downloadMatch.Length)
+            if ($readmeNew -ne $readmeText) {
+                [System.IO.File]::WriteAllText($readmePath, $readmeNew, [System.Text.UTF8Encoding]::new($false))
+                Write-Host "      首页 README 的下载行 → 正式版 v$stableVer / 测试版 v$preVer"
+            } else {
+                Write-Host "      README 的下载行已经是这个版本，跳过"
+            }
+
+            $mainDirty = @()
+            if (@(git status --porcelain -- latest.json).Count -gt 0) { $mainDirty += 'latest.json' }
+            if (@(git status --porcelain -- README.md).Count -gt 0) { $mainDirty += 'README.md' }
+            if ($mainDirty.Count -gt 0) {
+                git add @mainDirty | Out-Null
+                git commit -m "chore(release): 同步发布清单与首页下载行至 v$Version（$branchNow）" | Out-Null
                 if ($LASTEXITCODE -ne 0) { throw "提交到 main 失败" }
                 git push origin main
                 if ($LASTEXITCODE -ne 0) { throw "推送 main 失败" }
-                Write-Host "      ✅ main 上的 latest.json 已同步（$channel = v$Version）"
+                Write-Host "      ✅ main 已同步（$channel = v$Version；$($mainDirty -join ' / ')）"
             } else {
                 Write-Host "      main 上已经是这份，跳过"
+            }
+
+            # 推上去不算数：首页渲染的就是线上那份，得回读一次（与「发完 curl latest.json」同理）。
+            try {
+                $rawUrl = "https://raw.githubusercontent.com/$repo/main/README.md"
+                $rawText = [string](Invoke-WebRequest -Uri $rawUrl -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
+                $rawMatch = [regex]::Match($rawText, $downloadRx)
+                if (-not $rawMatch.Success) {
+                    Write-Warning "线上 main 的 README 还认不出下载行（GitHub 可能刚缓存），稍后手动核对：$rawUrl"
+                } elseif ($rawMatch.Groups['stable'].Value -ne $stableVer -or $rawMatch.Groups['pre'].Value -ne $preVer) {
+                    Write-Warning "线上 main 的 README 是 正式版 v$($rawMatch.Groups['stable'].Value) / 测试版 v$($rawMatch.Groups['pre'].Value)，期望 v$stableVer / v$preVer —— 稍后重试一次，仍不对就手动改。"
+                } else {
+                    Write-Host "      ✅ 线上 main 的 README 下载行已核对（正式版 v$stableVer / 测试版 v$preVer）"
+                }
+            } catch {
+                Write-Warning "README 线上核对没跑成（$_），请手动 curl：https://raw.githubusercontent.com/$repo/main/README.md"
             }
         } catch {
             # 发布本身已经成功（tag 与资产都在），别让这一步把它变成「失败」——
             # 告警 + 把手动命令打出来。
-            Write-Warning "latest.json 同步到 main 失败：$_"
+            Write-Warning "latest.json / README 同步到 main 失败：$_"
             Write-Warning ("请手动切到 main，把 latest.json 的 '$channel' 改成本次发布的 v$Version" +
-                "（version / url / asset 照 $branchNow 那份），顺带更新 updatedAt，" +
-                "commit -m 'chore(release): 更新发布清单至 v$Version（同步 $branchNow）' 后 git push origin main，最后切回 $branchNow。")
+                "（version / url / asset 照 $branchNow 那份），顺带更新 updatedAt；" +
+                "再把 README「📦 下载」那行的$(if ($channel -eq 'prerelease') { '测试版号' } else { '正式版号' })改成 v$Version；" +
+                "commit -m 'chore(release): 同步发布清单与首页下载行至 v$Version（$branchNow）' 后 git push origin main，最后切回 $branchNow。")
             Write-Warning "⚠️ 别用 'git checkout $branchNow -- latest.json' 整份覆盖 —— 那会把 main 上另一个通道一起改掉。"
             Write-Warning "⚠️ 若挂在 'git push origin main' 的 non-fast-forward 上，是**本地 main 落后于 origin/main**：先 'git fetch origin' 再 'git reset --hard origin/main'，然后照上面重做一遍。"
         } finally {

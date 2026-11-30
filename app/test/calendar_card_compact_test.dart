@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/clock.dart';
-import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'support/fixed_clock.dart';
 import 'support/calendar_test_support.dart';
 
