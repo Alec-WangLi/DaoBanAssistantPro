@@ -148,36 +148,6 @@ void main() {
     await _disposeCalendar(tester);
   });
 
-  testWidgets('「本月统计」跨方案时按简称合并，加总等于月长', (tester) async {
-    // 统计行只在装得下的日子画；换到没有富余的月份（如 3 月）就一天都画不出来。
-    // 这条钉的是「跨方案按简称合并」，不是月份形状，所以把今天钉到 10 月。
-    appNow = () => DateTime(2026, 10, 15, 9);
-    addTearDown(() => appNow = () => kAnchor);
-    await _pumpChainedCalendar(tester);
-    final now = appNow();
-    final days = DateTime(now.year, now.month + 1, 0).day;
-
-    // 统计行只在装得下的那天画，所以逐天点开找一个画着的日子。
-    String? tally;
-    for (var d = 1; d <= days && tally == null; d++) {
-      await _tapDay(tester, d);
-      final f = find.byKey(const Key('info-card-month-tally'));
-      if (f.evaluate().isNotEmpty) {
-        tally = tester.widget<Text>(f).data;
-      }
-    }
-    expect(tally, isNotNull, reason: '这个月该有画着统计行的日子');
-    expect(tally, startsWith(L10n.monthTally));
-
-    // 两套方案各一个班次（甲 / 丙），按简称累加：甲 = 上半月、丙 = 下半月。
-    // **不是按 classes 下标数**：那样会把 A 的第 0 个班次和 B 的第 0 个班次算成
-    // 同一个，数字会错得看不出来（spec §7.1）。
-    final expected = '甲${_boundaryDay - 1} · 丙${days - _boundaryDay + 1}';
-    expect(tally!.substring(L10n.monthTally.length).trim(), expected);
-
-    await _disposeCalendar(tester);
-  });
-
   testWidgets('长按拖选跨过时段边界 → 拦下并说明，不弹选择层', (tester) async {
     await _pumpChainedCalendar(tester);
 

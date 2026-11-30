@@ -253,11 +253,6 @@ Future<DateTime> seekHolidayMonth(WidgetTester tester) async {
   fail('两年内总该有一个月有法定节假日');
 }
 
-Future<bool> tapDay(WidgetTester tester, int day) async {
-  await tester.tap(find.text('$day').first);
-  await tester.pump();
-  return find.byKey(const Key('info-card-month-tally')).evaluate().isNotEmpty;
-}
 
 Future<void> longPressDragCell(
     WidgetTester tester, int fromDay, int stepRows,

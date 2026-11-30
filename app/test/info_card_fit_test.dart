@@ -13,7 +13,7 @@
 // （实测 `maxScrollExtent` 见下面的用例）。**矮屏不在保证线内**：
 // 320×640 与 360×640 上，网格从**最小档 0.9 就开始滚**（320×640：0.9 → 95、
 // 1.0 → 110、1.1 → 125、1.2 → 139）—— 也就是说那**不是字号档位的问题，是高度不够**：
-// 格子有可读下限（`_minCellH = 58`），六班组那种排满的日子信息卡本身就要
+// 格子有可读下限（`_minCellH = 55`），六班组那种排满的日子信息卡本身就要
 // ~340dp，640 高的屏装不下「顶栏 + 完整网格 + 完整卡片」。
 //
 // 那条兜底是**既有的、有意的**（`calendar_screen.dart` 的网格滚动容器上写着
@@ -49,16 +49,19 @@ Future<void> _pump(WidgetTester tester,
   );
 }
 
-/// 这一帧里所有可滚动区域**还剩多少可滚的余量**。
+/// 这一帧里所有**纵向**可滚动区域**还剩多少可滚的余量**。
 ///
 /// `maxScrollExtent == 0` 才是「没有东西可滚」；只看 `pixels` 不行 —— 没人滚过
 /// 它也是 0。
+///
+/// 只数纵向：信息卡里那条「其他班组」色块带（v0.14.7 起）是**横向**的，它超宽
+/// 时本来就要滑（右缘有渐隐提示），不属于「内容太多、要你自己滚」。
 double _scrollRoom(WidgetTester tester) {
   var total = 0.0;
   for (final e in find.byType(Scrollable).evaluate()) {
-    total += ((e as StatefulElement).state as ScrollableState)
-        .position
-        .maxScrollExtent;
+    final ScrollableState s = (e as StatefulElement).state as ScrollableState;
+    if (s.position.axis != Axis.vertical) continue;
+    total += s.position.maxScrollExtent;
   }
   return total;
 }
@@ -94,6 +97,21 @@ double _gridRoom(WidgetTester tester) {
       )
       .first);
   return s.position.maxScrollExtent;
+}
+
+/// 信息卡自己还剩多少纵向可滚余量 —— 定高卡片的最后一道体检：
+/// 内容顶出定高时它会在卡内静默滚动（最后一行被裁，不报错）。
+double _cardRoom(WidgetTester tester) {
+  double room = 0;
+  for (final e
+      in find.descendant(
+        of: find.byKey(const Key('info-card-box')),
+        matching: find.byType(Scrollable),
+      ).evaluate()) {
+    final ScrollableState s = (e as StatefulElement).state as ScrollableState;
+    if (s.position.axis == Axis.vertical) room += s.position.maxScrollExtent;
+  }
+  return room;
 }
 
 void main() {
@@ -137,19 +155,25 @@ void main() {
   });
 
 
-  // ── 6 行月：**装不下是已知代价**，但要滚得有界、而且差多少算得出来 ──────
+  // ── 6 行月 + 特大字号：卡片绝不许滚；装不下时只许网格滚，且滚量算得出来 ──
   //
-  // 账：格子有可读下限 `_minCellH = 58`（`calendar_screen.dart:3094` —— 三行字
-  // 装得下的最小高度）。5 行月信息卡让得起，6 行月要多一整行 ≈62dp，信息卡里
-  // 再也抠不出 18dp 的富余，于是多出来的那一行只能靠滚。
+  // 账：格子有可读下限 `_minCellH = 55`（三行字装得下的最小高度）。标准字号下
+  // 360×780（真机系统栏 24/48）的六行月已经装得下（`calendar_card_compact_test`
+  // 钉着）；**特大字号**下信息卡本身高出一大截，多出来的那一行只能让网格滚 ——
+  // 用户 2026-10-13 的「一屏构图」只管常见字号，字号调到特大是另一件事。
   //
-  // 这是**产品取舍，不是 bug**：拿「字糊 / 卡片缺内容」换「少滑一下」不划算。
-  // 所以我们不把 18dp 说成「通过」，而是把它钉成一条**算得出来的定数** ——
-  // 哪天有人动了格高下限或卡片让步逻辑，这条会立刻报出差值变了多少。
-  testWidgets('六行月：装不下是已知代价，滚的量恰好等于格子卡在 58 上的差额',
+  // 这条要钉的两件：
+  //   ① **信息卡自己一像素都不许滚** —— 它是定高的，卡内滚动意味着内容被裁；
+  //   ② 网格真滚了的话，滚的量必须恰好等于「周标题 + 6 行下限 − 网格可用」。
+  testWidgets('六行月 + 特大字号：卡片绝不滚；网格要滚就得滚够算得出来的差额',
       (tester) async {
     // 2026-03：3 月 1 日是周日、31 天 → 6 行。
     _pinNow(DateTime(2026, 3, 15));
+    // 系统栏按真机补上：状态栏 24dp、三键导航 48dp（视觉工装 dpr = 2）。
+    // 不补的话 780 全是内容区，比真机多出 72dp，测不出「装不下」这件事。
+    tester.view.padding = FakeViewPadding(
+        top: 24 * kVisualDpr, bottom: 48 * kVisualDpr);
+    addTearDown(tester.view.resetPadding);
     await _pump(tester, size: const Size(360, 780));
     final int rows = _weekRows(tester);
     expect(rows, 6, reason: '这条要的是 6 行的月份');
@@ -165,7 +189,6 @@ void main() {
       weekRows: rows,
       weekdayH: 26,
     );
-    expect(cellH, closeTo(58, 0.01), reason: '格子应当正卡在可读下限 58 上');
     // 真画出来的格高必须就是算出来那个（否则这条在量一个不存在的东西）。
     expect(
         tester.getSize(find.byKey(const ValueKey('day-card-1'))).height,
@@ -173,13 +196,11 @@ void main() {
         reason: '画出来的格高与 calendarCellHeight 的结论对不上');
 
     final double deficit = 26 + rows * cellH - grid.height;
-    expect(deficit, greaterThan(0), reason: '这条要的是「真的差一点」的月份');
-    expect(_gridRoom(tester), closeTo(deficit, 1),
+    expect(_gridRoom(tester), closeTo(deficit > 0 ? deficit : 0, 1),
         reason: '网格滚的量应当恰好是缺口 ${deficit.toStringAsFixed(1)}dp'
             '（周标题 26 + $rows × $cellH − 网格可用 ${grid.height.toStringAsFixed(1)}）');
-    // 除了网格，谁都不许滚 —— 信息卡尤其（它只是让回高度，内容一条没少）。
-    expect(_scrollRoom(tester), closeTo(_gridRoom(tester), 0.01),
-        reason: '除网格之外还有东西在滚：信息卡自己撑破了');
+    expect(_cardRoom(tester), 0,
+        reason: '信息卡是定高的：它自己在滚，说明内容被卡边裁掉了');
     expect(truncatedParagraphs(tester), isEmpty,
         reason: '让高度不等于让内容：农历与班次行仍然一个字都不许省略');
     await teardownVisual(tester);

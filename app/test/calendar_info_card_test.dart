@@ -66,9 +66,9 @@ void main() {
     // 留多了就是白占网格的高度（这正是写死 248 时的毛病），留少了就要裁字。
     // 允许 2dp 的取整余量。
     //
-    // 卡片上下内边距是 `spaceLg`(16)×2，描边是 `Border.all(width: 1)`×2 ——
+    // 卡片上下内边距是 `spaceMd`(12)×2，描边是 `Border.all(width: 1)`×2 ——
     // 与 `info_card_metrics.dart` 的 `_cardChromeV` 同一个算式，别再写死。
-    final inner = cardH - (AppTokens.spaceLg * 2 + 2);
+    final inner = cardH - (AppTokens.spaceMd * 2 + 2);
     expect(inner - maxContentH, greaterThanOrEqualTo(0),
         reason: '本月最满的一天 $maxContentH 装不进卡片内高 $inner');
     expect(inner - maxContentH, lessThanOrEqualTo(2),
@@ -78,20 +78,21 @@ void main() {
   });
 
 
-  testWidgets('信息卡高度跟着「其他班组」占几行走', (tester) async {
-    // 高度的逐日差异只有三处：节假日徽章、农历行数、其他班组色块折行数。
-    // 前两处是「本月有没有」，第三处是「这个排班有几个班组」—— 班组越多色块
-    // 占的行越多，卡片越高。这条用例盯住它确实跟着变（否则高度就是写死的）。
+  testWidgets('信息卡高度不再随班组数变（「其他班组」收成一行）', (tester) async {
+    // 从前色块用 `Wrap` 折行：班组越多占的行越多，卡片越高。v0.14.7 起
+    // 「其他班组」**永远一行**（放不下就横向滚动），于是同样内容的月份里，
+    // 4 班组与 6 班组的卡片应当一样高 —— 这一行正是六行月份把高度让给网格的前提。
     final heights = <String, double>{};
     for (final t in ['four_crew_three_shift', 'six_crew_three_shift']) {
+      pinNow(DateTime(2026, 10, 15)); // 同一个月，只换班组数
       await pumpCalendar(tester, t);
       heights[t] = tester.getSize(find.byKey(const Key('info-card-box'))).height;
       await disposeCalendar(tester);
     }
 
     expect(heights['six_crew_three_shift'],
-        greaterThan(heights['four_crew_three_shift']!),
-        reason: '六个班组的色块比四个班组多占行，卡片该更高');
+        closeTo(heights['four_crew_three_shift']!, 0.5),
+        reason: '色块已经收成一行，班组数不该再把卡片顶高');
   });
 
 
@@ -160,9 +161,9 @@ void main() {
 
     expect(panel.height, closeTo(box.height, 0.5),
         reason: '面板要撑满定高盒子；否则色条按盒子高度画、会探出卡片的下沿');
-    expect(bar.top - panel.top, closeTo(AppTokens.spaceLg, 0.5),
+    expect(bar.top - panel.top, closeTo(AppTokens.spaceMd, 0.5),
         reason: '色条上端贴着面板内容区的上沿');
-    expect(panel.bottom - bar.bottom, closeTo(AppTokens.spaceLg, 0.5),
+    expect(panel.bottom - bar.bottom, closeTo(AppTokens.spaceMd, 0.5),
         reason: '色条下端贴着面板内容区的下沿');
 
     await disposeCalendar(tester);
@@ -176,11 +177,11 @@ void main() {
   testWidgets('底栏信息卡：最满的一天也要装得进卡片，不靠卡内滚动', (tester) async {
     await pumpCalendar(tester, 'six_crew_three_shift');
 
-    // 可用高度 = 定高 − 上下 padding(spaceLg=16 ×2) − 上下描边(1×2)。描边那 2px
+    // 可用高度 = 定高 − 上下 padding(spaceMd=12 ×2) − 上下描边(1×2)。描边那 2px
     // 来自 GlassPanel 的 `Border.all(width: 1)`，`Container` 会把它算进自己的
     // 内边距。与 `info_card_metrics.dart` 的 `_cardChromeV` 同一个算式。
     final inner = tester.getSize(find.byKey(const Key('info-card-box'))).height -
-        (AppTokens.spaceLg * 2 + 2);
+        (AppTokens.spaceMd * 2 + 2);
 
     final daysInMonth =
         DateTime(appNow().year, appNow().month + 1, 0).day;

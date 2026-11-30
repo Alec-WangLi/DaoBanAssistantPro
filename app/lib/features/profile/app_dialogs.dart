@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+    'v0.14.7\n'
+    '· 日历：六行的月份（比如这个 11 月）里，月末那一行不再被底部的今日信息卡裁掉 —— 整月一屏看全，不用再往下滑\n'
+    '· 今日信息卡：底部那行「本月统计」下架了（统计页的环形图里是同一份数据）；「其他班组」收成一行，班组再多也不折行，卡片更紧凑\n'
+    '· 六行月份里日历格子会略矮一点点（每行约 3dp），换来的是整月完整显示\n'
+    '\n'
 'v0.14.6\n'
     '· 修：两条闹钟前后脚响过之后，关掉闹钟屏幕可能还自己亮几分钟 —— 后一次响铃会漏掉前一次那把「屏幕常亮」，要等它自己的 16 分钟用完才放；现在每次响铃都先收掉上一次的\n'
     '· 低内存机器（自动进入省电档的那一档）上，响铃页那层缓慢流动的光晕改成静止 —— 与日历页同一条规矩：不做重效果，就别再推着它\n'
@@ -96,14 +101,14 @@ const String _changelogZh =
 'v0.13.25\n'
     '· 修：底栏滑块（分段器、开关也一样）一滑就鼓成一枚球、顶出胶囊 —— 现在只有「按住」才鼓起来，普通滑动只在轨道里跟着走\n'
     '\n'
-'v0.13.24\n'
-    '· 每个从下面滑上来的弹层，顶上都有那只「往下拖」的小短横了 —— 时间 / 日期 / 月份 / 年份选择器以前漏了它，和别的弹层对不上\n'
-    '· 修：深色模式下还有些图标是黑的 —— 根因是主题没给图标兜底色，没单独取色的图标一律被画成纯黑；现在跟随正文（深色下近白），「关于」页、我的页那些列表图标都恢复可见\n'
-    '· 修：时间 / 年份选择器在小窗里会差几个像素溢出；滚轮高度改成按剩余空间自适应\n'
-    '\n'
     ;
 
 const String _changelogEn =
+    'v0.14.7\n'
+    '· Calendar: in six-row months (this November, for example) the last week is no longer clipped by the today card at the bottom - the whole month fits on one screen, no scrolling\n'
+    '· Today card: the monthly tally line at the bottom is gone (the stats page shows the same numbers in its ring chart), and Other crews now stays on a single line, so a crowded schedule no longer makes the card taller\n'
+    '· In six-row months the day cells are a touch shorter (about 3dp per row) in exchange for showing the whole month\n'
+    '\n'
 'v0.14.6\n'
     '· Fix: after two alarms rang in quick succession, the screen could stay awake for several minutes after you dismissed them - the second ring dropped the first one keep-awake, which only expired 16 minutes later. Each ring now releases the previous one first\n'
     '· On low-memory phones (the ones that drop to the power-save tier automatically), the ringing screen flowing glow now holds still - the same rule the calendar follows: if the tier skips heavy compositing, do not keep pushing the background\n'
@@ -150,11 +155,6 @@ const String _changelogEn =
     '\n'
 'v0.13.25\n'
     '· Fix: the bottom slider (and the segmented control / switches) ballooned out of its track as soon as you swiped - now it only lifts while you press and hold, and a normal slide just travels inside the track\n'
-    '\n'
-'v0.13.24\n'
-    '· Every sheet that slides up from the bottom now has the little drag handle at the top — the time / date / month / year pickers were missing it and looked different from the rest\n'
-    '· Fix: some icons were still black in dark mode — the theme never set a fallback icon colour, so every icon without an explicit colour was drawn pure black; icons now follow the body ink (near white in dark), bringing back the row icons on About, My and elsewhere\n'
-    '· Fix: the time / year pickers could overflow by a few pixels in small windows; the wheel now takes the remaining space\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

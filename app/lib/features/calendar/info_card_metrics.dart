@@ -37,12 +37,14 @@ import '../../domain/lunar_info.dart';
 import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 
-/// 卡片**内部**的垂直固定开销：上下内边距 `spaceLg`×2 + 描边 1×2（[GlassTile]
+/// 卡片**内部**的垂直固定开销：上下内边距 `spaceMd`×2 + 描边 1×2（[GlassTile]
 /// 的 `Border.all(width: 1)`，`Container` 会把它算进自己的内边距）。
 ///
-/// 写成 token 算式而不是 34，是为了和渲染侧同源：渲染侧的内边距就在
+/// 写成 token 算式而不是 26，是为了和渲染侧同源：渲染侧的内边距就在
 /// `calendar_screen.dart` 的 `GlassTile(padding: …)` 里，改那一处这里跟着走。
-const double _cardChromeV = AppTokens.spaceLg * 2 + 2;
+///
+/// v0.14.7 从 `spaceLg`(16) 收到 `spaceMd`(12)：卡片要让出高度给六行月份的网格。
+const double _cardChromeV = AppTokens.spaceMd * 2 + 2;
 
 /// 同理，左右各是 `spaceXl`(20) / `spaceLg`(16) 的内边距与 1 的描边 ——
 /// 内容区比卡片外框窄这么多。
@@ -51,28 +53,24 @@ const double _cardChromeH = AppTokens.spaceXl + AppTokens.spaceLg + 2;
 /// 段落间距，与 `_infoCard` 里的取值一一对应。
 const double _gapAfterDate = AppTokens.spaceSm; // 8
 const double _gapAfterBadge = AppTokens.spaceXs; // 4
-const double _gapBetweenSections = AppTokens.spaceMd; // 12
+const double _gapBetweenSections = AppTokens.spaceSm; // 8（v0.14.7 从 12 收）
 
-/// 「其他班组」色块的形状与排布，与 `_otherCrewChips` / `Wrap` 一一对应。
-const double _chipGapX = AppTokens.spaceSm; // 8 — Wrap.spacing
-const double _chipGapY = AppTokens.gapIconText; // 6 — Wrap.runSpacing
-const double _chipPadH = 8;
+/// 「其他班组」色块的形状与排布，与 `_otherCrewChips` / 那一行 `Row` 一一对应。
+/// v0.14.7 起色块**永远一行**（放不下横向滚动），所以这里只剩「一行多高」。
 const double _chipPadV = AppTokens.padChipV; // 3
 const double _chipBorder = 1; // Border.all(width: 1)
-const double _chipDot = 8;
-const double _chipDotGap = AppTokens.gapIconText; // 6 — 色点↔文字
 /// 班次行行首那个圆点的直径（`Container(width: 12, height: 12)`）。
 const double _shiftDot = 12;
-/// 标签「其他班组」与色块之间的间隔，以及标签自己的上内边距
-/// （`Padding(top: AppTokens.spaceXs)`，与色块文字的实际起点对齐）。
-const double _otherCrewsLabelGap = 8;
+/// 标签「其他班组」自己的上内边距（`Padding(top: AppTokens.spaceXs)`，
+/// 与色块文字的实际起点对齐）。
 const double _otherCrewsLabelTop = AppTokens.spaceXs; // 4
 
 /// 底栏信息卡高度的测算结果。
 ///
 /// [outerHeight] 是卡片**外框**高度（竖屏 / 短屏非紧凑形态）。[dayContentHeights]
-/// 是本月的逐日内容高度（下标 0 = 1 号，不含卡片内边距与描边），给「这一天还剩多少
-/// 富余」用 —— 卡片里那行「本月统计」就靠它决定画不画（见 [slackOn]）。
+/// 是本月的逐日内容高度（下标 0 = 1 号，不含卡片内边距与描边）—— 它记录的是
+/// 「卡片为什么定这么高」，也是 `info_card_chain_test.dart` 逐日核对
+/// 「跨方案的日子确实比单方案矮」的依据。
 class InfoCardMetrics {
   const InfoCardMetrics({
     required this.outerHeight,
@@ -84,20 +82,6 @@ class InfoCardMetrics {
 
   /// 卡片**内容区**高度：外框减去上下内边距与描边（与渲染侧同源，见 [_cardChromeV]）。
   double get innerHeight => outerHeight - _cardChromeV;
-
-  /// [dayOfMonth]（1 起）那天的内容装进卡片之后还剩多少垂直富余。
-  ///
-  /// 这是**卡片高度一个像素都不用动**就能把空白用起来的全部秘密：高度按月定死，
-  /// 富余只有多少之分，没有「卡片跟着当天长」这回事（那会把网格带得一起抖）。
-  ///
-  /// 富余可能为负 —— 逐日用的是**按月闸门**算出来的高度（日期行给「待办徽章」、
-  /// 班次行给「已调整」胶囊各留了一份，见 [measureBottomInfoCardHeight]），它 ≥
-  /// 那天实际渲染出来的高度。也就是说这里偏保守：宁可少画一次，也不裁字。
-  double slackOn(int dayOfMonth) {
-    final i = dayOfMonth - 1;
-    if (i < 0 || i >= dayContentHeights.length) return 0;
-    return innerHeight - dayContentHeights[i];
-  }
 }
 
 /// 底栏信息卡的外框高度（竖屏 / 短屏非紧凑形态）。
@@ -237,9 +221,10 @@ InfoCardMetrics measureBottomInfoCardHeight({
               .text(L10n.otherCrews, AppTokens.microText)
               .height +
           _otherCrewsLabelTop;
-      final lineH = _chipLineH(measure);
-      final rows = _chipRows(measure, contentW, daySchedule, date);
-      chipsH = math.max(labelH, rows * lineH + (rows - 1) * _chipGapY);
+      // v0.14.7 起「其他班组」**永远一行**（放不下就横向滚动）—— 班组再多也只
+      // 占一行的高度。折行版本在 4~6 个班组时会多占 1~2 行（23~56dp），而六行
+      // 月份的网格恰恰就差这一截：360×780 上折行版会把最后一行裁进卡片下面。
+      chipsH = math.max(labelH, _chipLineH(measure));
     }
 
     // 那一行到底占多少 —— 三种情况各不相同，别退回「一次性算好的常量」：
@@ -314,56 +299,7 @@ InfoCardMetrics measureBottomInfoCardHeight({
   );
 }
 
-/// 卡片底部那行「本月统计」，[dayOfMonth] 这天到底画不画。
-///
-/// 比的是**这天的富余**（[InfoCardMetrics.slackOn]）：卡片高度按月定死，富余就是
-/// 那截空白 —— 够就把这截空白用起来，不够就不画。**永远不为这一行去动卡片高度**，
-/// 否则卡片一长，上面六个格子就一起矮（那正是这个文件要消灭的东西）。
-///
-/// [metrics] 为 null 表示右栏 / 横屏那张卡：那种形态下高度跟着内容走，没有「装不下」
-/// 这回事，所以恒为 true。
-///
-/// 判定里留 1dp 容差：量高的取整与渲染的取整不是同一条路，差一两个 dp 就翻脸的话，
-/// 这行会时有时无地闪。宁可退一步不画，也不让它压到内容上。
-bool infoCardTallyFits({
-  required BuildContext context,
-  required InfoCardMetrics? metrics,
-  required String tally,
-  required double cardOuterWidth,
-  required int dayOfMonth,
-}) {
-  if (metrics == null) return true;
-  final h = _measureLine(
-    context: context,
-    text: tally,
-    // 与渲染那一行同一套样式（`_infoCard` 里的 `microText`）。
-    style: AppTokens.microText,
-    maxWidth: cardOuterWidth - _cardChromeH,
-  ).height;
-  return metrics.slackOn(dayOfMonth) >= h + AppTokens.spaceSm + 1;
-}
-
-/// 量卡片内**一段文字**排出来要多高、多宽（给上面那个判定用）。
-///
-/// 与卡片里其它文字走同一套 `DefaultTextStyle` 合并与 `TextScaler`，所以系统字号
-/// 放大后量出来的跟着涨、判定跟着收紧。`maxLines: 2` 与渲染侧一致 —— 班次多、简称
-/// 长的排班会折两行，折行的高度要照量。
-Size _measureLine({
-  required BuildContext context,
-  required String text,
-  required TextStyle style,
-  required double maxWidth,
-  int maxLines = 2,
-}) {
-  final measure = _Measure(
-    def: DefaultTextStyle.of(context),
-    scaler: MediaQuery.textScalerOf(context),
-  );
-  final p = measure.text(text, style, maxLines: maxLines, maxWidth: maxWidth);
-  return Size(p.width, p.height);
-}
-
-/// 单个色块的高度（`Wrap` 里一行的高度）。
+/// 单个色块的高度（「其他班组」那一行的高度）。
 double _chipLineH(_Measure m) =>
     m.text('班', AppTokens.microLabel).height +
     _chipPadV * 2 +
@@ -389,39 +325,6 @@ double _adjustedBadgeH(_Measure m) =>
     m.text(L10n.adjusted, AppTokens.microStrong).height +
     AppTokens.padChipV * 2 +
     2;
-
-/// 某天色块折成几行 —— 按 `Wrap` 的贪心排布复算一遍。
-int _chipRows(
-    _Measure m, double contentW, ShiftSchedule schedule, DateTime date) {
-  final labelW = m.text(L10n.otherCrews, AppTokens.microText).width;
-  final avail = contentW - labelW - _otherCrewsLabelGap;
-  if (avail <= 0) return 1;
-
-  var rows = 1;
-  var used = 0.0;
-  for (var i = 0; i < schedule.teamCount; i++) {
-    if (i == schedule.ourTeamIndex) continue;
-    final t = schedule.teamShift(i, date);
-    if (t == null) continue;
-    final name = i < schedule.teamNames.length
-        ? schedule.teamNames[i]
-        : (L10n.isEn ? 'Team ${i + 1}' : '${i + 1}班');
-    // 与 `_otherCrewChips` 同一个算式：色点 + 间隔 + 文字 + 左右内边距 + 描边。
-    final w = _chipDot +
-        _chipDotGap +
-        m.text('$name ${t.shortLabel}', AppTokens.microLabel).width +
-        _chipPadH * 2 +
-        _chipBorder * 2;
-    // `Wrap` 的贪心：放不下就换行，换行后这一块重新起算。
-    if (used > 0 && used + _chipGapX + w > avail) {
-      rows++;
-      used = w;
-    } else {
-      used = used == 0 ? w : used + _chipGapX + w;
-    }
-  }
-  return rows;
-}
 
 /// 按当前环境排一段文字，只为了拿尺寸。[TextPainter] 的样式要显式合并
 /// `DefaultTextStyle`，否则拿不到环境里的字体族，量出来的行高会和渲染差一截。

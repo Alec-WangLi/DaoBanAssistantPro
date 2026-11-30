@@ -82,7 +82,7 @@ class ShiftStats {
   final int longestWorkStreak;
   final int longestRestStreak;
 
-  /// 班次简称 → 天数，与信息卡「本月统计」同口径。
+  /// 班次简称 → 天数，与桌面小组件今日卡的「本月统计」同口径。
   final Map<String, int> classDayCounts;
 
   /// 请假类型键 → 请假分钟数。没选类型的旧记录归到

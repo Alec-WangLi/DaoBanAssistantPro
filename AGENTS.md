@@ -142,6 +142,7 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 | 「一装就报 Conflicting app signatures」 | 本文「构建 / 测试 / 发布」（签名校验） |
 | 「下载 APK 很慢 / github.com 打不开」 | 本文「官网与下载镜像」 |
 | 「检查更新转圈很久，最后说失败」 | 本文「检查更新」+「官网与下载镜像」（三条通道、两处域名要一致） |
+| 「日历最后一行被今日信息卡裁掉」/「滑一下才看到月末」 | `docs/decisions/ui-rules.md`（信息卡让高度给网格，v0.14.7） |
 
 ## 构建 / 测试 / 发布
 
@@ -185,9 +186,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.7(+222) 测试版**：**今日信息卡让高度给网格**（用户 2026-11-30 工作机反馈：11 月六行月份的月末一行被卡片裁掉、卡片下还空一大截）。①删掉卡片底部「本月统计」那一行（统计页环形图已有同口径数据；`monthTallyFor` / `L10n.monthTally` 留给桌面小组件，别顺手删）；②「其他班组」由 `Wrap` 改**单行横向滚动 + 右缘渐隐**（`ShaderMask` + `dstIn`），班组数不再影响卡片高度；③卡内节奏收紧：上下内边距 16→12（`_cardChromeV` 34→26）、段距 12→8；④格子可读下限 58→**55**。真机（360×780，系统栏 24/48）：网格视口 319→**368dp**、6 行格高 57dp，整月可见且**不滚**（滑动前后像素差 ≤3）；卡片 230→**183dp**。⚠️ **根因不是分辨率没适配，是「竖屏 360×780 × 六行月份」从没进过工装**（出图只有 420×900/900×420/200×400，单测视口 420×1600）—— 新增 `calendar_card_compact_test` 5 条钉住，单测仍 **1457**。
 - **v0.14.6(+221) 测试版**：**功耗审计第一批零风险小修**（`work/perf-power-audit-2026-11-30.md` 的 A2/A3/A4/A1）。`AlarmRingService.wakeScreen()` 改成先放旧锁再拿新锁 —— 两条闹钟先后响时第一把成孤儿，关掉后屏幕还亮 4~16 分钟；⚠️ **别改成 `if (isHeld) return`**，每次 `onStartCommand` 必须拿到比 `autoStopMs` 更长的新窗口，否则「仅震动」档又「一直震」。响铃页 `FlowingBackground(freezeWhenBlurDisabled: true)`（只在省电档冻结，默认档逐像素不变）。光晕与闹钟页的定时器加生命周期门闸，判据收进 `core/lifecycle.dart` 的 `appInBackground()` —— **`null` 当运行**（flutter_test 从不设 `lifecycleState`，写成只认 resumed 会让 glow/calendar 的时序断言全红）。删掉 `cupertino_icons`（全仓 0 引用，APK −110 KB）。新增 `background_lifecycle_test` 4 条，单测 1453 → **1457**。
 - **v0.14.5(+220) 测试版**：**换月转场**在 120Hz 上更顺 —— `calendar_screen._monthSlide` 给每个月份页加 `RepaintBoundary`（key 带 tag + 月份），转场不再每帧重录两页共 84 格；`calendar_frame_budget_test` 新增 1 条钉住边界。真机 20 次换月：活跃帧准时 50.8% → **70.8%**、抖动 11.7% → **2.7%**（三轮复测 71~73% / 0.7~3.6%）；代价是转场期间 CPU +31%（渲染了更多帧，每次换月约 +30ms）。单测 1452 → **1453**。基线数据与采集脚本在 `work/perf/`（gitignore，未入库）。
-- **v0.14.4(+219) 测试版**：**闹钟渐响**（用户反馈）—— `AlarmSound.kt` 起播时按开关做 0→1 音量斜坡（100ms/档、20 秒），两条响铃链路共用一个 `Playback` 句柄，停止统一走 `Playback.stop()`（先摘计时器再 release），`VIBRATE_ONLY` 天然跳过、试听不受影响；开关在「我的 → 渐响」默认关，键 `fadeInRingtone`（原生读 `flutter.fadeInRingtone`）。**issue #13**：导出默认区间夹到今天 + `_pickTo` 补 `lastDate`（选择器本来就按 first/last 置灰）。顺带修 `AlarmRingService.onStartCommand` 重入时旧播放器没停的隐患。**底层大修**（原本停在 v0.14.3 未提交）：flutter_local_notifications 17→23、drift 2.20→2.35、AGP 9.1.1、compileSdk 37 —— v23 的 `resolvePlatformSpecificImplementation` 在无原生实现时抛 `LateInitializationError`，收进 `_androidImpl()` / `_cancelAllNotifications()`，否则全套 39 条红。单测 1449 → **1452**。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

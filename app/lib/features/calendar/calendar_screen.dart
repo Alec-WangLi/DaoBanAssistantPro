@@ -78,16 +78,13 @@ double _textWidth(String text, TextStyle style, TextScaler scaler) {
   return painter.width;
 }
 
-/// 与**这个月**有关、且只跟**方案本身**有关的那两样（见 `_factsFor`）。
+/// 与**这个月**有关、且只跟**方案本身**有关的那一样（见 `_factsFor`）。
 ///
-/// 它们原来每次重建都要重算（各是整月 × 一次链查询 + 拼字符串），而输入只跟
-/// 「哪个月 / 哪条链 / 什么语言」有关 —— 与「选中哪天」「这一帧那枚块在哪」都无关。
+/// 它原来每次重建都要重算（整月 × 一次链查询），而输入只跟「哪个月 / 哪条链」有关
+/// —— 与「选中哪天」「这一帧那枚块在哪」都无关。
 @immutable
 class _MonthFacts {
-  const _MonthFacts({required this.tally, required this.hasNoSchedule});
-
-  /// 信息卡最后那行「本月 早12 · 午8 · 夜8 · 休6」（没有班次时为 null）。
-  final String? tally;
+  const _MonthFacts({required this.hasNoSchedule});
 
   /// 整月**一天班表都没有**（指路那层用它判要不要盖）。
   final bool hasNoSchedule;
@@ -264,33 +261,30 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   bool _monthHasOverrideHint(ScheduleChain? chain) =>
       chain?.monthHasOverrideHint(_month) ?? false;
 
-  /// 与**这个月**有关、且**只跟方案本身**有关的那两样 —— 一次算好，键变了才重量。
+  /// 与**这个月**有关、且**只跟方案本身**有关的那一样 —— 一次算好，键变了才重量。
   ///
-  /// 为什么是这两样、而不是全部五样：它们才是每次重建都要重算的大头
-  /// （`monthTallyFor` 是整月 × `shiftOn` + 拼字符串，`_computeMonthHasNoSchedule`
-  /// 是整月 × `hasScheduleOn`），而它们的输入**恰好就是** `chain.cacheKey` 覆盖的
-  /// 那些（组名 / 简称 / 空白表 / 时段）。
+  /// `_computeMonthHasNoSchedule` 是每次重建都要整月 × `hasScheduleOn` 扫描的
+  /// 大头，而它的输入**恰好就是** `chain.cacheKey` 覆盖的那些（组名 / 简称 /
+  /// 空白表 / 时段）。
   ///
   /// 「有没有未完成的待办」与「有没有被按天调过」**不进这里**：它们依赖**数据**
   /// （待办表、按天覆盖表），而 `chain.cacheKey` 不含后者 —— 关进缓存就会在
   /// 「调整了一次班次」之后拿到旧值（`已调班` 胶囊的高度再也不留）。那两样本来
   /// 也便宜（一次扫待办 / 整月 `scheduleOn`），现算即可。
   ///
-  /// ⚠️ 键里**必须有语言**：`monthTallyFor` 那一行是本地化的（`L10n.monthTally`
-  /// 与班次简称都可能随语言变）。
+  /// **键里不再有语言**（v0.14.7）：原来还要缓存「本月统计」那一行，而它是本地化
+  /// 的、班次简称也随语言变；那一行下架之后，剩下的「整月有没有班表」与语言无关。
   _MonthFacts _factsFor(ScheduleChain? chain) {
     final String key = <String>[
       _month.year.toString(),
       _month.month.toString(),
-      L10n.isEn.toString(),
       // ⚠️ **`rotationKey` 而不是 `cacheKey`**：后者的注释自己写着它是「会影响
       // 信息卡高度」的指纹，**不含基准日 / 周期 / 班组错位 / 按天改班** —— 用它当键
-      // 的话，「调一次班」之后这一行会一直显示旧数字（独立审查抓的）。
+      // 的话，「调一次班」之后这里会一直用旧值（独立审查抓的）。
       chain?.rotationKey ?? '-',
     ].join('|');
     if (key == _factsKey && _facts != null) return _facts!;
     final _MonthFacts f = _MonthFacts(
-      tally: monthTallyFor(chain, _month),
       hasNoSchedule: _computeMonthHasNoSchedule(chain),
     );
     _factsKey = key;
@@ -832,7 +826,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   Widget build(BuildContext context) {
     final scheduleAsync = ref.watch(activeScheduleProvider);
     // 整页按**天**解析：某天归哪套方案由链回答（spec §2 ②），所以下面
-    // 「网格 / 信息卡 / 本月统计 / 已调班」全都只认它，不再认「当前方案」。
+    // 「网格 / 信息卡 / 已调班」全都只认它，不再认「当前方案」。
     final chain = scheduleAsync.valueOrNull?.chain;
     ref.watch(appSettingsProvider.select((s) => s.language)); // 语言切换时重建（**只订阅语言** —— 全量 watch 会让拨触觉开关也白重建整页）
 
@@ -2702,10 +2696,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             .length ??
         0;
 
-    // 卡片内容。做成**闭包**而不是直接赋值：最后那行「本月统计」画不画，要等
-    // `LayoutBuilder` 量出卡片宽度、拿到当天的富余才知道（见 `_tallyFits`），而闭包
-    // 顺手把上面这些派生值都捕获了，不必为此抽一层参数长长的私有方法。
-    Widget buildContent(String? tally) => Column(
+    // 卡片内容。做成**闭包**而不是直接赋值：它在 `LayoutBuilder` 里才建出来
+    // （卡片宽度要等布局阶段才知道），闭包顺手把上面这些派生值都捕获了，
+    // 不必为此抽一层参数长长的私有方法。
+    Widget buildContent() => Column(
       key: const Key('info-card-content'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2781,8 +2775,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             color: lunar.isLegalHoliday ? AppTokens.holiday : muted,
           ),
         ),
-        // 段与段之间一律用栅格上的 12（原来这里是 10，不在 4px 栅格上）。
-        const SizedBox(height: AppTokens.spaceMd),
+        // 段与段之间一律用 8（v0.14.7 从 12 收；4px 栅格上，见
+        // `info_card_metrics.dart` 的 `_gapBetweenSections` —— 两处必须同步）。
+        const SizedBox(height: AppTokens.spaceSm),
         // 班次名、时间、闹钟**同一行**。分开写要两行（一行文字 + 它的间距，
         // 约 26dp），而卡片内部可用高度只有 210dp —— 六班组那种排满的日子
         // 本来就已经被底边裁掉一截（v0.6.7 实测 224dp）。
@@ -2946,11 +2941,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           ),
         ],
         if (daySchedule != null && daySchedule.teamCount > 1) ...[
-          const SizedBox(height: AppTokens.spaceMd),
-          // 标签与色块同一行：标签独占一行要白占 12 + 16 + 6 = 34dp，而
-          // 6 个班组要**两行**色块 —— 那两行必须留得住，否则最后一行会被
-          // 卡片底边裁掉（正是 v0.6.7 实测到的问题）。标签还在、还在左边，
-          // 只是不再独占一行。
+          const SizedBox(height: AppTokens.spaceSm),
+          // 标签与色块同一行：标签独占一行要白占 12 + 16 + 6 = 34dp。
+          //
+          // v0.14.7 起色块**永远一行**（约 22dp 高），放不下就横向滚动 —— 从前
+          // 用 `Wrap` 折行，4~6 个班组的日子会多占 1~2 行，而六行月份的网格
+          // 恰恰就差这一截：360×780 上最后一行会被裁进卡片下面（用户 2026-11-30
+          // 真机实测）。代价是第五、六组的色块要滑一下才看得到，右缘用渐隐提示。
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2962,31 +2959,32 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Wrap(
-                  spacing: AppTokens.spaceSm,
-                  runSpacing: AppTokens.gapIconText,
-                  children: _otherCrewChips(daySchedule, _selected),
+                child: ShaderMask(
+                  // 右缘渐隐：色块比一行宽时，露出去的那截才读得出「还能滑」。
+                  // 只作用在最右边 8%，内容没超宽时它落在空白上，看不出来。
+                  shaderCallback: (rect) => const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [Colors.white, Colors.white, Colors.transparent],
+                    // design-tokens-ignore: 渐隐只遮最后 8% 的宽度，不是间距
+                    stops: [0, 0.92, 1],
+                  ).createShader(rect),
+                  blendMode: BlendMode.dstIn,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: <Widget>[
+                        for (final (i, chip)
+                            in _otherCrewChips(daySchedule, _selected).indexed) ...[
+                          if (i > 0) const SizedBox(width: AppTokens.spaceSm),
+                          chip,
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
-          ),
-        ],
-        // 「本月 早12 · 午8 · 夜8 · 休6」—— 只在**这天还有富余**时才画。
-        //
-        // 卡片高度是按月定死的（`info_card_metrics.dart`）：最满的那天（通常是有
-        // 法定节假日、农历又占两行的日子）正好占满，普通日子则空出 32~51dp。与其
-        // 把高度改小 —— 那会把上面的网格带得一起抖，用户明确不要 —— 不如把这截富余
-        // 用起来：够就画这一行，不够（比如节假日那天）就不画，**绝不为它动卡片高度**。
-        // 判定见 `_tallyFits`，差一两个 dp 也算得出来。
-        if (tally != null) ...[
-          const SizedBox(height: AppTokens.spaceSm),
-          Text(
-            tally,
-            key: const Key('info-card-month-tally'),
-            // 班次多、简称长的排班会折到第二行；折行的高度已由 `_tallyFits` 计入。
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTokens.microText.copyWith(color: muted),
           ),
         ],
       ],
@@ -3000,12 +2998,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         // 又放开了 12。
         : const EdgeInsets.fromLTRB(16, 8, 16, 96);
 
-    // 卡片外框宽度要量出来才能算高度（内容区宽度决定农历与色块折几行），
+    // 卡片外框宽度要量出来才能算高度（内容区宽度决定农历与色块各占几行），
     // 而宽度只有这里才知道 —— 所以在内边距**里面**再套一层 LayoutBuilder。
-    //
-    // 内容也在这里面才建出来：那行「本月统计」画不画，取决于「卡片内高 − 当天内容
-    // 高度」这截富余（`infoCardTallyFits`），而富余也要先知道卡片宽度。`buildContent`
-    // 是闭包，所以搬进来不必给内容补一长串参数。
+    // `buildContent` 是闭包，所以搬进来不必给内容补一长串参数。
     return Padding(
       padding: padding,
       child: LayoutBuilder(
@@ -3013,21 +3008,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           final metrics = inSidePane
               ? null
               : _cardMetricsFor(context, chain, constraints.maxWidth);
-          final String? tally = _factsFor(chain).tally;
-          final showTally = tally != null &&
-              infoCardTallyFits(
-                context: context,
-                metrics: metrics,
-                tally: tally,
-                cardOuterWidth: constraints.maxWidth,
-                dayOfMonth: _selected.day,
-              );
 
-          final content = buildContent(showTally ? tally : null);
+          final content = buildContent();
 
           // 底栏时面板必须**撑满**那个定高盒子。`Stack` 默认 `StackFit.loose`，
           // 只给非定位子节点松约束，面板于是缩到内容高度；而左侧色条是
-          // `Positioned(top/bottom: spaceLg)`，量的却是外面那个定高盒子 —— 两边
+          // `Positioned(top/bottom: spaceMd)`，量的却是外面那个定高盒子 —— 两边
           // 各按各的高度走，色条就比卡片长出几十 dp、垂在空白里（v0.6.6 用户
           // 实测：卡片 126 高，色条 212 高）。给面板一层定高，两者才对得上。
           //
@@ -3036,7 +3022,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           final panel = GlassTile(
             key: const Key('info-card-panel'),
             padding: const EdgeInsets.fromLTRB(AppTokens.spaceXl,
-                AppTokens.spaceLg, AppTokens.spaceLg, AppTokens.spaceLg),
+                AppTokens.spaceMd, AppTokens.spaceLg, AppTokens.spaceMd),
             child: inSidePane
                 ? content
                 // 兜底：字号被系统放大到装不下时，卡片内部滚动，而不是溢出成
@@ -3053,9 +3039,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               ),
               Positioned(
                 left: 0,
-                // 上下与面板内边距（spaceLg）一致，色条才是「卡片内高」而不是靠边。
-                top: AppTokens.spaceLg,
-                bottom: AppTokens.spaceLg,
+                // 上下与面板内边距（spaceMd）一致，色条才是「卡片内高」而不是靠边。
+                top: AppTokens.spaceMd,
+                bottom: AppTokens.spaceMd,
                 width: 6,
                 child: DecoratedBox(
                   key: const Key('info-card-accent-bar'),
@@ -3240,7 +3226,13 @@ const double _chipMinContentW = 34;
 ///
 /// 字号被系统放大时格子**不会**跟着长高，那是 `_dayCell` 里那层
 /// `FittedBox` 的事 —— 内容按需缩，不由这个下限兜。
-const double _minCellH = 58;
+///
+/// **v0.14.7 从 58 收到 55**：360×780（系统栏 24/48）上六行月份要把「顶栏 +
+/// 信息卡 + 胶囊让位」之外的全部空间留给 6 行，58 那一档永远差 3~10dp、最后一行
+/// 被裁进卡片下面（用户 2026-11-30 真机实测）。55 让每行再让 3dp，胶囊那一支
+/// 多出来的 3.6dp 由 `_dayCell` 的 `FittedBox` 按 0.94× 缩掉，肉眼看不出来。
+/// **再往下就别动了**：0.78× 的日期已经是 10dp 上下，再小就真的读不出。
+const double _minCellH = 55;
 
 /// 「差一点点就装得下」时，每行最多让出多少 dp。
 ///
