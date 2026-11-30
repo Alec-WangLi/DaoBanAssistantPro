@@ -14,6 +14,18 @@
 //      典型是 `ListTile`：副标题写 `maxLines: 2` 而不加 `isThreeLine`，Tile 会把
 //      第二行直接裁掉，而段落自己认为「我没被截」。
 //
+// **第三条判据（2026-12-01 加）：一行铺得太开。** `overlongLines` 量的是每行
+// **实际画出来的宽度**（`LineMetrics.width`），上限定在 `AppLayout.maxContentWidth`
+// = 720 —— 也就是 `CenteredContent` 那条线。它盯的不是字被吃，而是「字铺满整屏、
+// 眼睛要在长线上来回找」；宽画布（≥720）才会有，窄屏物理上到不了。
+//
+// **触控目标那条试过了，没采用**（2026-12-01）。`undersizedTapTargets` 去重、并把
+// 阈值对齐到项目自己的 40dp 之后，仍然量到 **1731 条**；而且 **420×900 这种正常手机
+// 尺寸上就有 66 条**（集中在编辑排班那几屏，24/32/36dp 的色点、行尾钮）。也就是说
+// 32~36dp 是这套设计语言本身，不是「被窄窗压小」。一条常年报 1731 条的断言只会把
+// 真信号淹掉。要真做，得先有一份具名豁免表（照 `kDeliberateEllipsis` 的路子），
+// 而不是一条全局阈值 —— 那是一件独立的事。
+//
 // 档位矩阵见下面的 `configs`：**我们提供的每一档 × 两个保证宽度 × 中英双语**。
 // 深色档不改变文字排版，不单独跑。
 //
@@ -175,6 +187,18 @@ void main() {
             debugPrint('[text-fit-guard 冒烟] $line');
           }
         }
+        // 「一行铺得太开」：窄屏物理上到不了 720，只在宽画布上真会发生。
+        // 与截断合进同一份 `findings` —— 两者都是「这一屏在这一档下版式不对」。
+        for (final hit in overlongLines(tester)) {
+          final line =
+              '${screen.slug}（${screen.title}）· ${cfg.label} ▸ $hit';
+          if (cfg.strict) {
+            findings.add(line);
+          } else {
+            debugPrint('[text-fit-guard 冒烟] $line');
+          }
+        }
+        // 触控目标那条不在这一轮里 —— 试过，见文件头。
         await teardownVisual(tester);
         await db.close();
       });
@@ -207,6 +231,9 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       for (final hit in truncatedParagraphs(tester)) {
+        findings.add('67_editor_crew_expanded · ${cfg.label} ▸ $hit');
+      }
+      for (final hit in overlongLines(tester)) {
         findings.add('67_editor_crew_expanded · ${cfg.label} ▸ $hit');
       }
       await teardownVisual(tester);

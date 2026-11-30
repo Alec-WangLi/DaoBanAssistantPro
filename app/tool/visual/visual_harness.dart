@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/app_info.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/core/layout.dart';
 import 'package:shiftassistantpro/core/theme/app_theme.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/monthly_pattern.dart';
@@ -1202,6 +1203,47 @@ List<String> truncatedParagraphs(WidgetTester tester) {
           '（本来需要 ${ro.getMaxIntrinsicHeight(ro.size.width).toStringAsFixed(1)}，'
           '只拿到 ${ro.size.height.toStringAsFixed(1)}）');
     }
+  }
+  return hits;
+}
+
+/// **正文一行字最多能有多宽**（= `AppLayout.maxContentWidth`）。
+///
+/// 判据来自 `CenteredContent`：宽屏（可用宽 ≥ 720）下内容限宽 720 并居中。一行字
+/// 超过这个宽度，眼睛要在一条长线上来回找 —— 那是 `CenteredContent` 存在的全部理由。
+/// 这条护栏钉的是「哪一页后来把 `CenteredContent` 丢了，或新写的页忘了套」。
+const double kMaxReadableLineWidth = AppLayout.maxContentWidth;
+
+/// 抓出这一帧里**实际画出来比可读行宽还宽的行**。
+///
+/// 与 [truncatedParagraphs] 是互补的两件事：那一条问「字有没有被吃掉」，这一条问
+/// 「一行有没有铺得太开」。两条都不管好不好看，只管一条可断言的几何线。
+///
+/// ⚠️ **量的是「字实际铺开的宽度」，不是段落的盒子宽度**。段落盒子会被父级拉伸到
+/// 整行（`crossAxisAlignment.stretch` 一类），那样量出来的是「容器多宽」而不是
+/// 「字铺多开」—— 一段十二个字的说明躺在 800dp 的盒子里会被误报成 800dp 宽的行。
+/// 所以这里按整段选区取 `getBoxesForSelection` 的字形盒子，逐盒量 `right - left`
+/// 取最大值；居中 / 右对齐的短句也因此只按自己那一行的宽度计，不会被盒子宽度带偏。
+/// （`RenderParagraph` 在这个 Flutter 版本上**没有**公开的 `computeLineMetrics`，
+/// 别照别的版本里的写法抄。）
+List<String> overlongLines(
+  WidgetTester tester, {
+  double maxWidth = kMaxReadableLineWidth,
+}) {
+  final hits = <String>[];
+  for (final ro in tester.allRenderObjects.whereType<RenderParagraph>()) {
+    final plain = ro.text.toPlainText();
+    final text = plain.replaceAll('\n', ' ').trim();
+    if (text.isEmpty) continue;
+    double widest = 0;
+    for (final box in ro.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: plain.length),
+    )) {
+      final w = box.right - box.left;
+      if (w > widest) widest = w;
+    }
+    if (widest <= maxWidth) continue;
+    hits.add('最宽一行 ${widest.toStringAsFixed(1)} > $maxWidth ▸ 「$text」');
   }
   return hits;
 }
