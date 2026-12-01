@@ -1005,6 +1005,7 @@ Future<GlobalKey> pumpScreen(
   Map<String, Object> extraPrefs = const {},
   Size size = kVisualSize,
   AppFontSize fontSize = AppFontSize.standard,
+  FakeViewPadding? padding,
   Future<void> Function(WidgetTester tester)? beforeCapture,
   bool settleAfterCapture = true,
 }) async {
@@ -1029,6 +1030,14 @@ Future<GlobalKey> pumpScreen(
   tester.view.devicePixelRatio = kVisualDpr;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  // 系统栏按真机实测值传（例：工作机横屏的状态栏 24 / 导航栏 48）。
+  // **不传就按 0 算** —— `AppLayout` 用「可用高」判档，而横屏手机上那 72dp
+  // 正好是「装得下 / 装不下」的分界，不模拟就等于把问题藏起来（v0.14.7 的
+  // 360×780 与 v0.14.10 的 780×360 都是这么量出来的）。
+  if (padding != null) {
+    tester.view.padding = padding;
+    addTearDown(tester.view.resetPadding);
+  }
 
   // 测试环境默认关掉阴影，玻璃的立体感会整个塌掉；渲染期间打开。
   // 这是框架的调试变量，用例结束时框架会校验它必须是原值，所以归还点在
@@ -1093,6 +1102,7 @@ Future<void> renderScreen(
   Map<String, Object> extraPrefs = const {},
   Size size = kVisualSize,
   AppFontSize fontSize = AppFontSize.standard,
+  FakeViewPadding? padding,
   Future<void> Function(WidgetTester tester)? beforeCapture,
   bool settleAfterCapture = true,
 }) async {
@@ -1105,6 +1115,7 @@ Future<void> renderScreen(
     extraPrefs: extraPrefs,
     size: size,
     fontSize: fontSize,
+    padding: padding,
     beforeCapture: beforeCapture,
     settleAfterCapture: settleAfterCapture,
   );

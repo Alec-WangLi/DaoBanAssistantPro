@@ -241,6 +241,43 @@ void main() {
     });
   }
 
+  // ── 工作机横屏（780×360，系统栏 24/48，v0.14.10 新增）──────────────
+  //
+  // 常设表里最矮的横屏是 900×420，而且**不带系统栏** —— 用户 2026-12-02 报的
+  // 两条横屏问题（闹钟两段列表各分到 71dp、日历今日卡被裁）这一档此前完全不在
+  // 护栏里。先钉**这一轮改过的两屏**，其余屏等真在横屏上用出问题再逐屏转正
+  // （与 900×420 那格当年先冒烟、后转 strict 是同一条路）。
+  for (final slug in const <String>['01_calendar', '06_alarm']) {
+    final screen = visualScreens.firstWhere((s) => s.slug == slug,
+        orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+    testWidgets('${screen.title} · 工作机横屏', (tester) async {
+      failOnOverflow(tester);
+      useStandardGlassTier();
+      final db = await makeVisualDatabase();
+      final extraPrefs = <String, Object>{
+        ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+        ...screenExtraPrefs(screen.slug),
+      };
+      if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+      await pumpScreen(
+        tester,
+        home: await screen.build(db),
+        overrides: <Override>[databaseProvider.overrideWithValue(db)],
+        size: const Size(780, 360),
+        padding: const FakeViewPadding(top: 24, bottom: 48),
+        extraPrefs: extraPrefs,
+      );
+      for (final hit in truncatedParagraphs(tester)) {
+        findings.add('${screen.slug}（${screen.title}）· 工作机横屏 ▸ $hit');
+      }
+      for (final hit in overlongLines(tester)) {
+        findings.add('${screen.slug}（${screen.title}）· 工作机横屏 ▸ $hit');
+      }
+      await teardownVisual(tester);
+      await db.close();
+    });
+  }
+
   // 汇总。**声明顺序就是执行顺序**，所以它一定跑在全部屏之后。
   test('汇总：这一轮谁把字吃掉了', () {
     if (findings.isEmpty) return;

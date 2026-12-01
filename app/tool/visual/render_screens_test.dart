@@ -173,6 +173,44 @@ void main() {
     }
   }
 
+  // 「工作机横屏」（780×360 + 系统栏 24/48，v0.14.10 新增）。
+  //
+  // 用户 2026-12-02 的第二、三条反馈都出在这一档：横屏闹钟两段列表上下各分到
+  // 71dp、横屏日历的今日卡被裁掉上半截。此前工装里最矮的横屏是 900×420（而且
+  // **不带系统栏**）—— 这一档结构性地看不见，与 v0.14.7 是同一个教训。
+  //
+  // `padding` 必须给：横屏手机上 24 + 48 正好把可用高从 360 压到 288，
+  // 而那 72dp 就是「装得下 / 装不下」的分界。
+  const Size workLandscape = Size(780, 360);
+  const FakeViewPadding workLandscapePadding =
+      FakeViewPadding(top: 24, bottom: 48);
+  for (final slug in const <String>[
+    '00_home_shell',
+    '01_calendar',
+    '06_alarm',
+  ]) {
+    final screen = visualScreens.firstWhere((s) => s.slug == slug,
+        orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+    visualTest('${screen.title} · work_landscape', (tester) async {
+      failOnOverflow(tester);
+      final db = await freshDb();
+      final extraPrefs = <String, Object>{
+        ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+        ...screenExtraPrefs(screen.slug),
+      };
+      if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+      await renderScreen(
+        tester,
+        name: '${screen.slug}_work_landscape',
+        home: await screen.build(db),
+        overrides: <Override>[databaseProvider.overrideWithValue(db)],
+        size: workLandscape,
+        padding: workLandscapePadding,
+        extraPrefs: extraPrefs,
+      );
+    });
+  }
+
   // 「折叠屏 / 平板竖持」（2026-11-30 新增）。
   //
   // 折叠展开态（701×841）是「宽且不矮」里最极端的一档 —— 比 420×900 宽 67%、

@@ -17,11 +17,20 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
+        <!-- **singleTask：整个应用只许有一个任务。**（v0.14.10 从 singleTop 改来）
+             用户每次更新完都能在「最近任务」里看到两张倒班助手卡片，别的软件没有。
+             成因是这里原来还写着 `android:taskAffinity=""`（v0.5.0 首版就在，没有理由
+             注释）：空 affinity 让 MainActivity 不属于任何任务，而本应用有三条系统侧
+             拉起都是带 `FLAG_ACTIVITY_NEW_TASK` 的 —— 安装器「打开」、响铃全屏 Intent、
+             闹钟/待办通知的点击回调 —— 系统找不到可复用的任务，就再新建一个，
+             于是最近任务里出现第二张卡。
+             改成 singleTask 之后这些拉起一律复用已有任务并走 `onNewIntent`
+             （`handleAlarmIntent` / `handleWidgetIntent` 两条入口照旧存在）。
+             ⚠️ 别只删 affinity 又留着 singleTop：单实例的保证只有这一处。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
-            android:taskAffinity=""
+            android:launchMode="singleTask"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"

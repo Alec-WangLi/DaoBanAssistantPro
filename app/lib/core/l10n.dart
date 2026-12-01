@@ -638,6 +638,13 @@ class L10n {
   // 闹钟
   static String get customAlarms => t('自定义闹钟', 'Custom alarms');
   static String get noCustomAlarms => t('还没有自定义闹钟，点下方「新建闹钟」添加。', 'No custom alarms yet, tap "New alarm" below.');
+
+  /// 横屏双排时的同一句空态：「新建闹钟」被收进了标题行右上角，不再是「下方」。
+  ///
+  /// 单列版式仍用 [noCustomAlarms] —— 那里按钮条确实在屏幕底部。
+  static String get noCustomAlarmsCorner => t(
+      '还没有自定义闹钟，点右上角「新建闹钟」添加。',
+      'No custom alarms yet, tap "New alarm" at the top right.');
   static String get upcoming30 => t('未来 30 天班次闹钟', 'Shift alarms in next 30 days');
   static String get noUpcoming30 => t('近 30 天无班次闹钟', 'No shift alarms in next 30 days');
   static String get testAlarmScheduled => t('已排定测试闹钟，10 秒后响铃', 'Test alarm set, rings in 10s');
@@ -1576,8 +1583,10 @@ class L10n {
         t('正文限宽居中，不再横向拉满', 'Content is centred with a maximum width instead of stretching across'),
         t('小米小窗 / 分屏下各页同样可用',
             'Every page also works in a Xiaomi floating window or split screen'),
-        t('窗口很矮（高 < 480dp）时日历只显示今日信息卡 —— 那个尺寸下网格看不清；卡片上仍带「已调班」标记',
-            'In a very short window (under 480dp tall) the calendar shows only today\'s info card — the grid is unreadable at that size — and the card still carries the "Shift changed" marker'),
+        t('手机横屏时闹钟页也分成左右两栏：左边班次闹钟、右边自定义闹钟；「新建闹钟」在标题行右上角',
+            'In phone landscape the alarm page also splits into two columns — shift alarms on the left, custom alarms on the right — with New alarm at the top right'),
+        t('只有又窄又矮的小窗（如 200×400）日历才只显示今日信息卡 —— 那个尺寸下网格看不清；卡片上仍带「已调班」标记',
+            'Only a window that is both narrow and short (200×400, say) shows just today\'s info card — the grid is unreadable at that size — and the card still carries the "Shift changed" marker'),
       ];
   static String get guideWidgetTitle => t('桌面小组件', 'Home-screen widgets');
   static List<String> get guideWidgetDesc => [

@@ -415,6 +415,60 @@ void main() {
     expect(wide.width, closeTo(AppLayout.maxContentWidth - 32, 0.5));
     await _dispose(tester);
   });
+
+  // ── 横屏双排（v0.14.10）────────────────────────────────────────────
+  //
+  // 用户 2026-12-02 在工作机（360×780，横过来 780×360）上报的：单列版式把
+  // 288dp 的可用高分给两段列表各 71dp，下面那段还带着 160dp 的按钮条留白，
+  // 自定义闹钟实际一个字都露不出来。
+
+  testWidgets('横屏（780×360）双排：两段列表并排，入口收进标题行', (tester) async {
+    await _pumpAlarmScreen(
+      tester,
+      name: '早班',
+      startMinute: 8 * 60,
+      endMinute: 16 * 60,
+      alarms: const [ShiftAlarm(minute: 7 * 60, label: '出门')],
+      size: const Size(780, 360),
+    );
+
+    final upcoming = tester.getRect(find.text(L10n.upcoming30));
+    final custom = tester.getRect(find.text(L10n.customAlarms));
+
+    // 「双排」最直接的可测形态：两个小节标题在**同一行**、一左一右。
+    expect(upcoming.top, closeTo(custom.top, 1.0),
+        reason: '两列的小节标题必须在同一行（单列时是上下排）');
+    expect(upcoming.left, lessThan(custom.left));
+
+    // 底部按钮条不再画 —— 它横跨两列、在 288dp 的可用高里要占掉 148dp。
+    // 代价是两颗入口必须改挂标题行：少一颗就是功能丢了。
+    expect(find.byKey(const Key('alarm-action-bar')), findsNothing);
+    expect(find.text(L10n.newAlarm), findsOneWidget);
+    expect(find.text(L10n.testAlarmShort), findsOneWidget);
+    // 空态的指路语也得跟着入口走：按钮条没了，「点下方」就是一句错话。
+    expect(find.text(L10n.noCustomAlarmsCorner), findsOneWidget);
+    expect(find.text(L10n.noCustomAlarms), findsNothing);
+
+    await _dispose(tester);
+  });
+
+  testWidgets('竖屏（360×780）仍是单列：按钮条照旧在底部', (tester) async {
+    await _pumpAlarmScreen(
+      tester,
+      name: '早班',
+      startMinute: 8 * 60,
+      endMinute: 16 * 60,
+      alarms: const [ShiftAlarm(minute: 7 * 60, label: '出门')],
+      size: const Size(360, 780),
+    );
+
+    final upcoming = tester.getRect(find.text(L10n.upcoming30));
+    final custom = tester.getRect(find.text(L10n.customAlarms));
+    expect(upcoming.top, lessThan(custom.top), reason: '竖屏是上下两段，不是双排');
+    expect(find.byKey(const Key('alarm-action-bar')), findsOneWidget);
+
+    await _dispose(tester);
+  });
 }
 
 

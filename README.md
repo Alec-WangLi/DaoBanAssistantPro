@@ -104,7 +104,7 @@
 | ![外观与设置](docs/images/shot-profile.png) | ![深色模式](docs/images/shot-calendar-dark.png) |
 
 ### 📐 横屏 · 宽屏 · 小窗
-- **手机横屏、平板与车机等宽屏**：日历改为左右分栏（左日期网格、右当天信息），日期格不再被压扁；正文限宽居中，不再横向拉满整屏
+- **手机横屏、平板与车机等宽屏**：日历改为左右分栏（左日期网格、右当天信息），日期格不再被压扁；手机横屏下**闹钟页也分成左右两排**（「未来 30 天的班次闹钟」与「自定义闹钟」各自独立滚动，「新建 / 测试闹钟」在标题行右上角）；正文限宽居中，不再横向拉满整屏
 - **小米小窗 / 分屏**：按实测尺寸（200×400）适配，七个界面全部可用，底部胶囊自动收紧
 
 ![横屏左右分栏](docs/images/shot-wide.png)
@@ -172,7 +172,7 @@ flutter build apk --release
 
 ## 📦 下载
 
-最新 **正式版 v0.14.0**、**测试版 v0.14.9**，都见 [GitHub Releases](https://github.com/Alec-WangLi/DaoBanAssistantPro/releases)。
+最新 **正式版 v0.14.0**、**测试版 v0.14.10**，都见 [GitHub Releases](https://github.com/Alec-WangLi/DaoBanAssistantPro/releases)。
 
 **国内推荐走官网**：[daoban-shift.pages.dev](https://daoban-shift.pages.dev) —— APK 与页面同域，直连就能下，不用翻墙；页面上也有更新日志和全部历史版本。
 

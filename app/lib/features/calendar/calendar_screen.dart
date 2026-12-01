@@ -878,11 +878,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             ),
           );
 
-          // 宽屏两支共用的右栏。
-          Widget rail() => SizedBox(
+          // 宽屏两支共用的右栏。[compact] 只给「宽且矮」那一支 —— 那一栏只有
+          // ~130dp 高，完整信息卡装不下。
+          Widget rail({bool compact = false}) => SizedBox(
                 key: const Key('info-rail'),
                 width: _railWidth(layout),
-                child: _sideRail(context, chain),
+                child: _sideRail(context, chain, compact: compact),
               );
 
           // **三支，不是两支。**
@@ -942,7 +943,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       children: [
                         grid,
                         const SizedBox(width: AppTokens.spaceMd),
-                        rail(),
+                        rail(compact: true),
                       ],
                     ),
                   ),
@@ -957,13 +958,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, c) {
-                    // **小窗（高 < 480dp）不画网格，只留今日信息卡。**
+                    // **只在又窄又矮（200×400 小窗）里才不画网格。**
                     //
-                    // 这个尺寸下两者都想要的结果是两者都看不清：200×400 的窗口里
-                    // 网格只塞得下两三行格子、还被压扁，而「哪天被调过」这个标记
-                    // 本来就在信息卡上 —— 卡留下、信息就齐了。
-                    // 各机型小窗的默认尺寸 400×640 高 640 > 480，**不受影响**。
-                    final bool showGrid = !layout.isShort;
+                    // 从前判的是 `isShort` 一票否决：宽 700 的横屏（可用宽差
+                    // 一点没到 `isWide` 的 720）会整块丢掉月份网格、只剩一张卡
+                    // —— 2026-12-02 工作机横屏反馈带出来的悬崖。窄才是小窗的
+                    // 特征（宽 < 360），高矮不该单独决定网格的存亡。
+                    final bool showGrid = !(layout.isShort && layout.isNarrow);
 
                     // **网格优先**：卡片最多能有多高 = 剩余高度 − 六行格子的可读下限
                     // − 卡片自己的上下留白。超过就按这个预算截断（见 `_infoCard`），
@@ -1022,13 +1023,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   ///
   /// ⚠️ 这一栏**不是「面板套滚动」**（AGENTS.md 禁的是面板里再套一层滚动）：它是一个
   /// 布局列，卡片本身在 `inSidePane` 那条路上仍然是「高度交给内容」的。
-  Widget _sideRail(BuildContext context, ScheduleChain? chain) => LayoutBuilder(
+  Widget _sideRail(BuildContext context, ScheduleChain? chain,
+          {bool compact = false}) =>
+      LayoutBuilder(
         builder: (context, c) => SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: c.maxHeight),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [_infoCard(context, chain, inSidePane: true)],
+              // 「宽且矮」那一支（手机横屏）右栏只有 ~130dp 高，完整卡片（200dp 起）
+              // 被贴底裁掉上半截 —— 那一档改走单行紧凑卡并**贴顶**，先看到整张卡
+              // （工作机横屏 780×360 的反馈，2026-12-02）。
+              mainAxisAlignment:
+                  compact ? MainAxisAlignment.start : MainAxisAlignment.end,
+              children: [
+                _infoCard(context, chain, inSidePane: true, compact: compact)
+              ],
             ),
           ),
         ),
@@ -1059,8 +1068,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
 
   Widget _header(BuildContext context) {
     // 上下留白归到节奏档：10 → spaceMd(12)、6 → spaceSm(8)。
-    const pad =
-        EdgeInsets.fromLTRB(12, AppTokens.spaceMd, 12, AppTokens.spaceSm);
+    //
+    // **矮屏再紧一档：8 / 4。** 工作机横屏（780×360 + 系统栏 24/48）的可用高只有
+    // 288dp，顶栏这 8dp 正好是右栏今日卡「整张装得下」与「差 4dp 被裁」的分界
+    // （2026-12-02 的横屏反馈）。竖屏这一档逐像素不变。
+    final bool short = AppLayout.of(context).isShort;
+    final pad = EdgeInsets.fromLTRB(
+      12,
+      short ? AppTokens.spaceSm : AppTokens.spaceMd,
+      12,
+      short ? AppTokens.spaceXs : AppTokens.spaceSm,
+    );
     // 一行放不下就拆两行：上行只放「‹ 年月 ›」，下行放「时段总览 / 今天」。
     // 控件收到 32 见方：一是给年月腾出完整显示「2026年10月」的宽度，二是省下 10px 高度。
     //
@@ -2555,7 +2573,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       final isAdjusted =
           daySchedule?.dayOverrides.containsKey(dayNumber(_selected)) ?? false;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 76),
+        // 右栏里没有底部悬浮控件要躲：那一栏外面的 `kNavCapsuleInset` 已经让过位，
+        // 这里再留 76 就是双份空白（卡片被顶到栏底外面）。
+        padding: EdgeInsets.fromLTRB(16, 8, 16, inSidePane ? 8 : 76),
         // 与完整信息卡那行班次**同一条规则**：`GlassPressable` 承载按压缩放
         // （它自己没 `onTap`），点击由 `GestureDetector` 拿 —— 这条玻璃卡套
         // `InkWell` 会凭空多一圈水波纹，最扎眼（完整卡那段说明了同一条；spec §7）。

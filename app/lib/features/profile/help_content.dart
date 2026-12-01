@@ -369,8 +369,8 @@ const List<HelpFaqGroup> helpFaqGroups = [
             question: L10nText('横屏、平板、车机上日历变成了左右两栏',
                 'On a tablet, car screen or in landscape the calendar splits into two columns'),
             answer: L10nText(
-              '这是正常的：屏幕够宽时左边是日期网格、右边是当天详情；窗口很矮（高不到 480dp）时只显示当天那张卡，因为那个尺寸下网格看不清。',
-              'That is intended: on a wide screen the month grid sits on the left and the day\'s details on the right. In a very short window (under 480dp tall) only the day card shows, because the grid is unreadable at that size.',
+              '这是正常的：屏幕够宽时左边是日期网格、右边是当天详情；只有又窄又矮的小窗（比如 200×400）才只显示当天那张卡，因为那个尺寸下网格看不清。手机横屏时闹钟页也会分成左右两栏，「新建闹钟」在标题行右上角。',
+              'That is intended: on a wide screen the month grid sits on the left and the day\'s details on the right. Only a window that is both narrow and short (200×400, say) shows just the day card, because the grid is unreadable at that size. In phone landscape the alarm page also splits into two columns, with New alarm at the top right.',
             ),
           ),
         ],

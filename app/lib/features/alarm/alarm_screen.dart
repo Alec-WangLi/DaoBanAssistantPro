@@ -17,6 +17,7 @@ import '../../core/widgets/glass_delete_button.dart';
 import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pickers.dart';
+import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
@@ -28,6 +29,14 @@ import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import 'alarm_service.dart';
 import '../../core/clock.dart';
+
+/// 横屏双排的最小可用宽：两列各 ~292dp（600 − 两列间距 16）。
+///
+/// 取 600 而不是 720：工作机横过来只有 780（竖屏 360×780 + 系统栏），而
+/// `AppLayout.isWide` 那条 720 的线一被侧边导航吃掉几十 dp 就会掉下去 ——
+/// 那时正该分栏的屏幕会退回单列，症状是「横过来还是老样子」。
+/// 200×400 小窗（宽 200）与所有竖屏都远在这条线以下。
+const double _kTwoColumnMinWidth = 600;
 
 /// 闹钟：未来 30 天班次闹钟（可单独开关，响过的自动隐藏）+ 自定义闹钟。
 class AlarmScreen extends ConsumerStatefulWidget {
@@ -121,82 +130,199 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         ? null
         : nextAlarmInfo(chain, alarms, now: now, overrides: overrides);
 
+    // 横屏双排（v0.14.10）：**又矮又够宽**才分栏（手机横屏那一档）。
+    //
+    // 判据里不写「横着」：平板 / 车机的横屏（高 ≥ 480）单列本来就放得下两段
+    // 列表，没有分栏的必要，改了反而动到别人已经在用的版式。竖屏与 200×400
+    // 小窗也在 `isShort` / 宽阈值之外 —— 一律走单列那棵树，逐像素不变。
+    final AppLayout layout = AppLayout.of(context);
+    final bool twoColumn =
+        layout.isShort && layout.availableWidth >= _kTwoColumnMinWidth;
+
+    final Widget body = twoColumn
+        ? _landscapeBody(context, chain, shiftAlarms, alarms, nextAlarm, now)
+        : _stackedBody(context, chain, shiftAlarms, alarms, nextAlarm, now);
+
     return Scaffold(
-      body: SafeArea(
-        child: CenteredContent(child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  L10n.titleAlarm,
-                  style: AppTokens.bigNumber,
+      body: SafeArea(child: CenteredContent(child: body)),
+      floatingActionButtonLocation: const AboveCapsuleLocation.bar(),
+      // 双排时两颗动作收进标题行（见 [_titleRow]）：底部按钮条横跨两列，而横屏
+      // 可用高只有 ~288dp —— 它从胶囊再往上占 148dp，两列都会只剩一条缝。
+      floatingActionButton: twoColumn ? null : _bottomActionBar(context),
+    );
+  }
+
+  /// 单列版式：班次闹钟在上、自定义闹钟在下（竖屏与小窗一直用的那一棵）。
+  ///
+  /// 这段的每一次调整都对应一次真机事故，注释随代码一起留着，别删。
+  Widget _stackedBody(
+    BuildContext context,
+    ShiftSource? chain,
+    List<_ShiftAlarmEntry> shiftAlarms,
+    List<CustomAlarm> alarms,
+    NextAlarmInfo? nextAlarm,
+    DateTime now,
+  ) {
+    return Column(
+      children: [
+        _titleRow(context, withActions: false),
+        const SizedBox(height: 12),
+        // 「下一次响铃」摘要：班次闹钟与自定义闹钟里最近的那一条。
+        // 算法与真正排定共用一份（`nextAlarmInfo`），这里只负责画。
+        //
+        // **小窗（又矮又窄）不画**：那种尺寸下这一行会把下面「自定义闹钟」的
+        // 空态挤到 0 高（`text_fit_guard` 的冒烟用例直接量到）。摘要是锦上
+        // 添花，空态是功能缺失 —— 让位给后者。
+        if (nextAlarm != null && !_isTinyWindow(context))
+          _nextAlarmStrip(context, nextAlarm, now),
+        _sectionTitleRow(L10n.upcoming30),
+        Expanded(child: _shiftAlarmSection(context, chain, shiftAlarms)),
+        const SizedBox(height: 8),
+        // 小窗 + 没有自定义闹钟：这一段（小节标题 + 空态）**整段不画**。
+        // 理由同下面空态分支的长注释 —— 200×400 特大字号下它和悬浮按钮条
+        // 争不出地方来。
+        if (!(alarms.isEmpty && _isTinyWindow(context)))
+          _sectionTitleRow(L10n.customAlarms),
+        // 没有自定义闹钟时**不占 Expanded**：标题 + 空态压到最下面，把中间的
+        // 空间全给上面的班次列表（50/50 平分时空态白占半个屏）。
+        //
+        // **一律走非 flex 的 `Padding`** —— 非 flex 子件先按自然高度排完，
+        // 上面那个 `Expanded` 的列表就会吃掉全部剩余空间，这块于是真的贴着
+        // 底部（v0.13.20 用 `Flexible` 时它和列表平分剩余空间，提示停在屏幕
+        // 中间，2026-11-25 用户实测报的就是这个）。贴底就得给悬浮按钮条让位，
+        // 否则那句提示正好被压住（老坑）。
+        //
+        // ⚠️ **2026-12-01 去掉了一个对「矮窗」的 fallback**。它原本写的是
+        // 「高 < 480 时退回 `Flexible(loose)`，否则小窗里固定内容比屏幕还高、
+        // 非 flex 会撑破 Column」。探针量到的盒子链证明那个 fallback 错了 **两层**：
+        //   ① `Expanded` 与 `Flexible` 的 flex 都是 1，两者**五五分成** ——
+        //      正是这里要避免的「空态白占半个屏」，被 fallback 又请了回来；
+        //   ② 分到的那一份是 131.5dp，而这里贴底的留白
+        //      （`kFloatingActionInset - spaceLg`）也正好是 131.5dp ——
+        //      留白把空间吃干，文字被压成 **0 高**：900×420 与 200×400 上
+        //      那句「还没有自定义闹钟…」一个字都没画出来（`text_fit_guard`
+        //      的「横屏·标准·中」当场红，10 处）。
+        // 去掉之后 900×420 / 420×900 / 200×400（标准字号）三档都通过；
+        // 只有 **200×400 + 特大字号** 会溢出 14dp —— 那一条另行处理
+        // （见下面空态分支：小窗里整段不画），不是把这个 fallback 请回来。
+        if (alarms.isEmpty)
+          _isTinyWindow(context)
+              // 200×400 + 特大字号：贴底留白 131.5 + 那行字 + 两个小节标题加起来
+              // 比 400 高 **14dp**，非 flex 会溢出（`failOnOverflow` 当场量到）。
+              // 留白又砍不得 —— 砍了这句话就钻到悬浮按钮条底下（那条按钮条
+              // 在 200×400 里照画不误，顶边距屏底 148）。所以小窗里这一句不画：
+              // 用户的入口是按钮条上的「新建闹钟」，那颗一直都在。
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(
+                      bottom: kFloatingActionInset - AppTokens.spaceLg),
+                  child: _customAlarmSection(context, alarms),
+                )
+        else
+          Expanded(child: _customAlarmSection(context, alarms)),
+        // 从前这里在小窗/横屏补一块 156 的留白，专为空态兜底。现在空态自己
+        // 带着 `kFloatingActionInset` 贴底（见上），列表那条分支本来也有同值
+        // 的底部内边距 —— 两处同时留白会在 420 高的横屏上撑破 Column。
+      ],
+    );
+  }
+
+  /// 横屏双排：左「未来 30 天」、右「自定义闹钟」，各自滚动。
+  ///
+  /// 用户在 2026-12-02 的工作机（360×780，横过来 780×360）上提的：单列版式在
+  /// 288dp 的可用高里把两段列表各分到 71dp，下面那段还带着 160dp 的按钮条留白，
+  /// 自定义闹钟实际一个字都露不出来。双排之后两段并排，各自都是完整的一列。
+  ///
+  /// 底部留白用 [kNavCapsuleInset]（96）而不是 [kFloatingActionInset]（160）：
+  /// 这一档里底部按钮条已经收进标题行（见 [_titleRow]），只剩导航胶囊压着。
+  Widget _landscapeBody(
+    BuildContext context,
+    ShiftSource? chain,
+    List<_ShiftAlarmEntry> shiftAlarms,
+    List<CustomAlarm> alarms,
+    NextAlarmInfo? nextAlarm,
+    DateTime now,
+  ) {
+    return Column(
+      children: [
+        _titleRow(context, withActions: true),
+        const SizedBox(height: AppTokens.spaceSm),
+        if (nextAlarm != null) _nextAlarmStrip(context, nextAlarm, now),
+        Expanded(
+          child: Row(
+            // `stretch`：两列的列表要一样高（各自的 `Expanded` 会撑满分到的那一列）。
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionTitleRow(L10n.upcoming30),
+                    Expanded(
+                      child: _shiftAlarmSection(context, chain, shiftAlarms,
+                          bottomInset: kNavCapsuleInset),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            // 「下一次响铃」摘要：班次闹钟与自定义闹钟里最近的那一条。
-            // 算法与真正排定共用一份（`nextAlarmInfo`），这里只负责画。
-            //
-            // **小窗（又矮又窄）不画**：那种尺寸下这一行会把下面「自定义闹钟」的
-            // 空态挤到 0 高（`text_fit_guard` 的冒烟用例直接量到）。摘要是锦上
-            // 添花，空态是功能缺失 —— 让位给后者。
-            if (nextAlarm != null && !_isTinyWindow(context))
-              _nextAlarmStrip(context, nextAlarm, now),
-            _sectionTitleRow(L10n.upcoming30),
-            Expanded(child: _shiftAlarmSection(context, chain, shiftAlarms)),
-            const SizedBox(height: 8),
-            // 小窗 + 没有自定义闹钟：这一段（小节标题 + 空态）**整段不画**。
-            // 理由同下面空态分支的长注释 —— 200×400 特大字号下它和悬浮按钮条
-            // 争不出地方来。
-            if (!(alarms.isEmpty && _isTinyWindow(context)))
-              _sectionTitleRow(L10n.customAlarms),
-            // 没有自定义闹钟时**不占 Expanded**：标题 + 空态压到最下面，把中间的
-            // 空间全给上面的班次列表（50/50 平分时空态白占半个屏）。
-            //
-            // **一律走非 flex 的 `Padding`** —— 非 flex 子件先按自然高度排完，
-            // 上面那个 `Expanded` 的列表就会吃掉全部剩余空间，这块于是真的贴着
-            // 底部（v0.13.20 用 `Flexible` 时它和列表平分剩余空间，提示停在屏幕
-            // 中间，2026-11-25 用户实测报的就是这个）。贴底就得给悬浮按钮条让位，
-            // 否则那句提示正好被压住（老坑）。
-            //
-            // ⚠️ **2026-12-01 去掉了一个对「矮窗」的 fallback**。它原本写的是
-            // 「高 < 480 时退回 `Flexible(loose)`，否则小窗里固定内容比屏幕还高、
-            // 非 flex 会撑破 Column」。探针量到的盒子链证明那个 fallback 错了 **两层**：
-            //   ① `Expanded` 与 `Flexible` 的 flex 都是 1，两者**五五分成** ——
-            //      正是这里要避免的「空态白占半个屏」，被 fallback 又请了回来；
-            //   ② 分到的那一份是 131.5dp，而这里贴底的留白
-            //      （`kFloatingActionInset - spaceLg`）也正好是 131.5dp ——
-            //      留白把空间吃干，文字被压成 **0 高**：900×420 与 200×400 上
-            //      那句「还没有自定义闹钟…」一个字都没画出来（`text_fit_guard`
-            //      的「横屏·标准·中」当场红，10 处）。
-            // 去掉之后 900×420 / 420×900 / 200×400（标准字号）三档都通过；
-            // 只有 **200×400 + 特大字号** 会溢出 14dp —— 那一条另行处理
-            // （见下面空态分支：小窗里整段不画），不是把这个 fallback 请回来。
-            if (alarms.isEmpty)
-              _isTinyWindow(context)
-                  // 200×400 + 特大字号：贴底留白 131.5 + 那行字 + 两个小节标题加起来
-                  // 比 400 高 **14dp**，非 flex 会溢出（`failOnOverflow` 当场量到）。
-                  // 留白又砍不得 —— 砍了这句话就钻到悬浮按钮条底下（那条按钮条
-                  // 在 200×400 里照画不误，顶边距屏底 148）。所以小窗里这一句不画：
-                  // 用户的入口是按钮条上的「新建闹钟」，那颗一直都在。
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(
-                          bottom: kFloatingActionInset - AppTokens.spaceLg),
-                      child: _customAlarmSection(context, alarms),
-                    )
-            else
-              Expanded(child: _customAlarmSection(context, alarms)),
-            // 从前这里在小窗/横屏补一块 156 的留白，专为空态兜底。现在空态自己
-            // 带着 `kFloatingActionInset` 贴底（见上），列表那条分支本来也有同值
-            // 的底部内边距 —— 两处同时留白会在 420 高的横屏上撑破 Column。
-          ],
+              const SizedBox(width: AppTokens.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionTitleRow(L10n.customAlarms),
+                    Expanded(
+                      child: _customAlarmSection(context, alarms,
+                          bottomInset: kNavCapsuleInset,
+                          emptyHint: L10n.noCustomAlarmsCorner),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      )),
-      floatingActionButtonLocation: const AboveCapsuleLocation.bar(),
-      floatingActionButton: _bottomActionBar(context),
+      ],
+    );
+  }
+
+  /// 标题行。双排时右侧带「新建 / 测试」两颗胶囊 —— 横屏下那两颗没法再放底部
+  /// 悬浮条（见 `build` 的说明），而这两个入口必须一直可见：
+  /// 「测试闹钟」在单列版式里也只在按钮条上，收走就没了。
+  ///
+  /// 单列版式必须与从前逐像素相同：仍然是 `Padding` + `Align` + 裸标题。
+  Widget _titleRow(BuildContext context, {required bool withActions}) {
+    final title = Text(L10n.titleAlarm, style: AppTokens.bigNumber);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: withActions
+          ? Row(
+              children: [
+                title,
+                const Spacer(),
+                GlassPill(
+                  accent: true,
+                  onTap: () => _showAlarmDialog(),
+                  child: Text(
+                    L10n.newAlarm,
+                    maxLines: 1,
+                    // 实心主色胶囊上的白字（D3），与日历页「今天」同一档。
+                    style: AppTokens.labelStrong
+                        .copyWith(color: AppTokens.glassChipInk),
+                  ),
+                ),
+                const SizedBox(width: AppTokens.spaceSm),
+                GlassPill(
+                  onTap: () => _testAlarm(context),
+                  child: Text(
+                    L10n.testAlarmShort,
+                    maxLines: 1,
+                    style: AppTokens.labelStrong,
+                  ),
+                ),
+              ],
+            )
+          : Align(alignment: Alignment.centerLeft, child: title),
     );
   }
 
@@ -262,7 +388,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   }
 
   Widget _shiftAlarmSection(BuildContext context, ShiftSource? chain,
-      List<_ShiftAlarmEntry> shiftAlarms) {
+      List<_ShiftAlarmEntry> shiftAlarms, {double bottomInset = 0}) {
     if (chain == null) {
       return const GlassLoading();
     }
@@ -270,24 +396,28 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       return EmptyState(L10n.noUpcoming30);
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
       physics: const BouncingScrollPhysics(),
       itemCount: shiftAlarms.length,
       itemBuilder: (context, i) => _shiftAlarmTile(context, shiftAlarms[i]),
     );
   }
 
-  Widget _customAlarmSection(BuildContext context, List<CustomAlarm> alarms) {
+  Widget _customAlarmSection(BuildContext context, List<CustomAlarm> alarms,
+      {double bottomInset = kFloatingActionInset, String? emptyHint}) {
     if (alarms.isEmpty) {
       // 与上面「班次闹钟」那处同一个角色、同一种形状 —— 收进同一个共享件，
       // 两处同时为空时留白一致（原先这里是 `fromLTRB(16,16,16,8)`、上面是
       // `fromLTRB(16,24,16,24)`，同屏两种空态留白）。
-      return EmptyState(L10n.noCustomAlarms);
+      //
+      // [emptyHint] 给横屏双排用：那档的「新建闹钟」在标题行右上角，
+      // 原句「点下方」会指错地方。
+      return EmptyState(emptyHint ?? L10n.noCustomAlarms);
     }
     return ListView.builder(
       // 这是页面上最下面那段列表，而底部按钮条**悬浮**在它上面：不留底部空白
       // 的话最后一行会被压住（它的删除键点不到）。与待办页同一个常量。
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingActionInset),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
       physics: const BouncingScrollPhysics(),
       itemCount: alarms.length,
       itemBuilder: (context, i) => _alarmTile(context, alarms[i]),

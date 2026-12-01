@@ -49,7 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-        'v0.14.9\n'
+        'v0.14.10\n'
+    '· 横着拿手机时，闹钟页改成左右两排：「未来 30 天的班次闹钟」与「自定义闹钟」并排，两段都完整可见、各自滑动；「新建闹钟 / 测试闹钟」移到标题行右上角\n'
+    '· 横屏日历：右下角今天的卡片不再只露出下半截，整张都在；「宽但不够宽」的横屏（比如开着侧边栏）下月份网格也不会再整块消失\n'
+    '· 修：每次更新完，最近任务里会出现两个倒班助手 —— 现在装完只会有一个\n'
+    '\n'
+'v0.14.9\n'
     '· 修：横着拿手机时，闹钟页里「还没有自定义闹钟，点下方「新建闹钟」添加」那句提示被挤成了零高度，一个字都看不见 —— 现在横屏正常显示\n'
     '· 小窗（分屏 / 悬浮小窗）里放不下这一段，改为不显示它；「新建闹钟」按钮一直在底部，加闹钟不受影响\n'
     '\n'
@@ -99,13 +104,15 @@ const String _changelogZh =
     '· 「我的」新增「关于」整页（版本 / 开源地址 / 隐私说明）与打赏入口，打赏后可解锁「支持者专属」里的一封信\n'
     '· 修：HarmonyOS 3.0（荣耀 10、畅享 20 Pro 一类）一开就闪退；用系统文件管理器选铃声返回后没反应；重复待办改「从这天起」不生效；导入备份后点重启拉不起来\n'
     '\n'
-'v0.13.27\n'
-    '· 「版本更新」这个弹窗现在先给最近三版，更早的点下面的「展开更早的」再看 —— 十条长文一次画出来，对老机型是实打实的压力：有用户反复开关三四次之后，弹窗里的字碎成一片、接着整页上下翻转（重启就恢复）。收起来之后，这一屏也读得清爽些\n'
-    '\n'
     ;
 
 const String _changelogEn =
-            'v0.14.9\n'
+            'v0.14.10\n'
+    '· In landscape the alarm page now uses two columns: shift alarms for the next 30 days on the left, custom alarms on the right, both fully visible and scrolling on their own; New alarm and Test alarm move to the top-right of the title row\n'
+    '· Landscape calendar: the today card no longer loses its top half - the whole card is visible; and on wide-but-not-wide-enough landscapes (with a side panel open, say) the month grid no longer disappears entirely\n'
+    '· Fix: after an update the recents screen showed two copies of the app; now there is only one\n'
+    '\n'
+'v0.14.9\n'
     '· Fix: in landscape, the alarm page hint "No custom alarms yet - tap New alarm below to add one" was squeezed to zero height and showed nothing at all; it now renders properly\n'
     '· In a small window (split screen or a floating window) there is no room for that section, so it is hidden there; the New alarm button stays pinned at the bottom, so adding one is unaffected\n'
     '\n'
@@ -154,9 +161,6 @@ const String _changelogEn =
     '· Along the way: public holidays update themselves (About can refresh them by hand too); Adjust shift takes a note; haptics use the built-in predefined effects; every sheet has the drag handle, date sheets jump to a month from their title and their arrows are visible in dark mode; no more black icons in dark mode; the sliders track your finger; the update log opens with the latest three versions\n'
     '· My gains a full About page (version / source / privacy) and a tip entry; tipping unlocks a letter under Supporter\n'
     '· Fix: instant crash on HarmonyOS 3.0 (Honor 10, Enjoy 20 Pro and the like); picking a ringtone with the system file manager did nothing on return; changing a recurring to-do starting day had no effect; tapping restart after a backup import brought nothing back\n'
-    '\n'
-'v0.13.27\n'
-    '· The update log now opens with the latest three versions; tap "Show earlier versions" underneath for the rest. Drawing ten long entries at once is real pressure on older phones - one user saw the text break into fragments and then the whole page flip, three or four opens in a row (a restart clears it). It also reads more clearly this way\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
