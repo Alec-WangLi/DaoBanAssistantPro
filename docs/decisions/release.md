@@ -79,14 +79,18 @@ release 用独立 keystore `app/android/keystore/release.jks`，口令在 `app/a
 - 两条在不同域名上，只被墙了一个的网络也兜得住。
 - 按语义版本自行计算「最新正式版 + 最新测试版」双通道展示；`downloadApk` 经 `browser_download_url` 下载安装。
 - 连不上时的提示直说「国内需要开代理或加速器」（`showUpdateFailedDialog`，走弹窗不走 2 秒的 snack）。
-- **装完更新，最近任务里出现两个倒班助手（v0.14.10 修）**：manifest 里从 v0.5.0 起就有
+- **装完更新，最近任务里出现两个倒班助手（v0.14.10 改）**：manifest 里从 v0.5.0 起就有
   `android:taskAffinity=""`（没有理由注释）。空 affinity 让 MainActivity「不属于任何任务」，而
   安装器「打开」、响铃全屏 Intent、闹钟 / 待办通知的点击回调这三条系统侧拉起都带
-  `FLAG_ACTIVITY_NEW_TASK` —— 系统找不到可复用的任务，就再新建一个，最近任务里于是两张卡。
-  删掉 affinity、`launchMode` 从 `singleTop` 改 `singleTask`：这些拉起一律复用已有任务并走
-  `onNewIntent`（`handleAlarmIntent` / `handleWidgetIntent` 原本就在）。**别只删 affinity 又留着
-  `singleTop`** —— 单实例的保证只有这一处。验证：真机连续装两次更新，
-  `adb shell dumpsys activity activities` 里 MainActivity 只应有一条任务，响铃时也不该多出任务。
+  `FLAG_ACTIVITY_NEW_TASK` —— 系统找不到可复用的任务就会再建一个，是**最可能的成因**。
+  **⚠️ 2026-12-02 真机 A/B 没能复现**：把那一行改回 `singleTop + ""` 重新构建，用 adb 依次试
+  「启动器拉起 / 闹钟式 NEW_TASK+CLEAR_TOP / 更新完再打开」三条路径，全部复用同一个任务
+  （`dumpsys activity recents` 只有一条）。所以删 affinity + `launchMode="singleTask"` 在这里是
+  **硬保证**而不是已验证的根因修复：这些拉起一律复用已有任务并走 `onNewIntent`
+  （`handleAlarmIntent` / `handleWidgetIntent` 原本就在），「连着拉起两次就出两个任务」的竞态
+  也被堵死。**别只删 affinity 又留着 `singleTop`** —— 单实例的保证只有这一处。
+  若用户下次应用内更新后仍看到两张卡：趁手机连着 `adb shell dumpsys activity recents`，
+  看两个任务的 `baseIntent` / `mCallingPackage`，那才是真正的证据。
 
 ## 5. 官网（Cloudflare Pages）
 
