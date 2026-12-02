@@ -136,6 +136,7 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 | 「返回后状态栏图标不恢复」 | `docs/decisions/ui-rules.md`（`statusBarStyleFor`） |
 | 「桌面卡片改了看不见」 | `docs/decisions/widget.md`（inflate 一次） |
 | 「字被裁一半」/「2026年1…」/ 系统字号放大后截断 | `docs/decisions/ui-rules.md`（字号自管 + 降级顺序） |
+| 「界面上的字碎成错位字形 / 整页上下翻转」（老机型、反复开关某个界面后） | `docs/changelog/v0.13.md`（v0.13.27：字形图集撑满，上游 #197416 已修、等 SDK） |
 | 「胶囊铺满整行」 | `docs/decisions/glass.md`（`GlassPill` + `IntrinsicWidth`） |
 | 「弹窗按钮跑到左边」 | `docs/decisions/ui-rules.md`（`Align(centerRight)`） |
 | 「键盘把确定挡住」 | `docs/decisions/ui-rules.md`（`viewInsets`） |
