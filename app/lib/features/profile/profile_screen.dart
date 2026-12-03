@@ -9,9 +9,7 @@ import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pickers.dart';
-import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_sheet_header.dart';
@@ -26,26 +24,27 @@ import '../alarm/alarm_service.dart';
 import '../backup/backup_screen.dart';
 import '../calendar/schedule_management_screen.dart';
 import 'about_section.dart';
+import 'appearance_screen.dart';
 import 'help_center_screen.dart';
+import 'permission_screen.dart';
 import 'supporter_store.dart';
 
-/// 「我的」页：外观（主题/主色调）、数据（清空重置）、关于。
+/// 「我的」页：外观（主题/主色调 + 外观设置入口）、排班与桌面、闹钟、
+/// 数据、权限摘要、关于与支持。
+///
+/// 2026-12-03 收长：语言 / 字号 / 材质 / 触觉进 `appearance_screen.dart`，
+/// 权限明细进 `permission_screen.dart`，更新日志 / 查看日志进了关于页。
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // **「我的」页是那个例外**：主题档 / 主色 / 语言 / 液态玻璃 / 触觉五个开关都画在
-    // 它自己身上，所以这五项都得订阅。收成 `language` 会把那几个开关**冻住**。
-    // 写成显式的五元组而不是全量 `watch`：以后再往 `AppSettings` 加字段时，
-    // 这一页不会为它白重建（builder check 抓出来的那一条）。
+    // 这页现在只画主题档与主色调两个开关；语言 / 字号 / 液态玻璃 / 触觉
+    // 搬进了 `appearance_screen.dart`（2026-12-03）。写成显式的二元组而不是
+    // 全量 `watch`：以后再往 `AppSettings` 加字段时，这一页不会为它白重建。
     final settings = ref.watch(appSettingsProvider.select((s) => (
           themeMode: s.themeMode,
           accentIndex: s.accentIndex,
-          language: s.language,
-          liquidGlass: s.liquidGlass,
-          hapticsEnabled: s.hapticsEnabled,
-          fontSize: s.fontSize,
         )));
 
     return Scaffold(
@@ -110,158 +109,67 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(L10n.language, style: AppTokens.labelStrong),
-                  const SizedBox(height: 8),
-                  GlassSegment(
-                    count: 2,
-                    selectedIndex: settings.language == 'en' ? 1 : 0,
-                    onSelected: (i) => ref
-                        .read(appSettingsProvider.notifier)
-                        .setLanguage(i == 0 ? 'zh' : 'en'),
-                    itemBuilder: (i, selected) => Text(
-                      i == 0 ? '中文' : 'English',
-                      // 基线 13px：未选中 w500、选中 w700。13 档最重的角色是 w600 的
-                      // labelSecondary，两个分支都由这里显式给字重，按 spec 走 copyWith。
-                      style: AppTokens.labelSecondary.copyWith(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // 字号四档（设计 §3）：**这是全 app 唯一的字号来源** ——
-                  // 根部那层 `MediaQuery` 已经把系统报上来的 `textScaler` 整个换掉了。
-                  Text(L10n.fontSize, style: AppTokens.labelStrong),
-                  const SizedBox(height: 8),
-                  GlassSegment(
-                    count: AppFontSize.values.length,
-                    selectedIndex: settings.fontSize.index,
-                    onSelected: (i) => ref
-                        .read(appSettingsProvider.notifier)
-                        .setFontSize(AppFontSize.values[i]),
-                    itemBuilder: (i, selected) => FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        // 英文那几档**特意取短**（`XL` 而不是 `Extra large`）：
-                        // 320dp 上四格每格只有约 48dp 可用。
-                        //
-                        // 外面那层 `FittedBox(scaleDown)` 是护栏逼出来的：`Standard`
-                        // 在 320dp@英文下比格子宽 4px，`GlassSegment` 会**静默裁掉**
-                        // 那 4px —— 而那正是「字被吃掉」的一种，段落自己（`maxLines`）
-                        // 一点都不知道。按设计 §2 的第 2 档降级：缩，不省略。
-                        [
-                          L10n.fontSmall,
-                          L10n.fontStandard,
-                          L10n.fontLarge,
-                          L10n.fontExtraLarge,
-                        ][i],
-                        // 基线 13px：未选中 w500、选中 w700。13 档最重的角色是 w600 的
-                        // labelSecondary，两个分支都由这里显式给字重，按 spec 走 copyWith。
-                        style: AppTokens.labelSecondary.copyWith(
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(L10n.liquidGlass,
-                                style: AppTokens.labelStrong),
-                            const SizedBox(height: AppTokens.gapHair),
-                            Text(
-                                // 低内存机器上这一档被 `!lowEndDevice` 挡掉：
-                                // 开关置灰 + 换一句说明。**不能让它看着能开、
-                                // 开了什么也不发生** —— 那比直接说不可用更糟
-                                // （spec §1 的成功标准：回落并说明原因、不静默无反应）。
-                                lowEndDevice
-                                    ? L10n.liquidGlassUnsupportedHint
-                                    : L10n.liquidGlassHint,
-                                style: AppTokens.microText
-                                    .copyWith(color: AppTokens.inkMuted(context))),
-                          ],
-                        ),
-                      ),
-                      GlassSwitch(
-                        value: settings.liquidGlass,
-                        enabled: !lowEndDevice,
-                        onChanged: (v) => ref
-                            .read(appSettingsProvider.notifier)
-                            .setLiquidGlass(v),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(L10n.hapticFeedback,
-                                style: AppTokens.labelStrong),
-                            const SizedBox(height: AppTokens.gapHair),
-                            Text(L10n.hapticFeedbackHint,
-                                style: AppTokens.microText
-                                    .copyWith(color: AppTokens.inkMuted(context))),
-                          ],
-                        ),
-                      ),
-                      GlassSwitch(
-                        value: settings.hapticsEnabled,
-                        onChanged: (v) => ref
-                            .read(appSettingsProvider.notifier)
-                            .setHapticsEnabled(v),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            SectionHeading(L10n.sectionSchedule),
+            const SizedBox(height: 8),
+            // 语言 / 字号 / 液态玻璃 / 触觉搬进子页（2026-12-03）：这四项都是
+            // 设一次就不动的，常驻时让这张卡从约 500dp 收到约 180dp。
             GlassTile(
               translucentFill: false,
               padding: EdgeInsets.zero,
               child: GlassPressable(
                 child: ListTile(
-                  leading: const Icon(Icons.tune_outlined),
-                  title: Text(L10n.scheduleManagement),
-                  subtitle: Text(L10n.scheduleManagementSubtitle),
+                  leading: const Icon(Icons.palette_outlined),
+                  title: Text(L10n.moreAppearance),
+                  subtitle: Text(L10n.moreAppearanceSubtitle),
                   trailing: const Icon(Icons.chevron_right_outlined),
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const ScheduleManagementScreen()),
+                    MaterialPageRoute(builder: (_) => const AppearanceScreen()),
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            SectionHeading(L10n.sectionDesktop),
+            SectionHeading(L10n.sectionScheduleDesktop),
+            // 两个各只有一行的入口共用一张卡与一个标题（2026-12-03）：
+            // 分开摆时两个标题 + 两段间距就吃掉约 90dp。
             GlassTile(
               translucentFill: false,
               padding: EdgeInsets.zero,
-              child: GlassPressable(
-                child: ListTile(
-                  leading: const Icon(Icons.widgets_outlined),
-                  title: Text(L10n.guideWidgetTitle),
-                  subtitle: Text(L10n.widgetEntrySubtitle),
-                  trailing: const Icon(Icons.chevron_right_outlined),
-                  // 从前这里弹自己那一份小组件说明；v0.11.17 起**跳进《使用帮助》
-                  // 并翻到「桌面小组件」那一节** —— 全 app 只剩一份文案。
-                  // 这一行本身留着：它也是「原来还有桌面小组件」的发现点。
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            const HelpCenterScreen(scrollToWidgets: true)),
+              child: Column(
+                children: [
+                  GlassPressable(
+                    child: ListTile(
+                      leading: const Icon(Icons.tune_outlined),
+                      title: Text(L10n.scheduleManagement),
+                      subtitle: Text(L10n.scheduleManagementSubtitle),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                const ScheduleManagementScreen()),
+                      ),
+                    ),
                   ),
-                ),
+                  const Divider(height: 1),
+                  GlassPressable(
+                    child: ListTile(
+                      leading: const Icon(Icons.widgets_outlined),
+                      title: Text(L10n.guideWidgetTitle),
+                      subtitle: Text(L10n.widgetEntrySubtitle),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      // 从前这里弹自己那一份小组件说明；v0.11.17 起**跳进《使用帮助》
+                      // 并翻到「桌面小组件」那一节** —— 全 app 只剩一份文案。
+                      // 这一行本身留着：它也是「原来还有桌面小组件」的发现点。
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                const HelpCenterScreen(scrollToWidgets: true)),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
@@ -318,13 +226,24 @@ class ProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             SectionHeading(L10n.sectionPermission),
-            const _PermissionCheck(),
+            // 权限是一次性配好的低频内容：常驻的只有摘要一行 + 当前关着的那几行，
+            // 明细（含厂商私有页）在 `PermissionScreen` 里。旧版在小米机型上
+            // 常驻 8 行、把整页撑到近四屏（2026-12-03 用户反馈）。
+            const PermissionSummaryCard(),
             const SizedBox(height: 16),
-            SectionHeading(L10n.sectionAbout),
-            const AboutSection(),
-            const SizedBox(height: 16),
-            SectionHeading(L10n.sectionSupport),
-            const SupportSection(),
+            SectionHeading(L10n.sectionAboutSupport),
+            // 「关于」与「支持」并成一张卡：两节各两三行，分开摆要多一个标题。
+            GlassTile(
+              translucentFill: false,
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: const [
+                  AboutSection(bare: true),
+                  Divider(height: 1),
+                  SupportSection(bare: true),
+                ],
+              ),
+            ),
           ],
         ),
       )),
@@ -772,15 +691,42 @@ class _FadeInRowState extends State<_FadeInRow> {
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-        leading: const Icon(Icons.volume_up_outlined),
-        title: Text(L10n.fadeInRingtone),
-        subtitle: Text(L10n.fadeInRingtoneSubtitle,
-            maxLines: 2, overflow: TextOverflow.ellipsis),
-        // 整行可点：开关小、手指粗；与「高级材质」那种行同一套。
-        onTap: () => _toggle(!_enabled),
-        trailing: GlassSwitch(value: _enabled, onChanged: _toggle),
-      );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 自绘行，不用 `ListTile`：副标题在 320dp + 大字号 + 英文下会超过两行，
+    // 定高的行会把最后一行裁成省略号（D12 禁止）。2026-12-03 这一行随着
+    // 「我的」页变短进入首屏，`text_fit_guard` 当场抓到。改成让副标题自己
+    // 换行、行高跟着长。
+    return GlassPressable(
+      // 整行可点：开关小、手指粗；与「高级材质」那种行同一套。
+      onTap: () => _toggle(!_enabled),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            const Icon(Icons.volume_up_outlined),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(L10n.fadeInRingtone, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: AppTokens.gapHair),
+                  Text(
+                    L10n.fadeInRingtoneSubtitle,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: AppTokens.inkMuted(context)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            GlassSwitch(value: _enabled, onChanged: _toggle),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SnoozeRow extends StatefulWidget {
@@ -838,300 +784,3 @@ class _SnoozeRowState extends State<_SnoozeRow> {
       );
 }
 
-/// 权限检测卡：展示通知 + 精确闹钟权限状态，未开启时可一键跳转系统开启。
-class _PermissionCheck extends ConsumerStatefulWidget {
-  const _PermissionCheck();
-
-  @override
-  ConsumerState<_PermissionCheck> createState() => _PermissionCheckState();
-}
-
-class _PermissionCheckState extends ConsumerState<_PermissionCheck>
-    with WidgetsBindingObserver {
-  bool? _notif;
-  bool? _exact;
-  bool? _overlay;
-  bool? _fsi;
-  bool? _battery;
-  bool? _miui;
-  bool? _samsung;
-  bool? _colorOs;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _refresh();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  /// 从系统设置页返回（App 回到前台）时，重新检测权限，保证状态实时。
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final (notif, exact) = await AlarmService.checkPermissions();
-    final overlay = await AlarmService.checkOverlayPermission();
-    final fsi = await AlarmService.checkFullScreenIntentPermission();
-    final battery = await AlarmService.checkBatteryOptimization();
-    final miui = await AlarmService.checkMiuiPermissionPage();
-    final samsung = await AlarmService.checkSamsungBatteryPage();
-    final colorOs = await AlarmService.checkColorOsStartupPage();
-    if (!mounted) return;
-    setState(() {
-      _notif = notif;
-      _exact = exact;
-      _overlay = overlay;
-      _fsi = fsi;
-      _battery = battery;
-      _miui = miui;
-      _samsung = samsung;
-      _colorOs = colorOs;
-    });
-  }
-
-  Future<void> _openNotifications() async {
-    await AlarmService.requestNotificationsPermission();
-    await _refresh();
-  }
-
-  Future<void> _openExactAlarms() async {
-    await AlarmService.requestExactAlarmsPermission();
-    await _refresh();
-  }
-
-  Future<void> _openAutoStart() async {
-    await AlarmService.openAppSettings();
-  }
-
-  /// 小米那项「后台弹出界面」读不到状态，只能送到那个页面让用户自己开；
-  /// 万一页面打不开（非小米或 ROM 拦了），落回系统「应用信息」页。
-  Future<void> _openMiuiPermissionPage() async {
-    final ok = await AlarmService.openMiuiPermissionPage();
-    if (!ok) await AlarmService.openAppSettings();
-  }
-
-  /// 三星那项「后台使用限制」同样读不到状态，只能送到页面；打不开就退回
-  /// 系统「应用信息」页，用户至少能自己翻到电池那一栏。
-  Future<void> _openSamsungBattery() async {
-    final ok = await AlarmService.openSamsungBatteryPage();
-    if (!ok) await AlarmService.openAppSettings();
-  }
-
-  /// 一加 / OPPO 的「自启动管理」同理：解析得到不等于打得开，失败落回应用信息页。
-  Future<void> _openColorOsStartup() async {
-    final ok = await AlarmService.openColorOsStartupPage();
-    if (!ok) await AlarmService.openAppSettings();
-  }
-
-  Future<void> _openOverlay() async {
-    await AlarmService.openOverlaySettings();
-    await _refresh();
-  }
-
-  Future<void> _openFullScreenIntent() async {
-    await AlarmService.openFullScreenIntentSettings();
-    await _refresh();
-  }
-
-  Future<void> _openBattery() async {
-    await AlarmService.requestIgnoreBatteryOptimizations();
-    await _refresh();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.watch(appSettingsProvider.select((s) => s.language)); // 语言切换时重建（权限卡文案也要实时刷新）
-    final loading = _notif == null ||
-        _exact == null ||
-        _overlay == null ||
-        _fsi == null ||
-        _battery == null;
-    return GlassTile(
-      translucentFill: false,
-      padding: const EdgeInsets.fromLTRB(
-          4, AppTokens.gapIconText, 4, AppTokens.gapIconText),
-      child: loading
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: GlassLoading(size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(L10n.permChecking),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _groupHeader(context, L10n.permGroupBasic),
-                _permTile(
-                  icon: _notif!
-                      ? Icons.notifications_active_outlined
-                      : Icons.notifications_off_outlined,
-                  title: L10n.permNotif,
-                  subtitle: _notif! ? L10n.enabled : L10n.permNotifOff,
-                  enabled: _notif!,
-                  onOpen: _openNotifications,
-                ),
-                const Divider(height: 1),
-                _permTile(
-                  icon: _exact! ? Icons.alarm_on_outlined : Icons.alarm_off_outlined,
-                  title: L10n.permExact,
-                  subtitle: _exact! ? L10n.enabled : L10n.permExactOff,
-                  enabled: _exact!,
-                  onOpen: _openExactAlarms,
-                ),
-                _groupHeader(context, L10n.permGroupFullscreen),
-                _permTile(
-                  icon: Icons.aspect_ratio_outlined,
-                  title: L10n.permOverlay,
-                  subtitle: _overlay! ? L10n.enabled : L10n.permOverlayHint,
-                  enabled: _overlay!,
-                  onOpen: _openOverlay,
-                ),
-                const Divider(height: 1),
-                _permTile(
-                  icon: Icons.fullscreen_outlined,
-                  title: L10n.permFsi,
-                  subtitle: _fsi! ? L10n.enabled : L10n.permFsiHint,
-                  enabled: _fsi!,
-                  onOpen: _openFullScreenIntent,
-                ),
-                // 下面两行只在小米机型出现：它们是 MIUI 私有的权限，别家没有，摆出来
-                // 只会让人白跑一趟。状态都读不到（没有公开 API），所以是「去查看」
-                // 而不是开关态 —— 也正是因此要**分成两行**：一个的症状是「退到后台
-                // 不弹」，另一个是「锁屏不弹」，用户能各自对号入座。
-                if (_miui == true) ...[
-                  const Divider(height: 1),
-                  _permTile(
-                    icon: Icons.open_in_new_outlined,
-                    title: L10n.permMiuiPopup,
-                    subtitle: L10n.permMiuiPopupHint,
-                    enabled: null,
-                    onOpen: _openMiuiPermissionPage,
-                    actionLabel: L10n.goCheck,
-                  ),
-                  const Divider(height: 1),
-                  _permTile(
-                    icon: Icons.screen_lock_portrait_outlined,
-                    title: L10n.permMiuiLockScreen,
-                    subtitle: L10n.permMiuiLockScreenHint,
-                    enabled: null,
-                    onOpen: _openMiuiPermissionPage,
-                    actionLabel: L10n.goCheck,
-                  ),
-                ],
-                _groupHeader(context, L10n.permGroupBackground),
-                _permTile(
-                  icon: Icons.power_settings_new_outlined,
-                  title: L10n.permAutoStart,
-                  subtitle: L10n.permAutoStartHint,
-                  enabled: null, // 系统不提供检测，始终显示「去查看」
-                  onOpen: _openAutoStart,
-                  actionLabel: L10n.goCheck,
-                ),
-                const Divider(height: 1),
-                _permTile(
-                  icon: Icons.battery_saver_outlined,
-                  title: L10n.permBattery,
-                  subtitle: _battery! ? L10n.enabled : L10n.permBatteryHint,
-                  enabled: _battery!,
-                  onOpen: _openBattery,
-                ),
-                // 只在三星机型出现（同小米那两行：厂商私有页面，别家没有）。
-                // 「睡眠应用 / 深度休眠应用」会把 App 的闹钟**一起取消** ——
-                // 这是「几天偶尔漏响一次」最常见的成因，而它在系统里藏得比
-                // 「电池优化」深一层，不提用户根本不会去看。
-                if (_samsung == true) ...[
-                  const Divider(height: 1),
-                  _permTile(
-                    icon: Icons.bedtime_outlined,
-                    title: L10n.permSamsungSleep,
-                    subtitle: L10n.permSamsungSleepHint,
-                    enabled: null,
-                    onOpen: _openSamsungBattery,
-                    actionLabel: L10n.goCheck,
-                  ),
-                ],
-                // 一加 / OPPO 那一行（同三星：厂商私有页面，别家没有）。
-                // 这一档关掉时**系统连闹钟广播都不投递** —— 2026-11-25 一加用户
-                // 两次「某条闹钟没响」，日志里连 onReceive 都没有、进程在整段时间
-                // 里一次没起来，正是这一档的指纹。
-                if (_colorOs == true) ...[
-                  const Divider(height: 1),
-                  _permTile(
-                    icon: Icons.rocket_launch_outlined,
-                    title: L10n.permColorOsStartup,
-                    subtitle: L10n.permColorOsStartupHint,
-                    enabled: null,
-                    onOpen: _openColorOsStartup,
-                    actionLabel: L10n.goCheck,
-                  ),
-                ],
-              ],
-            ),
-    );
-  }
-
-  Widget _groupHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text(
-        title,
-        style: AppTokens.labelSecondary
-            .copyWith(color: Theme.of(context).colorScheme.primary),
-      ),
-    );
-  }
-
-  Widget _permTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool? enabled,
-    required VoidCallback onOpen,
-    String? actionLabel,
-  }) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: enabled == true
-          ? null
-          // 「去开启」：**玻璃胶囊**（与全 app 的入口同款）。原来是一颗裸
-          // `TextButton`，读起来像正文、不像能点的东西。**外面套 `IntrinsicWidth`
-          // 是必须的**：`ListTile.trailing` 给的是**有限宽度**，而 `GlassPill` 里那个
-          // `Container` 带了 `alignment`、拿到有限宽度就会**铺满整行**
-          // （同 v0.11.4「已完成 N 条」那个坑：不套的话它长得跟一条行一样宽）。
-          // `height: 36` 是「紧凑入口」那一档（见 `GlassPill` 文档注释）—— 别退回
-          // 32：这几项权限只有这一处入口，命中区缩水不值当。
-          : IntrinsicWidth(
-              child: GlassPill(
-                onTap: onOpen,
-                height: 36,
-                child: Text(
-                  actionLabel ?? L10n.goEnable,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTokens.labelSecondary.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-            ),
-    );
-  }
-}

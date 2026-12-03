@@ -68,11 +68,25 @@ class L10n {
   static String get sectionAppearance => t('外观', 'Appearance');
   static String get sectionDesktop => t('桌面', 'Home screen');
   static String get sectionSchedule => t('排班', 'Schedule');
+  // 排班与桌面各只有一个入口，合在一张卡、共用这一个标题（2026-12-03）。
+  static String get sectionScheduleDesktop =>
+      t('排班与桌面', 'Schedule & home screen');
   static String get sectionAlarm => t('闹钟', 'Alarm');
   static String get sectionData => t('数据', 'Data');
   static String get sectionPermission => t('权限', 'Permissions');
   static String get sectionAbout => t('关于', 'About');
   static String get sectionSupport => t('支持', 'Support');
+  // 「关于」与「支持」并成一张卡、共用这一个标题（2026-12-03）。
+  static String get sectionAboutSupport => t('关于与支持', 'About & support');
+
+  /// 「我的」页外观卡里那一行入口：语言 / 字号 / 液态玻璃 / 触觉搬进了子页。
+  /// 标题取四个字（200dp 小窗下 ListTile 的标题区只有 ~88dp，「更多外观设置」
+  /// 会折成三行）；细节写在副标题里。
+  static String get moreAppearance => t('外观设置', 'Appearance');
+  static String get moreAppearanceSubtitle =>
+      t('语言、字号、液态玻璃与触觉', 'Language, text size, glass and haptics');
+  static String get appearanceTextTitle => t('语言与字号', 'Language & text size');
+  static String get appearanceMaterialTitle => t('材质与触觉', 'Glass & haptics');
 
   // 按天改班（换班 / 请假覆盖）
   static String get adjustShift => t('调整班次', 'Adjust shift');
@@ -159,6 +173,26 @@ class L10n {
   static String get enabled => t('已开启', 'Enabled');
   static String get goEnable => t('去开启', 'Enable');
   static String get goSettings => t('去设置', 'Settings');
+
+  /// 「我的」页那一行权限摘要的标题。页面里的整页标题沿用
+  /// [sectionPermission]（「权限」），这里说清是「检查」。
+  static String get permSummaryTitle => t('权限检查', 'Permission check');
+
+  /// 摘要行副标题。三种情况各说各的：
+  /// · 全开 → 「全部已开启」；
+  /// · 有能读到的项关着 → 「N 项待开启」；
+  /// · 还有读不到状态的厂商项 → 「M 项建议检查」（不谎称它们「待开启」）。
+  static String permSummaryLine(int pending, int advisory) {
+    if (pending == 0 && advisory == 0) {
+      return t('全部已开启', 'All granted');
+    }
+    if (pending > 0 && advisory > 0) {
+      return t('$pending 项待开启 · $advisory 项建议检查',
+          '$pending to enable · $advisory to review');
+    }
+    if (pending > 0) return t('$pending 项待开启', '$pending to enable');
+    return t('$advisory 项建议检查', '$advisory to review');
+  }
 
   // 常用按钮
   static String get save => t('保存', 'Save');

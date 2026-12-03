@@ -28,10 +28,12 @@ import 'package:shiftassistantpro/features/home/home_shell.dart';
 import 'package:shiftassistantpro/features/profile/about_screen.dart';
 import 'package:shiftassistantpro/features/profile/about_section.dart';
 import 'package:shiftassistantpro/features/profile/app_dialogs.dart';
+import 'package:shiftassistantpro/features/profile/appearance_screen.dart';
 import 'package:shiftassistantpro/features/profile/donate_sheet.dart';
 import 'package:shiftassistantpro/features/profile/help_center_screen.dart';
 import 'package:shiftassistantpro/features/profile/help_faq_screen.dart';
 import 'package:shiftassistantpro/features/profile/log_screen.dart';
+import 'package:shiftassistantpro/features/profile/permission_screen.dart';
 import 'package:shiftassistantpro/features/profile/profile_screen.dart';
 import 'package:shiftassistantpro/features/profile/supporter_screen.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
@@ -176,6 +178,20 @@ final List<VisualScreen> visualScreens = [
     slug: '07_profile',
     title: '我的',
     build: (db) async => const ProfileScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 2026-12-03 从「我的」页搬出来的两页：外观子页与权限明细。
+    // 新界面必须进屏单（D8）—— 令牌守门看不出「两张卡摆在一起挤不挤」。
+    slug: '86_appearance',
+    title: '我的 · 外观设置',
+    build: (db) async => const AppearanceScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    slug: '87_permissions',
+    title: '我的 · 权限检查',
+    build: (db) async => const PermissionScreen(),
     needsOnboardingPrefs: false,
   ),
   (
@@ -1236,7 +1252,7 @@ const Map<String, double> visualScrollDown = {
   // 《使用帮助》整页：九条功能简介之后才是那颗进第二层的入口，而首屏只露得出
   // 前三条。**这一条不加的话，本轮新加的那个入口在任何一张图上都看不到。**
   '18_help_center': 3000,
-  '07_profile': 760, // 权限卡 + 关于 + 支持
+  '07_profile': 420, // 权限摘要 + 关于与支持
   '06_alarm': 360, // 自定义闹钟那一段
   '03_management': 280, // 排班列表
   '13_editor_midnight': 900, // 零点班那张班次卡（响铃时间块与它的说明在这下面）
@@ -1287,10 +1303,10 @@ class _DonateSheetHost extends StatelessWidget {
   }
 }
 
-/// 「我的」页底部两张卡的宿主 —— **只为工装存在，不进 `lib/`**。
+/// 「我的」页底部那一张卡（关于 + 支持并卡）的宿主 —— **只为工装存在**。
 ///
-/// 整页屏单只拍得到首屏，而「关于」「支持」两节在权限卡下面；这里把两张卡
-/// 原样装进一个短列表，专拍这两节的排版与文案。
+/// 整页屏单只拍得到首屏，而这一节在权限卡下面；这里把它原样装进一个短列表，
+/// 专拍这一卡的排版与文案。2026-12-03 起两节共用一张卡与一个标题。
 class _ProfileAboutCardsHost extends StatelessWidget {
   const _ProfileAboutCardsHost();
 
@@ -1302,11 +1318,18 @@ class _ProfileAboutCardsHost extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
               AppTokens.spaceMd, AppTokens.spaceLg, AppTokens.space2xl),
           children: [
-            SectionHeading(L10n.sectionAbout),
-            const AboutSection(),
-            const SizedBox(height: AppTokens.spaceLg),
-            SectionHeading(L10n.sectionSupport),
-            const SupportSection(),
+            SectionHeading(L10n.sectionAboutSupport),
+            GlassTile(
+              translucentFill: false,
+              padding: EdgeInsets.zero,
+              child: const Column(
+                children: [
+                  AboutSection(bare: true),
+                  Divider(height: 1),
+                  SupportSection(bare: true),
+                ],
+              ),
+            ),
           ],
         ),
       ),

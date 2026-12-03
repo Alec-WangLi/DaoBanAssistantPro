@@ -20,6 +20,8 @@ import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../domain/lunar_info.dart';
 import '../alarm/alarm_service.dart';
+import 'app_dialogs.dart';
+import 'log_screen.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -151,6 +153,30 @@ class AboutScreen extends StatelessWidget {
             title: L10n.aboutIssues,
             subtitle: L10n.aboutIssuesValue,
             onTap: () => _open(context, UpdateChecker.issuesUrl),
+          ),
+          const Divider(height: 1),
+          // 「更新日志」与「查看日志」原来在「我的」页的关于卡上（2026-12-03
+          // 搬进来）：两行都是「关于这个 App」的内容，一年看不了几次，放在
+          // 主页面把整页撑长了。键名从 `profile-chevron-*` 变成 `about-row-*`，
+          // 与这一卡其余行同一套。
+          _aboutRow(
+            context: context,
+            key: const Key('about-row-changelog'),
+            icon: Icons.new_releases_outlined,
+            title: L10n.changelog,
+            subtitle: L10n.changelogSubtitle,
+            onTap: () => showChangelogDialog(context),
+          ),
+          const Divider(height: 1),
+          _aboutRow(
+            context: context,
+            key: const Key('about-row-log'),
+            icon: Icons.notes_outlined,
+            title: L10n.viewLog,
+            subtitle: L10n.viewLogSubtitle,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const LogScreen()),
+            ),
           ),
           const Divider(height: 1),
           // 法定节假日数据：平时由冷启动后台自动同步，这里是手动兜底。

@@ -229,7 +229,9 @@ final List<_Shot> _shots = [
       await _tapTab(t, Icons.person_outlined);
       // 等翻页动画停下来再拖：手势发在动画中间会被 PageView 吃掉。
       await settleVisual(t);
-      await _scrollDown(t, 640);
+      // 2026-12-03「我的」页收长后权限区上移到距顶约 1050dp；滚 900 让它整张
+      // 落在底部导航胶囊之上（滚 640 时下半截会被胶囊压住）。
+      await _scrollDown(t, 900);
     },
   ),
   (

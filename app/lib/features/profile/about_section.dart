@@ -6,7 +6,8 @@
 //   1. 新加的「关于倒班助手Pro」入口要有位置，而 `profile_screen.dart` 已在
 //      E14 的超 800 行台账里，不能再往上堆；
 //   2. 检查更新与查看日志本来就只属于「关于」这一块，搬出去之后 profile 只留
-//      外观 / 排班 / 桌面 / 闹钟 / 数据 / 权限六块。
+//      外观 / 排班与桌面 / 闹钟 / 数据 / 权限摘要 / 关于与支持。
+//      2026-12-03 起 `bare: true` 可让两节装进同一张玻璃卡（「我的」页就是这么用的）。
 import 'package:flutter/material.dart';
 
 import '../../core/app_info.dart';
@@ -19,81 +20,67 @@ import 'about_screen.dart';
 import 'app_dialogs.dart';
 import 'donate_sheet.dart';
 import 'help_center_screen.dart';
-import 'log_screen.dart';
 import 'supporter_screen.dart';
 import 'supporter_store.dart';
 
-/// 「关于」卡：关于页入口 + 检查更新 + 版本更新 + 使用帮助 + 查看日志。
+/// 「关于」卡：关于页入口 + 检查更新 + 使用帮助。
+///
+/// 「更新日志」与「查看日志」在 2026-12-03 搬进了《关于倒班助手Pro》整页 ——
+/// 「我的」页那 5 行里有 2 行是一年看不了几次的内容，而整页本来就是这类东西
+/// 的归宿。搬走之后这一卡只剩 3 行，并与「支持」共用一张玻璃卡。
 class AboutSection extends StatelessWidget {
-  const AboutSection({super.key});
+  const AboutSection({super.key, this.bare = false});
+
+  /// true = 不套自己的 `GlassTile`，由调用方把几节装进同一张卡（「我的」页）。
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        GlassPressable(
+          child: ListTile(
+            leading: const Icon(Icons.info_outlined),
+            title: Text(L10n.aboutApp),
+            subtitle: Text(L10n.aboutAppSubtitle(appVersion)),
+            trailing: const Icon(Icons.chevron_right_outlined,
+                key: Key('profile-chevron-about')),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AboutScreen()),
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+        GlassPressable(
+          child: ListTile(
+            leading: const Icon(Icons.system_update_outlined),
+            title: Text(L10n.checkUpdate),
+            subtitle: Text(L10n.checkUpdateSubtitle),
+            trailing: const Icon(Icons.chevron_right_outlined,
+                key: Key('profile-chevron-update')),
+            onTap: () => _checkUpdate(context),
+          ),
+        ),
+        const Divider(height: 1),
+        GlassPressable(
+          child: ListTile(
+            leading: const Icon(Icons.help_outlined),
+            title: Text(L10n.usageGuide),
+            subtitle: Text(L10n.usageGuideSubtitle),
+            trailing: const Icon(Icons.chevron_right_outlined,
+                key: Key('profile-chevron-help')),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (bare) return content;
     return GlassTile(
       translucentFill: false,
       padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          GlassPressable(
-            child: ListTile(
-              leading: const Icon(Icons.info_outlined),
-              title: Text(L10n.aboutApp),
-              subtitle: Text(L10n.aboutAppSubtitle(appVersion)),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-about')),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AboutScreen()),
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          GlassPressable(
-            child: ListTile(
-              leading: const Icon(Icons.system_update_outlined),
-              title: Text(L10n.checkUpdate),
-              subtitle: Text(L10n.checkUpdateSubtitle),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-update')),
-              onTap: () => _checkUpdate(context),
-            ),
-          ),
-          const Divider(height: 1),
-          GlassPressable(
-            child: ListTile(
-              leading: const Icon(Icons.new_releases_outlined),
-              title: Text(L10n.changelog),
-              subtitle: Text(L10n.changelogSubtitle),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-changelog')),
-              onTap: () => showChangelogDialog(context),
-            ),
-          ),
-          const Divider(height: 1),
-          GlassPressable(
-            child: ListTile(
-              leading: const Icon(Icons.help_outlined),
-              title: Text(L10n.usageGuide),
-              subtitle: Text(L10n.usageGuideSubtitle),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-help')),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          GlassPressable(
-            child: ListTile(
-              leading: const Icon(Icons.bug_report_outlined),
-              title: Text(L10n.viewLog),
-              subtitle: Text(L10n.viewLogSubtitle),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-log')),
-              onTap: () => _showLog(context),
-            ),
-          ),
-        ],
-      ),
+      child: content,
     );
   }
 
@@ -106,13 +93,6 @@ class AboutSection extends StatelessWidget {
     }
     showUpdateDialog(context, r);
   }
-
-  Future<void> _showLog(BuildContext context) async {
-    // v0.13.20：从 360dp 的弹窗升级成整页（按天翻 / 搜索 / 导出诊断包）。
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const LogScreen()),
-    );
-  }
 }
 
 /// 「支持」卡：打赏入口 + 支持者专属入口。
@@ -121,7 +101,10 @@ class AboutSection extends StatelessWidget {
 /// 知道钱到没到账，所以只认用户在打赏弹层里点的「我已完成支付」。这是有意
 /// 的取舍 —— 打赏是自愿的，未支付也不影响任何功能，这一行只决定显示锁还是信。
 class SupportSection extends StatefulWidget {
-  const SupportSection({super.key});
+  const SupportSection({super.key, this.bare = false});
+
+  /// true = 不套自己的 `GlassTile`，与 [AboutSection] 共用一张卡。
+  final bool bare;
 
   @override
   State<SupportSection> createState() => _SupportSectionState();
@@ -171,38 +154,40 @@ class _SupportSectionState extends State<SupportSection> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        GlassPressable(
+          child: ListTile(
+            leading: const Icon(Icons.local_cafe_outlined),
+            title: Text(L10n.supportDeveloper),
+            subtitle: Text(L10n.supportDeveloperSubtitle),
+            trailing: const Icon(Icons.chevron_right_outlined,
+                key: Key('profile-chevron-donate')),
+            onTap: _openDonate,
+          ),
+        ),
+        const Divider(height: 1),
+        GlassPressable(
+          child: ListTile(
+            leading: Icon(_unlocked
+                ? Icons.workspace_premium_outlined
+                : Icons.lock_outline),
+            title: Text(L10n.supporterOnly),
+            subtitle: Text(_unlocked
+                ? L10n.supportUnlockedHint
+                : L10n.supportUnlockHint),
+            trailing: const Icon(Icons.chevron_right_outlined,
+                key: Key('profile-chevron-supporter')),
+            onTap: _unlocked ? _openSupporter : _openDonate,
+          ),
+        ),
+      ],
+    );
+    if (widget.bare) return content;
     return GlassTile(
       translucentFill: false,
       padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          GlassPressable(
-            child: ListTile(
-              leading: const Icon(Icons.local_cafe_outlined),
-              title: Text(L10n.supportDeveloper),
-              subtitle: Text(L10n.supportDeveloperSubtitle),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-donate')),
-              onTap: _openDonate,
-            ),
-          ),
-          const Divider(height: 1),
-          GlassPressable(
-            child: ListTile(
-              leading: Icon(_unlocked
-                  ? Icons.workspace_premium_outlined
-                  : Icons.lock_outline),
-              title: Text(L10n.supporterOnly),
-              subtitle: Text(_unlocked
-                  ? L10n.supportUnlockedHint
-                  : L10n.supportUnlockHint),
-              trailing: const Icon(Icons.chevron_right_outlined,
-                  key: Key('profile-chevron-supporter')),
-              onTap: _unlocked ? _openSupporter : _openDonate,
-            ),
-          ),
-        ],
-      ),
+      child: content,
     );
   }
 }

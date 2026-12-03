@@ -173,7 +173,7 @@
 ### D13. 字号自管，系统 textScaler 整层替换
 - **原则**：字号由 `AppTokens` 角色令牌决定，**整层替换 `textScaler`**（App 内字号设置是唯一来源），
   不跟随系统字号缩放；代价是自己兜住最坏情况——320 宽 + 最大字号档 + 英文长词，由 D12 的矩阵兜。
-- **落到哪**：`app.dart:54`（`MediaQuery` 覆写）+ `state/app_settings.dart:70`（档位）+ `features/profile/profile_screen.dart:134`（入口）。
+- **落到哪**：`app.dart:54`（`MediaQuery` 覆写）+ `state/app_settings.dart:70`（档位）+ `features/profile/appearance_screen.dart:75`（入口；2026-12-03 从「我的」页搬进外观子页）。
 - **谁守门**：**自守**（实际防线是 D12 的矩阵；这是"用自管换稳定，用矩阵还债"的一对）。
 - **例外与豁免**：小组件（RemoteViews）不在 App 层，字号由原生侧定，不在本条范围。
 - **反模式**：某处"顺手尊重一下系统字号"——那一处立刻变成新的溢出源。

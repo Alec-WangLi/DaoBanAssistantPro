@@ -157,7 +157,7 @@
 - **原则（异常）**：插件/HTTP/原生回调这类**副作用调用允许静默降级**：抓住 → 返安全默认值 → 写原生日志，
   **不 rethrow、不弹窗**。但 `catch` 里必须写清"为什么静默"——实测 `lib` 内 `catch (_)` **52 处**、
   其中 **33 处是空块**、`rethrow` **0** 处；新代码要求带注释（复核脚本：`work/verify_numbers.py`）。
-- **落到哪**：正例 `profile_screen.dart:750/:812/:891`、`schedule_management_screen.dart:182/192`；
+- **落到哪**：正例 `profile_screen.dart:307/:610/:746`、`schedule_management_screen.dart:182/192`；
   反例 `alarm_screen.dart:421-424`（`await showGlassTimePicker` 后直接 `setState`）、`schedule_screen.dart:590-596`、`:930-938`；
   静默降级范本 `features/alarm/alarm_service.dart`（实测 24 处空 catch，原生侧在部分机型必抛，噪音日志会淹没真故障）。
 - **谁守门**：**自守**（无护栏；`unawaited(` 全库仅 `core/haptics.dart:52` 一处，说明"有意不等待"本就少见）。
@@ -178,7 +178,6 @@
   | `features/alarm/alarm_service.dart` | 1776 | 调度决策与原生通道分家 |
   | `core/l10n.dart` | 1688 | 纯静态表：按族拆文件（`l10n_perm.dart` / `l10n_widget.dart` / `l10n_help.dart`），零风险 |
   | `core/glass/liquid_lens.dart` | 1390 | 已按绘制/物理分层，暂不动 |
-  | `features/profile/profile_screen.dart` | 1088 | 许可证/帮助页外链内容抽 `*_content.dart` |
   | `features/schedule/schedule_screen.dart` | 1051 | 编辑器与列表分离 |
 
   **行数是实测快照，不是契约**（§5.2）。判据只有两条：「是否 >800」与「台账件数只减不增」。

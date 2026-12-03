@@ -259,23 +259,23 @@ const List<HelpFaqGroup> helpFaqGroups = [
           (
             question: L10nText('字太小', 'The text is too small'),
             answer: L10nText(
-              '「我的 → 外观 → 字体大小」，四档，App 自己管，不跟系统走。',
-              'Me → Appearance → Text size. Four steps, managed by the app rather than by the system setting.',
+              '「我的 → 外观设置 → 字体大小」，四档，App 自己管，不跟系统走。',
+              'Me → Appearance settings → Text size. Four steps, managed by the app rather than by the system setting.',
             ),
           ),
           (
             question: L10nText('想换深色 / 主题色 / 想用英文',
                 'I want dark mode, another accent colour, or English'),
             answer: L10nText(
-              '也在「我的 → 外观」。',
-              'Also Me → Appearance.',
+              '主题与主色调在「我的 → 外观」，语言在「我的 → 外观设置」。',
+              'Theme and accent colour are under Me → Appearance; language is under Me → Appearance settings.',
             ),
           ),
           (
             question: L10nText('手机发热、费电', 'The phone gets warm and the battery drains'),
             answer: L10nText(
-              '「我的 → 外观」里把「液态玻璃」关掉。那个效果是最好看也最费电的一项。',
-              'Under Me → Appearance, turn "Liquid glass" off. It is the nicest-looking effect and also the most expensive one.',
+              '「我的 → 外观设置」里把「液态玻璃」关掉。那个效果是最好看也最费电的一项。',
+              'Under Me → Appearance settings, turn "Liquid glass" off. It is the nicest-looking effect and also the most expensive one.',
             ),
           ),
           (

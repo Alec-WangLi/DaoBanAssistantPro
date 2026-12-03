@@ -90,8 +90,15 @@ void main() {
     await tester.ensureVisible(find.text(L10n.fadeInRingtone));
     await _pumpFrames(tester, frames: 4);
 
+    // 2026-12-03 起这一行是自绘 Row（副标题要能长过两行，D12），
+    // 不再是 `ListTile` —— 顺着标题往上找到最近的 Row，开关就在里面。
     final switchFinder = find.descendant(
-      of: find.widgetWithText(ListTile, L10n.fadeInRingtone),
+      of: find
+          .ancestor(
+            of: find.text(L10n.fadeInRingtone),
+            matching: find.byType(Row),
+          )
+          .first,
       matching: find.byType(GlassSwitch),
     );
     expect(switchFinder, findsOneWidget,

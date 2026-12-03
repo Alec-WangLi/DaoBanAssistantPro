@@ -27,6 +27,7 @@ import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_management_screen.dart';
 import 'package:shiftassistantpro/features/calendar/shift_template_picker_screen.dart';
+import 'package:shiftassistantpro/features/profile/about_screen.dart';
 import 'package:shiftassistantpro/features/profile/profile_screen.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
@@ -291,18 +292,29 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('我的页：五个动作行都有箭头', (tester) async {
-    // 高给足：这几行分布在「清除重置」和「关于」两组，1400 高时后者还没被构建。
+  testWidgets('我的页：三个动作行都有箭头', (tester) async {
+    // 高给足：这几行分布在「清除重置」和「关于与支持」两组里。
+    // 2026-12-03：「更新日志」「查看日志」搬进了关于页，本页只剩三行。
     await _pump(tester, const ProfileScreen(), size: const Size(420, 2400));
 
     for (final key in const [
       'profile-chevron-update',
-      'profile-chevron-changelog',
       'profile-chevron-help',
-      'profile-chevron-log',
       'profile-chevron-reset',
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: '$key 不在');
+    }
+
+    await _dispose(tester);
+  });
+
+  testWidgets('关于页：更新日志与查看日志都有箭头', (tester) async {
+    // 这两行 2026-12-03 从「我的」页搬进来，箭头契约跟着搬（D7）。
+    await _pump(tester, const AboutScreen(), size: const Size(420, 1200));
+
+    for (final key in const ['about-row-changelog', 'about-row-log']) {
+      expect(find.byKey(Key(key)), findsOneWidget, reason: '$key 不在');
+      expect(_chevronIn(key), findsOneWidget, reason: '$key 没有箭头');
     }
 
     await _dispose(tester);
