@@ -412,11 +412,14 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
-    // 整月一天班都没有（其余时间设成「无」、又没有段）—— 网格上叠一句指路。
-    // 这一屏要看的是：那句指路盖在网格上居中、不压顶栏与信息卡、两层文字不打
-    // 架，而且网格的日期与农历仍然看得见（它只是叠了一层说明，不是替换）。
+    // 整月一天班都没有（其余时间设成「无」、又没有段）。
+    //
+    // v0.14.12 起**不再叠居中指路**（用户 2026-12-07：「一直显示这段时间没有排班，
+    // 而且无法关掉」—— 那层正好压住中间两三行日期）。这一屏现在要看的是：
+    // 没有班表时网格仍然是一张完整可用的日历（日期、农历、节假日都在），说明只留
+    // 底部信息卡那一行。
     slug: '31_calendar_no_schedule',
-    title: '日历 · 这段时间没有排班',
+    title: '日历 · 其余时间为无',
     build: (db) async {
       await seedNoScheduleAtAll(db);
       return const CalendarScreen();

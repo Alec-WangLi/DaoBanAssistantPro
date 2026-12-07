@@ -896,10 +896,10 @@ Future<void> seedScheduleChain(AppDatabase db) async {
   await repo.addSpan(third, from: DateTime(t.year, t.month + 1, 1));
 }
 
-/// 让整个日历**一天班都没有**：把「其余时间」设成无、又不给任何方案时段。
+/// 整月一天班都没有：删掉所有段、把「其余时间」设成「无」。
 ///
-/// 这是用户点过「设为无」又忘了加段时的样子 —— 也是这一轮唯一会画出一片空白
-/// （带指路）的状态，必须出图看一眼那句指路盖在网格上是什么观感。
+/// 屏单 31 用它拍「其余时间为无」的日历 —— v0.14.12 起不再叠居中指路，
+/// 这张图要证明网格是一张完整可用的日历。
 Future<void> seedNoScheduleAtAll(AppDatabase db) async {
   final repo = AppRepository(db);
   for (final s in await repo.listSpans()) {

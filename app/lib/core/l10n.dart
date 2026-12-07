@@ -842,13 +842,6 @@ class L10n {
   static String spanConflicts(String name, String range) => t(
       '与「$name」的 $range 重叠了 —— 一天只能有一套排班，改开一点或先改那一段。',
       'Overlaps “$name” ($range) — a day can only have one schedule. Adjust the dates or edit that period first.');
-  static String get noScheduleHere => t('这段时间没有排班', 'No schedule for these dates');
-  /// 指路那一层的下一句。**不提「其余时间」这个名字**：指路出现在「整月一天班都
-  /// 没有」时，而那种情形可能**根本没有任何段** —— 那时时间线上那一行写的是
-  /// 「全部日子」（见 [allDates]），照着旧文案去找「其余时间」会找不到。
-  static String get noScheduleHereHint => t(
-      '去「我的 → 排班管理 → 排班时段」里加一段，或者给这些日子挑一套班表',
-      'Add a period under Me → Schedules → Schedule timeline, or pick a schedule for these dates');
   static String get unusedSchedule => t('未使用', 'Unused');
   static String get unusedHint =>
       t('未使用 —— 去上面的「排班时段」把它排进去', 'Unused — put it on the timeline above');

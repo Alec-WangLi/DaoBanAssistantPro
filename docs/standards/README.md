@@ -53,7 +53,7 @@
 | D1 | 令牌唯一来源，界面层不写字面量 | `test/design_tokens_test.dart` | 半机器（4 目录 / 89 文件中 62 个；EdgeInsetsDirectional、`Duration(seconds:)`、条件表达式 fontWeight 不扫） |
 | D2 | 层级只靠字号/字重/明度；图标兜底色 = onSurface | `design_tokens_test`（禁 alpha 字面量）+ 角色令牌 + `theme_icon_ink_test`（两档 iconTheme 与裸 Icon 解析） | 半机器（`navInactiveForeground` 在扫描网外；图标用例只钉主题与「关于」页） |
 | D3 | 白字压实心主色按需压到刚过 AA | `design_tokens_test`（4.5 判）+ `glass_segment_ink_test` / `recurring_month_grid_ink_test`（渲真件读字色）+ `solid_accent_guard_test`（调用点扫描） | 半机器（盲区：填色存在局部变量里、`LinearGradient` 的停靠点；`TextStyle.color` 不在此列） |
-| D4 | 玻璃两档；省电档结构/交互一字不变 | `glass_tier_test`（结构 + 反方向像素 + **中性纯色底两档逐像素相同**） | 机器拦（盲区：只验 `GlassBlur` 那一层，`GlassPanel` 的配方差异仍靠 D1 的令牌守） |
+| D4 | 玻璃两档；省电档结构/交互一字不变 | `glass_tier_test`（结构 + 反方向像素 + **中性纯色底两档逐像素相同**）+ `glass_white_on_white_test`（白底描边可辨识） | 机器拦（盲区：只验 `GlassBlur` 那一层，`GlassPanel` 的配方差异仍靠 D1 的令牌守；白底只盖四处） |
 | D5 | 液态档判据只许定义处 + 6 个文件；另三个档位标志各有各的范围 | `liquid_scope_guard_test` | 机器拦（四个标志各一张范围表 + 常驻证据；改动必须同时改表与证据） |
 | D6 | 触觉三档、不重复震 | `haptics_guard_test` + `haptics_commit_points_test` | 机器拦 |
 | D7 | 可编辑暗示只用三种视觉语言 | `editable_affordance_test`（按页钉） | 半机器（新页面不在名单内） |

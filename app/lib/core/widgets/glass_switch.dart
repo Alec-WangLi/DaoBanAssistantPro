@@ -187,13 +187,18 @@ class _GlassSwitchState extends State<GlassSwitch>
                   // 同一条规矩，用 `solidAccent`（原主色下 teal / orange 的白钮
                   // 只有 2.6:1，见 `AppTokens.solidAccent`）。
                   ? AppTokens.solidAccent(accent)
-                  : AppTokens.glassBorder(isDark).withValues(alpha: 0.6),
+                  // 关的那一档走 `navFill` / `navBorder`，与液态档的轨道同一份配方：
+                  // 浅色下 `glassBorder` 是白色 @0.90，压在纯白弹窗 / 实心弹层上
+                  // **轨道整条消失**（与 `GlassSegment` 同一个根因，2026-12-07 一起修）。
+                  // 数值上浅色 0.56 ≈ 原 0.54、深色 0.09 ≈ 原 0.096，页面上的观感
+                  // 几乎不动；换的是描边 —— 浅色下从白线变成可见的深色细线。
+                  : AppTokens.navFill(isDark).first,
           border: Border.all(
             color: !widget.enabled
                 ? AppTokens.glassBorder(isDark).withValues(alpha: 0.5)
                 : widget.value
                     ? accent.withValues(alpha: 0.55)
-                    : AppTokens.glassBorder(isDark),
+                    : AppTokens.navBorder(isDark),
           ),
         ),
         child: AnimatedAlign(

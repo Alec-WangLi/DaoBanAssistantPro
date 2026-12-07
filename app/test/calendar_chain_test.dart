@@ -175,36 +175,29 @@ void main() {
     await _disposeCalendar(tester);
   });
 
-  testWidgets('其余时间为无 + 没有段 → 网格上有指路，**而且点某天仍然有效**', (tester) async {
-    // 这一条的重头戏是后半句：指路那一层必须 `IgnorePointer`，否则它会吃掉网格的
-    // 手势（点日期、长按拖选全失灵）—— 而「盖了层透明东西导致交互没了」在 widget
-    // 测试里默认照不出来，所以要**真的点一下**再断言信息卡跟着变。
+  testWidgets('其余时间为无 + 没有段 → **不再盖指路**，点某天仍然有效', (tester) async {
+    // 2026-12-07 用户反馈：「排班表使用『无』时，日历一直显示这段时间没有排班，
+    // 而且无法关掉」。那层居中指路是 `IgnorePointer` + 没有关闭入口的，正好压住
+    // 中间两三行日期 —— 用户主动选「无」时它只会挡路。现在只留信息卡里那行说明，
+    // 网格本身完整可用。
     final db = await _pumpChainedCalendar(tester, noScheduleAtAll: true);
     expect(await AppRepository(db).getActiveSchedules(), isNotNull);
 
-    expect(find.text(L10n.noScheduleHere), findsOneWidget);
-    expect(find.text(L10n.noScheduleHereHint), findsOneWidget);
+    // 整页只该有**一处**「这段时间没有排班」—— 信息卡那句（带「去排班时段」后缀）。
+    // 多出来的那处就是被删掉的指路层又回来了。
+    expect(find.textContaining('这段时间没有排班'), findsOneWidget,
+        reason: '网格上不该再叠指路面板，只留信息卡那一行');
 
-    // **主判据**：在指路文字**自己的中心**做一次命中测试 —— 它必须不在命中路径里
-    // （`IgnorePointer` 在起作用）。它若能命中，就会把网格的手势吃掉（点日期、
-    // 长按拖选全失灵），而那种「盖了层透明东西导致交互没了」默认照不出来。
-    //
-    // 别写成「它有没有 IgnorePointer 祖先」：框架内部自己就套了三层，那种断言
-    // 两种写法都能过（假护栏）。下面那句「点得动」是行为层的旁证，但它不保证有
-    // 鉴别力 —— 指路文字未必正好盖住点的那一格。
-    final hint = find.text(L10n.noScheduleHere);
-    final hit = tester.hitTestOnBinding(tester.getCenter(hint));
-    expect(
-      hit.path.where((e) => e.target == tester.renderObject(hint)),
-      isEmpty,
-      reason: '指路那一层必须不可命中',
-    );
-
+    // 主判据：网格点得动。没班次时信息卡走的是另一支（没有 `info-card-shift-line`
+    // 那个 key），所以直接找日期那一行。
     await _tapDay(tester, 10);
-    // 没班次时信息卡走的是另一支（没有 `info-card-shift-line` 那个 key），
-    // 所以直接找那句文案。
+    final now = appNow();
+    expect(
+        find.text(L10n.monthDayWeekday(DateTime(now.year, now.month, 10))),
+        findsOneWidget,
+        reason: '点某天要真的选中它 —— 网格上不能再有任何东西吃掉手势');
     expect(find.text(L10n.noSchedule), findsOneWidget,
-        reason: '点得动 —— 指路那一层没有把网格的手势吃掉');
+        reason: '没班表在管的日子，信息卡照旧说明');
 
     await _disposeCalendar(tester);
   });

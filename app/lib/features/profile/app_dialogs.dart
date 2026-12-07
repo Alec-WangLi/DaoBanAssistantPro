@@ -49,7 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-        'v0.14.11\n'
+        'v0.14.12\n'
+    '· 修：关掉液态玻璃后，打赏金额那条滑道、开关的轨道、输入框的边框、弹窗右上角 ✕ 的圆底在浅色主题下会「消失」—— 它们本来靠白色描边勾轮廓，压在纯白的弹层与弹窗上等于没画。现在浅色下改用一道深色细线，深色主题一个像素不变\n'
+    '· 日历：把「其余时间」设成「无」之后，中间那层「这段时间没有排班」不再一直盖在网格上（此前它也没有关闭入口）—— 现在整张日历完整可用，说明只留在底部信息卡里\n'
+    '\n'
+'v0.14.11\n'
     '· 「我的」页收短了大约四成：权限收成一行摘要（全部已开启 / N 项待开启），当前关着的那几项仍然直接列在摘要下面；点摘要进整页看全部权限与各机型的后台限制\n'
     '· 语言、字号、液态玻璃、触觉反馈收进「外观设置」子页；主题与主色调仍留在原页\n'
     '· 「关于」与「支持」并成一张卡；「更新日志」「查看日志」挪进了《关于倒班助手Pro》整页（一年看不了几次的东西不再占首屏）\n'
@@ -93,16 +97,14 @@ const String _changelogZh =
     '· 重复规则、时间与提醒这两个选择器进了看图工装 —— 它们此前不在出图清单里，等于没人真正看过\n'
     '· 43 处测试与工装里的「当前时间」改走可注入的入口，这类用例以后不会再随真实日期漂\n'
     '\n'
-'v0.14.1\n'
-    '· 这一版只做「统一」，没有新功能。修掉一处真问题：「重复待办 → 每月」选中的那一天，白字压在实心主色上 —— 默认那颗蓝看得清，换成青或橙之后只剩 2.6:1，糊成一片。现在按设计规范压深到刚好过线\n'
-    '· 「运行日志」与「数据备份」两屏补进了看图工装：它们上线时漏登记，等于一直没人真正看过\n'
-    '· 日志页没有内容时改用统一的空态样式 —— 以前是贴在面板左上角的一行小字\n'
-    '· 内部补了四条护栏（界面文案、屏单覆盖、档位标志、构建号），这几类问题以后会被测试直接拦住\n'
-    '\n'
     ;
 
 const String _changelogEn =
-            'v0.14.11\n'
+            'v0.14.12\n'
+    '· Fix: with liquid glass off, the donate amount track, switch tracks, input borders and the round close button in dialogs could vanish in the light theme - they outlined themselves in white, which is invisible on the pure-white sheet and dialog surfaces. They now use a fine dark line in the light theme; the dark theme is unchanged pixel for pixel\n'
+    '· Calendar: after setting Other dates to None, the centred "No schedule for these dates" panel no longer sits on top of the grid (it had no way to close it either) - the calendar stays fully usable, and the note stays in the info card at the bottom\n'
+    '\n'
+'v0.14.11\n'
     '· The Me page is about 40% shorter: permissions collapse into one summary row (all granted / N to enable), and every permission that is currently off is still listed right under it; tap the row for the full page with every permission and the per-brand background limits\n'
     '· Language, text size, liquid glass and haptics move into an Appearance settings page; the theme and accent colour stay on the main page\n'
     '· About and Support share one card now, and Update log / View log move into the full About page (things you open once a year no longer take up the first screen)\n'
@@ -145,12 +147,6 @@ const String _changelogEn =
     '· Nothing you can see this time - it is all internal guard rails: three checks that the standards claimed were automated but were not (the real clock, the solid-accent call sites, the power-save tier pixels) are now real, and one duplicated glass recipe in the top-bar pill and the calendar round button is folded into a single place\n'
     '· The recurring-rule and time/reminder pickers are now in the screenshot harness - they were missing from it, so nobody had actually looked at them\n'
     '· 43 places in the tests and the harness now read the current time through the injectable clock, so those cases will not drift with the real date any more\n'
-    '\n'
-'v0.14.1\n'
-    '· This one is about consistency, not features. One real fix: in Recurring to-do > Monthly, the selected day put white text on the solid accent - fine on the default blue, but teal or orange left it at 2.6:1 and it smeared. It now darkens just enough to pass\n'
-    '· The Log and Backup screens are now in the screenshot harness: they shipped without being registered, so nobody had actually looked at them\n'
-    '· The log page uses the shared empty state instead of one small line pinned to the top-left of the panel\n'
-    '· Four new guards behind the scenes (UI copy, screen coverage, glass tiers, build number), so this class of drift fails the build instead of the eye\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

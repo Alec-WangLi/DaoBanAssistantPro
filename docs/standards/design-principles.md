@@ -78,6 +78,8 @@
   **第四套配方**（`0.95/0.55` + border `0.95/0.28` + black `0.35/0.10`）；现两份都改引
   `AppTokens.glassChipTint/Border/Shadow`，**配方只许一份**。改前改后 440 张出图逐像素相同。
 - **例外与豁免**：底栏是唯一 `refract:true` 处（见 D10）；省电档不许用"多画一层实色"去补观感。
+  **不透明纯白面上的描边走 `navBorder`，不走 `glassBorder`**（浅色白 @0.90 压 #FFFFFF 等于没画；
+  v0.14.12 四处：分段器滑道 / 开关轨道 / 输入框 / 弹窗 ✕；深色档两值同值）。护栏 `glass_white_on_white_test`。
 - **反模式**：动 `glassTint`/`glassSurface` 的 alpha 去"救"饱和度（实测否掉：底近中性救不回来，
   还破坏省电档观感）。
 

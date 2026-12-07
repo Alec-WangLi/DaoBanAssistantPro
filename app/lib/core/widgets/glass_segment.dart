@@ -200,7 +200,16 @@ class _GlassSegmentState extends State<GlassSegment>
             onHorizontalDragCancel: _cancel,
             child: Stack(
               children: [
-                // 玻璃胶囊底
+                // 玻璃胶囊底（滑道）
+                //
+                // ⚠️ **描边用 `navBorder`，不是 `glassBorder`。** 浅色下 `glassBorder`
+                // 是白色 @0.90 —— 弹层 / 弹窗的实心底是纯白 `surface`，白描边压白底
+                // **整条滑道都看不见**（2026-12-07 用户报「关掉液态玻璃后打赏金额的
+                // 滑道消失了」）。`navBorder` 是「浅色转深色细线、深色保持白描边」
+                // 那一档：深色两值都是白 @0.16，逐像素不变；浅色才换成可见的细线。
+                // 同一条教训在 `glass_check.dart` 的圆环上已经踩过一次。
+                // 填充不动 —— 液态档的 `navFill` 在白底上同样不可见，形状本来就靠
+                // 这道描边界定。
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(
@@ -208,7 +217,7 @@ class _GlassSegmentState extends State<GlassSegment>
                         borderRadius: BorderRadius.circular(widget.height / 2),
                         color: AppTokens.glassTint(isDark, true).first,
                         border: Border.all(
-                          color: AppTokens.glassBorder(isDark),
+                          color: AppTokens.navBorder(isDark),
                         ),
                       ),
                     ),

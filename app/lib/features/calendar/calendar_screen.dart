@@ -14,7 +14,6 @@ import '../../core/layout.dart';
 import '../../core/l10n.dart';
 import '../../core/theme/animated_background.dart';
 import '../../core/widgets/app_icon.dart';
-import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pill.dart';
@@ -76,18 +75,6 @@ double _textWidth(String text, TextStyle style, TextScaler scaler) {
     textScaler: scaler,
   )..layout();
   return painter.width;
-}
-
-/// 与**这个月**有关、且只跟**方案本身**有关的那一样（见 `_factsFor`）。
-///
-/// 它原来每次重建都要重算（整月 × 一次链查询），而输入只跟「哪个月 / 哪条链」有关
-/// —— 与「选中哪天」「这一帧那枚块在哪」都无关。
-@immutable
-class _MonthFacts {
-  const _MonthFacts({required this.hasNoSchedule});
-
-  /// 整月**一天班表都没有**（指路那层用它判要不要盖）。
-  final bool hasNoSchedule;
 }
 
 /// 那枚块**这一帧**的状态：在哪、多快、速度是不是「活的」。
@@ -271,40 +258,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   /// 「已调班」胶囊那点高度就再也不会留出来（缓存键不变 ⇒ 永远不重量）。
   bool _monthHasOverrideHint(ScheduleChain? chain) =>
       chain?.monthHasOverrideHint(_month) ?? false;
-
-  /// 与**这个月**有关、且**只跟方案本身**有关的那一样 —— 一次算好，键变了才重量。
-  ///
-  /// `_computeMonthHasNoSchedule` 是每次重建都要整月 × `hasScheduleOn` 扫描的
-  /// 大头，而它的输入**恰好就是** `chain.cacheKey` 覆盖的那些（组名 / 简称 /
-  /// 空白表 / 时段）。
-  ///
-  /// 「有没有未完成的待办」与「有没有被按天调过」**不进这里**：它们依赖**数据**
-  /// （待办表、按天覆盖表），而 `chain.cacheKey` 不含后者 —— 关进缓存就会在
-  /// 「调整了一次班次」之后拿到旧值（`已调班` 胶囊的高度再也不留）。那两样本来
-  /// 也便宜（一次扫待办 / 整月 `scheduleOn`），现算即可。
-  ///
-  /// **键里不再有语言**（v0.14.7）：原来还要缓存「本月统计」那一行，而它是本地化
-  /// 的、班次简称也随语言变；那一行下架之后，剩下的「整月有没有班表」与语言无关。
-  _MonthFacts _factsFor(ScheduleChain? chain) {
-    final String key = <String>[
-      _month.year.toString(),
-      _month.month.toString(),
-      // ⚠️ **`rotationKey` 而不是 `cacheKey`**：后者的注释自己写着它是「会影响
-      // 信息卡高度」的指纹，**不含基准日 / 周期 / 班组错位 / 按天改班** —— 用它当键
-      // 的话，「调一次班」之后这里会一直用旧值（独立审查抓的）。
-      chain?.rotationKey ?? '-',
-    ].join('|');
-    if (key == _factsKey && _facts != null) return _facts!;
-    final _MonthFacts f = _MonthFacts(
-      hasNoSchedule: _computeMonthHasNoSchedule(chain),
-    );
-    _factsKey = key;
-    _facts = f;
-    return f;
-  }
-
-  _MonthFacts? _facts;
-  String? _factsKey;
 
   /// 本月里有没有被**按天调整过**的日子。
   ///
@@ -609,7 +562,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           final pane = child as _MonthPane;
           final dir = pane.month == month ? _monthRoll : -_monthRoll;
           // ⚠️ **换月也算「在动」**，而它得靠这一层带进来：整个转场里用的是**同一个
-          // `_MonthPane` 实例**，子树不会每帧重建，所以 `_buildGrid` 里那一处
+          // `_MonthPane` 实例**，子树不会每帧重建，所以 `_gridBody` 里那一处
           // `_publishFrame` 只在 `setState` 那一帧跑一次、不是每帧。
           // （第一版就是这么以为的 —— 注释还写成了「换月那个每帧重建整页的
           // AnimatedSwitcher」，于是那条用例其实什么都没验：换月动画 220ms
@@ -861,7 +814,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           final grid = Expanded(
             // 给下面两支宽屏的几何用例一个抓手。
             key: const Key('calendar-grid'),
-            // 网格区高度要先量出来，才能决定格子长多高（见 _buildGrid）。
+            // 网格区高度要先量出来，才能决定格子长多高（见 _gridBody）。
             child: LayoutBuilder(
               builder: (context, c) => scheduleAsync.isLoading && chain == null
                   ? const GlassLoading()
@@ -871,7 +824,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       child: _monthSlide(
                         month: _month,
                         tag: 'grid',
-                        child: _buildGrid(
+                        child: _gridBody(
                             context, chain, c.maxHeight, dayExtras),
                       ),
                     ),
@@ -1506,73 +1459,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         .push(MaterialPageRoute(builder: (_) => const StatsScreen()));
   }
 
-  /// 网格 + （整月都没排班时）一层指路。
-  ///
-  /// **指路那一层必须 `IgnorePointer`**：不加的话它会吃掉网格的手势 —— 点日期、
-  /// 长按拖选全失灵，而「盖了一层透明东西导致交互没了」在 widget 测试里默认照不
-  /// 出来（除非专门去点一下）。用例里就是**真的点某天**再断言信息卡变了。
-  Widget _buildGrid(BuildContext context, ScheduleChain? chain,
-      double availHeight, Map<int, DayExtra> extras) {
-    final body = _gridBody(context, chain, availHeight, extras);
-    if (!_factsFor(chain).hasNoSchedule) return body;
-    return Stack(
-      children: [
-        body,
-        Positioned.fill(
-          child: IgnorePointer(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.spaceXl),
-                // **必须是一张（近）不透明的面板**：直接铺两行字会压在格子的
-                // 日期与农历上，两边都看不清（出图当场看出来的）。
-                //
-                // 面板**只留左右 + 顶部**：下面那句是共享空态件
-                // （`EmptyState`，v0.12.0 收口），它自带 `all(spaceLg)` 留白 ——
-                // 面板再留一份纵向就会叠成 `12 + 16`。标题自己留顶部那 12。
-                child: GlassPanel(
-                  solid: true,
-                  padding: const EdgeInsets.fromLTRB(
-                      AppTokens.spaceLg, AppTokens.spaceMd, AppTokens.spaceLg, 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(L10n.noScheduleHere,
-                          textAlign: TextAlign.center,
-                          style: AppTokens.sectionTitle),
-                      EmptyState(L10n.noScheduleHereHint),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// 这个月是不是**一天班表都没有**（「其余时间」设成了「无」、又没有任何段覆盖）。
-  ///
-  /// 逐天问一遍：一个月最多 31 次，可以忽略；而判「中点那天」会在跨段边界的
-  /// 月份上判错。
-  ///
-  /// **判据是「这天有没有班表在管」（`chain.hasScheduleOn`），不是「这天画得出什么」**。
-  /// 两者在空白表（跟随法定节假日）上分家：那套班表**天天都在管**，`shiftOn` 却恒为
-  /// null（它没有班次定义）。用后者就会把「只有一套法定班次」误判成空库、整张日历被
-  /// 这层指路盖住 —— v0.9.14 真机反馈的正是它；v0.9.15 一度改成「给空白表合成一个
-  /// 上班 / 休息班次」来绕开，那是拿**显示**去迁就**判据**，用户当即指出「确实不应该
-  /// 显示上班，它本质上就是一张日历」。判据归判据、显示归显示。
-  bool _computeMonthHasNoSchedule(ScheduleChain? chain) {
-    final DateTime month = _month;
-    if (chain == null) return true;
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    for (var d = 1; d <= days; d++) {
-      if (chain.hasScheduleOn(DateTime(month.year, month.month, d))) return false;
-    }
-    return true;
-  }
-
   Widget _gridBody(BuildContext context, ScheduleChain? chain,
       double availHeight, Map<int, DayExtra> extras) {
     return LayoutBuilder(
@@ -1872,7 +1758,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   /// 约 30dp 就顶出这条 26dp 的带了，`Center` 不裁也不省略，于是这行字**压进下面
   /// 第一行格子里**（2026-09-29 用户截图里那行看着「挤」的就是它）。
   ///
-  /// **有意不去按系统字号长高 `_weekdayH`**：那个常量同时被 `_buildGrid` 的命中
+  /// **有意不去按系统字号长高 `_weekdayH`**：那个常量同时被 `_gridBody` 的命中
   /// 测试算式用（`d.localPosition.dy - _weekdayH`，六处），改成逐帧算的值要让那些
   /// 算式一起跟着走 —— 漏一处就是「系统字号调大之后点哪一格都不对」。而且换来的
   /// 高度换不成更大的字：格子里的字是按**格子高度**缩放的，网格本身是定尺的。
