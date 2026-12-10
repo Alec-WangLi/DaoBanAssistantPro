@@ -21,6 +21,14 @@ class AppTokens {
   static const Color success = Color(0xFF4ADE80);
   static const Color holiday = Color(0xFFE53935);
 
+  /// 「这天有备注」的格子角标（v0.14.14）。
+  ///
+  /// 用户 2026-12-11 拍板：**深蓝**，不要红色（「红色感觉太显眼了」）。
+  /// 写成固定角色色、不用 `colorScheme.primary`：主色调是用户可换的
+  /// （橙 / 青 / 玫红都在盘里），而这个标记该在任何主题下都是同一个蓝。
+  /// 取值与默认主色 `AppColors.primary` 相同。
+  static const Color noteMark = Color(0xFF4F5BE8);
+
   // ── 统计图表（v0.13.17，v0.13.19 精修） ──
   //
   // 「上班」用主题主色、「休息」用 `inkMuted`，跟着主题走；这四颗是只在图表里

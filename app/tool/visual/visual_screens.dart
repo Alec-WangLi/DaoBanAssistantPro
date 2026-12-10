@@ -787,6 +787,18 @@ final List<VisualScreen> visualScreens = [
     build: (db) async => const _EventTimingHost(),
     needsOnboardingPrefs: false,
   ),
+  (
+    // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
+    // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
+    // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
+    slug: '86_calendar_note_mark',
+    title: '日历 · 备注角标',
+    build: (db) async {
+      await seedTodayNote(db);
+      return const CalendarScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
 ];
 
 /// 「请假 / 加班时长」弹层的宿主 —— **只为工装存在，不进 `lib/`**。

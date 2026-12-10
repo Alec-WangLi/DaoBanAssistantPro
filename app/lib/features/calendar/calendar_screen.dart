@@ -811,6 +811,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           final layout = AppLayout.of(context);
           final dayExtras = ref.watch(dayExtrasProvider).valueOrNull ??
               const <int, DayExtra>{};
+          // 备注也是全局按天的一张表。网格要它来画「这天有备注」的角标
+          // （v0.14.14）；信息卡那一路在 `_infoCard` 里另外 watch 一次。
+          final dayNotes = ref.watch(dayNotesProvider).valueOrNull ??
+              const <int, String>{};
           final grid = Expanded(
             // 给下面两支宽屏的几何用例一个抓手。
             key: const Key('calendar-grid'),
@@ -824,8 +828,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       child: _monthSlide(
                         month: _month,
                         tag: 'grid',
-                        child: _gridBody(
-                            context, chain, c.maxHeight, dayExtras),
+                        child: _gridBody(context, chain, c.maxHeight,
+                            dayExtras, dayNotes),
                       ),
                     ),
             ),
@@ -1474,7 +1478,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   Widget _gridBody(BuildContext context, ScheduleChain? chain,
-      double availHeight, Map<int, DayExtra> extras) {
+      double availHeight, Map<int, DayExtra> extras,
+      Map<int, String> dayNotes) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final cellW = (constraints.maxWidth - _hPad * 2) / 7;
@@ -1720,7 +1725,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                   child: Column(
                     children: [
                       _weekdayRow(context, cellW),
-                      ..._dayRows(context, cellW, cellH, chain, extras),
+                      ..._dayRows(
+                          context, cellW, cellH, chain, extras, dayNotes),
                     ],
                   ),
                 ),
@@ -1803,7 +1809,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   List<Widget> _dayRows(BuildContext context, double cellW, double cellH,
-      ScheduleChain? chain, Map<int, DayExtra> extras) {
+      ScheduleChain? chain, Map<int, DayExtra> extras,
+      Map<int, String> dayNotes) {
     // 比「同一天」用 `isSameDay` 而不是 `==`：`dateOnly` 是 UTC 日期、这里的
     // `date` 是本地日期，`DateTime.==` 连 `isUtc` 一起比，`==` 恒为假
     // （「今天」的日期因此一直没加粗过）。
@@ -1845,6 +1852,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           // 液态档才有：这一格的内容听那个「挤压场中心」自己变。
           // 标准档传 null ⇒ **一个 LensWarpScope 都不挂**，那棵树与今天逐字节相同。
           extra: extras[dayNumber(date)],
+          hasNote: dayNotes[dayNumber(date)]?.isNotEmpty ?? false,
           warpCenter: liquidGlassActive.value ? cellCenter : null));
     }
     final rows = <Widget>[];
@@ -1883,7 +1891,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   /// 「一枚玻璃压过去」。`Transform` 只改绘制、不改布局，所以字的排版不会跟着变。
   Widget _dayCell(BuildContext context, DateTime date, ShiftClass? shift,
       LunarInfo lunar, double cellW, double cellH, bool isToday, bool solid,
-      bool adjusted, bool inRange, {DayExtra? extra, Offset? warpCenter}) {
+      bool adjusted, bool inRange,
+      {DayExtra? extra, bool hasNote = false, Offset? warpCenter}) {
     final lunarColor = lunar.isLegalHoliday
         ? AppTokens.holiday
         : AppTokens.inkMuted(context);
@@ -2089,6 +2098,25 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       child: fittedContent,
                     ),
             ),
+            // 这天有备注：格卡左上角一枚深蓝点（v0.14.14）。
+            //
+            // 挂在**格子卡片**上、不挂在班次胶囊上 —— 空白表、或时段设成「无」
+            // 的日子没有胶囊，备注照样要看得见（用例「那天没有班次、但有备注」
+            // 钉的就是这一条）。胶囊右上角留给「已调整」点，两个标记各占一角。
+            //
+            // 尺寸走 `spaceXs`（4dp）与 `day-adjusted-N` 完全相同：spec §7.4
+            // 要求角标固定 3–4dp、不跟格子高度缩放，小窗里缩成 1–2px 就等于没有。
+            //
+            // 位置用 `spaceSm`（8dp）而不是贴着卡片边：选中那天的块有一圈 2px
+            // 主色描边，贴边的点会跟它糊成一个「缺口」（出图第一版就是这样）。
+            if (hasNote)
+              Positioned(
+                left: AppTokens.spaceSm,
+                top: AppTokens.spaceSm,
+                child: _cornerDot(
+                    key: ValueKey('day-note-${date.day}'),
+                    color: AppTokens.noteMark),
+              ),
           ],
         ),
       ),

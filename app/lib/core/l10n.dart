@@ -1533,6 +1533,8 @@ class L10n {
             'To change just a few days (a day off, or swapping with a colleague): tap the shift row on the info card, or long-press a cell and drag to pick a range'),
         t('改过的那天有小圆点、信息卡写「已调班」，选择层里可一键「恢复轮转」',
             'An overridden day carries a small dot and reads "Shift changed", and the picker offers a one-tap "Restore rotation"'),
+        t('写了备注的那天，格子左上角有个深蓝点；备注全文在选中那天的信息卡里',
+            'A day with a note shows a small blue dot in its top-left corner; select that day to read the full note on the info card'),
       ];
   static String get guideSchedTitle => t('排班管理', 'Schedule management');
   static List<String> get guideSchedDesc => [

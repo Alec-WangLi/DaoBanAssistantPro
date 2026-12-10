@@ -444,6 +444,17 @@ Future<void> seedTodayDayExtra(AppDatabase db) async {
       note: '替同事值晚班');
 }
 
+/// 给「今天」写一条调班备注 —— v0.14.14 格子角标的出图样本。
+///
+/// 同时给本月 15 号写一条：今天那格带选中描边，光看它分不清「点」与「描边」；
+/// 15 号是未选中的普通格子，那才是用户日常翻月时看到的样子。
+Future<void> seedTodayNote(AppDatabase db) async {
+  final repo = AppRepository(db);
+  final now = appNow();
+  await repo.setDayNote(dayNumber(dateOnly(now)), '跟张三换了班');
+  await repo.setDayNote(dayNumber(DateTime(now.year, now.month, 15)), '家里有事');
+}
+
 /// 把一套「零点班」设为当前方案：夜班 00:00 上班、23:00 响铃。
 ///
 /// 出这组图的理由：响铃钟点晚于上班钟点时，闹钟排的是**前一天**晚上

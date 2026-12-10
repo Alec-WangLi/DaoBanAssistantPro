@@ -49,7 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-        'v0.14.13\n'
+        'v0.14.14\n'
+    '· 日历：写了备注的那天，格子左上角多一个深蓝小点，翻月时一眼就能看出哪天有备注；备注全文仍然在选中那天的信息卡里\n'
+    '\n'
+'v0.14.13\n'
     '· 修：在「调整班次」里改完备注、又没换班次时，备注存不下来 —— 以前只有点某个班次才会连带保存。现在备注改过之后，输入框下方会出现「保存备注」，点一下单独保存；清空后再保存就是删除这条备注\n'
     '\n'
 'v0.14.12\n'
@@ -90,15 +93,13 @@ const String _changelogZh =
     '· 换月（‹ › 箭头与年月选择器）在 120Hz 手机上更顺了：转场里新旧两页网格以前每帧都要重画一遍，现在只画一次。实测「少一帧」的帧从 37.5% 降到 26.5%，明显卡顿从 11.7% 降到 2.7%\n'
     '· 60Hz 手机上观感不变，也没有新增任何设置项\n'
     '\n'
-'v0.14.4\n'
-    '· 闹钟可以渐响了：响铃时音量在 20 秒内从无声慢慢升到你设定的音量，不再一上来就那么大声。开关在「我的 → 渐响」，默认关闭\n'
-    '· 统计导出的结束日期不再默认落在月底：默认到今天，日期选择器里未来的日子会置灰、点不动 —— 那几天还没有发生\n'
-    '· 这一版的底层同时做了一次大修：通知引擎（flutter_local_notifications 17 → 23）与数据库引擎（drift / SQLite）升到当前维护主线，Android 构建链同步跟上；班次闹钟与待办提醒的行为保持原样\n'
-    '\n'
     ;
 
 const String _changelogEn =
-            'v0.14.13\n'
+            'v0.14.14\n'
+    '· Calendar: a day with a note now shows a small deep-blue dot in its top-left corner, so you can spot noted days while browsing months; the full note stays on the info card for the selected day\n'
+    '\n'
+'v0.14.13\n'
     '· Fix: if you edited the note in Adjust shift but did not pick a shift, the note was lost - it used to be saved only together with a shift. A Save note button now appears as soon as the note changes; saving an emptied note clears it\n'
     '\n'
 'v0.14.12\n'
@@ -138,11 +139,6 @@ const String _changelogEn =
 'v0.14.5\n'
     '· Month switching (the ‹ › arrows and the month picker) is smoother on 120Hz phones: the transition used to repaint both grids on every frame, and now paints each one once. Frames falling to half the refresh rate dropped from 37.5% to 26.5%, and visible stutters from 11.7% to 2.7%\n'
     '· Nothing changes on 60Hz phones, and there are no new settings\n'
-    '\n'
-'v0.14.4\n'
-    '· Alarms can now fade in: the ringtone rises from silence to your set volume over 20 seconds instead of starting at full blast. The switch lives in Me > Fade in and is off by default\n'
-    '· The statistics export no longer defaults its end date to the end of the month: it defaults to today, and future days are greyed out and cannot be picked - they have not happened yet\n'
-    '· This release also does an under-the-hood overhaul: the notification engine (flutter_local_notifications 17 -> 23) and the database engine (drift / SQLite) move to the current maintained mainline, with the Android build chain following. Shift alarms and todo reminders behave exactly as before\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
