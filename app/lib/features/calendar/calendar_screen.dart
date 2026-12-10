@@ -1299,6 +1299,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     );
     if (choice == null || !mounted) return;
 
+    // 只改备注、不动班次（2026-12-09 issue #18）。备注只影响信息卡展示，不参与
+    // 「今天归哪套」，所以**不重排闹钟**；多天区间写同一句（与改班时一致）。
+    if (choice.intent == ShiftOverrideIntent.noteOnly) {
+      final repo = ref.read(appRepositoryProvider);
+      for (final d in days) {
+        await repo.setDayNote(dayNumber(d), choice.note);
+      }
+      Haptics.commit();
+      if (!mounted) return;
+      showGlassSnack(context, L10n.noteSaved,
+          icon: Icons.check_circle_outline);
+      return;
+    }
+
     // 请假 / 加班：不是「换个班次」，走日级记录那条路。
     if (choice.intent == ShiftOverrideIntent.leave ||
         choice.intent == ShiftOverrideIntent.overtime) {

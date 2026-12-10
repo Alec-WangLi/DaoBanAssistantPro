@@ -13,12 +13,16 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_input.dart';
+import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_sheet_header.dart';
 import '../../domain/shift_rotation.dart';
 
 /// 选择层的结果：改成某个班次、恢复轮转，或「请假 / 加班」这两种日级动作。
-enum ShiftOverrideIntent { change, restore, leave, overtime }
+///
+/// `noteOnly` 是 2026-12-09（issue #18）补的第五条：用户只想改备注、不动班次。
+/// 在这之前备注只有「点某个班次」一条提交路径，改完直接退出弹层就丢了。
+enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly }
 
 class ShiftOverrideChoice {
   const ShiftOverrideChoice.change(ShiftClass this.shift,
@@ -44,13 +48,22 @@ class ShiftOverrideChoice {
         noteChanged = false,
         intent = ShiftOverrideIntent.overtime;
 
+  /// 只写备注、不改班次。`note` 为 null 表示清除已有的备注。
+  const ShiftOverrideChoice.noteOnly(this.note)
+      : shift = null,
+        restore = false,
+        noteChanged = true,
+        intent = ShiftOverrideIntent.noteOnly;
+
   final ShiftClass? shift;
   final bool restore;
 
-  /// 这一次改班顺带写的备注（已 trim；空串为 null）。
+  /// 这一次要写的备注（已 trim；空串为 null）。
   ///
-  /// **只跟着「改班次」走**：请假 / 加班各有自己的备注（存 `shift_day_extras`），
-  /// 恢复轮转则要把这条备注一起清掉。见 `ShiftDayNotes`。
+  /// 两条路径带它：**改班次时顺带写**（`change`），以及**只写备注**
+  /// （`noteOnly`，2026-12-09 issue #18 补的独立入口）。请假 / 加班各有自己的
+  /// 备注（存 `shift_day_extras`），不从这里走；恢复轮转则要把这条备注一起清掉。
+  /// 见 `ShiftDayNotes`。
   final String? note;
 
   /// 用户**动过备注框**没有。
@@ -163,8 +176,29 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
   late final TextEditingController _noteCtrl =
       TextEditingController(text: widget.initialNote ?? '');
 
+  /// 进弹层时那一份备注（trim 过）。「有没有改动」一律比它，不比「是不是空」——
+  /// 多天区间里各天备注不一致时预填为空，照「空即删除」写库会把它们全抹掉。
+  late final String _initialNote = (widget.initialNote ?? '').trim();
+
+  /// 备注框当前内容与 [_initialNote] 是否不同。只在**翻转**时 setState ——
+  /// 每敲一个字重建整张弹层没有必要。
+  bool _noteDirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteCtrl.addListener(_syncNoteDirty);
+  }
+
+  void _syncNoteDirty() {
+    final dirty = _noteCtrl.text.trim() != _initialNote;
+    if (dirty == _noteDirty) return;
+    setState(() => _noteDirty = dirty);
+  }
+
   @override
   void dispose() {
+    _noteCtrl.removeListener(_syncNoteDirty);
     _noteCtrl.dispose();
     super.dispose();
   }
@@ -173,14 +207,22 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
   /// 请假 / 加班 / 恢复轮转各有自己的入口与生命期）。
   void _pickClass(ShiftClass c) {
     final String note = _noteCtrl.text.trim();
-    final String initial = (widget.initialNote ?? '').trim();
     Navigator.pop(
       context,
       ShiftOverrideChoice.change(
         c,
         note: note.isEmpty ? null : note,
-        noteChanged: note != initial,
+        noteChanged: note != _initialNote,
       ),
+    );
+  }
+
+  /// 只存备注、不动班次。空串 = 清除这条备注（与 `setDayNote` 的约定一致）。
+  void _saveNoteOnly() {
+    final String note = _noteCtrl.text.trim();
+    Navigator.pop(
+      context,
+      ShiftOverrideChoice.noteOnly(note.isEmpty ? null : note),
     );
   }
 
@@ -250,10 +292,14 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                   ],
                 ),
               ),
-              // 备注：**先写备注再点班次**，两件事一次提交。
+              // 备注：**顺带写**（点班次时一起提交）或**单独存**（下面那颗按钮）。
               //
               // 放在分隔线以上、班次列表之下 —— 读起来是「改班时顺手写一句」，
               // 而不是和「请假 / 加班 / 恢复轮转」并列的另一个动作。
+              //
+              // 2026-12-09 issue #18 之前这里只有「点班次时一起提交」一条路，
+              // 用户改完备注直接退出弹层，内容就丢了 —— 按钮只在**改过**之后
+              // 出现，既不干扰「改班顺手写」，又让「只改备注」有明确出口。
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppTokens.spaceMd,
                     AppTokens.spaceSm, AppTokens.spaceMd, AppTokens.spaceXs),
@@ -274,6 +320,32 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                   ),
                 ),
               ),
+              if (_noteDirty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppTokens.spaceMd, 0, AppTokens.spaceMd, AppTokens.spaceXs),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    // `IntrinsicWidth` 不能省：`GlassPill` 的容器会吃掉整行宽度，
+                    // 不包就成了「胶囊铺满整行」（与打赏页那颗「我已完成支付」同一个坑）。
+                    child: IntrinsicWidth(
+                      child: GlassPill(
+                        key: const Key('shift-override-save-note'),
+                        onTap: _saveNoteOnly,
+                        accent: true,
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppTokens.spaceMd),
+                        child: Text(
+                          L10n.saveNote,
+                          // accent 变体是实心主色底，内容一律白（见 `GlassPill`）。
+                          style: AppTokens.labelStrong
+                              .copyWith(color: AppTokens.glassChipInk),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: AppTokens.spaceXs),
               // **与班次列表分开。** 不分开的话它们长得和上面几个班次一模一样、
               // 只是少一行时间，读起来像「又一个班次」而不是一个动作。

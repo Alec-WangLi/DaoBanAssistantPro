@@ -1314,6 +1314,15 @@ class L10n {
   static String shiftNoteLine(String note) =>
       isEn ? 'Note: $note' : '备注：$note';
 
+  /// 调班弹层里「只存备注、不改班次」那颗按钮。
+  ///
+  /// 2026-12-09 issue #18：原来备注只能随「点某个班次」一起提交，用户改完备注
+  /// 直接退出弹层就丢了。这颗按钮把「保存备注」变成一条独立的提交路径。
+  static String get saveNote => t('保存备注', 'Save note');
+
+  /// 只保存备注后弹出的提示。
+  static String get noteSaved => t('备注已保存', 'Note saved');
+
   static String dayExtraSaved(String range, String kind, String duration) => isEn
       ? 'Saved $kind $duration on $range'
       : '已记录 $range $kind $duration';

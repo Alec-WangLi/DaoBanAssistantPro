@@ -49,7 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-        'v0.14.12\n'
+        'v0.14.13\n'
+    '· 修：在「调整班次」里改完备注、又没换班次时，备注存不下来 —— 以前只有点某个班次才会连带保存。现在备注改过之后，输入框下方会出现「保存备注」，点一下单独保存；清空后再保存就是删除这条备注\n'
+    '\n'
+'v0.14.12\n'
     '· 修：关掉液态玻璃后，打赏金额那条滑道、开关的轨道、输入框的边框、弹窗右上角 ✕ 的圆底在浅色主题下会「消失」—— 它们本来靠白色描边勾轮廓，压在纯白的弹层与弹窗上等于没画。现在浅色下改用一道深色细线，深色主题一个像素不变\n'
     '· 日历：把「其余时间」设成「无」之后，中间那层「这段时间没有排班」不再一直盖在网格上（此前它也没有关闭入口）—— 现在整张日历完整可用，说明只留在底部信息卡里\n'
     '\n'
@@ -92,15 +95,13 @@ const String _changelogZh =
     '· 统计导出的结束日期不再默认落在月底：默认到今天，日期选择器里未来的日子会置灰、点不动 —— 那几天还没有发生\n'
     '· 这一版的底层同时做了一次大修：通知引擎（flutter_local_notifications 17 → 23）与数据库引擎（drift / SQLite）升到当前维护主线，Android 构建链同步跟上；班次闹钟与待办提醒的行为保持原样\n'
     '\n'
-'v0.14.2\n'
-    '· 这一版没有你能看到的变化 —— 全是内部的护栏：把三处「文档说机器会拦、其实没拦」的检查补成真的（真实时钟、实心主色的调用点、省电档的像素），并把顶部栏胶囊和日历那颗圆形钮重复的一份玻璃配方收进同一处\n'
-    '· 重复规则、时间与提醒这两个选择器进了看图工装 —— 它们此前不在出图清单里，等于没人真正看过\n'
-    '· 43 处测试与工装里的「当前时间」改走可注入的入口，这类用例以后不会再随真实日期漂\n'
-    '\n'
     ;
 
 const String _changelogEn =
-            'v0.14.12\n'
+            'v0.14.13\n'
+    '· Fix: if you edited the note in Adjust shift but did not pick a shift, the note was lost - it used to be saved only together with a shift. A Save note button now appears as soon as the note changes; saving an emptied note clears it\n'
+    '\n'
+'v0.14.12\n'
     '· Fix: with liquid glass off, the donate amount track, switch tracks, input borders and the round close button in dialogs could vanish in the light theme - they outlined themselves in white, which is invisible on the pure-white sheet and dialog surfaces. They now use a fine dark line in the light theme; the dark theme is unchanged pixel for pixel\n'
     '· Calendar: after setting Other dates to None, the centred "No schedule for these dates" panel no longer sits on top of the grid (it had no way to close it either) - the calendar stays fully usable, and the note stays in the info card at the bottom\n'
     '\n'
@@ -142,11 +143,6 @@ const String _changelogEn =
     '· Alarms can now fade in: the ringtone rises from silence to your set volume over 20 seconds instead of starting at full blast. The switch lives in Me > Fade in and is off by default\n'
     '· The statistics export no longer defaults its end date to the end of the month: it defaults to today, and future days are greyed out and cannot be picked - they have not happened yet\n'
     '· This release also does an under-the-hood overhaul: the notification engine (flutter_local_notifications 17 -> 23) and the database engine (drift / SQLite) move to the current maintained mainline, with the Android build chain following. Shift alarms and todo reminders behave exactly as before\n'
-    '\n'
-'v0.14.2\n'
-    '· Nothing you can see this time - it is all internal guard rails: three checks that the standards claimed were automated but were not (the real clock, the solid-accent call sites, the power-save tier pixels) are now real, and one duplicated glass recipe in the top-bar pill and the calendar round button is folded into a single place\n'
-    '· The recurring-rule and time/reminder pickers are now in the screenshot harness - they were missing from it, so nobody had actually looked at them\n'
-    '· 43 places in the tests and the harness now read the current time through the injectable clock, so those cases will not drift with the real date any more\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
