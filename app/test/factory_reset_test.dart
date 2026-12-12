@@ -96,6 +96,7 @@ void main() {
       'accentIndex': 3,
       'liquidGlass': true,
       'hapticsEnabled': false,
+      'christmasTheme': true,
       'ringtoneUri': 'file:///ringtone/mine.mp3',
       'ringtoneTitle': '我的铃声',
       'onboarded': true,
@@ -163,6 +164,8 @@ void main() {
     expect(settings.accentIndex, 0);
     expect(settings.liquidGlass, isFalse);
     expect(settings.hapticsEnabled, isTrue);
+    expect(settings.christmasTheme, isFalse,
+        reason: '圣诞外观属于外观组，重置后回关；支持者身份另由 supporterUnlocked 保留');
     expect(liquidGlassEnabled.value, isFalse);
     expect(hapticsDisabled, isFalse);
 

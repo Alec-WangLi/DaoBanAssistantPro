@@ -166,8 +166,12 @@ void main() {
 
   // 用户 2026-10-21：「编辑待办事项的那个标题框，能不能多显示几行？现在只有
   // 一行，有时候想修改前面的内容比较费劲。」—— 一行时后半段被滚出视野，光标
-  // 一落在末尾，前面写了什么就看不见了。两个弹窗都要 1~3 行自动长高。
-  testWidgets('标题框：添加与编辑弹窗都能折行，且真的越长越高', (tester) async {
+  // 一落在末尾，前面写了什么就看不见了。
+  //
+  // 用户 2026-12-12：「我是让你让它跟随输入的文字数量自动变长……显示一个界面
+  // 那么长，我定位的时候也好定位文字位置。」—— 不再封在 3 行：写多少长多少，
+  // 超出的部分交给 GlassDialog 自己的卡内滚动，动作行仍然浮在面板里。
+  testWidgets('标题框：添加与编辑弹窗都随文字一直长高，不再封 3 行', (tester) async {
     final db = await _pumpTodos(tester);
 
     await tester.tap(find.byIcon(Icons.add_outlined));
@@ -175,7 +179,7 @@ void main() {
     final addField = tester.widget<TextField>(find.descendant(
         of: find.byType(GlassDialog), matching: find.byType(TextField)));
     expect(addField.minLines, 1);
-    expect(addField.maxLines, 3);
+    expect(addField.maxLines, isNull, reason: '标题不再封顶 3 行');
     await tester.tap(find.text(L10n.cancel));
     await _settle(tester);
 
@@ -190,15 +194,23 @@ void main() {
     final editField = tester.widget<TextField>(find.descendant(
         of: find.byType(GlassDialog), matching: find.byType(TextField)));
     expect(editField.minLines, 1);
-    expect(editField.maxLines, 3, reason: '编辑弹窗同样要能折行');
+    expect(editField.maxLines, isNull,
+        reason: '编辑弹窗同样要能随文字一直长高');
 
-    // 行为判据：写三行字，输入框真的长高（只断言 maxLines 的话，
-    // 某个上层约束把它钉死一行也能过）。
+    // 行为判据：先写三行，再写到六行。只断言 maxLines 的话，某个上层约束
+    // 把它钉死也能过；只写三行又区分不出「封 3 行」和「不封顶」。
     final before = tester.getSize(find.byType(TextField)).height;
     await tester.enterText(find.byType(TextField), '第一行\n第二行\n第三行');
     await _settle(tester);
-    final after = tester.getSize(find.byType(TextField)).height;
-    expect(after, greaterThan(before), reason: '多行标题要把输入框撑高');
+    final threeLines = tester.getSize(find.byType(TextField)).height;
+    expect(threeLines, greaterThan(before), reason: '多行标题要把输入框撑高');
+
+    await tester.enterText(
+        find.byType(TextField), '第一行\n第二行\n第三行\n第四行\n第五行\n第六行');
+    await _settle(tester);
+    final sixLines = tester.getSize(find.byType(TextField)).height;
+    expect(sixLines, greaterThan(threeLines),
+        reason: '过了 3 行还要继续长高，否则用户在大段标题里定位不到文字');
 
     await _dispose(tester);
   });

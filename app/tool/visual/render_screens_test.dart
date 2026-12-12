@@ -107,6 +107,7 @@ void main() {
       '02_editor',
       '03_management',
       '07_profile',
+      '88_supporter_christmas_on',
     ]) {
       final screen = visualScreens.firstWhere((s) => s.slug == slug,
           orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));

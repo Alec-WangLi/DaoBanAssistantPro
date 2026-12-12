@@ -200,8 +200,9 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
             child: TextField(
               controller: _title,
               // 不自动聚焦：从面板进来通常是想改规则，键盘一弹就把下面几行盖住了。
+              // 标题与待办弹窗同一档：随文字一直长高，不再封 3 行。
               minLines: 1,
-              maxLines: 3,
+              maxLines: null,
               keyboardType: TextInputType.multiline,
               decoration: glassInputDecoration(context),
             ),

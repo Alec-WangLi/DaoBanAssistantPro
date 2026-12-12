@@ -481,15 +481,16 @@ class L10n {
 
   // 支持者专属（打赏后自报解锁）
   static String get supporterOnly => t('支持者专属', 'For supporters');
-  static String get supportUnlockHint =>
-      t('打赏后解锁 · 首期是一封信', 'Unlocks after a tip — the first is a letter');
+  static String get supportUnlockHint => t(
+      '打赏后解锁 · 一封来信与专属外观',
+      'Unlocks after a tip — a letter and supporter looks');
   static String get supportUnlockedHint =>
-      t('一封写给支持者的信', 'A letter to supporters');
+      t('一封来信 · 圣诞外观', 'A letter · Christmas look');
   static String get donatePaidUnlock => t('我已完成支付', "I've paid");
   static String get donateUnlockTitle => t('已完成支付？', 'Payment complete?');
   static String get donateUnlockContent => t(
       '打赏是自愿的，未支付也不影响使用。确认你已完成支付，就能解锁支持者专属内容。',
-      'Tips are optional and nothing is locked behind them. Confirm you have paid to unlock the supporter content.');
+      'Tips are optional — everything essential works whether or not you tip. Confirm you have paid to unlock the supporter content.');
   static String get donateUnlockCancel => t('还没有', 'Not yet');
   static String get donateUnlockConfirm => t('已完成', 'Done');
   static String get donateUnlocked =>
@@ -502,17 +503,23 @@ class L10n {
   static String get supporterLetterBody => t(
       '谢谢你愿意为这个 App 花一杯奶茶的钱。\n\n'
       '倒班助手Pro 没有广告，没有会员，也没有后台。它只是把倒班的人每天要算的那几件事 —— 今天什么班、几点该起、交班要记住什么 —— 老老实实做好。\n\n'
-      '你的支持不会解锁更多功能：该有的功能本来就会给所有人。它只是让我知道，这件事值得继续做下去。\n\n'
-      '以后这里会放一些只给支持者的小东西 —— 也许是一封更新手记，也许是一个提前体验的新版本。现在先欠着。\n\n'
+      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边只多一点装饰 —— 比如下面这套节日外观。\n\n'
+      '作为第一件，下面放了一套圣诞外观的开关 —— 下个版本更新后就能用上。以后还会有更新手记、提前体验的新版本。\n\n'
       '—— Alec',
       'Thank you for spending the price of a milk tea on this app.\n\n'
       'Shift Assistant Pro has no ads, no membership and no server. It just does the few things a shift worker needs to work out every day — which shift today, when to get up, what to hand over — as plainly as it can.\n\n'
-      'Your support does not unlock more features; everything the app should do is available to everyone. It just tells me this is worth continuing.\n\n'
-      'One day there will be small things here for supporters only — a note with an update, perhaps an early look at a new version. For now, I owe you one.\n\n'
+      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters just get a little extra decoration — like the festive look below.\n\n'
+      'The first one is a Christmas look switch below — it arrives with the next update. More notes and early builds will follow.\n\n'
       '— Alec');
-  static String get supporterMoreComing => t(
-      '以后的支持者专属内容会继续放在这一页。',
-      'More supporter-only things will land on this page.');
+  static String get supporterLooksTitle => t('专属外观', 'Supporter looks');
+  static String get supporterChristmasTitle =>
+      t('圣诞外观', 'Christmas look');
+  static String get supporterChristmasHintOff => t(
+      '下个版本上线；现在打开，更新后自动换上。',
+      'Arrives next version. Turn it on now and it applies after you update.');
+  static String get supporterChristmasHintOn => t(
+      '已打开，下个版本更新后生效。',
+      'On — applies after the next update.');
 
   // 待办（日程）
   static String get noEvents => t('还没有待办事项，点右下角添加', 'No todos yet, tap + to add');

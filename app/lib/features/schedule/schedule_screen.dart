@@ -566,12 +566,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                     child: TextField(
                       controller: titleCtrl,
                       autofocus: true,
-                      // **标题可以写好几行**（用户 2026-10-21：「想修改前面的内容
-                      // 比较费劲」）：一行时后半段被滚出视野，光标一落在末尾，
-                      // 前面写了什么就看不见了。1~3 行自动长高，长标题整段可读；
-                      // 超过 3 行在框内滚动（弹窗本身还装得下其余字段）。
+                      // **标题随文字一直长高**（用户 2026-10-21：「想修改前面的
+                      // 内容比较费劲」；2026-12-12 又要求「显示一个界面那么长，
+                      // 好定位文字位置」）：一行时后半段被滚出视野，光标一落在
+                      // 末尾，前面写了什么就看不见了。`maxLines: null` 让它写
+                      // 多少长多少；超出可用高度后由 `GlassDialog` 自己的卡内
+                      // 滚动接住，动作行仍是浮在面板里的，不会被挤出去。
                       minLines: 1,
-                      maxLines: 3,
+                      maxLines: null,
                       keyboardType: TextInputType.multiline,
                       decoration: glassInputDecoration(context),
                     ),
@@ -970,9 +972,9 @@ Future<void> showEditEventDialog(
                   child: TextField(
                     controller: titleCtrl,
                     autofocus: true,
-                    // 与「添加」弹窗同一档：标题 1~3 行自动长高（理由见那边）。
+                    // 与「添加」弹窗同一档：标题随文字一直长高（理由见那边）。
                     minLines: 1,
-                    maxLines: 3,
+                    maxLines: null,
                     keyboardType: TextInputType.multiline,
                     decoration: glassInputDecoration(context),
                   ),

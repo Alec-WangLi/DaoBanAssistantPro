@@ -48,6 +48,7 @@ class AppSettings {
     this.language = 'zh',
     this.liquidGlass = false,
     this.hapticsEnabled = true,
+    this.christmasTheme = false,
     this.fontSize = AppFontSize.standard,
     this.customLeaveTypes = const <String>[],
   });
@@ -70,6 +71,12 @@ class AppSettings {
   /// 触觉反馈：true=状态改变与不可逆动作时轻微震动（默认），false=完全不震。
   final bool hapticsEnabled;
 
+  /// 支持者专属的圣诞外观开关。
+  ///
+  /// **本轮只存不用**：真正的配色 / 装饰在下个版本的外观层里做。现在先把
+  /// 选择记下来，用户更新后不用再回来找一次开关；`app.dart` 在那之前不订阅它。
+  final bool christmasTheme;
+
   /// 字号档位（见 [AppFontSize]）。**系统字号不参与换算。**
   final AppFontSize fontSize;
 
@@ -89,6 +96,7 @@ class AppSettings {
     String? language,
     bool? liquidGlass,
     bool? hapticsEnabled,
+    bool? christmasTheme,
     AppFontSize? fontSize,
     List<String>? customLeaveTypes,
   }) {
@@ -98,6 +106,7 @@ class AppSettings {
       language: language ?? this.language,
       liquidGlass: liquidGlass ?? this.liquidGlass,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      christmasTheme: christmasTheme ?? this.christmasTheme,
       fontSize: fontSize ?? this.fontSize,
       customLeaveTypes: customLeaveTypes ?? this.customLeaveTypes,
     );
@@ -143,6 +152,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       final language = sp.getString('language') ?? 'zh';
       final liquidGlass = sp.getBool('liquidGlass') ?? false;
       final hapticsEnabled = sp.getBool('hapticsEnabled') ?? true;
+      final christmasTheme = sp.getBool('christmasTheme') ?? false;
       final fontSizeName = sp.getString('fontSize');
       final customLeaveTypes =
           parseCustomLeaveTypes(sp.getString('customLeaveTypes'));
@@ -159,6 +169,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         language: language,
         liquidGlass: liquidGlass,
         hapticsEnabled: hapticsEnabled,
+        christmasTheme: christmasTheme,
         fontSize: AppFontSize.values.firstWhere(
           (f) => f.name == fontSizeName,
           orElse: () => AppFontSize.standard,
@@ -211,6 +222,13 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     state = state.copyWith(hapticsEnabled: value);
     final sp = await SharedPreferences.getInstance();
     await sp.setBool('hapticsEnabled', value);
+  }
+
+  /// 支持者专属的圣诞外观开关。本轮只写设置，不参与渲染（外观在下个版本）。
+  Future<void> setChristmasTheme(bool value) async {
+    state = state.copyWith(christmasTheme: value);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool('christmasTheme', value);
   }
 
   Future<void> setFontSize(AppFontSize size) async {

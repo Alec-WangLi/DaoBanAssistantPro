@@ -49,7 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
-        'v0.14.14\n'
+        'v0.14.15\n'
+    '· 待办标题框随文字一直长高：不再停在 3 行，写多长显示多长，超出部分在弹窗里滚动 —— 改长标题时更好定位光标\n'
+    '· 支持者专属页新增「专属外观」：第一件是圣诞外观开关，现在打开会记住，下个版本更新后自动生效\n'
+    '· 文案：把「支持不会解锁更多功能」改成「不会解锁必需的功能 —— 排班、闹钟、待办永远对所有人开放」，给专属装饰留出位置\n'
+    '\n'
+'v0.14.14\n'
     '· 日历：写了备注的那天，格子左上角多一个深蓝小点，翻月时一眼就能看出哪天有备注；备注全文仍然在选中那天的信息卡里\n'
     '\n'
 'v0.14.13\n'
@@ -89,14 +94,15 @@ const String _changelogZh =
     '· App 退到后台后，光晕与闹钟页不再有看不见的刷新（纯省电，没有观感变化）\n'
     '· 安装包小了约 110 KB：去掉一个从未用到的图标字体\n'
     '\n'
-'v0.14.5\n'
-    '· 换月（‹ › 箭头与年月选择器）在 120Hz 手机上更顺了：转场里新旧两页网格以前每帧都要重画一遍，现在只画一次。实测「少一帧」的帧从 37.5% 降到 26.5%，明显卡顿从 11.7% 降到 2.7%\n'
-    '· 60Hz 手机上观感不变，也没有新增任何设置项\n'
-    '\n'
     ;
 
 const String _changelogEn =
-            'v0.14.14\n'
+            'v0.14.15\n'
+    '· The todo title field now grows with the text instead of stopping at 3 lines - write as much as you need and scroll inside the dialog, so long titles are easier to edit\n'
+    '· The supporter page gains Supporter looks: the first item is a Christmas look switch. Turn it on now and it is remembered; it applies after the next update\n'
+    '· Wording: "support does not unlock more features" becomes "does not unlock essential features - scheduling, alarms and todos stay open to everyone", making room for supporter decorations\n'
+    '\n'
+'v0.14.14\n'
     '· Calendar: a day with a note now shows a small deep-blue dot in its top-left corner, so you can spot noted days while browsing months; the full note stays on the info card for the selected day\n'
     '\n'
 'v0.14.13\n'
@@ -135,10 +141,6 @@ const String _changelogEn =
     '· On low-memory phones (the ones that drop to the power-save tier automatically), the ringing screen flowing glow now holds still - the same rule the calendar follows: if the tier skips heavy compositing, do not keep pushing the background\n'
     '· Once the app is in the background, the glow and the alarm page no longer refresh invisibly (pure power saving, nothing changes on screen)\n'
     '· The download shrank by about 110 KB: one icon font that was never used is gone\n'
-    '\n'
-'v0.14.5\n'
-    '· Month switching (the ‹ › arrows and the month picker) is smoother on 120Hz phones: the transition used to repaint both grids on every frame, and now paints each one once. Frames falling to half the refresh rate dropped from 37.5% to 26.5%, and visible stutters from 11.7% to 2.7%\n'
-    '· Nothing changes on 60Hz phones, and there are no new settings\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

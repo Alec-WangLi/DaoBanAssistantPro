@@ -73,6 +73,11 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       // 让工装拍到「信」而不是「锁」。
       '73_support_unlocked' =>
         const <String, Object>{'supporterUnlocked': true},
+      // 圣诞外观已打开态：SupporterScreen 从 AppSettings 读这个键。
+      '88_supporter_christmas_on' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+        },
       _ => const <String, Object>{},
     };
 
@@ -670,9 +675,16 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
-    // 支持者专属：第一封来信 + 以后继续加内容的留坑说明。
+    // 支持者专属：第一封来信 + 专属外观（圣诞开关，默认关）。
     slug: '72_supporter',
     title: '支持者专属',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 同一页的「圣诞外观已打开」态：开关翻面、副标题换成「已打开」。
+    slug: '88_supporter_christmas_on',
+    title: '支持者专属 · 圣诞外观已打开',
     build: (db) async => const SupporterScreen(),
     needsOnboardingPrefs: false,
   ),

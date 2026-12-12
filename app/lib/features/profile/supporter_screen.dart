@@ -1,20 +1,30 @@
 // app/lib/features/profile/supporter_screen.dart
 //
-// 支持者专属页。v0.13.3 的第一项内容是一封短信；这一页的结构就是给以后的
-// 「专属功能」留的坑 —— 新内容继续往这个 ListView 里加卡片即可。
+// 支持者专属页。v0.13.3 的第一项内容是一封短信；v0.14.15 起在信后接了一节
+// 「专属外观」——第一件是圣诞外观的开关（真正的配色下个版本才上）。
+//
+// **本页只允许从已解锁入口 push**（`about_section.dart` 的「支持者专属」行：
+// 未解锁会先开打赏弹层）。所以页内不再重复判断解锁状态。
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
+import '../../core/widgets/glass_switch.dart';
+import '../../core/widgets/section_heading.dart';
+import '../../state/app_settings.dart';
 
-class SupporterScreen extends StatelessWidget {
+class SupporterScreen extends ConsumerWidget {
   const SupporterScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final primary = Theme.of(context).colorScheme.primary;
+    final christmas =
+        ref.watch(appSettingsProvider.select((s) => s.christmasTheme));
+    final notifier = ref.read(appSettingsProvider.notifier);
     return Scaffold(
       appBar: AppBar(
         title: FittedBox(
@@ -28,6 +38,8 @@ class SupporterScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
               AppTokens.spaceSm, AppTokens.spaceLg, AppTokens.space2xl),
           children: [
+            // 来信放在最前：打赏完成的一刻会直接 push 这一页，第一屏应该是
+            // 谢谢信，而不是设置项。正文不压缩（D12 也不允许为了腾地方折叠）。
             GlassTile(
               translucentFill: false,
               padding: const EdgeInsets.all(AppTokens.spaceXl),
@@ -47,11 +59,42 @@ class SupporterScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppTokens.spaceLg),
-            Text(
-              L10n.supporterMoreComing,
-              style: AppTokens.microText
-                  .copyWith(color: AppTokens.inkMuted(context)),
+            const SizedBox(height: AppTokens.space2xl),
+            SectionHeading(L10n.supporterLooksTitle),
+            // 开关行照抄外观设置页的配方（Row + Expanded 文案 + GlassSwitch），
+            // 不新造视觉语言；GlassSwitch 自己发 `select()`，这里不再补 Haptics。
+            GlassTile(
+              translucentFill: false,
+              padding: const EdgeInsets.all(AppTokens.spaceLg),
+              child: Row(
+                children: [
+                  Icon(Icons.ac_unit,
+                      size: AppTokens.iconMd, color: primary),
+                  const SizedBox(width: AppTokens.spaceMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(L10n.supporterChristmasTitle,
+                            style: AppTokens.labelStrong),
+                        const SizedBox(height: AppTokens.gapHair),
+                        Text(
+                          christmas
+                              ? L10n.supporterChristmasHintOn
+                              : L10n.supporterChristmasHintOff,
+                          style: AppTokens.microText.copyWith(
+                              color: AppTokens.inkMuted(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.spaceSm),
+                  GlassSwitch(
+                    value: christmas,
+                    onChanged: notifier.setChristmasTheme,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
