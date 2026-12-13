@@ -74,8 +74,9 @@ class AppSettings {
 
   /// 支持者专属的圣诞外观开关。
   ///
-  /// **本轮只存不用**：真正的配色 / 装饰在下个版本的外观层里做。现在先把
-  /// 选择记下来，用户更新后不用再回来找一次开关；`app.dart` 在那之前不订阅它。
+  /// 支持者专属圣诞外观（v0.14.16 起生效）。`AppTokens.christmasLook` 与之
+  /// 同步（开 → `christmasDefaultLook`，关 → `off`）；`app.dart` 订阅它，
+  /// 拨动开关时整棵树重建，配色立刻反映到画面。
   final bool christmasTheme;
 
   /// 字号档位（见 [AppFontSize]）。**系统字号不参与换算。**
