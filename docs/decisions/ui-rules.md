@@ -89,3 +89,10 @@
   ③**单行小节**（排班、桌面）并卡并标题。
   **两条被「变短」顺带暴露的老问题**：a) `ListView` 懒构建 —— 折线以下的行**从来没被渲染过**，它们上面的 `maxLines + ellipsis` 也就从来没被 `text_fit_guard` 量到；页面一变短、它们进入首屏，护栏立刻报出来（`_FadeInRow` 的英文副标题）。**改页面前先想一遍：下面有什么会因此进入首屏。** b) 权限行原来用 `ListTile`，200×400 + 特大字号下长副标题会先把 `RenderFlex` 挤出 7.8px 再被定高裁掉 —— 长副标题的行要自绘（`Padding + Row + Expanded(Column)`），与 `about_screen.dart` 的 `_aboutRow` 同一条。
 - **格子角标：「有备注」挂格卡左上角，不挂班次胶囊（v0.14.14，2026-12-11）**：用户要「备注加个标识……方便查看」。已调整点占着胶囊右上角，备注点放**格卡左上角**，理由不是对称，而是**那天可能没有胶囊**（空白表 / 时段设「无」），备注却仍然属于这一天、信息卡也照常显示 —— 挂在胶囊上就会整条消失。两条尺寸/配色约束：① 复用 `_cornerDot` + `spaceXs`（4dp），**不跟格子高度缩放**（spec §7.4，小窗缩到 1–2px 等于没有）；② 内边距用 `spaceSm`（8dp）而不是贴边 —— 选中那天的块有一圈 2px 主色描边，贴边的点会跟它糊成一个「缺口」（出图第一版就是这样，PIL 放大才看出来）。颜色 `AppTokens.noteMark` 是**固定深蓝**、不跟 `colorScheme.primary`（主色调可换橙 / 青 / 玫红，标记该恒为同一个蓝）；用户明确否掉红色（「太显眼了」）。视觉样本 `86_calendar_note_mark`（今天 + 本月 15 号各一条备注：选中格与普通格一起看）。
+- **支持者圣诞外观：只换颜色、不换结构（v0.14.16，用户 2026-12-13「按 A 做」）**：A · 极夜霜光 = 午夜蓝夜色 + 松林剪影 + 一扇暖窗 + 金色只当光。四条边界，改这一档前先看：
+  ① **关掉必须逐像素回到中性档**：`AppTokens.christmasLook = off` 时 `christmasPalette` 为 null，主题、玻璃、底栏全部走原分支（`christmas_theme_test` 钉住背景 / 主色 / 按钮字 / 描边）。档位只有一个写入点（`AppSettingsNotifier` 与视觉工装），其余地方只读。
+  ② **金色只上三处具名面**：顶栏 `GlassPill`（`glassChipBorder`）、底栏胶囊（`NavTokens.navBorder`）、支持者场景卡。普通卡片边 `glassBorder` 只混 5% 霜色、**不上金** —— 给所有卡片加金边会变成「金色边框主题」（评审原话）。混色只动 RGB、保留 alpha：省电档的「更实」靠 alpha，插值 alpha 等于悄悄改变 D4 的配方。
+  ③ **响铃页永远中性**：`alarm_ringing_screen` 在圣诞档里显式 `buildDarkTheme(seasonal: false)` + `FlowingBackground(seasonal: false)`。夜里被闹钟叫醒，不应该先看见一套节日配色。
+  ④ **动效只许一次性、可关**：场景卡唯一动效是暖窗进场亮一次 `durSceneLight = 720ms`，不循环、不呼吸；`MediaQuery.disableAnimations` 时直接到最终亮度。浅色档的雪用**暖金尘**而不是纯白（白点压在白卡上看不见，评审也点过「浅色像原版」）；深色档白点 alpha 0.24。日历页 `snow: true` 只在圣诞档真正画。
+  **文件落点**：色板与档位在 `core/seasonal_tokens.dart`（`design_tokens.dart` 只做 re-export），底栏与胶囊边分别拆到 `nav_tokens.dart` / `capsule_edge_tokens.dart`（E14；数值原样搬家，E19）。场景卡只被支持者页使用，放 `features/profile/christmas_scene.dart`（E18），不占 `core/widgets`。
+  **工装**：`89_calendar_frost` / `90_home_frost` 与 `88_supporter_christmas_on` 的「向下滚动后」三处，一开一关与 `01_calendar` / `00_home_shell` 并排看。

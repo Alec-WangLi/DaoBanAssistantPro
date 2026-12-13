@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
 import 'app_icon.dart';
 import 'glass_title_row.dart';
 
@@ -244,7 +245,7 @@ class _GlassCloseButton extends StatelessWidget {
             // 描边走 `navBorder`：弹窗底是纯白 `surface`，浅色下 `glassBorder`
             // 是白色 @0.90，圆底会整个消失、只剩一个 ✕（2026-12-07 与分段器
             // 的滑道一起修）。深色下两者都是白 @0.16，逐像素不变。
-            border: Border.all(color: AppTokens.navBorder(isDark)),
+            border: Border.all(color: NavTokens.navBorder(isDark)),
           ),
           child: AppIcon(Icons.close_outlined,
               size: AppTokens.iconMd, color: onSurface),

@@ -81,22 +81,27 @@ const _pageTransitions = PageTransitionsTheme(
   },
 );
 
-ThemeData buildLightTheme({Color seed = AppColors.primary}) {
+ThemeData buildLightTheme({Color seed = AppColors.primary, bool seasonal = true}) {
+  // 圣诞档临时接管强调色：蓝紫按钮配暖金边是两套语言。对比度仍由
+  // `onSolid` / `solidAccent` 保证（D3），这里只换色相。
+  final palette = seasonal ? AppTokens.christmasPalette : null;
+  final effective = palette?.accentLight ?? seed;
   // 中性 seed：让 M3 surface 按灰派生，不随主色相染色。
   final scheme = ColorScheme.fromSeed(
     seedColor: const Color(0xFF9AA0B4),
     brightness: Brightness.light,
   ).copyWith(
-    primary: seed,
-    onPrimary: Colors.white,
-    secondary: seed, // 次强调也跟主色，消除蓝紫固定色
+    primary: effective,
+    onPrimary: palette == null ? Colors.white : AppTokens.onSolid(effective),
+    secondary: effective, // 次强调也跟主色，消除蓝紫固定色
     surface: AppTokens.surfaceLight,
   );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppTokens.bgLight,
+    scaffoldBackgroundColor:
+        palette?.bgLight ?? AppTokens.bgLight,
     splashFactory: InkSparkle.splashFactory,
     pageTransitionsTheme: _pageTransitions,
     // 图标三档的基准：没包 AppIcon 的图标也停在 iconLg(24)，而不是裸默认值。
@@ -124,21 +129,24 @@ ThemeData buildLightTheme({Color seed = AppColors.primary}) {
   );
 }
 
-ThemeData buildDarkTheme({Color seed = AppColors.primary}) {
+ThemeData buildDarkTheme({Color seed = AppColors.primary, bool seasonal = true}) {
+  final palette = seasonal ? AppTokens.christmasPalette : null;
+  final effective = palette?.accentDark ?? seed;
   final scheme = ColorScheme.fromSeed(
     seedColor: const Color(0xFF9AA0B4),
     brightness: Brightness.dark,
   ).copyWith(
-    primary: seed,
-    onPrimary: Colors.white,
-    secondary: seed,
+    primary: effective,
+    onPrimary: palette == null ? Colors.white : AppTokens.onSolid(effective),
+    secondary: effective,
     surface: AppTokens.surfaceDark,
   );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppTokens.bgDark,
+    scaffoldBackgroundColor:
+        palette?.bgDark ?? AppTokens.bgDark,
     splashFactory: InkSparkle.splashFactory,
     pageTransitionsTheme: _pageTransitions,
     // 图标三档的基准：没包 AppIcon 的图标也停在 iconLg(24)，而不是裸默认值。

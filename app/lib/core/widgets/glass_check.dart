@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens.dart';
 import '../glass/liquid_lens_metrics.dart';
@@ -154,7 +155,7 @@ class _GlassCheckState extends State<GlassCheck>
                   // 白色 @0.90，画在近白的页面上等于没画（这条真犯过）。
                   // `navBorder` 是「浅色下一道深线、深色下一道亮线」那一档。
                   ringColor: Color.lerp(
-                      AppTokens.navBorder(isDark).withValues(alpha: 0.45),
+                      NavTokens.navBorder(isDark).withValues(alpha: 0.45),
                       AppTokens.solidAccent(accent).withValues(alpha: 0.55),
                       t)!,
                   fillColor: Color.lerp(AppTokens.glassTint(isDark, true).first,
@@ -239,7 +240,7 @@ class _GlassCheckState extends State<GlassCheck>
                     painter: _CheckPainter(
                       progress: t,
                       ringColor: Color.lerp(
-                          AppTokens.navBorder(isDark).withValues(alpha: 0.45),
+                          NavTokens.navBorder(isDark).withValues(alpha: 0.45),
                           accent.withValues(alpha: 0.55),
                           t)!,
                       // 液态档的底色由那枚滴承担，环只描边。

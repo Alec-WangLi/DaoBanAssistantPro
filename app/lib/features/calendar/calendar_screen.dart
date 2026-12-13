@@ -807,6 +807,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         pauseWhen: _interacting,
         // 这一页天天停留，「高级材质」一关就别再推动背景了（见那个参数的说明）。
         freezeWhenBlurDisabled: true,
+        // 圣诞外观打开时才真的画雪；没打开时这一层不建。
+        snow: true,
         child: SafeArea(child: Builder(builder: (context) {
           final layout = AppLayout.of(context);
           final dayExtras = ref.watch(dayExtrasProvider).valueOrNull ??

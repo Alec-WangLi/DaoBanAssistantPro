@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
 
 /// 玻璃圆角输入框装饰：统一所有 `TextField` 的风格。
 ///
@@ -25,7 +26,7 @@ InputDecoration glassInputDecoration(BuildContext context,
   // ⚠️ **用 `navBorder`，不是 `glassBorder`**：浅色下后者是白色 @0.90，而弹窗 /
   // 实心弹层的底是纯白 `surface` —— 未聚焦的输入框会**完全没有框**，只剩一行字
   // （2026-12-07 与分段器滑道一起修）。深色下两者都是白 @0.16，这段描边逐像素不变。
-  final borderColor = AppTokens.navBorder(isDark).withValues(alpha: 0.8);
+  final borderColor = NavTokens.navBorder(isDark).withValues(alpha: 0.8);
   return InputDecoration(
     isDense: isDense,
     // 提示语（打字前显示在框里的那行灰字）用与标签同一档 —— 它们在这套设计里

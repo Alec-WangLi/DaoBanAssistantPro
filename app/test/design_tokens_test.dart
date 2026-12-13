@@ -16,6 +16,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/nav_tokens.dart';
+import 'package:shiftassistantpro/core/capsule_edge_tokens.dart';
 import 'package:shiftassistantpro/core/shift_palette.dart';
 import 'package:shiftassistantpro/core/theme/app_colors.dart';
 
@@ -525,6 +527,8 @@ void main() {
         reason: 'durGlassIn —— 玻璃浮层的入场（要够从容才看得清「凝聚」）');
     expect(AppTokens.durGlassOut, const Duration(milliseconds: 200),
         reason: 'durGlassOut —— 玻璃浮层的退场（比进场快，免得挡路）');
+    expect(AppTokens.durSceneLight, const Duration(milliseconds: 720),
+        reason: 'durSceneLight —— 圣诞卡暖窗的一次性点亮（只跑一遍，不循环）');
 
     expect(AppTokens.inkMutedAlpha, 0.62,
         reason: '浅色最坏底 #F5F6FA 上 0.62 才到 4.70:1 过 AA（0.60 只有 4.33:1）');
@@ -947,6 +951,7 @@ Text('x', style: TextStyle(
   // 与上面两条（角色令牌尺寸、界面层字面量）是同一职责的两半，不要删。
 
   test('圆角/间距/模糊令牌为预期档位', () {
+    expect(AppTokens.radiusHair, 2);
     expect(AppTokens.radiusS, 12);
     expect(AppTokens.radiusM, 16);
     expect(AppTokens.radiusL, 22);
@@ -1022,8 +1027,8 @@ Text('x', style: TextStyle(
   });
 
   test('navBorder 亮色为深描边、暗色为白描边', () {
-    final light = AppTokens.navBorder(false);
-    final dark = AppTokens.navBorder(true);
+    final light = NavTokens.navBorder(false);
+    final dark = NavTokens.navBorder(true);
     expect(light.r, lessThan(0.3)); // 深色
     expect(dark.r, greaterThan(0.9)); // 白
     expect(light.a, greaterThan(0.08));
@@ -1041,7 +1046,7 @@ Text('x', style: TextStyle(
     const bgDark = Color(0xFF16161E);
     for (final accent in AppColors.accentPalette) {
       final surface = AppTokens.solidAccent(accent);
-      final ink = AppTokens.navForeground(accent);
+      final ink = NavTokens.navForeground(accent);
       for (final stop in <Color>[
         surface,
         surface.withValues(alpha: 0.92),
@@ -1096,8 +1101,8 @@ Text('x', style: TextStyle(
     // 「一行手滑」，而它换来的就是那条 202 级的白光 —— 结构用例（`if (!refract)`）
     // 对此一言不发。像素合成值由 `glass_refraction_test.dart` 的「底栏边光亮度」
     // 那条按真组件渲出来量（深色差 122±4、浅色压暗 85±4），这里守的是原料。
-    final List<Color> dark = AppTokens.capsuleEdgeRim(true);
-    final List<Color> light = AppTokens.capsuleEdgeRim(false);
+    final List<Color> dark = CapsuleEdgeTokens.capsuleEdgeRim(true);
+    final List<Color> light = CapsuleEdgeTokens.capsuleEdgeRim(false);
     expect(dark, hasLength(2), reason: '边光只有「上端亮、下端收」两个停靠点');
     expect(light, hasLength(2));
 

@@ -212,13 +212,21 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
     // 两层包在一行里（`PopScope(canPop: false, child: Scaffold(`），好让下面这一大段
     // 保持原缩进、不制造一片只有空白的 diff —— 与 `calendar_screen` 挂
     // `FlowingBackground` 时同一条理由。
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: statusBarStyleFor(Brightness.dark),
-      child: PopScope(canPop: false, child: Scaffold(
+    final seasonal = AppTokens.christmasPalette != null;
+    return Theme(
+      // 闹钟是功能不是皮肤：圣诞打开时这一页恒深、且**不吃**圣诞强调色。
+      // 否则浅色主题下下滑关闭滑块会拿到圣诞 Glacier，压在近黑底上只有 2.87:1。
+      // 圣诞关着时用当前主题原样包一层，行为与从前一字不差。
+      data: seasonal ? buildDarkTheme(seasonal: false) : Theme.of(context),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: statusBarStyleFor(Brightness.dark),
+        child: PopScope(canPop: false, child: Scaffold(
         backgroundColor: AppTokens.bgDark,
         body: FlowingBackground(
           // 省电档里别推光晕：那一档连模糊都关了，背景还动就是把它省下的又花回去。
           freezeWhenBlurDisabled: true,
+          // 这一页不跟圣诞：暖光会把凌晨的紧急感洗掉。
+          seasonal: false,
           child: SafeArea(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -286,7 +294,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
           ),
         ),
       ),
-    ));
+    )));
   }
 
   /// 闹钟标签的玻璃胶囊：标题一行，待办的联动闹钟再加一行说明。

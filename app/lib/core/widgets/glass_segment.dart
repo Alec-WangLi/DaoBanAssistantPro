@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens_controller.dart';
 import '../glass/liquid_lens_metrics.dart';
@@ -217,7 +218,7 @@ class _GlassSegmentState extends State<GlassSegment>
                         borderRadius: BorderRadius.circular(widget.height / 2),
                         color: AppTokens.glassTint(isDark, true).first,
                         border: Border.all(
-                          color: AppTokens.navBorder(isDark),
+                          color: NavTokens.navBorder(isDark),
                         ),
                       ),
                     ),

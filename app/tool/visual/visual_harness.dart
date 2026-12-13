@@ -32,6 +32,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/app_info.dart';
+import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/layout.dart';
@@ -968,6 +969,7 @@ Future<void> seedEmptyStates(AppDatabase db) async {
 
 /// 所有屏都可能读 SharedPreferences（设置、引导、更新检查），给一份空的。
 void setUpVisualPrefs() {
+  AppTokens.christmasLook = ChristmasLook.off;
   SharedPreferences.setMockInitialValues(<String, Object>{});
 }
 
@@ -1032,6 +1034,18 @@ Future<GlobalKey> pumpScreen(
   // 回默认值——不写进 prefs 的话，「英文界面」渲染出来的其实还是中文。
   SharedPreferences.setMockInitialValues(
       <String, Object>{'language': language, 'fontSize': fontSize.name, ...extraPrefs});
+
+  // 圣诞档在 `VisualApp` 建主题**之前**就要钉好：`buildLightTheme` /
+  // `buildDarkTheme` 读的是 `AppTokens.christmasPalette`，晚一步就只能拍到
+  // 默认底色。整数下标是工装横向对比用的，正式设置只认 `christmasTheme`。
+  final lookIndex = extraPrefs['christmasLook'];
+  AppTokens.christmasLook = lookIndex is int &&
+          lookIndex >= 0 &&
+          lookIndex < ChristmasLook.values.length
+      ? ChristmasLook.values[lookIndex]
+      : (extraPrefs['christmasTheme'] == true
+          ? AppTokens.christmasDefaultLook
+          : ChristmasLook.off);
   stubPluginChannels();
 
   tester.view.physicalSize = Size(

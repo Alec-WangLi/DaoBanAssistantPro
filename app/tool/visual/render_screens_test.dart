@@ -286,7 +286,10 @@ void main() {
           brightness: variant.brightness,
           language: variant.language,
           size: variant.size,
-          extraPrefs: screen.needsOnboardingPrefs ? onboardingPrefs : const {},
+          extraPrefs: <String, Object>{
+            ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+            ...screenExtraPrefs(screen.slug),
+          },
           beforeCapture: (t) async {
             // 拖主滚动区：各屏的首个 Scrollable 就是页面本身（列表 / 滚动容器）。
             await t.drag(find.byType(Scrollable).first, Offset(0, -entry.value));

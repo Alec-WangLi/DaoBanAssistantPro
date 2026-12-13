@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/design_tokens.dart';
 import '../core/glass/glass.dart';
 import '../core/haptics.dart';
 import '../core/l10n.dart';
@@ -153,6 +154,16 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       final liquidGlass = sp.getBool('liquidGlass') ?? false;
       final hapticsEnabled = sp.getBool('hapticsEnabled') ?? true;
       final christmasTheme = sp.getBool('christmasTheme') ?? false;
+      // 工装横向对比三档时用 `christmasLook` 这个整数下标；正式设置只写
+      // `christmasTheme` 布尔值，所以真机上永远落到「正式档」。
+      final lookIndex = sp.getInt('christmasLook');
+      AppTokens.christmasLook = lookIndex != null &&
+              lookIndex >= 0 &&
+              lookIndex < ChristmasLook.values.length
+          ? ChristmasLook.values[lookIndex]
+          : (christmasTheme
+              ? AppTokens.christmasDefaultLook
+              : ChristmasLook.off);
       final fontSizeName = sp.getString('fontSize');
       final customLeaveTypes =
           parseCustomLeaveTypes(sp.getString('customLeaveTypes'));
@@ -224,8 +235,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     await sp.setBool('hapticsEnabled', value);
   }
 
-  /// 支持者专属的圣诞外观开关。本轮只写设置，不参与渲染（外观在下个版本）。
+  /// 支持者专属的圣诞外观开关。
   Future<void> setChristmasTheme(bool value) async {
+    AppTokens.christmasLook =
+        value ? AppTokens.christmasDefaultLook : ChristmasLook.off;
     state = state.copyWith(christmasTheme: value);
     final sp = await SharedPreferences.getInstance();
     await sp.setBool('christmasTheme', value);
@@ -264,6 +277,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     L10n.locale = 'zh';
     liquidGlassEnabled.value = false;
     hapticsDisabled = false;
+    AppTokens.christmasLook = ChristmasLook.off;
     recomputeGlassTiers();
     state = const AppSettings();
   }

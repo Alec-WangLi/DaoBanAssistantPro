@@ -12,6 +12,7 @@ import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
+import 'christmas_scene.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../state/app_settings.dart';
@@ -68,7 +69,7 @@ class SupporterScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppTokens.spaceLg),
               child: Row(
                 children: [
-                  Icon(Icons.ac_unit,
+                  Icon(christmas ? Icons.park : Icons.ac_unit,
                       size: AppTokens.iconMd, color: primary),
                   const SizedBox(width: AppTokens.spaceMd),
                   Expanded(
@@ -96,6 +97,11 @@ class SupporterScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            // 开关打开后，下半屏不再空着：一张静止的圣诞卡，三档各画一种。
+            if (christmas) ...<Widget>[
+              const SizedBox(height: AppTokens.space2xl),
+              const ChristmasScene(),
+            ],
           ],
         ),
       ),

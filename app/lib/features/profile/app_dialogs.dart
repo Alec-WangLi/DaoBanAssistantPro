@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.16\n'
+    '· 支持者专属「圣诞外观」上线：极夜霜光 —— 午夜蓝的夜色、松林剪影、一扇暖窗，金色只落在底栏与顶栏胶囊的边上；日历里飘一点雪，玻璃轻染一层霜色\n'
+    '· 只换颜色，不换结构：班次色、卡片布局、字号与交互照旧；关掉开关后与原来逐像素相同\n'
+    '· 响铃页保持中性配色，夜里被叫醒时不换气氛；系统开了「移除动画」时，暖窗直接显示最终亮度\n'
+    '\n'
         'v0.14.15\n'
     '· 待办标题框随文字一直长高：不再停在 3 行，写多长显示多长，超出部分在弹窗里滚动 —— 改长标题时更好定位光标\n'
     '· 支持者专属页新增「专属外观」：第一件是圣诞外观开关，现在打开会记住，下个版本更新后自动生效\n'
@@ -88,15 +93,14 @@ const String _changelogZh =
     '· 今日信息卡：底部那行「本月统计」下架了（统计页的环形图里是同一份数据）；「其他班组」收成一行，班组再多也不折行，卡片更紧凑\n'
     '· 六行月份里日历格子会略矮一点点（每行约 3dp），换来的是整月完整显示\n'
     '\n'
-'v0.14.6\n'
-    '· 修：两条闹钟前后脚响过之后，关掉闹钟屏幕可能还自己亮几分钟 —— 后一次响铃会漏掉前一次那把「屏幕常亮」，要等它自己的 16 分钟用完才放；现在每次响铃都先收掉上一次的\n'
-    '· 低内存机器（自动进入省电档的那一档）上，响铃页那层缓慢流动的光晕改成静止 —— 与日历页同一条规矩：不做重效果，就别再推着它\n'
-    '· App 退到后台后，光晕与闹钟页不再有看不见的刷新（纯省电，没有观感变化）\n'
-    '· 安装包小了约 110 KB：去掉一个从未用到的图标字体\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.16\n'
+    '· Supporter Christmas look is now live: Polar Frost - midnight-blue night, pine silhouettes and one warm window, with gold only on the nav bar and top pills; the calendar drifts a little snow and glass picks up a faint frost tint\n'
+    '· Colours only, no layout changes: shift colours, cards, type sizes and interactions stay as they are; turn it off and the app is pixel-identical to before\n'
+    '· The ringing screen stays neutral so a night alarm does not change the mood; with system animations removed, the warm window shows its final brightness at once\n'
+    '\n'
             'v0.14.15\n'
     '· The todo title field now grows with the text instead of stopping at 3 lines - write as much as you need and scroll inside the dialog, so long titles are easier to edit\n'
     '· The supporter page gains Supporter looks: the first item is a Christmas look switch. Turn it on now and it is remembered; it applies after the next update\n'
@@ -135,12 +139,6 @@ const String _changelogEn =
     '· Calendar: in six-row months (this November, for example) the last week is no longer clipped by the today card at the bottom - the whole month fits on one screen, no scrolling\n'
     '· Today card: the monthly tally line at the bottom is gone (the stats page shows the same numbers in its ring chart), and Other crews now stays on a single line, so a crowded schedule no longer makes the card taller\n'
     '· In six-row months the day cells are a touch shorter (about 3dp per row) in exchange for showing the whole month\n'
-    '\n'
-'v0.14.6\n'
-    '· Fix: after two alarms rang in quick succession, the screen could stay awake for several minutes after you dismissed them - the second ring dropped the first one keep-awake, which only expired 16 minutes later. Each ring now releases the previous one first\n'
-    '· On low-memory phones (the ones that drop to the power-save tier automatically), the ringing screen flowing glow now holds still - the same rule the calendar follows: if the tier skips heavy compositing, do not keep pushing the background\n'
-    '· Once the app is in the background, the glow and the alarm page no longer refresh invisibly (pure power saving, nothing changes on screen)\n'
-    '· The download shrank by about 110 KB: one icon font that was never used is gone\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

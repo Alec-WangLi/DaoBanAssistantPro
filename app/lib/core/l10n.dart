@@ -504,22 +504,22 @@ class L10n {
       '谢谢你愿意为这个 App 花一杯奶茶的钱。\n\n'
       '倒班助手Pro 没有广告，没有会员，也没有后台。它只是把倒班的人每天要算的那几件事 —— 今天什么班、几点该起、交班要记住什么 —— 老老实实做好。\n\n'
       '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边只多一点装饰 —— 比如下面这套节日外观。\n\n'
-      '作为第一件，下面放了一套圣诞外观的开关 —— 下个版本更新后就能用上。以后还会有更新手记、提前体验的新版本。\n\n'
+      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。以后还会有更新手记、提前体验的新版本。\n\n'
       '—— Alec',
       'Thank you for spending the price of a milk tea on this app.\n\n'
       'Shift Assistant Pro has no ads, no membership and no server. It just does the few things a shift worker needs to work out every day — which shift today, when to get up, what to hand over — as plainly as it can.\n\n'
       'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters just get a little extra decoration — like the festive look below.\n\n'
-      'The first one is a Christmas look switch below — it arrives with the next update. More notes and early builds will follow.\n\n'
+      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. More notes and early builds will follow.\n\n'
       '— Alec');
   static String get supporterLooksTitle => t('专属外观', 'Supporter looks');
   static String get supporterChristmasTitle =>
       t('圣诞外观', 'Christmas look');
   static String get supporterChristmasHintOff => t(
-      '下个版本上线；现在打开，更新后自动换上。',
-      'Arrives next version. Turn it on now and it applies after you update.');
+      '打开后，整个应用换上圣诞配色。',
+      'Turn on to dress the whole app in Christmas colours.');
   static String get supporterChristmasHintOn => t(
-      '已打开，下个版本更新后生效。',
-      'On — applies after the next update.');
+      '已打开，整个应用都是节日外观。',
+      'On — the whole app is in the Christmas look.');
 
   // 待办（日程）
   static String get noEvents => t('还没有待办事项，点右下角添加', 'No todos yet, tap + to add');

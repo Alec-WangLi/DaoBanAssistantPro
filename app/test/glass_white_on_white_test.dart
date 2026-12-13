@@ -19,6 +19,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/nav_tokens.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
 import 'package:shiftassistantpro/core/widgets/glass_input.dart';
@@ -70,7 +71,7 @@ void main() {
     });
     final BorderSide side = (track.decoration as BoxDecoration).border!.top;
 
-    expect(side.color, AppTokens.navBorder(false),
+    expect(side.color, NavTokens.navBorder(false),
         reason: '滑道描边必须走 navBorder —— glassBorder 在浅色下是白 @0.90，白压白');
     expect(_contrastOnWhite(side.color), greaterThanOrEqualTo(1.15),
         reason: '白底上读不出滑道的轮廓');
@@ -87,13 +88,13 @@ void main() {
         tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
     final BoxDecoration deco = box.decoration! as BoxDecoration;
 
-    expect(deco.border!.top.color, AppTokens.navBorder(false),
+    expect(deco.border!.top.color, NavTokens.navBorder(false),
         reason: '关闭态轨道描边必须走 navBorder');
     expect(_contrastOnWhite(deco.border!.top.color),
         greaterThanOrEqualTo(1.15),
         reason: '白底上读不出轨道 —— 只剩一颗白钮');
     // 填充与旧值几乎相同（浅色 0.56 ≈ 原 0.54），页面上的观感不该变。
-    expect(deco.color, AppTokens.navFill(false).first);
+    expect(deco.color, NavTokens.navFill(false).first);
   });
 
   testWidgets('浅色 + 白底：未聚焦输入框的描边可见', (tester) async {
@@ -105,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final Color side = decoration.enabledBorder!.borderSide.color;
-    expect(side, AppTokens.navBorder(false).withValues(alpha: 0.8),
+    expect(side, NavTokens.navBorder(false).withValues(alpha: 0.8),
         reason: '输入框描边必须走 navBorder');
     expect(_contrastOnWhite(side), greaterThanOrEqualTo(1.15),
         reason: '白弹窗里未聚焦的输入框会完全没有框');
@@ -128,7 +129,7 @@ void main() {
         .first);
     final BoxDecoration deco = ink.decoration! as BoxDecoration;
 
-    expect(deco.border!.top.color, AppTokens.navBorder(false),
+    expect(deco.border!.top.color, NavTokens.navBorder(false),
         reason: '✕ 圆底描边必须走 navBorder');
     expect(_contrastOnWhite(deco.border!.top.color),
         greaterThanOrEqualTo(1.15),
@@ -138,6 +139,6 @@ void main() {
   test('深色档：navBorder 与 glassBorder 是同一个值 —— 换描边不动深色', () {
     // 深色下两者都是白 @0.16。这条把「深色逐像素不变」的承诺钉在定义上，
     // 免得哪天有人只改其中一边。
-    expect(AppTokens.navBorder(true), AppTokens.glassBorder(true));
+    expect(NavTokens.navBorder(true), AppTokens.glassBorder(true));
   });
 }

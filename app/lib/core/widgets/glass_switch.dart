@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens_controller.dart';
 import '../glass/liquid_lens_metrics.dart';
@@ -192,13 +193,13 @@ class _GlassSwitchState extends State<GlassSwitch>
                   // **轨道整条消失**（与 `GlassSegment` 同一个根因，2026-12-07 一起修）。
                   // 数值上浅色 0.56 ≈ 原 0.54、深色 0.09 ≈ 原 0.096，页面上的观感
                   // 几乎不动；换的是描边 —— 浅色下从白线变成可见的深色细线。
-                  : AppTokens.navFill(isDark).first,
+                  : NavTokens.navFill(isDark).first,
           border: Border.all(
             color: !widget.enabled
                 ? AppTokens.glassBorder(isDark).withValues(alpha: 0.5)
                 : widget.value
                     ? accent.withValues(alpha: 0.55)
-                    : AppTokens.navBorder(isDark),
+                    : NavTokens.navBorder(isDark),
           ),
         ),
         child: AnimatedAlign(

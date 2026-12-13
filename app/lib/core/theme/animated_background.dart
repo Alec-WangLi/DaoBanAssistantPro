@@ -45,11 +45,22 @@ class FlowingBackground extends StatefulWidget {
     this.intensity = 1.0,
     this.freezeWhenBlurDisabled = false,
     this.pauseWhen,
+    this.snow = false,
+    this.seasonal = true,
   });
 
   final Widget child;
   final double intensity;
   final bool freezeWhenBlurDisabled;
+
+  /// 是否接受圣诞配色。响铃页传 false：闹钟是功能不是皮肤，凌晨那一屏必须
+  /// 保持中性深色与紧急感，不能吃到圣诞暖光。
+  final bool seasonal;
+
+  /// 是否叠一层很淡的雪（只有圣诞外观打开且这处传了 true 才画）。
+  ///
+  /// 默认 false：响铃页也用这个背景，雪落在响铃界面上会抢主角。
+  final bool snow;
 
   /// 这个为真时**把光晕停住**（`_t` 不推进 ⇒ 恢复时从原处续上、不跳回）。
   ///
@@ -144,16 +155,33 @@ class _FlowingBackgroundState extends State<FlowingBackground>
     // 效果：那一帧只重新录制光晕自己这一层（实测「被画过的绘制节点」139 → 个位数）。
     // 注意它省的是 **UI 线程**那份重绘录制；压在光晕上面的 `BackdropFilter` 仍然会
     // 被合成器重算（那是 GPU 的事）—— 要连那份一起省，只能让光晕别动。
+    // 圣诞档：光晕换色，另叠一层很淡的雪（雪在 child 下面，不挡内容）。
+    final palette = widget.seasonal ? AppTokens.christmasPalette : null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showSnow = widget.snow &&
+        palette != null &&
+        palette.snowAlpha > 0;
     return Stack(
       children: <Widget>[
         Positioned.fill(
           child: RepaintBoundary(
             child: CustomPaint(
               key: const Key('flowing-background'),
-              painter: _WavePainter(_t, widget.intensity),
+              painter: _WavePainter(_t, widget.intensity, palette, isDark),
             ),
           ),
         ),
+        if (showSnow)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  key: const Key('christmas-snow'),
+                  painter: _SnowPainter(_t, palette, isDark),
+                ),
+              ),
+            ),
+          ),
         widget.child,
       ],
     );
@@ -161,7 +189,7 @@ class _FlowingBackgroundState extends State<FlowingBackground>
 }
 
 class _WavePainter extends CustomPainter {
-  _WavePainter(this.t, this.intensity);
+  _WavePainter(this.t, this.intensity, this.palette, this.isDark);
 
   final double t;
 
@@ -173,15 +201,37 @@ class _WavePainter extends CustomPainter {
   /// 光斑透明度的倍率，1.0 = 响铃界面那一档。
   final double intensity;
 
+  /// 圣诞档配色；null = 默认中性光晕。
+  final ChristmasPalette? palette;
+  final bool isDark;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final blobs = <(Offset, double, Color, double)>[
-      (Offset(size.width * 0.15, size.height * 0.12), 200, Colors.white, 0.0),
-      (Offset(size.width * 0.88, size.height * 0.32), 240, AppColors.bgBlob, 1.3),
-      (Offset(size.width * 0.55, size.height * 0.9), 280, Colors.white, 2.1),
-    ];
-    for (final b in blobs) {
-      final (base, radius, color, phase) = b;
+    final p = palette;
+    final blobs = p == null
+        ? <(Offset, double, Color, double)>[
+            (Offset(size.width * 0.15, size.height * 0.12), 200, Colors.white,
+                0.0),
+            (Offset(size.width * 0.88, size.height * 0.32), 240,
+                AppColors.bgBlob, 1.3),
+            (Offset(size.width * 0.55, size.height * 0.9), 280, Colors.white,
+                2.1),
+          ]
+        : <(Offset, double, Color, double)>[
+            (Offset(size.width * 0.15, size.height * 0.12), 210,
+                isDark ? p.blobDark : p.blobLight, 0.0),
+            (Offset(size.width * 0.88, size.height * 0.32), 250,
+                isDark ? p.blobAccentDark : p.blobAccentLight, 1.3),
+            (Offset(size.width * 0.55, size.height * 0.9), 290,
+                isDark ? p.blobDark : p.blobLight, 2.1),
+          ];
+    final peak = p == null ? 0.26 : 0.20;
+    for (var i = 0; i < blobs.length; i++) {
+      final (base, radius, color, phase) = blobs[i];
+      // 中间那团是「暖窗」：日历页还会乘 intensity≈0.65，所以它的原值要
+      // 抬到 0.34，乘完才是评审要求的 0.18–0.22 有效峰值。另外两团保持冷、
+      // 压到 0.20，避免整屏泛白。
+      final alpha = p == null ? peak : (i == 1 ? 0.34 : 0.20);
       final drift = Offset(
         math.sin((t + phase) * 2 * math.pi) * 46,
         math.cos((t + phase) * 2 * math.pi) * 34,
@@ -190,7 +240,7 @@ class _WavePainter extends CustomPainter {
       final paint = Paint()
         ..shader = RadialGradient(
           colors: [
-            color.withValues(alpha: 0.26 * intensity),
+            color.withValues(alpha: alpha * intensity),
             color.withValues(alpha: 0.0),
           ],
         ).createShader(Rect.fromCircle(center: center, radius: radius));
@@ -200,5 +250,53 @@ class _WavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WavePainter old) =>
-      old.t != t || old.intensity != intensity;
+      old.t != t ||
+      old.intensity != intensity ||
+      old.palette != palette ||
+      old.isDark != isDark;
+}
+
+/// 很淡的一层雪：18 颗，按 340ms 的采样步长缓慢下落（与光晕同一笔预算）。
+///
+/// 不逐帧画：这个 App 是天天开着的，雪只要「在动」就够，没必要每 16ms 重绘
+/// 一层半透明粒子。静态出图看到的是某一拍的位置，动起来是缓慢漂移。
+class _SnowPainter extends CustomPainter {
+  _SnowPainter(this.t, this.palette, this.isDark);
+
+  final double t;
+  final ChristmasPalette palette;
+  final bool isDark;
+
+  static const int _count = 14;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (palette.snowAlpha <= 0) return;
+    final color = isDark ? palette.snowDark : palette.snowLight;
+    final paint = Paint();
+    for (var i = 0; i < _count; i++) {
+      // 黄金比例铺开，避免规则网格；每颗的相位、速度、半径都由 i 决定。
+      final baseX = (i * 0.61803398875) % 1.0;
+      final speed = 0.18 + (i % 5) * 0.035;
+      final y = ((i * 0.371 + t * speed) % 1.0) * size.height;
+      final drift = math.sin((t * 2 + i * 0.7) * math.pi) * (6 + i % 4 * 2);
+      final x = baseX * size.width + drift;
+      final radius = 1.6 + (i % 4) * 0.55;
+      final twinkle = 0.6 + 0.4 * math.sin((t * 3 + i) * 2 * math.pi).abs();
+      final alpha = palette.snowAlpha * twinkle;
+      // 一圈很淡的外晕 + 一颗柔芯：小硬点会被读成“灰尘”，柔开才像雪。
+      paint
+        ..color = color.withValues(alpha: alpha * 0.20)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.2);
+      canvas.drawCircle(Offset(x, y), radius * 2.4, paint);
+      paint
+        ..color = color.withValues(alpha: alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 0.9);
+      canvas.drawCircle(Offset(x, y), radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SnowPainter old) =>
+      old.t != t || old.palette != palette || old.isDark != isDark;
 }

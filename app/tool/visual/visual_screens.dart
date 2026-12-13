@@ -78,6 +78,11 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
           'supporterUnlocked': true,
           'christmasTheme': true,
         },
+      // 圣诞档的两屏「全页观感」：日历（雪 + 金边胶囊 + 霜底）与主壳
+      // （底栏金边、玻璃卡片只轻染）。场景卡本身在 88 页折线下方，靠
+      // `visualScrollDown` 拍。
+      '89_calendar_frost' || '90_home_frost' =>
+        const <String, Object>{'christmasTheme': true},
       _ => const <String, Object>{},
     };
 
@@ -683,10 +688,26 @@ final List<VisualScreen> visualScreens = [
   ),
   (
     // 同一页的「圣诞外观已打开」态：开关翻面、副标题换成「已打开」。
+    // 场景卡在这页折线下方，另由 `visualScrollDown` 拍一张滚下去的。
     slug: '88_supporter_christmas_on',
     title: '支持者专属 · 圣诞外观已打开',
     build: (db) async => const SupporterScreen(),
     needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档（A · 极夜霜光）的日历：霜底、雪、金边胶囊。中性档的对照就是
+    // 01_calendar —— 一开一关两张图并排看，才知道这档到底改了什么。
+    slug: '89_calendar_frost',
+    title: '日历 · 圣诞外观',
+    build: (db) async => const CalendarScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档的主壳：底栏金边是整页最大的那块玻璃，也是「节日信号」的主锚点。
+    slug: '90_home_frost',
+    title: '主壳 · 圣诞外观',
+    build: (db) async => const HomeShell(),
+    needsOnboardingPrefs: true,
   ),
   (
     // 「我的 → 支持」的已解锁态（默认那张 70 是锁定态）。
@@ -1296,6 +1317,9 @@ const Map<String, double> visualScrollDown = {
   '15_editor_crew_clash': 2400,
   // 按月那一支：班次卡下面才是段列表（顶上两张卡占掉一屏），再往下是班组卡。
   '57_editor_monthly': 1500,
+  // 支持者页打开圣诞外观后，场景卡在开关下面、超出首屏 —— 不滚这张卡等于
+  // 从没被拍过（v0.14.15 时的 88 号图就只有开关那一块）。
+  '88_supporter_christmas_on': 640,
   // 选择页那两张「从零开始」的卡在 20 来个模板之后，滚到底才看得到。
   '58_template_picker_monthly': 4000,
   // 班组卡在周期表下面；滚到底靠钳位把展开的四行露出来。

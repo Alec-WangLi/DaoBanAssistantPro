@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/nav_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/glass/liquid_lens_controller.dart';
 import '../../core/glass/liquid_lens_metrics.dart';
@@ -217,8 +218,8 @@ class _GlassNavBarState extends State<GlassNavBar>
     final outerPad = isShort ? _outerPadShort : _outerPad;
     final activeColor = Theme.of(context).colorScheme.primary;
     final inactiveColor =
-        AppTokens.navInactiveForeground(context, isDark: isDark);
-    final fg = AppTokens.navForeground(activeColor); // 滑块上选中项前景
+        NavTokens.navInactiveForeground(context, isDark: isDark);
+    final fg = NavTokens.navForeground(activeColor); // 滑块上选中项前景
     final selectedIndex = _lens.previewIndex ?? _committedIndex;
 
     // **两棵树，不是一棵树上的两处开关。**
@@ -314,11 +315,11 @@ class _GlassNavBarState extends State<GlassNavBar>
                     height: capsuleH,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(capsuleH / 2),
-                      border: Border.all(color: AppTokens.navBorder(isDark)),
+                      border: Border.all(color: NavTokens.navBorder(isDark)),
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: AppTokens.navFill(isDark),
+                        colors: NavTokens.navFill(isDark),
                       ),
                     ),
                     child: Padding(

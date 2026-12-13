@@ -25,6 +25,9 @@ class ShiftAssistantApp extends ConsumerWidget {
           accentColor: s.accentColor,
           language: s.language,
           fontSize: s.fontSize,
+          // 圣诞外观虽然只改底层令牌（AppTokens.christmasLook），但那一改要
+          // 让 MaterialApp 的 scaffoldBackgroundColor 跟着换，所以必须进订阅。
+          christmasTheme: s.christmasTheme,
         )));
     L10n.locale = settings.language;
     return MaterialApp(
