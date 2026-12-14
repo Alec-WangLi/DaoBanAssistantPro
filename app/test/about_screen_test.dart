@@ -56,14 +56,24 @@ void main() {
     await tester.scrollUntilVisible(
         find.byKey(const Key('about-row-coolapk')), 200);
     expect(find.text(L10n.aboutCoolapk), findsOneWidget);
-    expect(find.text(L10n.aboutCoolapkValue), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('about-row-coolapk')),
+            matching: find.text(L10n.aboutCoolapkValue)),
+        findsOneWidget);
 
     await tester.scrollUntilVisible(
         find.byKey(const Key('about-row-xiaohongshu')), 200);
     expect(find.text(L10n.aboutXiaohongshu), findsOneWidget);
-    expect(find.text(L10n.aboutXiaohongshuValue), findsOneWidget);
-    expect(L10n.aboutXiaohongshuValue, contains(FeedbackLinks.xiaohongshuRedId),
-        reason: '文案里的小红书号必须与唯一出处一致，改一处漏一处用户就搜不到');
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('about-row-xiaohongshu')),
+            matching: find.text(L10n.aboutXiaohongshuValue)),
+        findsOneWidget);
+    expect(FeedbackLinks.xiaohongshu.first,
+        contains(FeedbackLinks.xiaohongshuUserId),
+        reason: '主页 scheme 必须带分享链接解析出来的 24 位 user_id');
+    expect(FeedbackLinks.xiaohongshu.last, contains('/user/profile/'));
   });
 
   testWidgets('酷安：点按先走 App scheme', (tester) async {
@@ -91,9 +101,9 @@ void main() {
         reason: '已装酷安时不该先跳浏览器');
   });
 
-  testWidgets('小红书：App scheme 打不开时回落网页搜索', (tester) async {
+  testWidgets('小红书：两个 App scheme 都打不开时回落主页', (tester) async {
     final calls = <MethodCall>[];
-    var failures = 1;
+    var failures = 2;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_settingsChannel, (call) async {
@@ -115,7 +125,7 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
-    expect(calls, hasLength(2), reason: '第一次失败后要自动回落，而不是停在原地');
+    expect(calls, hasLength(3), reason: '主 scheme 失败要试备用 scheme，再回落网页');
     expect((calls.last.arguments as Map)['url'], FeedbackLinks.xiaohongshu.last);
   });
 }

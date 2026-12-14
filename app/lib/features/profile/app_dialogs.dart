@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.18\n'
+    '· 小红书反馈入口从「搜索小红书号」改成直达作者主页：点一下就能进主页，再点私信或评论；酷安入口不变\n'
+    '\n'
         'v0.14.17\n'
     '· 关于页新增「酷安」「小红书」两个反馈入口：点一下打开作者主页或搜索页，可直接私信、留言，不用再翻 GitHub（大部分用户没有代理）\n'
     '· 有备注的那天，日历信息卡先把农历收成一行短标签，把位置留给备注 —— 卡片被高度压住时也不用往卡里滑才看得到；没有备注的日子保持原样\n'
@@ -89,13 +92,12 @@ const String _changelogZh =
     '· 修：横着拿手机时，闹钟页里「还没有自定义闹钟，点下方「新建闹钟」添加」那句提示被挤成了零高度，一个字都看不见 —— 现在横屏正常显示\n'
     '· 小窗（分屏 / 悬浮小窗）里放不下这一段，改为不显示它；「新建闹钟」按钮一直在底部，加闹钟不受影响\n'
     '\n'
-'v0.14.8\n'
-    '· 特大字号 + 六行的月份：日历最后一行不再被信息卡裁掉 —— 卡片会按「给网格留足六行」自动让位，并收紧卡内间距把当天的内容装回去（实在装不下的那天，「其他班组」会整段收起，而不是露出半行）\n'
-    '· 今日信息卡不再「下半截空一片」：普通日子会把多出来的高度均摊到各段之间，内容铺满卡片；点日期时卡片高度不变，上面的日历也不会抖\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.18\n'
+    '· The RedNote feedback entry now opens the author profile directly instead of searching for the RedNote ID - one tap to the profile, then message or comment; Coolapk is unchanged\n'
+    '\n'
             'v0.14.17\n'
     '· About gains Coolapk and RedNote feedback entries: one tap opens the author profile or search page, where users can message or comment without needing a proxy for GitHub\n'
     '· On days with a note, the calendar info card now folds the lunar line into one short label to make room for the note - no need to scroll inside the card when height is tight; days without a note are unchanged\n'
@@ -135,10 +137,6 @@ const String _changelogEn =
 'v0.14.9\n'
     '· Fix: in landscape, the alarm page hint "No custom alarms yet - tap New alarm below to add one" was squeezed to zero height and showed nothing at all; it now renders properly\n'
     '· In a small window (split screen or a floating window) there is no room for that section, so it is hidden there; the New alarm button stays pinned at the bottom, so adding one is unaffected\n'
-    '\n'
-'v0.14.8\n'
-    '· Extra-large text + six-row months: the last week is no longer clipped by the today card - the card now gives way so the calendar keeps all six rows, tightening its own spacing to keep the day content (on days that still do not fit, the Other crews row is dropped whole instead of being cut in half)\n'
-    '· The today card no longer leaves its lower half empty: on ordinary days the spare height is spread between the sections, so the content fills the card - and the card height still never changes when you tap a day, so the calendar above stays put\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

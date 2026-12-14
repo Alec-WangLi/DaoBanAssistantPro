@@ -437,8 +437,7 @@ class L10n {
       '打开作者主页，可私信或评论', 'Open the author profile to message or comment');
   static String get aboutXiaohongshu => '小红书';
   static String get aboutXiaohongshuValue => t(
-      '搜索小红书号 4893397098，进主页后可私信',
-      'Search RedNote ID 4893397098, then message from the profile');
+      '打开作者主页，可私信或评论', 'Open the author profile to message or comment');
   static String get aboutFeedbackOpenFailed => t(
       '没能打开这个 App，请确认已安装', 'Could not open the app - please check it is installed');
   static String get aboutPrivacyTitle => t('隐私', 'Privacy');
