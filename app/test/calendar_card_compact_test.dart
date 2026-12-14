@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/clock.dart';
+import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'support/fixed_clock.dart';
 import 'support/calendar_test_support.dart';
 
@@ -140,6 +141,40 @@ void main() {
           reason: '$d 日：卡片自己在滚 —— 内容被卡边裁掉了');
     }
 
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('360×780 六行月 + 特大字号：有备注的那天，备注不能被卡边裁掉', (tester) async {
+    // 用户 2026-12-14 的反馈：信息卡只露得出三行时，第四行备注要往卡里滑才看得到。
+    // 这一档是工装里已经确认会进入 tight 的组合：360×780 + 六行月 + 特大字号。
+    pinNow(DateTime(2026, 11, 30));
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final noteDay = DateTime(2026, 11, 7);
+    await pumpCalendar(tester, 'six_crew_three_shift',
+        width: 360,
+        height: 780,
+        dayNotes: {dayNumber(noteDay): '跟张三换了班，周三他上我的白班，我上他的中班'});
+    await tester.tap(find.byKey(const ValueKey('day-card-7')));
+    await tester.pump();
+
+    final box = find.byKey(const Key('info-card-box'));
+    double room = 0;
+    for (final e
+        in find.descendant(of: box, matching: find.byType(Scrollable)).evaluate()) {
+      final s = (e as StatefulElement).state as ScrollableState;
+      if (s.position.axis == Axis.vertical) room += s.position.maxScrollExtent;
+    }
+    expect(room, lessThan(0.01),
+        reason: '卡内还有滚动余量 —— 备注被裁在卡边下面，用户要滑才看得见');
+    final note = find.byKey(const Key('info-card-shift-note'));
+    expect(note, findsOneWidget);
+    expect(tester.getRect(note).bottom,
+        lessThanOrEqualTo(tester.getRect(box).bottom + 0.5),
+        reason: '备注这一行必须完整落在卡片可视区内');
     await disposeCalendar(tester);
   });
 

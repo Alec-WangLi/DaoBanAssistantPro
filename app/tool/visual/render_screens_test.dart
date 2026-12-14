@@ -108,6 +108,9 @@ void main() {
       '03_management',
       '07_profile',
       '88_supporter_christmas_on',
+      // 备注角标这一屏在 420×900 上放得下；补进窄屏 + 特大档，是为了让
+      // 「信息卡被压住时备注还在不在」也有图可看（v0.14.17）。
+      '86_calendar_note_mark',
     ]) {
       final screen = visualScreens.firstWhere((s) => s.slug == slug,
           orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));

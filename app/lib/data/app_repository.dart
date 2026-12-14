@@ -426,6 +426,9 @@ class AppRepository {
       await db.delete(db.shiftAlarmOverrides).go();
       // 日级请假 / 加班是全局表，与方案无关；重置时一并清掉。
       await db.delete(db.shiftDayExtras).go();
+      // 日历备注同样是全局日级表（v0.14.17 补）：漏了它，重置后旧备注和
+      // 格子上的深蓝点会留在新日历上，与「回到第一次安装」不符。
+      await db.delete(db.shiftDayNotes).go();
       // 按天改班覆盖引用班次定义的 id，是班次的子表：与周期一样先于班次删。
       await db.delete(db.shiftDayOverrides).go();
       // 班次闹钟同理：+`class_id` 指着班次定义。

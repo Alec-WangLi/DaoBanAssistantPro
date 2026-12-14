@@ -2702,7 +2702,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     // 间距上，卡片下半截就不会永远空着；被网格预算压住时收到 4。
     // [showCrews] 同理 —— 被压住且当天装不下时，整段「其他班组」收掉，
     // 而不是让它被卡底滚出去（那看起来就是「内容少了一截」）。
-    Widget buildContent(double sectionGap, bool showCrews) => Column(
+    Widget buildContent(
+            double sectionGap, bool showCrews, bool denseAux) =>
+        Column(
       key: const Key('info-card-content'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2770,10 +2772,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           const SizedBox(height: AppTokens.spaceXs),
         ],
         Text(
-          lunar.fullDescription,
+          // 有备注、又被网格预算压住时，农历降成单行短标签，把位置让给备注
+          // （v0.14.17，用户 2026-12-14 反馈）。只在「备注真的会被裁」的日子
+          // 降级 —— 无备注的日子一个像素不动。节假日名仍在上面那枚徽章里。
+          denseAux ? lunar.shortLabel : lunar.fullDescription,
           // 三行封顶（v0.11.12 从 2 提上来）：宽屏一行就够，窄屏 + 大字号下
           // 两行装不完最长的那些农历串 —— 而**不许省略**（设计 §6.2）。
-          maxLines: 3,
+          // denseAux 是唯一例外：短标签本身就只有一行，省略只是兜底。
+          maxLines: denseAux ? 1 : 3,
+          overflow: denseAux ? TextOverflow.ellipsis : null,
           style: AppTokens.rowSecondary.copyWith(
             color: lunar.isLegalHoliday ? AppTokens.holiday : muted,
           ),
@@ -3069,6 +3076,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           bool showCrews = measuredGaps > 2;
           if (showCrews && tight && contentH > inner) showCrews = false;
 
+          // 备注优先：只有在「这一天确实有备注」且「卡片已被预算压住、内容
+          // 还装不下」时，才把农历降成单行短标签。备注是用户特地写的，
+          // 不能因为农历占了三行就被静默裁到卡边下面（卡内滚动没有提示）。
+          final bool hasNote =
+              (extra?.hasNote ?? false) || (shiftNote?.isNotEmpty ?? false);
+          final bool denseAux = tight && hasNote && contentH > inner;
+
           double sectionGap = baseGap;
           if (metrics != null) {
             // 度量用的是 8dp 基线；换成收紧档（4）时把差额补回来，再算富余。
@@ -3081,7 +3095,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             sectionGap += math.min(slack / gaps, AppTokens.spaceXl);
           }
 
-          final content = buildContent(sectionGap, showCrews);
+          final content = buildContent(sectionGap, showCrews, denseAux);
 
           // 底栏时面板必须**撑满**那个定高盒子。`Stack` 默认 `StackFit.loose`，
           // 只给非定位子节点松约束，面板于是缩到内容高度；而左侧色条是

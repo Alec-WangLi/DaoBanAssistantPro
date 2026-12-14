@@ -196,9 +196,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.17(+232) 测试版**：**酷安/小红书反馈入口 + 备注优先级 + 重置漏删修复**（用户 2026-12-14 给链接并「剩下的按推荐来」）。`core/feedback_links.dart` 是地址唯一出处：酷安 `coolmarket://www.coolapk.com/u/1181167`（回落网页），小红书按小红书号走 `xhsdiscover://search/result?keyword=4893397098`（用户给的是小红书号、不是 24 位 user_id）；「关于」页两行、`_openFeedback` 逐级回落，两个平台都只能到主页/搜索页（没有直达私信 scheme）。信息卡在 `tight + 有备注 + 装不下` 时把农历降成单行 `shortLabel`，无备注不变（`calendar_card_compact_test` 先红后绿）。`clearAll` 补删 `shift_day_notes`。单测 1488 → **1492**，出图 **2414 → 2416**。
 - **v0.14.16(+231) 测试版**：**支持者圣诞外观（A · 极夜霜光）**（用户 2026-12-13「按 A 做」；研究结论 = 午夜蓝 + 松林 + 一扇暖窗，金色只当光）。`design_tokens.dart` 拆出 `seasonal_tokens.dart` / `nav_tokens.dart` / `capsule_edge_tokens.dart`（E14，数值原样搬家）；`AppTokens.christmasLook` 驱动主题强调色、页面与玻璃轻染（10% / 5%）、顶栏胶囊与底栏金边、日历雪；金色**只**上这三处具名面，普通卡片边不上金。支持者页下半屏一张恒深霜窗卡（松林 / 暖窗 / 金尘），暖窗进场亮一次 `durSceneLight` 720ms，`disableAnimations` 时直接到亮；响铃页显式 `seasonal:false` 保持中性；关掉后逐像素回到旧档。新增 `christmas_theme_test`（7 条）+ 88 滚动态 / 89 / 90 三处工装。单测 1481 → **1488**，出图 **2350 → 2414**。
 - **v0.14.15(+230) 测试版**：**标题框随文字长高 + 支持者圣诞开关**（用户 2026-12-12：备注角标「没位置就保持原样」→ 本轮不动；标题框不是加宽，是「跟随输入的文字数量自动变长……显示一个界面那么长」；支持者专属圣诞外观「按你推荐」）。三处标题 `maxLines: 3 → null`，超出由 `GlassDialog` 卡内滚动接住；`AppSettings.christmasTheme` 只存不用，`SupporterScreen` 来信后接「专属外观」+ 圣诞卡，开关可拨并持久化，下个版本生效。来信承诺与 `donateUnlockContent` 英文同步改写。单测 1479 → **1481**，出图 **2286 → 2350**。
-- **v0.14.14(+229) 测试版**：**备注角标**（用户 2026-12-11：「备注能不能加个标识……方便查看」）。格卡**左上角**一枚 4dp 深蓝点（key `day-note-N`），grid build watch `dayNotesProvider` → `_dayRows` → `_dayCell(hasNote:)`；挂在格卡而非班次胶囊上，**没有班次的日子有备注也看得见**，胶囊右上角仍归「已调整」点。颜色新增 `AppTokens.noteMark`（`#4F5BE8`；用户拍板「深蓝，红色太显眼」，用固定色不跟主色调）。单测 1476 → **1479**。桌面小组件三张卡**不跟**（要动快照协议与 Kotlin，另开一轮）。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

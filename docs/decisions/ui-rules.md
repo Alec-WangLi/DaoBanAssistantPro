@@ -96,3 +96,6 @@
   ④ **动效只许一次性、可关**：场景卡唯一动效是暖窗进场亮一次 `durSceneLight = 720ms`，不循环、不呼吸；`MediaQuery.disableAnimations` 时直接到最终亮度。浅色档的雪用**暖金尘**而不是纯白（白点压在白卡上看不见，评审也点过「浅色像原版」）；深色档白点 alpha 0.24。日历页 `snow: true` 只在圣诞档真正画。
   **文件落点**：色板与档位在 `core/seasonal_tokens.dart`（`design_tokens.dart` 只做 re-export），底栏与胶囊边分别拆到 `nav_tokens.dart` / `capsule_edge_tokens.dart`（E14；数值原样搬家，E19）。场景卡只被支持者页使用，放 `features/profile/christmas_scene.dart`（E18），不占 `core/widgets`。
   **工装**：`89_calendar_frost` / `90_home_frost` 与 `88_supporter_christmas_on` 的「向下滚动后」三处，一开一关与 `01_calendar` / `00_home_shell` 并排看。
+
+- **信息卡里的备注优先于农历（v0.14.17，2026-12-14 用户反馈）**：用户报「卡片只显示 3 行时备注被顶下去，要往卡里滑」。根因是信息卡定高后内容塞进无滚动条、无渐隐的 `SingleChildScrollView`，备注排在班次行之后、其他班组之前，底部被静默裁掉。修法**不是**全局压行距：只在 `tight && 当天有备注 && contentH > inner` 时，把农历从最多 3 行的 `fullDescription` 降成单行 `shortLabel`（`denseAux`），把位置留给备注；无备注的日子一个像素不动。`info_card_metrics` 仍按完整农历量（保守上界），卡片高度仍按当月最满一天定死，点日期不抖。节假日名在徽章里，不丢「法定节假日」。横屏/小窗的 compact 卡**仍不画备注**（另一支，未改）。
+

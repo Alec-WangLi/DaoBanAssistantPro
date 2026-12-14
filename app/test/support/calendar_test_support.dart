@@ -146,7 +146,8 @@ Future<AppDatabase> pumpCalendar(WidgetTester tester, String templateId,
     {double width = 420,
     double height = 1600,
     bool blank = false,
-    bool liquid = false}) async {
+    bool liquid = false,
+    Map<int, String>? dayNotes}) async {
   final template = templateOf(templateId);
 
   // ⚠️ **液态档不能只靠模块级标志**：`appSettingsProvider._load()` 会拿 prefs 里的
@@ -186,6 +187,15 @@ Future<AppDatabase> pumpCalendar(WidgetTester tester, String templateId,
     ourTeamIndex: 0,
     teamOffsets: blank ? const [] : template.teamOffsets,
   );
+
+  // 备注要在界面第一次 build 之前落库：信息卡的高度与内容都由 provider 读库，
+  // 建完树再写会漏掉第一帧（而且测试里没有别的东西会触发重建）。
+  if (dayNotes != null) {
+    final repo = AppRepository(db);
+    for (final entry in dayNotes.entries) {
+      await repo.setDayNote(entry.key, entry.value);
+    }
+  }
 
   // 日历页的数据源是 databaseProvider（activeScheduleProvider 直接 watch 它），
   // 所以要换掉数据库本身，而不是 appRepositoryProvider。

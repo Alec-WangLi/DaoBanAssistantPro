@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.17\n'
+    '· 关于页新增「酷安」「小红书」两个反馈入口：点一下打开作者主页或搜索页，可直接私信、留言，不用再翻 GitHub（大部分用户没有代理）\n'
+    '· 有备注的那天，日历信息卡先把农历收成一行短标签，把位置留给备注 —— 卡片被高度压住时也不用往卡里滑才看得到；没有备注的日子保持原样\n'
+    '· 修：清空重置没有清掉日历备注 —— 重置后旧备注和格子上的深蓝点还留在新日历上\n'
+    '\n'
         'v0.14.16\n'
     '· 支持者专属「圣诞外观」上线：极夜霜光 —— 午夜蓝的夜色、松林剪影、一扇暖窗，金色只落在底栏与顶栏胶囊的边上；日历里飘一点雪，玻璃轻染一层霜色\n'
     '· 只换颜色，不换结构：班次色、卡片布局、字号与交互照旧；关掉开关后与原来逐像素相同\n'
@@ -88,14 +93,14 @@ const String _changelogZh =
     '· 特大字号 + 六行的月份：日历最后一行不再被信息卡裁掉 —— 卡片会按「给网格留足六行」自动让位，并收紧卡内间距把当天的内容装回去（实在装不下的那天，「其他班组」会整段收起，而不是露出半行）\n'
     '· 今日信息卡不再「下半截空一片」：普通日子会把多出来的高度均摊到各段之间，内容铺满卡片；点日期时卡片高度不变，上面的日历也不会抖\n'
     '\n'
-'v0.14.7\n'
-    '· 日历：六行的月份（比如这个 11 月）里，月末那一行不再被底部的今日信息卡裁掉 —— 整月一屏看全，不用再往下滑\n'
-    '· 今日信息卡：底部那行「本月统计」下架了（统计页的环形图里是同一份数据）；「其他班组」收成一行，班组再多也不折行，卡片更紧凑\n'
-    '· 六行月份里日历格子会略矮一点点（每行约 3dp），换来的是整月完整显示\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.17\n'
+    '· About gains Coolapk and RedNote feedback entries: one tap opens the author profile or search page, where users can message or comment without needing a proxy for GitHub\n'
+    '· On days with a note, the calendar info card now folds the lunar line into one short label to make room for the note - no need to scroll inside the card when height is tight; days without a note are unchanged\n'
+    '· Fix: factory reset did not clear calendar notes - old notes and their blue dots stayed on the fresh calendar\n'
+    '\n'
             'v0.14.16\n'
     '· Supporter Christmas look is now live: Polar Frost - midnight-blue night, pine silhouettes and one warm window, with gold only on the nav bar and top pills; the calendar drifts a little snow and glass picks up a faint frost tint\n'
     '· Colours only, no layout changes: shift colours, cards, type sizes and interactions stay as they are; turn it off and the app is pixel-identical to before\n'
@@ -134,11 +139,6 @@ const String _changelogEn =
 'v0.14.8\n'
     '· Extra-large text + six-row months: the last week is no longer clipped by the today card - the card now gives way so the calendar keeps all six rows, tightening its own spacing to keep the day content (on days that still do not fit, the Other crews row is dropped whole instead of being cut in half)\n'
     '· The today card no longer leaves its lower half empty: on ordinary days the spare height is spread between the sections, so the content fills the card - and the card height still never changes when you tap a day, so the calendar above stays put\n'
-    '\n'
-'v0.14.7\n'
-    '· Calendar: in six-row months (this November, for example) the last week is no longer clipped by the today card at the bottom - the whole month fits on one screen, no scrolling\n'
-    '· Today card: the monthly tally line at the bottom is gone (the stats page shows the same numbers in its ring chart), and Other crews now stays on a single line, so a crowded schedule no longer makes the card taller\n'
-    '· In six-row months the day cells are a touch shorter (about 3dp per row) in exchange for showing the whole month\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

@@ -432,6 +432,15 @@ class L10n {
   static String get aboutRepository => t('开源仓库', 'Source code');
   static String get aboutIssues => t('问题反馈', 'Feedback');
   static String get aboutIssuesValue => 'GitHub Issues';
+  static String get aboutCoolapk => '酷安';
+  static String get aboutCoolapkValue => t(
+      '打开作者主页，可私信或评论', 'Open the author profile to message or comment');
+  static String get aboutXiaohongshu => '小红书';
+  static String get aboutXiaohongshuValue => t(
+      '搜索小红书号 4893397098，进主页后可私信',
+      'Search RedNote ID 4893397098, then message from the profile');
+  static String get aboutFeedbackOpenFailed => t(
+      '没能打开这个 App，请确认已安装', 'Could not open the app - please check it is installed');
   static String get aboutPrivacyTitle => t('隐私', 'Privacy');
   static String get aboutPrivacyBody => t(
       '无账号、无广告、无后端。排班、待办与设置只存在这台手机上，不会上传。',

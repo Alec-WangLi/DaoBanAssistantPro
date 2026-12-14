@@ -74,8 +74,10 @@ void main() {
   test('仓库层：clearAll 连自定义闹钟与「我的模板」一起清，并种回默认排班', () async {
     await repo.addCustomAlarm(hour: 6, minute: 30, repeatType: 1);
     await repo.saveTemplate(_template());
+    await repo.setDayNote(dayNumber(DateTime(2026, 11, 30)), '跟张三换了班');
     expect(await repo.listCustomAlarms(), hasLength(1));
     expect(await repo.listTemplates(), hasLength(1));
+    expect(await repo.listDayNotes(), isNotEmpty);
 
     await repo.clearAll();
 
@@ -84,6 +86,8 @@ void main() {
         reason: '自定义闹钟也要清 —— 「回到第一次安装时的状态」');
     expect(await repo.listTemplates(), isEmpty, reason: '「我的模板」同理');
     expect(await repo.listEvents(), isEmpty);
+    expect(await repo.listDayNotes(), isEmpty,
+        reason: '日历备注也要清 —— 否则重置后旧深蓝点还留在新日历上');
     expect(await repo.listSchedules(), isNotEmpty,
         reason: '清完要种回默认「四班两倒」，不能留一座空库');
   });
