@@ -49,6 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.19\n'
+    '· 法定节假日数据更新到 2027 年：按国务院通知补入元旦、春节、清明、劳动、端午、中秋、国庆，以及 1/31、2/14、5/8、9/26、10/9 五个调休上班日；离线也能看到\n'
+    '· 已安装的旧版本会在联网后自动收到同一份数据，不需要更新到这一版\n'
+    '\n'
         'v0.14.18\n'
     '· 小红书反馈入口从「搜索小红书号」改成直达作者主页：点一下就能进主页，再点私信或评论；酷安入口不变\n'
     '\n'
@@ -88,13 +92,13 @@ const String _changelogZh =
     '· 横屏日历：右下角今天的卡片不再只露出下半截，整张都在；「宽但不够宽」的横屏（比如开着侧边栏）下月份网格也不会再整块消失\n'
     '· 修：每次更新完，最近任务里会出现两个倒班助手 —— 现在装完只会有一个\n'
     '\n'
-'v0.14.9\n'
-    '· 修：横着拿手机时，闹钟页里「还没有自定义闹钟，点下方「新建闹钟」添加」那句提示被挤成了零高度，一个字都看不见 —— 现在横屏正常显示\n'
-    '· 小窗（分屏 / 悬浮小窗）里放不下这一段，改为不显示它；「新建闹钟」按钮一直在底部，加闹钟不受影响\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.19\n'
+    '· Statutory holidays now cover 2027: New Year, Spring Festival, Qingming, Labour Day, Dragon Boat, Mid-Autumn and National Day, plus the five makeup workdays 31 Jan, 14 Feb, 8 May, 26 Sep and 9 Oct; available offline too\n'
+    '· Older installed versions receive the same data automatically once online - they do not need this update\n'
+    '\n'
             'v0.14.18\n'
     '· The RedNote feedback entry now opens the author profile directly instead of searching for the RedNote ID - one tap to the profile, then message or comment; Coolapk is unchanged\n'
     '\n'
@@ -133,10 +137,6 @@ const String _changelogEn =
     '· In landscape the alarm page now uses two columns: shift alarms for the next 30 days on the left, custom alarms on the right, both fully visible and scrolling on their own; New alarm and Test alarm move to the top-right of the title row\n'
     '· Landscape calendar: the today card no longer loses its top half - the whole card is visible; and on wide-but-not-wide-enough landscapes (with a side panel open, say) the month grid no longer disappears entirely\n'
     '· Fix: after an update the recents screen showed two copies of the app; now there is only one\n'
-    '\n'
-'v0.14.9\n'
-    '· Fix: in landscape, the alarm page hint "No custom alarms yet - tap New alarm below to add one" was squeezed to zero height and showed nothing at all; it now renders properly\n'
-    '· In a small window (split screen or a floating window) there is no room for that section, so it is hidden there; the New alarm button stays pinned at the bottom, so adding one is unaffected\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

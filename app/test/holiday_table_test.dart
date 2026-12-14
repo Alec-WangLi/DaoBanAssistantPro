@@ -44,8 +44,8 @@ void main() {
       expect(file.existsSync(), isTrue,
           reason: '仓库根缺 holidays.json —— 自动更新的第一个通道就没了');
       final table = HolidayTable.parse(file.readAsStringSync());
-      expect(table.years, containsAll(<int>[2025, 2026]));
-      expect(table.latestYear, greaterThanOrEqualTo(2026));
+      expect(table.years, containsAll(<int>[2025, 2026, 2027]));
+      expect(table.latestYear, greaterThanOrEqualTo(2027));
     });
 
     test('与内置表逐年一致（远程这份不是另一套数据）', () {
@@ -56,6 +56,8 @@ void main() {
         DateTime(2026, 2, 15),
         DateTime(2026, 10, 1),
         DateTime(2025, 10, 8),
+        DateTime(2027, 2, 5),
+        DateTime(2027, 10, 1),
       ]) {
         expect(merged.holidayNameOf(dayNumber(day)),
             builtinHolidayTable.holidayNameOf(dayNumber(day)),
@@ -65,7 +67,27 @@ void main() {
           isTrue);
       expect(merged.isMakeup(dayNumber(DateTime(2026, 10, 10))), isTrue,
           reason: '调休日在合并之后丢了 —— 日历上的「班」标记会消失');
+      expect(merged.isMakeup(dayNumber(DateTime(2027, 9, 26))), isTrue,
+          reason: '2027 国庆调休日合并后必须还在');
     });
+  });
+
+  test('内置表带 2027：春节 9 天、五个调休日都在', () {
+    final t = builtinHolidayTable;
+    expect(t.latestYear, 2027);
+    expect(t.holidayNameOf(dayNumber(DateTime(2027, 2, 5))), '春节');
+    expect(t.holidayNameOf(dayNumber(DateTime(2027, 2, 13))), '春节');
+    expect(t.holidayNameOf(dayNumber(DateTime(2027, 2, 14))), isNull,
+        reason: '2 月 14 日是春节调休上班日，不是假期');
+    for (final d in <DateTime>[
+      DateTime(2027, 1, 31),
+      DateTime(2027, 2, 14),
+      DateTime(2027, 5, 8),
+      DateTime(2027, 9, 26),
+      DateTime(2027, 10, 9),
+    ]) {
+      expect(t.isMakeup(dayNumber(d)), isTrue, reason: '$d 应为调休上班日');
+    }
   });
 
   group('解析的边界', () {

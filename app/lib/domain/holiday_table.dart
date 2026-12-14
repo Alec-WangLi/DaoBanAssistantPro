@@ -60,7 +60,7 @@ class HolidayTable {
   static const empty =
       HolidayTable(spans: <HolidaySpan>[], makeupDays: <int>{}, years: <int>{});
 
-  /// 数据覆盖到的最后一年（界面显示「已覆盖至 2026 年」用）；空表返回 null。
+  /// 数据覆盖到的最后一年（界面显示「已覆盖至 XXXX 年」用）；空表返回 null。
   int? get latestYear {
     if (years.isEmpty) return null;
     return years.reduce((a, b) => a > b ? a : b);
@@ -214,7 +214,7 @@ int _yearOfDay(int day) =>
             isUtc: true)
         .year;
 
-/// 国务院官方「法定节假日」整段区间（2025 / 2026）。
+/// 国务院官方「法定节假日」整段区间（2025 / 2026 / 2027）。
 ///
 /// lunar_plus 只在单日（如 10-01 国庆节当天）返回节日名，这里补上整段放假区间，
 /// 让整段假期都能标红。
@@ -225,6 +225,14 @@ int _yearOfDay(int day) =>
 /// —— 远程连不上的人（离线、内网、被墙）只认这一份。
 final HolidayTable builtinHolidayTable = HolidayTable(
   spans: <HolidaySpan>[
+    // 2027（国务院办公厅 2026-11-05 通知）
+    _span('元旦节', 2027, DateTime(2027, 1, 1), DateTime(2027, 1, 3)),
+    _span('春节', 2027, DateTime(2027, 2, 5), DateTime(2027, 2, 13)),
+    _span('清明节', 2027, DateTime(2027, 4, 3), DateTime(2027, 4, 5)),
+    _span('劳动节', 2027, DateTime(2027, 5, 1), DateTime(2027, 5, 5)),
+    _span('端午节', 2027, DateTime(2027, 6, 9), DateTime(2027, 6, 9)),
+    _span('中秋节', 2027, DateTime(2027, 9, 15), DateTime(2027, 9, 15)),
+    _span('国庆节', 2027, DateTime(2027, 10, 1), DateTime(2027, 10, 7)),
     // 2026
     _span('元旦节', 2026, DateTime(2026, 1, 1), DateTime(2026, 1, 3)),
     _span('春节', 2026, DateTime(2026, 2, 15), DateTime(2026, 2, 23)),
@@ -242,6 +250,12 @@ final HolidayTable builtinHolidayTable = HolidayTable(
     _span('中秋节·国庆节', 2025, DateTime(2025, 10, 1), DateTime(2025, 10, 8)),
   ],
   makeupDays: <int>{
+    // 2027
+    dayNumber(DateTime(2027, 1, 31)),
+    dayNumber(DateTime(2027, 2, 14)),
+    dayNumber(DateTime(2027, 5, 8)),
+    dayNumber(DateTime(2027, 9, 26)),
+    dayNumber(DateTime(2027, 10, 9)),
     // 2026
     dayNumber(DateTime(2026, 1, 4)),
     dayNumber(DateTime(2026, 2, 14)),
@@ -256,7 +270,7 @@ final HolidayTable builtinHolidayTable = HolidayTable(
     dayNumber(DateTime(2025, 9, 28)),
     dayNumber(DateTime(2025, 10, 11)),
   },
-  years: const <int>{2025, 2026},
+  years: const <int>{2025, 2026, 2027},
 );
 
 HolidaySpan _span(String name, int year, DateTime start, DateTime end) =>

@@ -196,9 +196,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.19(+234) 测试版**：**法定节假日数据补到 2027**（国务院 2026-11-05 通知）：元旦 1/1–1/3、春节 2/5–2/13、清明 4/3–4/5、劳动 5/1–5/5、端午 6/9、中秋 9/15、国庆 10/1–10/7；调休 1/31、2/14、5/8、9/26、10/9。仓库根 `holidays.json`（旧安装联网自动收到）与 `builtinHolidayTable`（离线兜底，需发版）同步补；`holiday_sync_test` 的合成远程数据改到 2028。单测 1492 → **1493**，出图 **2416** 不变。
 - **v0.14.18(+233) 测试版**：**小红书反馈入口直达主页**（用户补了分享短链）。解析出 24 位 `user_id = 656fdec200000000190135bb`，`FeedbackLinks.xiaohongshu` 改为 `xhsdiscover://user/<id>` → `xiaohongshu://user/profile?user_id=<id>` → 网页主页；关于页副标题改为「打开作者主页，可私信或评论」。主测试 **1492**、出图 **2416** 不变；版本 `0.14.17+232` → **`0.14.18+233`**。
 - **v0.14.17(+232) 测试版**：**酷安/小红书反馈入口 + 备注优先级 + 重置漏删修复**（用户 2026-12-14 给链接并「剩下的按推荐来」）。`core/feedback_links.dart` 是地址唯一出处：酷安 `coolmarket://www.coolapk.com/u/1181167`（回落网页），小红书按小红书号走 `xhsdiscover://search/result?keyword=4893397098`（用户给的是小红书号、不是 24 位 user_id）；「关于」页两行、`_openFeedback` 逐级回落，两个平台都只能到主页/搜索页（没有直达私信 scheme）。信息卡在 `tight + 有备注 + 装不下` 时把农历降成单行 `shortLabel`，无备注不变（`calendar_card_compact_test` 先红后绿）。`clearAll` 补删 `shift_day_notes`。单测 1488 → **1492**，出图 **2414 → 2416**。
-- **v0.14.16(+231) 测试版**：**支持者圣诞外观（A · 极夜霜光）**（用户 2026-12-13「按 A 做」；研究结论 = 午夜蓝 + 松林 + 一扇暖窗，金色只当光）。`design_tokens.dart` 拆出 `seasonal_tokens.dart` / `nav_tokens.dart` / `capsule_edge_tokens.dart`（E14，数值原样搬家）；`AppTokens.christmasLook` 驱动主题强调色、页面与玻璃轻染（10% / 5%）、顶栏胶囊与底栏金边、日历雪；金色**只**上这三处具名面，普通卡片边不上金。支持者页下半屏一张恒深霜窗卡（松林 / 暖窗 / 金尘），暖窗进场亮一次 `durSceneLight` 720ms，`disableAnimations` 时直接到亮；响铃页显式 `seasonal:false` 保持中性；关掉后逐像素回到旧档。新增 `christmas_theme_test`（7 条）+ 88 滚动态 / 89 / 90 三处工装。单测 1481 → **1488**，出图 **2350 → 2414**。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

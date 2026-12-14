@@ -15,13 +15,13 @@ import 'package:shiftassistantpro/core/net.dart';
 import 'package:shiftassistantpro/domain/holiday_table.dart';
 import 'package:shiftassistantpro/domain/lunar_info.dart';
 
-String _body({String end = '2027-01-03'}) => jsonEncode({
+String _body({String end = '2028-01-03'}) => jsonEncode({
       'schema': 1,
       'years': [
         {
-          'year': 2027,
+          'year': 2028,
           'spans': [
-            {'name': '元旦节', 'start': '2027-01-01', 'end': end},
+            {'name': '元旦节', 'start': '2028-01-01', 'end': end},
           ],
           'makeup': <String>[],
         }
@@ -55,7 +55,7 @@ void main() {
 
     expect(r, HolidayRefreshResult.updated);
     expect(fetchCount, 2, reason: '第一条通道失败后必须还有一条');
-    expect(holidayNameOf(DateTime(2027, 1, 1)), '元旦节');
+    expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节');
     expect(sp.getString('holidayTable.v1'), isNotNull,
         reason: '不写缓存的话，下次冷启动又要等一次网络');
     expect(holidayDataRevision.value, before + 1,
@@ -78,7 +78,7 @@ void main() {
 
     expect(r, HolidayRefreshResult.updated);
     expect(fetchCount, 2, reason: '第一条通道内容不可用时要接着试下一条');
-    expect(holidayNameOf(DateTime(2027, 1, 1)), '元旦节');
+    expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节');
   });
 
   test('同一份内容再刷一次：不重复装、不重复 bump', () async {
@@ -103,7 +103,7 @@ void main() {
 
     expect(r, HolidayRefreshResult.failed);
     expect(sp.getString('holidayTable.v1'), isNull);
-    expect(holidayNameOf(DateTime(2027, 1, 1)), isNull,
+    expect(holidayNameOf(DateTime(2028, 1, 1)), isNull,
         reason: '坏数据不许进 —— 这张表直接决定日历哪天标红');
   });
 
@@ -133,11 +133,11 @@ void main() {
     await HolidaySync.refresh(sp);
     // 模拟下次冷启动：先把生效表退回来，再走 installCached。
     installHolidayTable(builtinHolidayTable);
-    expect(holidayNameOf(DateTime(2027, 1, 1)), isNull);
+    expect(holidayNameOf(DateTime(2028, 1, 1)), isNull);
 
     HolidaySync.installCached(sp);
 
-    expect(holidayNameOf(DateTime(2027, 1, 1)), '元旦节');
+    expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节');
     expect(fetchCount, 2, reason: 'installCached 不许联网');
   });
 
