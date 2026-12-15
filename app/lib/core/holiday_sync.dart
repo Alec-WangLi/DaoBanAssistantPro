@@ -16,6 +16,13 @@
 //   这两条开源上游有自动更新流水线，App 直接去拉就能自己续上；而且**只有自家
 //   缺目标年（今年 / 明年）时才请求**，作者正常维护时零额外请求。
 //
+// 上游探测的频率闸（v0.14.21）：
+//   · **通知窗口**：只对「上一年 10 月 1 日之后」的缺年请求上游 —— 国务院通知历年
+//     都在 11 月上旬发布，之前上游只有 404 / 空壳，问了也白问；
+//   · **7 天冷却**：探测一次后不论成没成，7 天内不再探测（既拦「关于」页连点，
+//     也让停更年份的日探测从约 9 个小请求降到每周一次）。自有 `holidays.json`
+//     仍每天查一次（3.4 KB、小到忽略，且能及时收到作者更新）。
+//
 // 三条硬约束（每一条都对应一个真实的失败模式）：
 //   1. **不拖启动**：启动时只读本地缓存（同步、零网络），联网刷新在后台跑。
 //      离线 / 被墙 / 服务器挂了，界面一切照旧走内置表 —— 本 App 是离线优先的。
@@ -66,6 +73,12 @@ class HolidaySync {
 
   static const _cacheKey = 'holidayTable.v1';
   static const _checkedDayKey = 'holidayTableCheckedDay';
+  static const _upstreamCheckedDayKey = 'holidayTableUpstreamCheckedDay';
+
+  /// 上游探测冷却（天）与通知窗口起始月份：某年的通知最早在上一年 10 月 1 日
+  /// 之后才可能出现（历年都是 11 月上旬发布，10 月留了余量）。
+  static const _upstreamRetryDays = 7;
+  static const _noticeWindowMonth = 10;
 
   /// 5 秒：比更新检查的 8 秒短 —— 它只是后台锦上添花，不该在弱网下久占。
   static const timeout = Duration(seconds: 5);
@@ -148,14 +161,19 @@ class HolidaySync {
 
     final own = await _fetchOwn(clock);
 
-    // 目标年 = 今年 + 明年（明年通知通常 11 月发布；没发布时上游返回空壳 / 404，
-    // 自然什么都不补）。
+    // 目标年 = 今年 + 明年。
     final now = appNow();
     final targetYears = <int>{now.year, now.year + 1};
     final missing = targetYears.difference(own?.table.years ?? const <int>{});
     HolidayTable? upstream;
     if (missing.isNotEmpty) {
-      upstream = await _fetchUpstream(missing, clock);
+      final eligible = missing.where((y) => _noticeWindowOpen(y, now)).toSet();
+      final today = now.year * 10000 + now.month * 100 + now.day;
+      if (eligible.isNotEmpty && _upstreamAllowed(sp, now)) {
+        // 先落标记再请求：中途卡死 / 被杀也不会在同一天反复触发镜像链。
+        await sp.setInt(_upstreamCheckedDayKey, today);
+        upstream = await _fetchUpstream(eligible, clock);
+      }
     }
 
     // 合并优先级：自家（本次拉到的）> 上游（本次新拉的）> 缓存（上次的好数据）。
@@ -219,6 +237,24 @@ class HolidaySync {
       // 网络失败就是「这条通道不通」——调用方继续试下一条，最终退回缓存 / 内置表。
       return null;
     }
+  }
+
+  /// 某年的放假通知最早可能出现的日期：上一年 10 月 1 日。
+  /// 在那之前上游只会给 404 / 空壳，不必去问。
+  static bool _noticeWindowOpen(int year, DateTime now) =>
+      !now.isBefore(DateTime(year - 1, _noticeWindowMonth, 1));
+
+  /// 上游探测冷却：距上次探测（不论成没成）不满 7 天就不探。
+  /// 用 UTC 日期算天数差，避免夏令时把 24 小时差算成 23 小时；
+  /// 时钟往回调（存的是「未来」日期）不卡死，直接放行。
+  static bool _upstreamAllowed(SharedPreferences sp, DateTime now) {
+    final last = sp.getInt(_upstreamCheckedDayKey);
+    if (last == null) return true;
+    final lastDate = DateTime.utc(
+        last ~/ 10000, (last ~/ 100) % 100, last % 100);
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final days = today.difference(lastDate).inDays;
+    return days < 0 || days >= _upstreamRetryDays;
   }
 
   /// 自家缺的年份 → 依次问 holiday-cn、chinese-days。

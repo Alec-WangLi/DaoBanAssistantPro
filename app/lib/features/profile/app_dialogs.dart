@@ -49,6 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.21\n'
+    '· 开源上游的探测收紧了频率：下一年的放假通知通常 10 月后才发布，之前不再去问上游；上游一次没拿到也会隔 7 天再试 —— 以前停更年份每天都会把整条镜像链试一遍\n'
+    '· 自家放假数据照旧每天查一次，体积很小、不耗流量\n'
+    '\n'
         'v0.14.20\n'
     '· 节假日数据多了两个自动更新的开源上游：自家数据没覆盖的新年份，会自动从 holiday-cn（每日抓国务院通知）和 chinese-days 补上 —— 就算以后不再更新软件，旧版本也能自己拿到下一年的放假安排\n'
     '· 自家数据照旧优先；只有缺新年份时才会请求上游，数据不合法会整份丢弃，不会覆盖已有数据\n'
@@ -86,15 +90,13 @@ const String _changelogZh =
     '· 修：关掉液态玻璃后，打赏金额那条滑道、开关的轨道、输入框的边框、弹窗右上角 ✕ 的圆底在浅色主题下会「消失」—— 它们本来靠白色描边勾轮廓，压在纯白的弹层与弹窗上等于没画。现在浅色下改用一道深色细线，深色主题一个像素不变\n'
     '· 日历：把「其余时间」设成「无」之后，中间那层「这段时间没有排班」不再一直盖在网格上（此前它也没有关闭入口）—— 现在整张日历完整可用，说明只留在底部信息卡里\n'
     '\n'
-'v0.14.11\n'
-    '· 「我的」页收短了大约四成：权限收成一行摘要（全部已开启 / N 项待开启），当前关着的那几项仍然直接列在摘要下面；点摘要进整页看全部权限与各机型的后台限制\n'
-    '· 语言、字号、液态玻璃、触觉反馈收进「外观设置」子页；主题与主色调仍留在原页\n'
-    '· 「关于」与「支持」并成一张卡；「更新日志」「查看日志」挪进了《关于倒班助手Pro》整页（一年看不了几次的东西不再占首屏）\n'
-    '· 排班管理与桌面小组件并成一张卡 —— 「我的」页从约四屏收到约两屏\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.21\n'
+    '· Upstream probes are less frequent: next year schedule notices usually arrive after October, so upstreams are not asked before then, and after a miss the app waits 7 days before trying again - previously an unmaintained year hit the whole mirror chain every day\n'
+    '· The app own holiday data is still checked once a day; it is tiny and costs almost no traffic\n'
+    '\n'
             'v0.14.20\n'
     '· Holiday data gains two automatic open-source upstreams: when the built-in source does not cover a coming year, the app fills it from holiday-cn (a daily gov.cn crawler) and chinese-days - so old installs keep getting the next year schedule even if the app is not updated again\n'
     '· Your own data still wins; upstreams are only asked for missing years, and invalid data is discarded instead of overwriting good data\n'
@@ -131,12 +133,6 @@ const String _changelogEn =
 'v0.14.12\n'
     '· Fix: with liquid glass off, the donate amount track, switch tracks, input borders and the round close button in dialogs could vanish in the light theme - they outlined themselves in white, which is invisible on the pure-white sheet and dialog surfaces. They now use a fine dark line in the light theme; the dark theme is unchanged pixel for pixel\n'
     '· Calendar: after setting Other dates to None, the centred "No schedule for these dates" panel no longer sits on top of the grid (it had no way to close it either) - the calendar stays fully usable, and the note stays in the info card at the bottom\n'
-    '\n'
-'v0.14.11\n'
-    '· The Me page is about 40% shorter: permissions collapse into one summary row (all granted / N to enable), and every permission that is currently off is still listed right under it; tap the row for the full page with every permission and the per-brand background limits\n'
-    '· Language, text size, liquid glass and haptics move into an Appearance settings page; the theme and accent colour stay on the main page\n'
-    '· About and Support share one card now, and Update log / View log move into the full About page (things you open once a year no longer take up the first screen)\n'
-    '· Schedule management and the home-screen widget share one card - Me goes from about four screens to about two\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

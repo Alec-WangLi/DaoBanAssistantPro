@@ -3,6 +3,8 @@
 // 自动更新的**行为**（不是「有这段代码」）：
 //   · 自家两条（官网 → 仓库 raw）优先；覆盖到目标年（今年 + 明年）时不碰上游；
 //   · 自家缺目标年时，按 holiday-cn（多镜像）→ chinese-days 的顺序补；
+//   · 缺的明年只在 10 月 1 日之后的「通知窗口」里才探测上游；上游一次没拿到，
+//     7 天内不重复探测（窗口外不探测，也不消耗冷却）；
 //   · 上游的空壳（days: []）/ 坏数据 / 非 200 一律不认，不能当数据也不能覆盖旧表；
 //   · 缓存存合并结果的规范化 schema 1 JSON —— 上游补来的年份离线也还在；
 //   · 同一份内容不重复装；同一天只查一次；坏缓存不拖垮启动。
@@ -408,7 +410,10 @@ void main() {
     expect(await HolidaySync.refresh(sp), HolidayRefreshResult.updated);
     final rev = holidayDataRevision.value;
 
-    // 第二轮：上游全挂 / 返回 HTML，自家照旧只有 2027。缓存里的 2028 必须还在。
+    // 第二轮（7 天后，冷却已过，会真正再次探测上游）：上游全挂 / 返回 HTML，
+    // 自家照旧只有 2027。缓存里的 2028 必须还在。
+    appNow = () => DateTime(2027, 10, 22);
+    fetched.clear();
     HolidaySync.fetch = (uri, timeout) async {
       fetchCount++;
       fetched.add(uri);
@@ -423,6 +428,8 @@ void main() {
 
     final r = await HolidaySync.refresh(sp);
 
+    expect(fetched.where(_isHolidayCn), isNotEmpty,
+        reason: '第二轮要真的重新探测过上游，这条才在考「失败不冲掉缓存」');
     expect(r, HolidayRefreshResult.unchanged);
     expect(holidayDataRevision.value, rev);
     expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节',
@@ -513,5 +520,145 @@ void main() {
 
     expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节');
     expect(fetchCount, before, reason: 'installCached 不许联网');
+  });
+
+  test('明年还没到通知窗口（10 月 1 日前）→ 不去问上游', () async {
+    // 例：2027-09-15，目标年 {2027, 2028}。2028 的通知最早也要 2027 年 10 月后
+    // 才可能出 —— 此时上游必然是 404 / 空壳，问了也白问。
+    appNow = () => DateTime(2027, 9, 15);
+    HolidaySync.fetch = (uri, timeout) async {
+      fetchCount++;
+      fetched.add(uri);
+      if (uri == HolidaySync.repoUri) {
+        return (status: 200, body: _own(years: {2027}));
+      }
+      return null;
+    };
+    final sp = await SharedPreferences.getInstance();
+
+    final r = await HolidaySync.refresh(sp);
+
+    expect(r, HolidayRefreshResult.updated);
+    expect(fetched.where(_isHolidayCn), isEmpty);
+    expect(fetched.where(_isChineseDays), isEmpty);
+    expect(installedHolidayTable.latestYear, 2027);
+  });
+
+  test('10 月 1 日当天 → 明年已进通知窗口，会去问上游', () async {
+    appNow = () => DateTime(2027, 10, 1); // 边界：窗口从这里打开
+    HolidaySync.fetch = (uri, timeout) async {
+      fetchCount++;
+      fetched.add(uri);
+      if (uri == HolidaySync.repoUri) {
+        return (status: 200, body: _own(years: {2027}));
+      }
+      if (_isHolidayCn(uri) && _yearOf(uri) == 2028) {
+        return (status: 200, body: _cn(2028));
+      }
+      return null;
+    };
+    final sp = await SharedPreferences.getInstance();
+
+    final r = await HolidaySync.refresh(sp);
+
+    expect(r, HolidayRefreshResult.updated);
+    expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节');
+    expect(fetched.where(_isHolidayCn), hasLength(1));
+  });
+
+  test('上游一次没拿到 → 7 天内不重复探测，第 7 天再试', () async {
+    appNow = () => DateTime(2027, 10, 15);
+    HolidaySync.fetch = (uri, timeout) async {
+      fetchCount++;
+      fetched.add(uri);
+      if (uri == HolidaySync.repoUri) {
+        return (status: 200, body: _own(years: {2027}));
+      }
+      return null;
+    };
+    final sp = await SharedPreferences.getInstance();
+
+    final first = await HolidaySync.refresh(sp);
+    expect(first, HolidayRefreshResult.updated, reason: '自家 2027 照常装上');
+    expect(
+      fetched.where((u) => _isHolidayCn(u) || _isChineseDays(u)),
+      isNotEmpty,
+      reason: '窗口内首次刷新应当探测上游',
+    );
+
+    // 同一天再刷（比如在「关于」页手动点了一下）：不再打上游。
+    fetched.clear();
+    expect(await HolidaySync.refresh(sp), HolidayRefreshResult.unchanged);
+    expect(
+      fetched.where((u) => _isHolidayCn(u) || _isChineseDays(u)),
+      isEmpty,
+      reason: '冷却期内不该重复打上游',
+    );
+
+    // 第 6 天：仍在冷却期。
+    appNow = () => DateTime(2027, 10, 21);
+    fetched.clear();
+    await HolidaySync.refresh(sp);
+    expect(fetched.where((u) => _isHolidayCn(u) || _isChineseDays(u)),
+        isEmpty, reason: '冷却未满 7 天');
+
+    // 第 7 天：冷却已满，重新探测并拿到 2028。
+    appNow = () => DateTime(2027, 10, 22);
+    fetched.clear();
+    HolidaySync.fetch = (uri, timeout) async {
+      fetchCount++;
+      fetched.add(uri);
+      if (uri == HolidaySync.repoUri) {
+        return (status: 200, body: _own(years: {2027}));
+      }
+      if (_isHolidayCn(uri) &&
+          uri.host == 'cdn.jsdelivr.net' &&
+          _yearOf(uri) == 2028) {
+        return (status: 200, body: _cn(2028));
+      }
+      return null;
+    };
+
+    final r = await HolidaySync.refresh(sp);
+
+    expect(r, HolidayRefreshResult.updated);
+    expect(holidayNameOf(DateTime(2028, 1, 1)), '元旦节');
+    expect(fetched.where(_isHolidayCn), hasLength(1));
+  });
+
+  test('窗口外不探测，也不消耗 7 天冷却：10 月 1 日照样能探', () async {
+    appNow = () => DateTime(2027, 9, 15);
+    HolidaySync.fetch = (uri, timeout) async {
+      fetchCount++;
+      fetched.add(uri);
+      if (uri == HolidaySync.repoUri) {
+        return (status: 200, body: _own(years: {2027}));
+      }
+      return null;
+    };
+    final sp = await SharedPreferences.getInstance();
+    await HolidaySync.refresh(sp); // 9 月窗口外：不探测
+    expect(fetched.where((u) => _isHolidayCn(u) || _isChineseDays(u)),
+        isEmpty);
+
+    appNow = () => DateTime(2027, 10, 1);
+    HolidaySync.fetch = (uri, timeout) async {
+      fetchCount++;
+      fetched.add(uri);
+      if (uri == HolidaySync.repoUri) {
+        return (status: 200, body: _own(years: {2027}));
+      }
+      if (_isHolidayCn(uri) && _yearOf(uri) == 2028) {
+        return (status: 200, body: _cn(2028));
+      }
+      return null;
+    };
+    fetched.clear();
+
+    final r = await HolidaySync.refresh(sp);
+
+    expect(r, HolidayRefreshResult.updated);
+    expect(fetched.where(_isHolidayCn), hasLength(1),
+        reason: '9 月那次没探测，不能留下冷却标记把 10 月 1 日挡掉');
   });
 }
