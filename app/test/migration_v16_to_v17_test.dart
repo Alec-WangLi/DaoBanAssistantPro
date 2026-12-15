@@ -11,6 +11,8 @@ import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 /// v16 形态的 `shift_day_extras` DDL（v0.13.14 那一版，没有类型与备注）。
 const _v16ExtrasSchema = '''
 CREATE TABLE shift_day_extras (
@@ -32,6 +34,7 @@ Future<AppDatabase> _openV16() async {
     'INSERT INTO shift_day_extras (day, kind, minutes) VALUES (?, ?, ?)',
     [dayNumber(DateTime.utc(2026, 11, 12)), DayExtraKind.overtime.index, 120],
   );
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 16');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }

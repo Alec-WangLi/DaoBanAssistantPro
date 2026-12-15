@@ -149,6 +149,33 @@ AlarmDayAnchor alarmDayAnchor(ShiftClass shift, ShiftAlarm alarm) {
   return after < before ? AlarmDayAnchor.next : AlarmDayAnchor.same;
 }
 
+/// 某次发生日 [occ] 的 [clockMinute] 钟点，按 [shift] 的三档落点落到哪一刻。
+///
+/// [shift] 为空时不挪日期（普通日历日）。非空时走 [alarmDayAnchor] 把日期挪到
+/// 前一天 / 次日；**提前量 [advanceMinutes] 在落点之后减** —— 判据必须作用在用
+/// 户设的钟点上，先减再判会把 00:00 变成 23:55、再落到上班前（重复待办
+/// `_fireAt` 的既有约定，抽出来给自定义闹钟按班次共用，别再抄第三份）。
+///
+/// 返回**本地时间**：`occ` 是 UTC 纯日期，直接在上面加分钟会带着 UTC 标志，
+/// 交给原生算 epoch 毫秒时差一个时区。
+DateTime shiftAnchoredMoment(
+  DateTime occ,
+  int clockMinute, {
+  ShiftClass? shift,
+  int advanceMinutes = 0,
+}) {
+  var delta = 0;
+  if (shift != null) {
+    delta = switch (alarmDayAnchor(shift, ShiftAlarm(minute: clockMinute))) {
+      AlarmDayAnchor.prev => -1,
+      AlarmDayAnchor.same => 0,
+      AlarmDayAnchor.next => 1,
+    };
+  }
+  return DateTime(occ.year, occ.month, occ.day + delta)
+      .add(Duration(minutes: clockMinute - advanceMinutes));
+}
+
 const int _dayMinutes = 1440;
 
 /// 两个闹钟列表逐条相等（本文件不引 Flutter，拿不到 `listEquals`）。

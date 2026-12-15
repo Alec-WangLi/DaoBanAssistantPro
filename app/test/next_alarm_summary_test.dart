@@ -31,12 +31,13 @@ ShiftSchedule _schedule() => ShiftSchedule(
       cycle: const <int>[0, 1],
     );
 
-CustomAlarm _daily(int hour, int minute) => CustomAlarm(
+CustomAlarm _daily(int hour, int minute, {String title = ''}) => CustomAlarm(
       id: 1,
       hour: hour,
       minute: minute,
       repeatType: 1,
       weekdays: 0,
+      title: title,
       enabled: true,
     );
 
@@ -70,6 +71,49 @@ void main() {
       );
       expect(info!.fireAt, DateTime(2026, 10, 15, 7, 0));
       expect(info.label, L10n.customAlarmTitle);
+    });
+
+    test('自定义闹钟有标题时摘要显示标题', () {
+      final info = nextAlarmInfo(
+        _schedule(),
+        <CustomAlarm>[_daily(7, 0, title: '起床')],
+        now: DateTime(2026, 10, 15, 6, 0),
+      );
+      expect(info!.label, '起床');
+    });
+
+    test('没有排班链时仍能算出自定义闹钟的下一跳', () {
+      final info = nextAlarmInfo(
+        null,
+        <CustomAlarm>[_daily(7, 0, title: '起床')],
+        now: DateTime(2026, 10, 15, 6, 0),
+      );
+      expect(info, isNotNull);
+      expect(info!.fireAt, DateTime(2026, 10, 15, 7, 0));
+      expect(info.label, '起床');
+    });
+
+    test('按班次自定义闹钟：摘要与真正排定同一套算法', () {
+      // 两天一循环：10-15 白班、10-16 大休……
+      final info = nextAlarmInfo(
+        _schedule(),
+        <CustomAlarm>[
+          CustomAlarm(
+            id: 2,
+            hour: 7,
+            minute: 0,
+            repeatType: 3,
+            weekdays: 0,
+            title: '大休提醒',
+            shiftNames: '["大休"]',
+            enabled: true,
+          ),
+        ],
+        now: DateTime(2026, 10, 15, 9, 0),
+      );
+      expect(info, isNotNull);
+      expect(info!.fireAt, DateTime(2026, 10, 16, 7, 0));
+      expect(info.label, '大休提醒');
     });
 
     test('班次闹钟更近时取班次（同样在 6 点整比较）', () {

@@ -11,11 +11,13 @@ import 'package:shiftassistantpro/core/widgets/section_heading.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pickers.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/custom_alarm_rule.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_ringing_screen.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
+import 'package:shiftassistantpro/features/alarm/custom_alarm_dialog.dart';
 import 'package:shiftassistantpro/features/backup/backup_screen.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/features/calendar/day_extra_sheet.dart';
@@ -182,6 +184,40 @@ final List<VisualScreen> visualScreens = [
     slug: '06_alarm',
     title: '闹钟',
     build: (db) async => const AlarmScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // v0.14.22 自定义闹钟弹窗：标题输入 + 四段重复条 + 「按班次」chips 与两行口径
+    // 说明。这是本轮最挤的一块（320 宽 / 特大字号 / 英文 / 小窗都要看）。
+    slug: '91_custom_alarm_dialog',
+    title: '自定义闹钟 · 编辑（按班次）',
+    build: (db) async => const _CustomAlarmDialogHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 闹钟页自定义闹钟列表：带标题的按班次条目（时间 + 标题 / 规则文案）与
+    // 全天空态/缺名提示的行高。自定义那段在首屏之下，靠 visualScrollDown 看。
+    slug: '92_alarm_custom_shift',
+    title: '闹钟 · 自定义（标题 / 按班次）',
+    build: (db) async {
+      await makeAlarmShowcase(db, count: 1);
+      final repo = AppRepository(db);
+      await repo.addCustomAlarm(
+        hour: 7,
+        minute: 0,
+        repeatType: customRepeatShift,
+        title: '大休出门',
+        shiftNames: const ['休班'],
+      );
+      await repo.addCustomAlarm(
+        hour: 6,
+        minute: 30,
+        repeatType: customRepeatOnce,
+        onceDate: dateOnly(appNow()),
+        title: '交班',
+      );
+      return const AlarmScreen();
+    },
     needsOnboardingPrefs: false,
   ),
   (
@@ -1194,6 +1230,50 @@ class _DialogHostState extends State<_DialogHost> {
   Widget build(BuildContext context) => const Scaffold();
 }
 
+/// 自定义闹钟弹窗（按班次档）的宿主 —— **只为工装存在，不进 `lib/`**。
+///
+/// `showCustomAlarmDialog` 是命令式的；给一份已存的按班次闹钟，弹窗会回填标题、
+/// 选中的班次 chip 与规则文案，正是这一轮新增的那一档的真实形态。
+class _CustomAlarmDialogHost extends StatefulWidget {
+  const _CustomAlarmDialogHost();
+
+  @override
+  State<_CustomAlarmDialogHost> createState() => _CustomAlarmDialogHostState();
+}
+
+class _CustomAlarmDialogHostState extends State<_CustomAlarmDialogHost> {
+  static const _choices = <ShiftClass>[
+    ShiftClass(name: '白班', abbr: '白', color: 0xFF7A5CFF),
+    ShiftClass(name: '大休', abbr: '休', isRest: true, color: 0xFF9AA0B4),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showCustomAlarmDialog(
+        context,
+        alarm: const CustomAlarm(
+          id: 1,
+          hour: 7,
+          minute: 0,
+          repeatType: customRepeatShift,
+          weekdays: 0,
+          title: '大休出门',
+          shiftNames: '["大休"]',
+          enabled: true,
+        ),
+        shiftChoices: _choices,
+        fallbackShiftName: '白班',
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
 /// 「加载态」的宿主 —— **只为工装存在，不进 `lib/`**。
 ///
 /// 工装是**等状态落定之后**才取像的（`settleVisual` 逐帧推进到稳定），正常挂一个
@@ -1302,6 +1382,7 @@ const Map<String, double> visualScrollDown = {
   '18_help_center': 3000,
   '07_profile': 420, // 权限摘要 + 关于与支持
   '06_alarm': 360, // 自定义闹钟那一段
+  '92_alarm_custom_shift': 360, // 自定义闹钟（带标题 / 按班次）那段
   '03_management': 280, // 排班列表
   '13_editor_midnight': 900, // 零点班那张班次卡（响铃时间块与它的说明在这下面）
   // 闹钟列表在那张班次卡更下面：滚过头会钳到页尾（周期表那段），所以只滚到

@@ -74,6 +74,7 @@ Future<AppDatabase> _openV12(
       ],
     );
   }
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 12');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }

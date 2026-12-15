@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.22\n'
+    '· 自定义闹钟多了「标题」：新建或编辑时可以起个名字（如「起床」「大休出门」），留空仍显示「自定义闹钟」；列表、响铃界面、通知和「下一次响铃」摘要都会带上它\n'
+    '· 自定义闹钟多了「按班次」重复：选一个或几个班次（含休班），到这些班次那天按统一的三档落点规则响（跨午夜班次落在次日）—— 想「每次大休 07:00 出门提醒」直接建一条即可\n'
+    '· 顺手修的：切「每周」默认选中今天；规则不完整时保存会在弹窗里写明原因，不再没反应；删除前先确认；列表与响铃的规则文案统一；英文界面通知不再冒出中文\n'
+    '\n'
         'v0.14.21\n'
     '· 开源上游的探测收紧了频率：下一年的放假通知通常 10 月后才发布，之前不再去问上游；上游一次没拿到也会隔 7 天再试 —— 以前停更年份每天都会把整条镜像链试一遍\n'
     '· 自家放假数据照旧每天查一次，体积很小、不耗流量\n'
@@ -86,13 +91,14 @@ const String _changelogZh =
 'v0.14.13\n'
     '· 修：在「调整班次」里改完备注、又没换班次时，备注存不下来 —— 以前只有点某个班次才会连带保存。现在备注改过之后，输入框下方会出现「保存备注」，点一下单独保存；清空后再保存就是删除这条备注\n'
     '\n'
-'v0.14.12\n'
-    '· 修：关掉液态玻璃后，打赏金额那条滑道、开关的轨道、输入框的边框、弹窗右上角 ✕ 的圆底在浅色主题下会「消失」—— 它们本来靠白色描边勾轮廓，压在纯白的弹层与弹窗上等于没画。现在浅色下改用一道深色细线，深色主题一个像素不变\n'
-    '· 日历：把「其余时间」设成「无」之后，中间那层「这段时间没有排班」不再一直盖在网格上（此前它也没有关闭入口）—— 现在整张日历完整可用，说明只留在底部信息卡里\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.22\n'
+    '· Custom alarms now take a title: name one when creating or editing (e.g. "Wake up") and leave it empty to keep "Custom alarm"; the alarm list, ringing screen, notifications and the next-alarm line all show it\n'
+    '· Custom alarms gain a By shift repeat: pick one or more shifts (rest shifts included) and it rings on those days with the same three-tier timing rule as shift alarms (cross-midnight shifts land on the next day)\n'
+    '· Also fixed: switching to Weekly preselects today; an incomplete rule shows a reason in the dialog instead of doing nothing; deleting asks first; rule wording is shared between list and ringing screen; the English notification fallback is no longer Chinese\n'
+    '\n'
             'v0.14.21\n'
     '· Upstream probes are less frequent: next year schedule notices usually arrive after October, so upstreams are not asked before then, and after a miss the app waits 7 days before trying again - previously an unmaintained year hit the whole mirror chain every day\n'
     '· The app own holiday data is still checked once a day; it is tiny and costs almost no traffic\n'
@@ -130,11 +136,8 @@ const String _changelogEn =
 'v0.14.13\n'
     '· Fix: if you edited the note in Adjust shift but did not pick a shift, the note was lost - it used to be saved only together with a shift. A Save note button now appears as soon as the note changes; saving an emptied note clears it\n'
     '\n'
-'v0.14.12\n'
-    '· Fix: with liquid glass off, the donate amount track, switch tracks, input borders and the round close button in dialogs could vanish in the light theme - they outlined themselves in white, which is invisible on the pure-white sheet and dialog surfaces. They now use a fine dark line in the light theme; the dark theme is unchanged pixel for pixel\n'
-    '· Calendar: after setting Other dates to None, the centred "No schedule for these dates" panel no longer sits on top of the grid (it had no way to close it either) - the calendar stays fully usable, and the note stays in the info card at the bottom\n'
-    '\n'
     ;
+
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
 
 /// 折叠态下先画几版，剩下的点「展开更早的」再看。

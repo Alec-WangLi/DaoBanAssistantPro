@@ -16,18 +16,17 @@ import '../../core/widgets/glass_button.dart';
 import '../../core/widgets/glass_delete_button.dart';
 import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_loading.dart';
-import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pill.dart';
-import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
-import '../../core/widgets/glass_value_row.dart';
-import '../../core/widgets/glass_weekday_picker.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../data/app_repository.dart';
+import '../../domain/custom_alarm_rule.dart';
+import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import 'alarm_service.dart';
+import 'custom_alarm_dialog.dart';
 import '../../core/clock.dart';
 
 /// 横屏双排的最小可用宽：两列各 ~292dp（600 − 两列间距 16）。
@@ -125,10 +124,13 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     }
     // 下一次响铃：班次联动 + 自定义里最近的一条。**必须把按天开关一起传进去**，
     // 否则用户关掉某一天的闹钟后，摘要还停在原处（2026-11-25 实测报的）。
-    // 空白表 / 一条都没配时为 null，那一行不画。
-    final NextAlarmInfo? nextAlarm = chain == null
-        ? null
-        : nextAlarmInfo(chain, alarms, now: now, overrides: overrides);
+    // 没有排班链时自定义闹钟仍能算出下一次（自定义闹钟独立于排班）；一条都没有
+    // 才返回 null，那一行不画。
+    final NextAlarmInfo? nextAlarm =
+        nextAlarmInfo(chain, alarms, now: now, overrides: overrides);
+    // 按班次的自定义闹钟与弹窗共用这一份可选班次（当前链 + 兜底 + 未结束时段；
+    // 休班不排除）。
+    final shiftChoices = chain?.classChoicesFrom(today) ?? const <ShiftClass>[];
 
     // 横屏双排（v0.14.10）：**又矮又够宽**才分栏（手机横屏那一档）。
     //
@@ -140,8 +142,10 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         layout.isShort && layout.availableWidth >= _kTwoColumnMinWidth;
 
     final Widget body = twoColumn
-        ? _landscapeBody(context, chain, shiftAlarms, alarms, nextAlarm, now)
-        : _stackedBody(context, chain, shiftAlarms, alarms, nextAlarm, now);
+        ? _landscapeBody(context, chain, shiftAlarms, alarms, nextAlarm, now,
+            shiftChoices)
+        : _stackedBody(context, chain, shiftAlarms, alarms, nextAlarm, now,
+            shiftChoices);
 
     return Scaffold(
       body: SafeArea(child: CenteredContent(child: body)),
@@ -157,11 +161,12 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   /// 这段的每一次调整都对应一次真机事故，注释随代码一起留着，别删。
   Widget _stackedBody(
     BuildContext context,
-    ShiftSource? chain,
+    ScheduleChain? chain,
     List<_ShiftAlarmEntry> shiftAlarms,
     List<CustomAlarm> alarms,
     NextAlarmInfo? nextAlarm,
     DateTime now,
+    List<ShiftClass> shiftChoices,
   ) {
     return Column(
       children: [
@@ -216,10 +221,13 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
               : Padding(
                   padding: const EdgeInsets.only(
                       bottom: kFloatingActionInset - AppTokens.spaceLg),
-                  child: _customAlarmSection(context, alarms),
+                  child: _customAlarmSection(context, alarms,
+                      shiftChoices: shiftChoices),
                 )
         else
-          Expanded(child: _customAlarmSection(context, alarms)),
+          Expanded(
+              child: _customAlarmSection(
+                  context, alarms, shiftChoices: shiftChoices)),
         // 从前这里在小窗/横屏补一块 156 的留白，专为空态兜底。现在空态自己
         // 带着 `kFloatingActionInset` 贴底（见上），列表那条分支本来也有同值
         // 的底部内边距 —— 两处同时留白会在 420 高的横屏上撑破 Column。
@@ -237,11 +245,12 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   /// 这一档里底部按钮条已经收进标题行（见 [_titleRow]），只剩导航胶囊压着。
   Widget _landscapeBody(
     BuildContext context,
-    ShiftSource? chain,
+    ScheduleChain? chain,
     List<_ShiftAlarmEntry> shiftAlarms,
     List<CustomAlarm> alarms,
     NextAlarmInfo? nextAlarm,
     DateTime now,
+    List<ShiftClass> shiftChoices,
   ) {
     return Column(
       children: [
@@ -274,7 +283,8 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
                     Expanded(
                       child: _customAlarmSection(context, alarms,
                           bottomInset: kNavCapsuleInset,
-                          emptyHint: L10n.noCustomAlarmsCorner),
+                          emptyHint: L10n.noCustomAlarmsCorner,
+                          shiftChoices: shiftChoices),
                     ),
                   ],
                 ),
@@ -302,7 +312,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
                 const Spacer(),
                 GlassPill(
                   accent: true,
-                  onTap: () => _showAlarmDialog(),
+                  onTap: () => _openAlarmDialog(),
                   child: Text(
                     L10n.newAlarm,
                     maxLines: 1,
@@ -404,7 +414,9 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   }
 
   Widget _customAlarmSection(BuildContext context, List<CustomAlarm> alarms,
-      {double bottomInset = kFloatingActionInset, String? emptyHint}) {
+      {double bottomInset = kFloatingActionInset,
+      String? emptyHint,
+      List<ShiftClass> shiftChoices = const []}) {
     if (alarms.isEmpty) {
       // 与上面「班次闹钟」那处同一个角色、同一种形状 —— 收进同一个共享件，
       // 两处同时为空时留白一致（原先这里是 `fromLTRB(16,16,16,8)`、上面是
@@ -420,7 +432,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
       physics: const BouncingScrollPhysics(),
       itemCount: alarms.length,
-      itemBuilder: (context, i) => _alarmTile(context, alarms[i]),
+      itemBuilder: (context, i) => _alarmTile(context, alarms[i], shiftChoices),
     );
   }
 
@@ -442,7 +454,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             child: GlassButton(
               primary: true,
               icon: const Icon(Icons.add_outlined),
-              onPressed: () => _showAlarmDialog(),
+              onPressed: () => _openAlarmDialog(),
               child: Text(L10n.newAlarm),
             ),
           ),
@@ -542,12 +554,26 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     );
   }
 
-  Widget _alarmTile(BuildContext context, CustomAlarm a) {
+  Widget _alarmTile(BuildContext context, CustomAlarm a,
+      List<ShiftClass> shiftChoices) {
+    final muted = AppTokens.inkMuted(context);
+    final timeText = _fmt(a.hour * 60 + a.minute);
+    final title = a.title.trim();
+    final shiftNames =
+        a.repeatType == customRepeatShift ? decodeShiftNames(a.shiftNames) : const <String>[];
+    // 选过、但当前排班表里找不到的班次名：按班次的自定义闹钟永远不会响，必须
+    // 在列表里显式提示（与重复待办面板同一口径），否则用户以为设好了。
+    final choiceNames = {for (final c in shiftChoices) c.name};
+    final missing = [
+      for (final n in shiftNames)
+        if (!choiceNames.contains(n)) n,
+    ];
     return GlassTile(
+      key: Key('custom-alarm-tile-${a.id}'),
       translucentFill: false,
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      onTap: () => _showAlarmDialog(a: a),
+      onTap: () => _openAlarmDialog(a: a),
       child: Row(
         children: [
           GlassSwitch(
@@ -563,14 +589,33 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _fmt(a.hour * 60 + a.minute),
-                  style: AppTokens.sectionTitle,
+                  title.isEmpty ? timeText : '$timeText  $title',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: a.enabled
+                      ? AppTokens.sectionTitle
+                      : AppTokens.sectionTitle.copyWith(color: muted),
                 ),
                 Text(
-                  _repeatLabel(a),
-                  style: AppTokens.microText
-                      .copyWith(color: AppTokens.inkMuted(context)),
+                  customAlarmRuleLabel(
+                    repeatType: a.repeatType,
+                    onceDate: a.onceDate,
+                    weekdays: a.weekdays,
+                    shiftNames: shiftNames,
+                    now: appNow(),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTokens.microText.copyWith(color: muted),
                 ),
+                if (missing.isNotEmpty)
+                  Text(
+                    L10n.shiftRuleMissing(missing),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTokens.microText.copyWith(
+                        color: Theme.of(context).colorScheme.error),
+                  ),
               ],
             ),
           ),
@@ -579,14 +624,39 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
           GlassDeleteButton(
             // 与待办列表同理：行尾用紧凑形态，别让一屏几行的列表挂满红圆。
             compact: true,
-            onPressed: () async {
-              await ref.read(appRepositoryProvider).deleteCustomAlarm(a);
-              _reschedule();
-            },
+            onPressed: () => _deleteAlarm(context, a),
           ),
         ],
       ),
     );
+  }
+
+  /// 删除自定义闹钟：破坏性动作先确认（D17：红按钮 + 写明后果与不可撤销）。
+  Future<void> _deleteAlarm(BuildContext context, CustomAlarm a) async {
+    final time = _fmt(a.hour * 60 + a.minute);
+    final name = customAlarmLabel(a.title);
+    final ok = await showGlassDialog<bool>(
+      context: context,
+      builder: (context) => GlassDialog(
+        title: L10n.deleteCustomAlarmTitle,
+        content: Text(L10n.deleteCustomAlarmContent(name, time)),
+        actions: [
+          GlassActionButton(
+            onPressed: () => Navigator.pop(context, false),
+            label: L10n.cancel,
+          ),
+          const SizedBox(width: 8),
+          GlassActionButton(
+            variant: GlassActionVariant.danger,
+            onPressed: () => Navigator.pop(context, true),
+            label: L10n.delete,
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(appRepositoryProvider).deleteCustomAlarm(a);
+    await _reschedule();
   }
 
   Future<void> _reschedule() async {
@@ -619,140 +689,14 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   }
 
   /// 新建（[a] 为 null）或编辑（[a] 非空）自定义闹钟。
-  void _showAlarmDialog({CustomAlarm? a}) {
-    final isEdit = a != null;
-    // 默认钟点必须与下面那行日期用同一个时钟（`dateOnly(appNow())`）。原先这里是
-    // `TimeOfDay.now()`：两个时钟一旦不同步（钉住时钟的用例就是），默认落点就总在
-    // 「此刻」之后，`nextOnceDate` 的顺延那一支永远走不到 —— 用例绿着，却什么都没验。
-    final now = TimeOfDay.fromDateTime(appNow());
-    var time = TimeOfDay(hour: a?.hour ?? now.hour, minute: a?.minute ?? now.minute);
-    // 默认「一次性」：新建自定义闹钟里绝大多数就是「响这一次」，响过之后
-    // `deleteExpiredOnceAlarms` 会把它收走，不用用户自己回来删。编辑既有闹钟时
-    // 当然还是读存下来的那个值。
-    var repeatType = a?.repeatType ?? 0; // 0=一次性 1=每天 2=每周
-    // 用户选的日期，**保持原样不动**（新建时就是今天）。真正会响的那天由
-    // `_onceDate` 派生 —— 时间默认此刻、写「今天」的话那一刻已经过去了，这一条
-    // 既不会响也会被自动删掉（见 `nextOnceDate`）。
-    //
-    // 这里不能「改钟点时就把 `onceDate` 就地改写成结果」：默认值一顺延到明天，
-    // 用户再把钟点往前调回今天，就再也回不到今天了 —— 派生而不是回写，才不会
-    // 把默认值当成用户的选择。
-    var onceDate = a?.onceDate ?? dateOnly(appNow());
-    DateTime onceDateAt(int hour, int minute) => nextOnceDate(
-        now: appNow(), chosen: onceDate, hour: hour, minute: minute);
-    var weekdays = a?.weekdays ?? 0;
-    if (repeatType == 2 && weekdays == 0) {
-      weekdays = 1 << (appNow().weekday - 1);
-    }
-
-    showGlassDialog<void>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => GlassDialog(
-          title: isEdit ? L10n.editAlarm : L10n.newAlarm,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GlassValueRow(
-                key: const Key('alarm-time-row'),
-                label: L10n.time,
-                value: _fmt(time.hour * 60 + time.minute),
-                valueStyle: AppTokens.sectionTitle,
-                onTap: () async {
-                  final p = await showGlassTimePicker(
-                      context, initialTime: time);
-                  if (p != null) setState(() => time = p);
-                },
-              ),
-              GlassSegment(
-                count: 3,
-                selectedIndex: repeatType,
-                onSelected: (i) => setState(() => repeatType = i),
-                itemBuilder: (i, selected) => Text(
-                  [L10n.once, L10n.daily, L10n.weekly][i],
-                  // 基线 13px：未选中 w500、选中 w700。13 档最重的角色是 w600 的
-                  // labelSecondary，两个分支都由这里显式给字重，按 spec 走 copyWith。
-                  style: AppTokens.labelSecondary.copyWith(
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (repeatType == 0)
-                GlassValueRow(
-                  key: const Key('alarm-date-row'),
-                  label: L10n.date,
-                  // 这一行写的是**真正会响的那天**（`onceDateAt` 派生），不是用户
-                  // 选的那个原始日期 —— 两者只在「选的那天已经过去」时才不同。
-                  value: L10n.monthDay(onceDateAt(time.hour, time.minute)),
-                  onTap: () async {
-                    final p = await showGlassDatePicker(
-                      context,
-                      initialDate: onceDateAt(time.hour, time.minute),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (p != null) setState(() => onceDate = dateOnly(p));
-                  },
-                ),
-              if (repeatType == 2)
-                // 与重复待办弹窗共用同一个控件（`core/widgets/glass_weekday_picker.dart`）：
-                // 那段配方原来内联在这里，抄第二份必然抄歪，而抄歪不会报错。
-                // **触觉也由那个控件自己发**（`Haptics.select()`，「选中变了」），
-                // 这里不许再补一记 —— 一次操作震两下比一下信息量更少。
-                GlassWeekdayPicker(
-                  value: weekdays,
-                  onChanged: (v) => setState(() => weekdays = v),
-                ),
-            ],
-          ),
-          actions: [
-            GlassActionButton(
-              onPressed: dialogCloser(context),
-              label: L10n.cancel,
-            ),
-            const SizedBox(width: 8),
-            GlassActionButton(
-              variant: GlassActionVariant.primary,
-              onPressed: () async {
-                // 一周重复但一天都没选 = 这一下什么也没做，锁当帧放开。
-                if (repeatType == 2 && weekdays == 0) return;
-                // 关窗回调在 await 之前取好，且只在自己这层还是最上层时才 pop：
-                // 连点两次「添加」会插两条自定义闹钟并 pop 两次，第二次 pop 掉的是
-                // App 唯一那层路由 = 整屏纯黑（与待办那个 bug 同一形状）。
-                final close = dialogCloser(context);
-                final repo = ref.read(appRepositoryProvider);
-                // 一次性闹钟的日期在这里**再派生一次**：用户可能开着窗一直没动，
-                // 那个钟点已经过去了。写库的必须是「下一次出现」，否则这一条不会
-                // 响、还会被 `deleteExpiredOnceAlarms` 收走。
-                final onceAt =
-                    repeatType == 0 ? onceDateAt(time.hour, time.minute) : null;
-                if (isEdit) {
-                  await repo.updateCustomAlarm(
-                    a,
-                    hour: time.hour,
-                    minute: time.minute,
-                    repeatType: repeatType,
-                    onceDate: onceAt,
-                    weekdays: repeatType == 2 ? weekdays : 0,
-                  );
-                } else {
-                  await repo.addCustomAlarm(
-                    hour: time.hour,
-                    minute: time.minute,
-                    repeatType: repeatType,
-                    onceDate: onceAt,
-                    weekdays: repeatType == 2 ? weekdays : 0,
-                  );
-                }
-                close();
-                _reschedule();
-              },
-              label: isEdit ? L10n.save : L10n.add,
-            ),
-          ],
-        ),
-      ),
+  Future<void> _openAlarmDialog({CustomAlarm? a}) async {
+    final chain = ref.read(activeScheduleProvider).valueOrNull?.chain;
+    final today = dateOnly(appNow());
+    await showCustomAlarmDialog(
+      context,
+      alarm: a,
+      shiftChoices: chain?.classChoicesFrom(today) ?? const <ShiftClass>[],
+      fallbackShiftName: chain?.shiftOn(today)?.name,
     );
   }
 }
@@ -764,24 +708,6 @@ class _ShiftAlarmEntry {
   final bool enabled;
 }
 
-String _repeatLabel(CustomAlarm a) {
-  switch (a.repeatType) {
-    case 0:
-      return a.onceDate != null
-          ? '${L10n.once} · ${L10n.monthDay(a.onceDate!)}'
-          : L10n.once;
-    case 2:
-      final days = <String>[];
-      for (var wd = 1; wd <= 7; wd++) {
-        if ((a.weekdays & (1 << (wd - 1))) != 0) {
-          days.add(L10n.weekday(wd - 1));
-        }
-      }
-      return '${L10n.weekly} · ${days.join(L10n.isEn ? ', ' : '、')}';
-    default:
-      return L10n.daily;
-  }
-}
 
 String _fmt(int minutes) {
   final h = (minutes ~/ 60).toString().padLeft(2, '0');

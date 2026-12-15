@@ -196,9 +196,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.22(+237) 测试版**：**自定义闹钟强化** —— 可起标题（`title`，`customAlarmLabel` 统一出口）+ 新增「按班次」重复（`repeatType = 3` / `shiftNames` JSON 名字数组，含休班；复用原生时刻表队列，`upcomingCustomShiftAlarmTimes` 180 天 / 200 条，落点与班次闹钟 / 重复待办共用 `shiftAnchoredMoment`）；弹窗拆到 `custom_alarm_dialog.dart`、四段重复条、校验红字、删除确认（D17）、共享 `ShiftNamePicker`；`detail` 进响铃页第二行并补通知点击 Intent `alarm_detail`，Kotlin 兜底文案走 `values-en`；schema **v19**（`title` + `shiftNames` 两列，`from >= 3` 守卫）、迁移夹具补齐；全量 1535 → **1563**，视觉工装 2416 → **2480**；决策见 `docs/decisions/alarm.md`。
 - **v0.14.21(+236) 测试版**：**上游探测加频率闸**（用户反馈每天探测频率太高）。缺年只在上一年 10 月 1 日后的**通知窗口**内才请求上游（历年通知 11 月上旬发布）；探测一次后 **7 天冷却**（`holidayTableUpstreamCheckedDay`，请求前落标记；窗口外不探也不落标记）。自家 `holidays.json` 仍每天一次（约 3.4 KB）。`holiday_sync_test` 18 → 22 条；全量 1531 → **1535**，出图 2416 不变。
 - **v0.14.20(+235) 测试版**：**节假日数据接入两个开源自动更新上游**（回应 issue #19：停更后旧版本也能拿到新年份）。自家 `holidays.json` 照旧优先；缺目标年（今年/明年）时依次找 **holiday-cn**（`NateScarlet/holiday-cn`，每日抓 gov.cn，jsDelivr 三镜像 + raw）与 **chinese-days**（`vsme/chinese-days`，npm，jsDelivr/unpkg/npmmirror）；新增 `domain/holiday_cn.dart` / `domain/chinese_days.dart` + `buildHolidayTableFromDays` / `toSchemaJson`；合并优先级 自家 > 上游 > 缓存 > 内置，空壳/坏数据/跨年残缺一律丢弃，整次刷新 30s 预算；决策见 `docs/decisions/schedule.md`。单测 1493 → **1531**，出图 2416 不变。
-- **v0.14.19(+234) 测试版**：**法定节假日数据补到 2027**（国务院 2026-11-05 通知）：元旦 1/1–1/3、春节 2/5–2/13、清明 4/3–4/5、劳动 5/1–5/5、端午 6/9、中秋 9/15、国庆 10/1–10/7；调休 1/31、2/14、5/8、9/26、10/9。仓库根 `holidays.json`（旧安装联网自动收到）与 `builtinHolidayTable`（离线兜底，需发版）同步补；`holiday_sync_test` 的合成远程数据改到 2028。单测 1492 → **1493**，出图 **2416** 不变。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

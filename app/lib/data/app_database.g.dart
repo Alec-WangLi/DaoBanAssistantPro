@@ -2715,6 +2715,19 @@ class $CustomAlarmsTable extends CustomAlarms
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _shiftNamesMeta =
+      const VerificationMeta('shiftNames');
+  @override
+  late final GeneratedColumn<String> shiftNames = GeneratedColumn<String>(
+      'shift_names', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _enabledMeta =
       const VerificationMeta('enabled');
   @override
@@ -2726,8 +2739,17 @@ class $CustomAlarmsTable extends CustomAlarms
           GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
       defaultValue: const Constant(true));
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, hour, minute, repeatType, onceDate, weekdays, enabled];
+  List<GeneratedColumn> get $columns => [
+        id,
+        hour,
+        minute,
+        repeatType,
+        onceDate,
+        weekdays,
+        title,
+        shiftNames,
+        enabled
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2767,6 +2789,16 @@ class $CustomAlarmsTable extends CustomAlarms
       context.handle(_weekdaysMeta,
           weekdays.isAcceptableOrUnknown(data['weekdays']!, _weekdaysMeta));
     }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    }
+    if (data.containsKey('shift_names')) {
+      context.handle(
+          _shiftNamesMeta,
+          shiftNames.isAcceptableOrUnknown(
+              data['shift_names']!, _shiftNamesMeta));
+    }
     if (data.containsKey('enabled')) {
       context.handle(_enabledMeta,
           enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
@@ -2792,6 +2824,10 @@ class $CustomAlarmsTable extends CustomAlarms
           .read(DriftSqlType.dateTime, data['${effectivePrefix}once_date']),
       weekdays: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}weekdays'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      shiftNames: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}shift_names']),
       enabled: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
     );
@@ -2808,7 +2844,7 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
   final int hour;
   final int minute;
 
-  /// 0=一次性，1=每天，2=每周。
+  /// 0=一次性，1=每天，2=每周，3=按班次（看 [shiftNames]）。
   ///
   /// 这里那个默认值 1 是**建表时的**，与界面无关：界面新建时一律显式传值
   /// （v0.9.6 起新建默认 0=一次性，见 `alarm_screen.dart` 的 `_showAlarmDialog`），
@@ -2821,6 +2857,19 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
 
   /// 每周重复的星期几位掩码（1<<(weekday-1)），repeatType=2 时用。
   final int weekdays;
+
+  /// 可选标题（如「起床」「大休出门」）。空串 = 没设，界面回落「自定义闹钟」。
+  ///
+  /// 与 `RecurringSeriesRows.title` 同为非空文本、默认空串：老库加列时由默认值
+  /// 兜底，读的地方不用处理 null。
+  final String title;
+
+  /// 按班次重复（repeatType=3）选中的班次**名字**列表（JSON 数组，与
+  /// `RecurringSeriesRows.shiftNames` 同一格式）。
+  ///
+  /// **按名字匹配不是偷懒**：班次 id 每套方案各自的、换表就全变；用户说的
+  /// 「每次上夜班」在换了一套排班表之后仍应指同一件事，只要新表里有同名班次。
+  final String? shiftNames;
   final bool enabled;
   const CustomAlarm(
       {required this.id,
@@ -2829,6 +2878,8 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
       required this.repeatType,
       this.onceDate,
       required this.weekdays,
+      required this.title,
+      this.shiftNames,
       required this.enabled});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2841,6 +2892,10 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
       map['once_date'] = Variable<DateTime>(onceDate);
     }
     map['weekdays'] = Variable<int>(weekdays);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || shiftNames != null) {
+      map['shift_names'] = Variable<String>(shiftNames);
+    }
     map['enabled'] = Variable<bool>(enabled);
     return map;
   }
@@ -2855,6 +2910,10 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
           ? const Value.absent()
           : Value(onceDate),
       weekdays: Value(weekdays),
+      title: Value(title),
+      shiftNames: shiftNames == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shiftNames),
       enabled: Value(enabled),
     );
   }
@@ -2869,6 +2928,8 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
       repeatType: serializer.fromJson<int>(json['repeatType']),
       onceDate: serializer.fromJson<DateTime?>(json['onceDate']),
       weekdays: serializer.fromJson<int>(json['weekdays']),
+      title: serializer.fromJson<String>(json['title']),
+      shiftNames: serializer.fromJson<String?>(json['shiftNames']),
       enabled: serializer.fromJson<bool>(json['enabled']),
     );
   }
@@ -2882,6 +2943,8 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
       'repeatType': serializer.toJson<int>(repeatType),
       'onceDate': serializer.toJson<DateTime?>(onceDate),
       'weekdays': serializer.toJson<int>(weekdays),
+      'title': serializer.toJson<String>(title),
+      'shiftNames': serializer.toJson<String?>(shiftNames),
       'enabled': serializer.toJson<bool>(enabled),
     };
   }
@@ -2893,6 +2956,8 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
           int? repeatType,
           Value<DateTime?> onceDate = const Value.absent(),
           int? weekdays,
+          String? title,
+          Value<String?> shiftNames = const Value.absent(),
           bool? enabled}) =>
       CustomAlarm(
         id: id ?? this.id,
@@ -2901,6 +2966,8 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
         repeatType: repeatType ?? this.repeatType,
         onceDate: onceDate.present ? onceDate.value : this.onceDate,
         weekdays: weekdays ?? this.weekdays,
+        title: title ?? this.title,
+        shiftNames: shiftNames.present ? shiftNames.value : this.shiftNames,
         enabled: enabled ?? this.enabled,
       );
   CustomAlarm copyWithCompanion(CustomAlarmsCompanion data) {
@@ -2912,6 +2979,9 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
           data.repeatType.present ? data.repeatType.value : this.repeatType,
       onceDate: data.onceDate.present ? data.onceDate.value : this.onceDate,
       weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
+      title: data.title.present ? data.title.value : this.title,
+      shiftNames:
+          data.shiftNames.present ? data.shiftNames.value : this.shiftNames,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
     );
   }
@@ -2925,14 +2995,16 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
           ..write('repeatType: $repeatType, ')
           ..write('onceDate: $onceDate, ')
           ..write('weekdays: $weekdays, ')
+          ..write('title: $title, ')
+          ..write('shiftNames: $shiftNames, ')
           ..write('enabled: $enabled')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, hour, minute, repeatType, onceDate, weekdays, enabled);
+  int get hashCode => Object.hash(id, hour, minute, repeatType, onceDate,
+      weekdays, title, shiftNames, enabled);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2943,6 +3015,8 @@ class CustomAlarm extends DataClass implements Insertable<CustomAlarm> {
           other.repeatType == this.repeatType &&
           other.onceDate == this.onceDate &&
           other.weekdays == this.weekdays &&
+          other.title == this.title &&
+          other.shiftNames == this.shiftNames &&
           other.enabled == this.enabled);
 }
 
@@ -2953,6 +3027,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
   final Value<int> repeatType;
   final Value<DateTime?> onceDate;
   final Value<int> weekdays;
+  final Value<String> title;
+  final Value<String?> shiftNames;
   final Value<bool> enabled;
   const CustomAlarmsCompanion({
     this.id = const Value.absent(),
@@ -2961,6 +3037,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
     this.repeatType = const Value.absent(),
     this.onceDate = const Value.absent(),
     this.weekdays = const Value.absent(),
+    this.title = const Value.absent(),
+    this.shiftNames = const Value.absent(),
     this.enabled = const Value.absent(),
   });
   CustomAlarmsCompanion.insert({
@@ -2970,6 +3048,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
     this.repeatType = const Value.absent(),
     this.onceDate = const Value.absent(),
     this.weekdays = const Value.absent(),
+    this.title = const Value.absent(),
+    this.shiftNames = const Value.absent(),
     this.enabled = const Value.absent(),
   })  : hour = Value(hour),
         minute = Value(minute);
@@ -2980,6 +3060,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
     Expression<int>? repeatType,
     Expression<DateTime>? onceDate,
     Expression<int>? weekdays,
+    Expression<String>? title,
+    Expression<String>? shiftNames,
     Expression<bool>? enabled,
   }) {
     return RawValuesInsertable({
@@ -2989,6 +3071,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
       if (repeatType != null) 'repeat_type': repeatType,
       if (onceDate != null) 'once_date': onceDate,
       if (weekdays != null) 'weekdays': weekdays,
+      if (title != null) 'title': title,
+      if (shiftNames != null) 'shift_names': shiftNames,
       if (enabled != null) 'enabled': enabled,
     });
   }
@@ -3000,6 +3084,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
       Value<int>? repeatType,
       Value<DateTime?>? onceDate,
       Value<int>? weekdays,
+      Value<String>? title,
+      Value<String?>? shiftNames,
       Value<bool>? enabled}) {
     return CustomAlarmsCompanion(
       id: id ?? this.id,
@@ -3008,6 +3094,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
       repeatType: repeatType ?? this.repeatType,
       onceDate: onceDate ?? this.onceDate,
       weekdays: weekdays ?? this.weekdays,
+      title: title ?? this.title,
+      shiftNames: shiftNames ?? this.shiftNames,
       enabled: enabled ?? this.enabled,
     );
   }
@@ -3033,6 +3121,12 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
     if (weekdays.present) {
       map['weekdays'] = Variable<int>(weekdays.value);
     }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (shiftNames.present) {
+      map['shift_names'] = Variable<String>(shiftNames.value);
+    }
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
@@ -3048,6 +3142,8 @@ class CustomAlarmsCompanion extends UpdateCompanion<CustomAlarm> {
           ..write('repeatType: $repeatType, ')
           ..write('onceDate: $onceDate, ')
           ..write('weekdays: $weekdays, ')
+          ..write('title: $title, ')
+          ..write('shiftNames: $shiftNames, ')
           ..write('enabled: $enabled')
           ..write(')'))
         .toString();
@@ -6616,6 +6712,8 @@ typedef $$CustomAlarmsTableCreateCompanionBuilder = CustomAlarmsCompanion
   Value<int> repeatType,
   Value<DateTime?> onceDate,
   Value<int> weekdays,
+  Value<String> title,
+  Value<String?> shiftNames,
   Value<bool> enabled,
 });
 typedef $$CustomAlarmsTableUpdateCompanionBuilder = CustomAlarmsCompanion
@@ -6626,6 +6724,8 @@ typedef $$CustomAlarmsTableUpdateCompanionBuilder = CustomAlarmsCompanion
   Value<int> repeatType,
   Value<DateTime?> onceDate,
   Value<int> weekdays,
+  Value<String> title,
+  Value<String?> shiftNames,
   Value<bool> enabled,
 });
 
@@ -6655,6 +6755,12 @@ class $$CustomAlarmsTableFilterComposer
 
   ColumnFilters<int> get weekdays => $composableBuilder(
       column: $table.weekdays, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get shiftNames => $composableBuilder(
+      column: $table.shiftNames, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get enabled => $composableBuilder(
       column: $table.enabled, builder: (column) => ColumnFilters(column));
@@ -6687,6 +6793,12 @@ class $$CustomAlarmsTableOrderingComposer
   ColumnOrderings<int> get weekdays => $composableBuilder(
       column: $table.weekdays, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get shiftNames => $composableBuilder(
+      column: $table.shiftNames, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get enabled => $composableBuilder(
       column: $table.enabled, builder: (column) => ColumnOrderings(column));
 }
@@ -6717,6 +6829,12 @@ class $$CustomAlarmsTableAnnotationComposer
 
   GeneratedColumn<int> get weekdays =>
       $composableBuilder(column: $table.weekdays, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get shiftNames => $composableBuilder(
+      column: $table.shiftNames, builder: (column) => column);
 
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
@@ -6754,6 +6872,8 @@ class $$CustomAlarmsTableTableManager extends RootTableManager<
             Value<int> repeatType = const Value.absent(),
             Value<DateTime?> onceDate = const Value.absent(),
             Value<int> weekdays = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String?> shiftNames = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
           }) =>
               CustomAlarmsCompanion(
@@ -6763,6 +6883,8 @@ class $$CustomAlarmsTableTableManager extends RootTableManager<
             repeatType: repeatType,
             onceDate: onceDate,
             weekdays: weekdays,
+            title: title,
+            shiftNames: shiftNames,
             enabled: enabled,
           ),
           createCompanionCallback: ({
@@ -6772,6 +6894,8 @@ class $$CustomAlarmsTableTableManager extends RootTableManager<
             Value<int> repeatType = const Value.absent(),
             Value<DateTime?> onceDate = const Value.absent(),
             Value<int> weekdays = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String?> shiftNames = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
           }) =>
               CustomAlarmsCompanion.insert(
@@ -6781,6 +6905,8 @@ class $$CustomAlarmsTableTableManager extends RootTableManager<
             repeatType: repeatType,
             onceDate: onceDate,
             weekdays: weekdays,
+            title: title,
+            shiftNames: shiftNames,
             enabled: enabled,
           ),
           withReferenceMapper: (p0) => p0

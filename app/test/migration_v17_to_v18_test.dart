@@ -10,8 +10,11 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 Future<AppDatabase> _openV17() async {
   final raw = sqlite3.sqlite3.openInMemory();
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 17');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }
@@ -21,7 +24,7 @@ void main() {
     final db = await _openV17();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 18);
+    expect(db.schemaVersion, 19);
     final repo = AppRepository(db);
     final day = dayNumber(DateTime.utc(2026, 11, 28));
 

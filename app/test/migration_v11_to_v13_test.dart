@@ -99,6 +99,7 @@ void main() {
         '0,6',
       ],
     );
+    raw.execute(v3CustomAlarmsDdl);
     raw.execute('PRAGMA user_version = 11');
 
     // `NativeDatabase.opened` 把「已经建好 v11 表、user_version 也是 11」的句柄

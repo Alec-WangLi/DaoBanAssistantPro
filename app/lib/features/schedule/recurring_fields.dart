@@ -20,12 +20,12 @@ import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/haptics.dart';
 import '../../core/l10n.dart';
-import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/glass_value_row.dart';
 import '../../core/widgets/glass_weekday_picker.dart';
+import '../../core/widgets/shift_name_picker.dart';
 import '../../domain/recurring_todo.dart';
 import '../../domain/shift_rotation.dart' show formatClock, ShiftClass;
 
@@ -122,18 +122,6 @@ class RecurringRulePicker extends StatelessWidget {
         repeat: next, weekdays: w, monthDays: m, shiftNames: names));
   }
 
-  void _toggleShift(String name) {
-    final next = [...value.shiftNames];
-    if (next.contains(name)) {
-      // **不许清空到最后一项**：空名字的规则一条都不生成，而界面上看不出来。
-      if (next.length == 1) return;
-      next.remove(name);
-    } else {
-      next.add(name);
-    }
-    onChanged(value.copyWith(shiftNames: next));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -215,80 +203,13 @@ class RecurringRulePicker extends StatelessWidget {
     );
   }
 
-  /// 「按班次」那一块：班次 chips + 匹配口径说明 + 缺名提示。
-  Widget _buildShift(BuildContext context) {
-    final choiceNames = {for (final c in shiftChoices) c.name};
-    final missing = [
-      for (final n in value.shiftNames)
-        if (!choiceNames.contains(n)) n,
-    ];
-    final muted = AppTokens.inkMuted(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (shiftChoices.isNotEmpty || missing.isNotEmpty)
-            Wrap(
-              spacing: AppTokens.spaceSm,
-              runSpacing: AppTokens.spaceSm,
-              children: [
-                for (final c in shiftChoices)
-                  GlassChoiceChip(
-                    label: c.name,
-                    color: Color(c.color),
-                    selected: value.shiftNames.contains(c.name),
-                    onTap: () => _toggleShift(c.name),
-                  ),
-                // 选过、但当前排班表里找不到的班次也要显示出来（否则用户不知道
-                // 自己选的是哪一条），用错误色 + 缺名提示一起说清楚。
-                for (final n in missing)
-                  GlassChoiceChip(
-                    label: n,
-                    color: Theme.of(context).colorScheme.error,
-                    selected: true,
-                    onTap: () => _toggleShift(n),
-                  ),
-              ],
-            ),
-          if (shiftChoices.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.spaceXs),
-              child: Text(
-                L10n.shiftRuleNoSchedule,
-                style: AppTokens.microText.copyWith(color: muted),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppTokens.spaceXs),
-            child: Text(
-              L10n.shiftRuleHint,
-              style: AppTokens.microText.copyWith(color: muted),
-            ),
-          ),
-          // 落点规则：用户最容易被「夜班的 0 点提醒落在哪天」绊住（v0.12.5
-          // 真机反馈），所以选到这一档就把判据写在这儿。
-          Padding(
-            padding: const EdgeInsets.only(top: AppTokens.spaceXs),
-            child: Text(
-              L10n.shiftAnchorHint,
-              style: AppTokens.microText.copyWith(color: muted),
-            ),
-          ),
-          if (missing.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.spaceXs),
-              child: Text(
-                L10n.shiftRuleMissing(missing),
-                style: AppTokens.microText
-                    .copyWith(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  /// 「按班次」那一块：班次 chips + 匹配口径说明 + 缺名提示（共享件，见
+  /// `core/widgets/shift_name_picker.dart`）。
+  Widget _buildShift(BuildContext context) => ShiftNamePicker(
+        selected: value.shiftNames,
+        choices: shiftChoices,
+        onChanged: (names) => onChanged(value.copyWith(shiftNames: names)),
+      );
 }
 
 /// 「时间（可选）」「提醒（可选）」「联动闹钟」这三行。

@@ -276,18 +276,8 @@ DateTime? nextOccurrenceAfter(RecurringTodo s, DateTime day,
 /// 夜班 20:30–次日 08:30 的 00:00 落在**次日**、00:00 上班的 23:00 落在**前一天**。
 /// **提前量在落点之后减** —— 判据必须作用在用户设的钟点上，先减再判会把
 /// 00:00 变成 23:55、再落到上班前。
-DateTime _fireAt(DateTime occ, int clock, int advance, {ShiftClass? shift}) {
-  var delta = 0;
-  if (shift != null) {
-    delta = switch (alarmDayAnchor(shift, ShiftAlarm(minute: clock))) {
-      AlarmDayAnchor.prev => -1,
-      AlarmDayAnchor.same => 0,
-      AlarmDayAnchor.next => 1,
-    };
-  }
-  return DateTime(occ.year, occ.month, occ.day + delta)
-      .add(Duration(minutes: clock - advance));
-}
+DateTime _fireAt(DateTime occ, int clock, int advance, {ShiftClass? shift}) =>
+    shiftAnchoredMoment(occ, clock, shift: shift, advanceMinutes: advance);
 
 /// 旧版「行跟着提醒走」时的显示日 —— **只给一次性迁移与解绑用，新行不要用**。
 ///

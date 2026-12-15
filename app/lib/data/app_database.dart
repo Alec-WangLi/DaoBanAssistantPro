@@ -169,7 +169,7 @@ class CustomAlarms extends Table {
   IntColumn get hour => integer()();
   IntColumn get minute => integer()();
 
-  /// 0=一次性，1=每天，2=每周。
+  /// 0=一次性，1=每天，2=每周，3=按班次（看 [shiftNames]）。
   ///
   /// 这里那个默认值 1 是**建表时的**，与界面无关：界面新建时一律显式传值
   /// （v0.9.6 起新建默认 0=一次性，见 `alarm_screen.dart` 的 `_showAlarmDialog`），
@@ -182,6 +182,19 @@ class CustomAlarms extends Table {
 
   /// 每周重复的星期几位掩码（1<<(weekday-1)），repeatType=2 时用。
   IntColumn get weekdays => integer().withDefault(const Constant(0))();
+
+  /// 可选标题（如「起床」「大休出门」）。空串 = 没设，界面回落「自定义闹钟」。
+  ///
+  /// 与 `RecurringSeriesRows.title` 同为非空文本、默认空串：老库加列时由默认值
+  /// 兜底，读的地方不用处理 null。
+  TextColumn get title => text().withDefault(const Constant(''))();
+
+  /// 按班次重复（repeatType=3）选中的班次**名字**列表（JSON 数组，与
+  /// `RecurringSeriesRows.shiftNames` 同一格式）。
+  ///
+  /// **按名字匹配不是偷懒**：班次 id 每套方案各自的、换表就全变；用户说的
+  /// 「每次上夜班」在换了一套排班表之后仍应指同一件事，只要新表里有同名班次。
+  TextColumn get shiftNames => text().nullable()();
 
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
 }
@@ -378,7 +391,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   /// 当前 schema 版本（备份导入时用来拒绝「来自更新版本」的库）。
-  static const int schemaVersionNumber = 18;
+  static const int schemaVersionNumber = 19;
 
   @override
   int get schemaVersion => schemaVersionNumber;
@@ -387,6 +400,16 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
+          if (from < 19) {
+            // 自定义闹钟加标题 + 按班次的班次名列表：纯新增两列，老行由默认值
+            // （title=''、shiftNames=NULL）兜底。⚠️ custom_alarms 只有 v3 及以后
+            // 才有（由 `from < 3` 那段按当前 schema 建），从 v2 及更早升上来时
+            // 这里表还不存在 —— 必须判版本（同 `from >= 16` / `from >= 6` 的先例）。
+            if (from >= 3) {
+              await m.addColumn(customAlarms, customAlarms.title);
+              await m.addColumn(customAlarms, customAlarms.shiftNames);
+            }
+          }
           if (from < 18) {
             // 按天调班备注：纯新增一张表，一行既有数据都不碰。
             await m.createTable(shiftDayNotes);

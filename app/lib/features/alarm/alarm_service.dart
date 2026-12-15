@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n.dart';
 import '../../data/app_repository.dart';
+import '../../domain/custom_alarm_rule.dart';
 import '../../domain/recurring_todo.dart';
+import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import '../../domain/shift_stats.dart';
 import '../widget/widget_service.dart';
@@ -36,7 +38,8 @@ class RingtonePickException implements Exception {
 ///
 /// 说明是给待办的「联动闹钟」准备的：光一个标题说不清「这是什么事、几点钟」，
 /// 响铃界面要把待办本身交代清楚（`detail` 就是「9月15日 周二 · 14:30」）。
-/// 班次/自定义闹钟不带说明，响铃界面只显示标题，与从前一致。
+/// 自定义闹钟也带一行详情（重复规则 / 日期），标题为空时它能把几条闹钟区分开；
+/// 班次闹钟不带说明，响铃界面只显示标题，与从前一致。
 class AlarmRing {
   const AlarmRing(this.title, [this.detail]);
 
@@ -212,10 +215,14 @@ class NextAlarmInfo {  const NextAlarmInfo({required this.fireAt, required this.
 /// 开关关掉时，那条就真的不会响，摘要也得跳过它 —— 不传的话摘要在关了之后还
 /// 停在原处（2026-11-25 用户实测报的）。
 ///
+/// [source] 可以为 null（还没有任何排班方案）：那时只是没有班次闹钟可算，**自定义
+/// 闹钟照常参与摘要** —— 自定义闹钟独立于排班，不该被没有班表一刀切掉。按班次的
+/// 自定义闹钟在无排班表时没有「下一次」，自然不参与。
+///
 /// 取 31 天而不是一两天：连休、空白表、只在上班日才有闹钟的排法，下一条完全
 /// 可能在好几天以后。
 NextAlarmInfo? nextAlarmInfo(
-  ShiftSource source,
+  ShiftSource? source,
   List<CustomAlarm> alarms, {
   required DateTime now,
   Map<int, bool> overrides = const <int, bool>{},
@@ -228,12 +235,17 @@ NextAlarmInfo? nextAlarmInfo(
     }
   }
 
-  for (final p in planShiftAlarms(source,
-      from: now, days: 31, overrides: overrides)) {
-    consider(p.fireAt, L10n.shiftAlarmTitle(p.shift.name, p.alarm.label));
+  if (source != null) {
+    for (final p in planShiftAlarms(source,
+        from: now, days: 31, overrides: overrides)) {
+      consider(p.fireAt, L10n.shiftAlarmTitle(p.shift.name, p.alarm.label));
+    }
   }
-  for (final a in AlarmService._customAlarmRequests(alarms, now: now)) {
-    consider(a.fireAt, L10n.customAlarmTitle);
+  for (final a in AlarmService._customAlarmRequests(alarms,
+      now: now, shiftOn: source?.shiftOn)) {
+    // 与原生请求同一个 label（标题优先、空标题回落本地化「自定义闹钟」），
+    // 摘要与真正响的那条不能再各写一份。
+    consider(a.fireAt, a.label);
   }
   return best;
 }
@@ -1074,12 +1086,18 @@ class AlarmService {
                 },
             ],
       'custom': <Map<String, dynamic>>[
-        for (final a in _customAlarmRequests(customAlarms, now: now))
+        for (final a in _customAlarmRequests(customAlarms,
+            now: now, shiftOn: chain?.shiftOn))
           <String, dynamic>{
             'id': a.id,
             'at': a.fireAt.toIso8601String(),
             'label': a.label,
+            'detail': a.detail,
             'repeatType': a.repeatType,
+            if (a.repeatTimes.isNotEmpty)
+              'repeatTimes': [
+                for (final t in a.repeatTimes) t.toIso8601String(),
+              ],
           },
       ],
       'todos': <Map<String, dynamic>>[
@@ -1485,9 +1503,12 @@ class AlarmService {
     // 读的是**整条链**：未来 60 天里可能跨时段边界，边界之后那几天的班属于别的
     // 方案 —— 只按当前方案排会排到错的班表上，直到冷启动才自愈。
     final schedules = await repo.getActiveSchedules();
-    if (schedules == null) return;
+    // 没有排班方案时也照常重排：自定义闹钟、待办提醒独立于排班，不能因为还没
+    // 建方案就整条链提前返回（从前的 `if (schedules == null) return;` 会让它们
+    // 一条都不排）。空链的 `shiftOn` 恒为 null，班次部分自然为空。
+    final chain = schedules?.chain ?? const ScheduleChain();
     await reschedule(
-      schedules.chain,
+      chain,
       await repo.listCustomAlarms(),
       overrides: await repo.listShiftAlarmOverrides(),
       leaveMinutes: {
@@ -1498,7 +1519,7 @@ class AlarmService {
       // 重复待办与一次性待办同一次交给原生：一条 [reconcileNative] 把「响铃」
       // 与「安静提醒」两批一起排，落盘清单一次写完（从前是逐条写、O(n²)）。
       recurring: await repo.listRecurringTodos(),
-      shiftOn: schedules.chain.shiftOn,
+      shiftOn: schedules?.chain.shiftOn,
     );
   }
 
@@ -1563,6 +1584,8 @@ class AlarmService {
     final event = _eventRequests(events, now: now);
     final recurringReq = _recurringRequests(
         recurring, planRecurringReminders(recurring, from: now, shiftOn: shiftOn));
+    final customReq =
+        _customAlarmRequests(customAlarms, now: now, shiftOn: shiftOn);
 
     await reconcileNative(
       alarms: [
@@ -1572,42 +1595,63 @@ class AlarmService {
             fireAt: p.fireAt,
             label: L10n.shiftAlarmTitle(p.shift.name, p.alarm.label),
           ),
-        ..._customAlarmRequests(customAlarms, now: now),
+        ...customReq,
         ...event.alarms,
         ...recurringReq.alarms,
       ],
       quiets: [...event.quiets, ...recurringReq.quiets],
       ranges: nativeFullRanges,
       stopwatch: sw,
-      detail: '班次 ${shiftPlans.length} / 自定义 '
-          '${customAlarms.where((a) => a.enabled).length} / 待办 ${events.length}',
+      detail: '班次 ${shiftPlans.length} / 自定义 ${customReq.length} / 待办 ${events.length}',
     );
   }
 
   /// 自定义闹钟 → 请求。**只排「下一次」**：每天/每周在触发后由原生用同一 id
   /// 自动续排，因此每个重复闹钟始终只有一条待触发记录。
+  ///
+  /// **按班次（`repeatType == 3`）走时刻表队列**（与重复待办同一条通道）：触发
+  /// 时刻由 [upcomingCustomShiftAlarmTimes] 在 Dart 侧算好（180 天 / 最多 200 条），
+  /// 队首作为 fireAt、其余作为 repeatTimes —— `NativeAlarm.toMap` 会把非空队列
+  /// 归一成原生 `repeatType 3`，原生侧只做「弹队首、续队尾」。**不新造原生
+  /// repeatType**：Kotlin 的 `else` 分支会把未知类型当一次性、响一次就删落盘记录。
+  ///
+  /// [shiftOn] 必须由调用点传同一个排班解析链（`reschedule` / `nextAlarmInfo` /
+  /// `diagnosticPlan`）；漏传会让按班次的闹钟静默不排，摘要与实际排定分岔。
   static List<NativeAlarm> _customAlarmRequests(
-      List<CustomAlarm> alarms, {required DateTime now}) {
+    List<CustomAlarm> alarms, {
+    required DateTime now,
+    ShiftClass? Function(DateTime day)? shiftOn,
+  }) {
     final out = <NativeAlarm>[];
     for (final a in alarms) {
       if (!a.enabled) continue;
       final id = _customBaseId + a.id;
+      final label = customAlarmLabel(a.title);
+      final detail = customAlarmRuleLabel(
+        repeatType: a.repeatType,
+        onceDate: a.onceDate,
+        weekdays: a.weekdays,
+        shiftNames: decodeShiftNames(a.shiftNames),
+        now: now,
+      );
       switch (a.repeatType) {
-        case 0: // 一次性
+        case customRepeatOnce:
           final od = a.onceDate;
           if (od == null) break;
           final fire = DateTime(od.year, od.month, od.day, a.hour, a.minute);
           if (fire.isAfter(now)) {
-            out.add(NativeAlarm(id: id, fireAt: fire, label: '自定义闹钟'));
+            out.add(NativeAlarm(
+                id: id, fireAt: fire, label: label, detail: detail));
           }
           break;
-        case 2: // 每周
+        case customRepeatWeekly:
           final fire = _nextWeekly(now, a.weekdays, a.hour, a.minute);
           if (fire != null) {
             out.add(NativeAlarm(
               id: id,
               fireAt: fire,
-              label: '自定义闹钟',
+              label: label,
+              detail: detail,
               repeatType: 2,
               hour: a.hour,
               minute: a.minute,
@@ -1615,15 +1659,41 @@ class AlarmService {
             ));
           }
           break;
-        default: // 每天
+        case customRepeatShift:
+          final shiftNames = decodeShiftNames(a.shiftNames);
+          final times = upcomingCustomShiftAlarmTimes(
+            hour: a.hour,
+            minute: a.minute,
+            shiftNames: shiftNames,
+            from: now,
+            shiftOn: shiftOn,
+          );
+          if (times.isEmpty) break;
+          out.add(NativeAlarm(
+            id: id,
+            fireAt: times.first,
+            label: label,
+            detail: detail,
+            repeatType: 3,
+            hour: a.hour,
+            minute: a.minute,
+            repeatTimes: times.skip(1).toList(),
+          ));
+          break;
+        case customRepeatDaily:
           out.add(NativeAlarm(
             id: id,
             fireAt: _nextDaily(now, a.hour, a.minute),
-            label: '自定义闹钟',
+            label: label,
+            detail: detail,
             repeatType: 1,
             hour: a.hour,
             minute: a.minute,
           ));
+          break;
+        default:
+          // 脏数据（未知 repeatType）不排，而不是静默当成「每天」。
+          break;
       }
     }
     return out;

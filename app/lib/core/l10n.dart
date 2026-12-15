@@ -610,12 +610,19 @@ class L10n {
       'On ${names.join(', ')}');
 
   static String get ruleNeedsShift => t('先选一个班次', 'Pick at least one shift');
+  static String get ruleNeedsWeekday =>
+      t('先选星期几', 'Pick at least one day of the week');
   static String get ruleNeedsMonthDay => t('先选一天', 'Pick at least one day');
   static String get repeats => t('重复', 'Repeats');
   static String get startsOn => t('从这天起', 'Starts on');
   static String get skipThisOccurrence => t('只这一次不要了', 'Skip this one');
   static String get deleteWholeSeries => t('删除整个重复', 'Delete the whole repeat');
   static String get deleteRecurringTitle => t('这条待办是重复的', 'This todo repeats');
+  static String get deleteCustomAlarmTitle =>
+      t('删除这条闹钟？', 'Delete this alarm?');
+  static String deleteCustomAlarmContent(String name, String time) => t(
+      '「$time $name」会被永久删除，响铃也随之取消，无法恢复。',
+      '"$time $name" will be deleted for good and will no longer ring. This cannot be undone.');
   static String deleteRecurringContent(String name) => t(
       '「$name」会自己按周期出现。你可以只跳过这一次，也可以让它以后都不再出现。',
       '"$name" comes back on its own. You can skip just this one, or stop it for good.');
@@ -701,6 +708,10 @@ class L10n {
 
   /// 自定义闹钟在「下一次响铃」摘要里的名字（与原生那批请求里的 label 同一个词）。
   static String get customAlarmTitle => t('自定义闹钟', 'Custom alarm');
+
+  /// 自定义闹钟标题输入框的提示语（可选字段，空着回落 [customAlarmTitle]）。
+  static String get alarmTitleHint =>
+      t('可选，如「起床」', 'Optional');
 
   /// 距下一次响铃还有多久。
   ///
@@ -1578,8 +1589,8 @@ class L10n {
             'Each shift can carry up to 10 alarms, each with an optional name ("Wake up", "Nap")'),
         t('闹钟页列出未来 30 天，每天能单独关',
             'The alarm page lists the next 30 days, each with its own toggle'),
-        t('也能加自定义闹钟：一次性 / 每天 / 每周',
-            'Add custom alarms too: once / daily / weekly'),
+        t('也能加自定义闹钟：一次性 / 每天 / 每周 / 按班次（含休班），还能起标题',
+            'Add custom alarms too: once / daily / weekly / by shift (rest shifts included), with an optional title'),
         t('响铃落在前一天、当天还是次日，是按上班时间算出来的，班次列表里会标出来',
             'Whether an alarm lands the day before, the same day or the next day is worked out from the shift times, and the list marks which'),
         t('铃声可用内置、系统铃声、从手机里自选，或选「仅震动」只震不响',

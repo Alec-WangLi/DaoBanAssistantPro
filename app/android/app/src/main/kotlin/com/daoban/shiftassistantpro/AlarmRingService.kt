@@ -38,7 +38,7 @@ class AlarmRingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val id = intent?.getIntExtra("id", -1) ?: -1
-        val label = intent?.getStringExtra("label") ?: "闹钟"
+        val label = intent?.getStringExtra("label") ?: getString(R.string.alarm_default_label)
         val detail = intent?.getStringExtra("detail")
         val uriStr = intent?.getStringExtra("uri")
         // 设备能力那串由 `AlarmReceiver` 每进程带一次（这里再带就重复了）。
@@ -150,7 +150,7 @@ class AlarmRingService : Service() {
         val channelId = "alarm_ring"
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
-            channelId, "闹钟响铃", NotificationManager.IMPORTANCE_HIGH
+            channelId, getString(R.string.alarm_channel_name), NotificationManager.IMPORTANCE_HIGH
         )
         channel.setSound(null, null)
         nm.createNotificationChannel(channel)
@@ -162,6 +162,10 @@ class AlarmRingService : Service() {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
             putExtra("alarm_label", label)
+            // 点通知回到响铃界面时也要带上说明（自定义闹钟的重复规则 / 待办的时间），
+            // 与 AlarmReceiver 直接拉起的那条一致 —— 从前只带了 label，从通知点进
+            // 响铃界面会少一行。
+            putExtra("alarm_detail", detail)
         }
         // 内容点击：回到响铃界面
         val pi = PendingIntent.getActivity(
@@ -179,7 +183,7 @@ class AlarmRingService : Service() {
             .setContentTitle(label)
             // 待办的联动闹钟会带说明（「9月15日 周二 · 14:30」），那比一句通用的
             // 「闹钟响了」有用得多 —— 用户瞟一眼通知就知道是什么事。
-            .setContentText(detail ?: "闹钟响了，点击停止")
+            .setContentText(detail ?: getString(R.string.alarm_ring_fallback))
             .setContentIntent(pi)
             .setFullScreenIntent(fullScreenPi, true)
             .setCategory(Notification.CATEGORY_ALARM)

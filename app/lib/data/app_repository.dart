@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/day_extra.dart';
+import '../domain/custom_alarm_rule.dart';
 import '../domain/monthly_pattern.dart';
 import '../domain/recurring_todo.dart';
 import '../domain/schedule_chain.dart';
@@ -216,25 +217,21 @@ extension RecurringSeriesRowX on RecurringSeriesRow {
         weekdays: weekdays,
         monthDays: monthDays,
         shiftNames: _decodeShiftNames(shiftNames),
+        // 自定义闹钟也只按「按班次」存名字；其余重复方式写 null。
         skipThrough: skipThrough,
         enabled: enabled,
       );
 }
 
+/// 自定义闹钟写库前归一化班次名：只有按班次那一档才存 JSON，其余清成 null。
+String? _encodeShiftNamesFor(int repeatType, List<String> names) =>
+    repeatType == customRepeatShift ? encodeShiftNames(names) : null;
+
 /// `shift_names` 列（JSON 数组）→ 名字列表。空 / 坏数据一律当「没选」。
 ///
 /// **坏数据不崩**：这一列只在界面上写，但数据库是用户自己的，手改坏了不该让整个
 /// 待办页打不开。
-List<String> _decodeShiftNames(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return const [];
-  try {
-    final v = jsonDecode(raw);
-    if (v is! List) return const [];
-    return [for (final x in v) if (x is String) x];
-  } catch (_) {
-    return const [];
-  }
-}
+List<String> _decodeShiftNames(String? raw) => decodeShiftNames(raw);
 
 extension AppDatabaseQueries on AppDatabase {
   /// 监听**全部**排班方案（含各自的班次、闹钟、周期、按天覆盖），装配成
@@ -1366,6 +1363,8 @@ class AppRepository {
     required int repeatType,
     DateTime? onceDate,
     int weekdays = 0,
+    String title = '',
+    List<String> shiftNames = const [],
   }) {
     return db.into(db.customAlarms).insert(
           CustomAlarmsCompanion.insert(
@@ -1374,6 +1373,8 @@ class AppRepository {
             repeatType: Value(repeatType),
             onceDate: Value(onceDate),
             weekdays: Value(weekdays),
+            title: Value(title.trim()),
+            shiftNames: Value(_encodeShiftNamesFor(repeatType, shiftNames)),
             enabled: const Value(true),
           ),
         );
@@ -1391,6 +1392,8 @@ class AppRepository {
     required int repeatType,
     DateTime? onceDate,
     int weekdays = 0,
+    String title = '',
+    List<String> shiftNames = const [],
   }) {
     return (db.update(db.customAlarms)..where((r) => r.id.equals(a.id)))
         .write(CustomAlarmsCompanion(
@@ -1399,6 +1402,9 @@ class AppRepository {
       repeatType: Value(repeatType),
       onceDate: Value(onceDate),
       weekdays: Value(weekdays),
+      title: Value(title.trim()),
+      // 切回其他重复方式时把班次名清成 null，不留过期 JSON。
+      shiftNames: Value(_encodeShiftNamesFor(repeatType, shiftNames)),
     ));
   }
 
@@ -1412,6 +1418,8 @@ class AppRepository {
       ..orderBy([
         (t) => OrderingTerm.asc(t.hour),
         (t) => OrderingTerm.asc(t.minute),
+        // 同一钟点的两条要有稳定次序（从前只按小时+分钟，相对顺序不确定）。
+        (t) => OrderingTerm.asc(t.id),
       ]);
     return q.get();
   }
@@ -1692,6 +1700,7 @@ final customAlarmsProvider = StreamProvider<List<CustomAlarm>>((ref) {
     ..orderBy([
       (t) => OrderingTerm.asc(t.hour),
       (t) => OrderingTerm.asc(t.minute),
+      (t) => OrderingTerm.asc(t.id),
     ]);
   return q.watch();
 });

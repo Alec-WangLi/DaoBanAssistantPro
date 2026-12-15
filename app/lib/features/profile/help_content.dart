@@ -172,6 +172,14 @@ const List<HelpFaqGroup> helpFaqGroups = [
             ),
           ),
           (
+            question: L10nText('想只在某个班次那天提醒（比如每次大休早上出门）',
+                'Remind me only on certain shifts (e.g. my days off)'),
+            answer: L10nText(
+              '闹钟页点「新建闹钟」，把重复切成「按班次」并勾上班次（休班也能选），还能填个标题；到这些班次那天会按与班次闹钟同一套落点规则响。',
+              'Tap "New alarm" on the alarm page, switch Repeat to "By shift" and pick shifts (rest shifts included); you can also add a title. It rings on those shifts using the same timing rules as shift alarms.',
+            ),
+          ),
+          (
             question: L10nText('哪天我不想被吵', 'I do not want to be woken on a particular day'),
             answer: L10nText(
               '闹钟页列着未来 30 天，每一天都能单独关掉。',
