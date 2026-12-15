@@ -6,10 +6,10 @@
     "asset": "DaoBanAssistantPro-v0.13.0.apk"
   },
   "prerelease": {
-    "version": "0.14.19",
-    "url": "https://github.com/Alec-WangLi/DaoBanAssistantPro/releases/download/v0.14.19/DaoBanAssistantPro-v0.14.19.apk",
+    "version": "0.14.20",
+    "url": "https://github.com/Alec-WangLi/DaoBanAssistantPro/releases/download/v0.14.20/DaoBanAssistantPro-v0.14.20.apk",
     "prerelease": true,
-    "asset": "DaoBanAssistantPro-v0.14.19.apk"
+    "asset": "DaoBanAssistantPro-v0.14.20.apk"
   },
-  "updatedAt": "2026-12-14T06:41:47Z"
+  "updatedAt": "2026-12-15T00:25:42Z"
 }
