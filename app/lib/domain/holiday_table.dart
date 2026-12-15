@@ -95,6 +95,38 @@ class HolidayTable {
     );
   }
 
+  /// 规范化的 `schema: 1` JSON —— 用于缓存合并结果与判断「内容变没变」。
+  ///
+  /// 顺序固定（年份升序、区间按起始日、调休日升序），同一张表永远得到同一个字符
+  /// 串；远程文件里的 `generatedAt` / `note` 之类元数据不进缓存，避免只是元数据
+  /// 变了就被判成「更新了」再重建一遍界面。
+  String toSchemaJson() {
+    final sortedYears = years.toList()..sort();
+    final out = <String, Object?>{
+      'schema': 1,
+      'years': <Map<String, Object?>>[
+        for (final y in sortedYears)
+          {
+            'year': y,
+            'spans': <Map<String, String>>[
+              for (final s in (spans.where((s) => s.year == y).toList()
+                ..sort((a, b) => a.startDay.compareTo(b.startDay))))
+                {
+                  'name': s.name,
+                  'start': _formatSchemaDay(s.startDay),
+                  'end': _formatSchemaDay(s.endDay),
+                },
+            ],
+            'makeup': (makeupDays.where((d) => _yearOfDay(d) == y).toList()
+                  ..sort())
+                .map(_formatSchemaDay)
+                .toList(),
+          },
+      ],
+    };
+    return jsonEncode(out);
+  }
+
   List<HolidaySpan> _sortedSpans() =>
       <HolidaySpan>[...spans]..sort((a, b) => a.startDay.compareTo(b.startDay));
 
@@ -209,6 +241,18 @@ DateTime? _parseDay(Object? value) {
   return dt;
 }
 
+/// 上游适配器共用的日期入口：与 `HolidayTable.parse` 同一套 `yyyy-MM-dd` 校验。
+DateTime? parseHolidayDate(Object? value) => _parseDay(value);
+
+/// 纯日期（自 epoch 天数）→ `yyyy-MM-dd`（与 [parseHolidayDate] 互逆）。
+String _formatSchemaDay(int day) {
+  final d = DateTime.fromMillisecondsSinceEpoch(
+      day * Duration.millisecondsPerDay,
+      isUtc: true);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
+}
+
 int _yearOfDay(int day) =>
     DateTime.fromMillisecondsSinceEpoch(day * Duration.millisecondsPerDay,
             isUtc: true)
@@ -272,6 +316,103 @@ final HolidayTable builtinHolidayTable = HolidayTable(
   },
   years: const <int>{2025, 2026, 2027},
 );
+
+/// 上游「逐日」数据源归一化后的一条记录（见 `holiday_cn.dart` / `chinese_days.dart`）。
+class HolidayDayEntry {
+  const HolidayDayEntry({
+    required this.name,
+    required this.date,
+    required this.isOffDay,
+  });
+
+  final String name;
+  final DateTime date;
+  final bool isOffDay;
+}
+
+/// 把归一化后的逐日条目拼成 [HolidayTable]（纯函数）。
+///
+/// 规则：
+///   · 按**自然年**分组 —— 上游按国务院通知年份编文件，历史上有 12 月属于上一年
+///     的条目（2019 文件含 2018-12-29~31），拆开后每条都落在自己年份里；
+///   · 连续且同名的 `isOffDay` 并成一段；`isOffDay == false` 收进调休日；
+///   · 同一天出现多次时**后一条覆盖前一条**（相邻两年的通知可能都提到 12 月底，
+///     后一年的通知更新）；
+///   · 最后把结果拼成 `schema: 1` JSON 走 [HolidayTable.parse] —— 日期上限、区间
+///     长度、重叠等校验全部复用同一份实现，不另写一套。
+HolidayTable buildHolidayTableFromDays(Iterable<HolidayDayEntry> entries) {
+  final byDay = <int, HolidayDayEntry>{};
+  for (final e in entries) {
+    byDay[dayNumber(e.date)] = e;
+  }
+  if (byDay.isEmpty) {
+    throw const FormatException('上游没有给出任何日期');
+  }
+
+  final byYear = <int, List<({int day, HolidayDayEntry e})>>{};
+  for (final it in byDay.entries) {
+    final y = it.value.date.year;
+    (byYear[y] ??= <({int day, HolidayDayEntry e})>[])
+        .add((day: it.key, e: it.value));
+  }
+
+  final yearJson = <Map<String, Object?>>[];
+  for (final y in byYear.keys.toList()..sort()) {
+    final list = byYear[y]!..sort((a, b) => a.day.compareTo(b.day));
+    final spans = <Map<String, String>>[];
+    final makeup = <int>[];
+    int? startDay;
+    int? endDay;
+    String? spanName;
+    void closeSpan() {
+      final s = startDay;
+      final e = endDay;
+      final n = spanName;
+      if (s != null && e != null && n != null) {
+        spans.add(<String, String>{
+          'name': n,
+          'start': _formatSchemaDay(s),
+          'end': _formatSchemaDay(e),
+        });
+      }
+      startDay = null;
+      endDay = null;
+      spanName = null;
+    }
+
+    for (final it in list) {
+      final name = it.e.name.trim();
+      if (!it.e.isOffDay) {
+        closeSpan();
+        makeup.add(it.day);
+        continue;
+      }
+      if (endDay != null && spanName == name && it.day == endDay! + 1) {
+        endDay = it.day;
+      } else {
+        closeSpan();
+        startDay = it.day;
+        endDay = it.day;
+        spanName = name;
+      }
+    }
+    closeSpan();
+    // 只有调休日、没有放假日的年份没法表示（schema 要求每年至少一段区间），跳过。
+    if (spans.isEmpty) continue;
+    yearJson.add(<String, Object?>{
+      'year': y,
+      'spans': spans,
+      'makeup': makeup.map(_formatSchemaDay).toList(),
+    });
+  }
+  if (yearJson.isEmpty) {
+    throw const FormatException('上游没有放假日');
+  }
+  return HolidayTable.parse(jsonEncode(<String, Object?>{
+    'schema': 1,
+    'years': yearJson,
+  }));
+}
 
 HolidaySpan _span(String name, int year, DateTime start, DateTime end) =>
     HolidaySpan(

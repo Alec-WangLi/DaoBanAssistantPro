@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.20\n'
+    '· 节假日数据多了两个自动更新的开源上游：自家数据没覆盖的新年份，会自动从 holiday-cn（每日抓国务院通知）和 chinese-days 补上 —— 就算以后不再更新软件，旧版本也能自己拿到下一年的放假安排\n'
+    '· 自家数据照旧优先；只有缺新年份时才会请求上游，数据不合法会整份丢弃，不会覆盖已有数据\n'
+    '· 「关于」页的已覆盖年份会直接显示补到了哪一年\n'
+    '\n'
         'v0.14.19\n'
     '· 法定节假日数据更新到 2027 年：按国务院通知补入元旦、春节、清明、劳动、端午、中秋、国庆，以及 1/31、2/14、5/8、9/26、10/9 五个调休上班日；离线也能看到\n'
     '· 已安装的旧版本会在联网后自动收到同一份数据，不需要更新到这一版\n'
@@ -87,14 +92,14 @@ const String _changelogZh =
     '· 「关于」与「支持」并成一张卡；「更新日志」「查看日志」挪进了《关于倒班助手Pro》整页（一年看不了几次的东西不再占首屏）\n'
     '· 排班管理与桌面小组件并成一张卡 —— 「我的」页从约四屏收到约两屏\n'
     '\n'
-'v0.14.10\n'
-    '· 横着拿手机时，闹钟页改成左右两排：「未来 30 天的班次闹钟」与「自定义闹钟」并排，两段都完整可见、各自滑动；「新建闹钟 / 测试闹钟」移到标题行右上角\n'
-    '· 横屏日历：右下角今天的卡片不再只露出下半截，整张都在；「宽但不够宽」的横屏（比如开着侧边栏）下月份网格也不会再整块消失\n'
-    '· 修：每次更新完，最近任务里会出现两个倒班助手 —— 现在装完只会有一个\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.20\n'
+    '· Holiday data gains two automatic open-source upstreams: when the built-in source does not cover a coming year, the app fills it from holiday-cn (a daily gov.cn crawler) and chinese-days - so old installs keep getting the next year schedule even if the app is not updated again\n'
+    '· Your own data still wins; upstreams are only asked for missing years, and invalid data is discarded instead of overwriting good data\n'
+    '· The covered year in About updates automatically\n'
+    '\n'
             'v0.14.19\n'
     '· Statutory holidays now cover 2027: New Year, Spring Festival, Qingming, Labour Day, Dragon Boat, Mid-Autumn and National Day, plus the five makeup workdays 31 Jan, 14 Feb, 8 May, 26 Sep and 9 Oct; available offline too\n'
     '· Older installed versions receive the same data automatically once online - they do not need this update\n'
@@ -132,11 +137,6 @@ const String _changelogEn =
     '· Language, text size, liquid glass and haptics move into an Appearance settings page; the theme and accent colour stay on the main page\n'
     '· About and Support share one card now, and Update log / View log move into the full About page (things you open once a year no longer take up the first screen)\n'
     '· Schedule management and the home-screen widget share one card - Me goes from about four screens to about two\n'
-    '\n'
-'v0.14.10\n'
-    '· In landscape the alarm page now uses two columns: shift alarms for the next 30 days on the left, custom alarms on the right, both fully visible and scrolling on their own; New alarm and Test alarm move to the top-right of the title row\n'
-    '· Landscape calendar: the today card no longer loses its top half - the whole card is visible; and on wide-but-not-wide-enough landscapes (with a side panel open, say) the month grid no longer disappears entirely\n'
-    '· Fix: after an update the recents screen showed two copies of the app; now there is only one\n'
     '\n'
     ;
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
