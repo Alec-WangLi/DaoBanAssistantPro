@@ -6,6 +6,7 @@
 // 请假是「那天不在岗」的事实，调度器直接读它，就不会出现「请了假、又在闹钟页
 // 把那天的开关打开」这种两个开关打架的状态。
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_service.dart';
 
@@ -33,11 +34,15 @@ ShiftSchedule _schedule() => ShiftSchedule(
 
 /// 窗口从**昨天**起算（见 `planShiftAlarms`）：起点定在 20 日 06:00 时，
 /// 19 日那条 07:00 已经过去、会被 `fireAt.isAfter(from)` 滤掉，20 / 21 日各一条。
+const int _sid = 101;
+
 List<ShiftAlarmPlan> _plan(Map<int, int> leave) => planShiftAlarms(
-      _schedule(),
+      ScheduleChain(fallback: _schedule(), fallbackId: _sid),
       from: DateTime(2026, 9, 20, 6),
       days: 3,
-      leaveMinutes: leave,
+      leaveMinutes: {
+        for (final e in leave.entries) e.key: {_sid: e.value},
+      },
     );
 
 void main() {

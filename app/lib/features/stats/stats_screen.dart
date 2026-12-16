@@ -23,6 +23,7 @@ import '../../core/haptics.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/centered_content.dart';
+import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pressable.dart';
@@ -58,6 +59,18 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   /// 底部「统计口径」卡展开状态。默认收起：它是解释，不是正文。
   bool _showMethod = false;
+
+  /// 统计范围：全部层 / 主方案 / 某条叠加。只在链上有叠加时才有可选项。
+  StatsScope _scope = StatsScope.all;
+
+  StatsScope _effectiveScope(ScheduleChain? chain) {
+    final scope = _scope;
+    if (!scope.isOverlay) return scope;
+    final exists = chain?.overlays
+            .any((o) => o.enabled && o.id == scope.overlayId) ??
+        false;
+    return exists ? scope : StatsScope.all;
+  }
 
   @override
   void initState() {
@@ -148,9 +161,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   Widget build(BuildContext context) {
     final now = appNow();
     final schedules = ref.watch(activeScheduleProvider);
-    final extras =
-        ref.watch(dayExtrasProvider).valueOrNull ?? const <int, DayExtra>{};
+    final extras = ref.watch(dayExtrasProvider).valueOrNull ??
+        const <int, Map<int, DayExtra>>{};
     final chain = schedules.valueOrNull?.chain;
+    final scope = _effectiveScope(chain);
 
     final from = _yearMode ? DateTime(_year, 1, 1) : _month;
     final to = _yearMode
@@ -161,6 +175,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       from: from,
       to: to,
       extras: extras,
+      scope: scope,
     );
     final months = _yearMode
         ? [
@@ -170,6 +185,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 from: DateTime(_year, m, 1),
                 to: DateTime(_year, m + 1, 0),
                 extras: extras,
+                scope: scope,
               ),
           ]
         : const <ShiftStats>[];
@@ -206,6 +222,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     onToday: _today,
                   ),
                   const SizedBox(height: AppTokens.spaceMd),
+                  if ((chain?.overlays.any((o) => o.enabled) ?? false)) ...[
+                    _scopeBar(context, chain!, scope),
+                    const SizedBox(height: AppTokens.spaceMd),
+                  ],
                   StatsSummaryCard(
                     stats: stats,
                     hasSchedule: chain != null && chain.hasAnySchedule,
@@ -258,7 +278,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final result = await showStatsExportSheet(
       context,
       chain: ref.read(activeScheduleProvider).valueOrNull?.chain,
-      extras: ref.read(dayExtrasProvider).valueOrNull ?? const {},
+      extras: ref.read(dayExtrasProvider).valueOrNull ??
+          const <int, Map<int, DayExtra>>{},
       from: from,
       to: to,
     );
@@ -284,6 +305,46 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       showGlassSnack(context, L10n.exportFailed,
           icon: Icons.error_outline);
     }
+  }
+
+  /// 统计范围筛选条：全部 / 主方案 / 各叠加（只有存在叠加时才渲染）。
+  Widget _scopeBar(BuildContext context, ScheduleChain chain, StatsScope scope) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final overlays = <ScheduleOverlay>[
+      for (final o in chain.overlays)
+        if (o.enabled) o,
+    ];
+    Widget chip(StatsScope s, String label, Color color, Key key) =>
+        GlassChoiceChip(
+          key: key,
+          label: label,
+          color: color,
+          selected: scope == s,
+          onTap: () => setState(() => _scope = s),
+        );
+    return SingleChildScrollView(
+      key: const Key('stats-scope-bar'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip(StatsScope.all, L10n.statsScopeAll, primary,
+              const Key('stats-scope-all')),
+          const SizedBox(width: AppTokens.spaceXs),
+          chip(StatsScope.primary, L10n.statsScopePrimary, primary,
+              const Key('stats-scope-primary')),
+          for (final o in overlays)
+            if (o.id != null) ...[
+              const SizedBox(width: AppTokens.spaceXs),
+              chip(
+                StatsScope.overlay(o.id!),
+                o.displayLabel,
+                o.color != null ? Color(o.color!) : primary,
+                Key('stats-scope-overlay-${o.id}'),
+              ),
+            ],
+        ],
+      ),
+    );
   }
 
   /// 出勤构成：上班 / 休息 / 整天请假 / 无班次 / 未排班。

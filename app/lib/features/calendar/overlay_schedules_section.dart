@@ -62,11 +62,15 @@ class OverlaySchedulesSection extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppTokens.spaceXs),
-              for (final row in rows)
+              for (var i = 0; i < rows.length; i++)
                 _OverlayRow(
-                  key: ValueKey('overlay-row-${row.id}'),
-                  row: row,
-                  schedule: byId[row.scheduleId],
+                  key: ValueKey('overlay-row-${rows[i].id}'),
+                  row: rows[i],
+                  schedule: byId[rows[i].scheduleId],
+                  canMoveUp: i > 0,
+                  canMoveDown: i < rows.length - 1,
+                  onMove: (delta) =>
+                      _moveOverlay(ref, rows[i].id, delta),
                 ),
               if (rows.length < kMaxOverlaySchedules)
                 Padding(
@@ -96,15 +100,27 @@ class OverlaySchedulesSection extends ConsumerWidget {
   }
 }
 
+Future<void> _moveOverlay(WidgetRef ref, int id, int delta) async {
+  final repo = ref.read(appRepositoryProvider);
+  await repo.moveScheduleOverlay(id, delta);
+  await AlarmService.replanAfterScheduleChange(repo);
+}
+
 class _OverlayRow extends ConsumerWidget {
   const _OverlayRow({
     super.key,
     required this.row,
     required this.schedule,
+    required this.canMoveUp,
+    required this.canMoveDown,
+    required this.onMove,
   });
 
   final ScheduleOverlayRow row;
   final ShiftScheduleRow? schedule;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final ValueChanged<int> onMove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -130,10 +146,33 @@ class _OverlayRow extends ConsumerWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: GlassSwitch(
-          key: Key('overlay-switch-${row.id}'),
-          value: row.enabled,
-          onChanged: (v) => _setOverlayEnabled(ref, row, v),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: Key('overlay-up-${row.id}'),
+              tooltip: L10n.overlayMoveUp,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              iconSize: AppTokens.iconSm,
+              onPressed: canMoveUp ? () => onMove(-1) : null,
+              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+            ),
+            IconButton(
+              key: Key('overlay-down-${row.id}'),
+              tooltip: L10n.overlayMoveDown,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              iconSize: AppTokens.iconSm,
+              onPressed: canMoveDown ? () => onMove(1) : null,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
+            GlassSwitch(
+              key: Key('overlay-switch-${row.id}'),
+              value: row.enabled,
+              onChanged: (v) => _setOverlayEnabled(ref, row, v),
+            ),
+          ],
         ),
         onTap: () => _showOverlayEditor(context, ref, existing: row),
       ),
@@ -316,6 +355,7 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
       } else {
         await widget.repo.updateScheduleOverlay(
           existing.id,
+          scheduleId: _picked.id,
           label: label.isEmpty ? null : label,
           color: _color,
           startDate: _startDate,
@@ -323,10 +363,14 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
           enabled: existing.enabled,
         );
       }
-    } on StateError {
+    } on StateError catch (e) {
       if (mounted) {
-        showGlassSnack(context, L10n.overlayLimitReached,
-            icon: Icons.info_outline);
+        final msg = e.message == 'overlay_duplicate'
+            ? L10n.overlayDuplicate
+            : e.message == 'overlay_schedule_missing'
+                ? L10n.overlayNoSchedules
+                : L10n.overlayLimitReached;
+        showGlassSnack(context, msg, icon: Icons.info_outline);
       }
       return;
     }

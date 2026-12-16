@@ -27,12 +27,15 @@ ShiftSchedule _sched() => ShiftSchedule(
 DateTime _d(int day) => DateTime.utc(2026, 11, day);
 
 void main() {
-  final chain = ScheduleChain(fallback: _sched());
-  final extras = <int, DayExtra>{
-    dayNumber(_d(2)):
-        const DayExtra(overtimeMinutes: 120, overtimeNote: '替班,两小时'),
-    dayNumber(_d(3)): const DayExtra(
-        leaveMinutes: 720, leaveKind: 'annual', leaveNote: '说"好"的假'),
+  final chain = ScheduleChain(fallback: _sched(), fallbackId: 1);
+  final extras = <int, Map<int, DayExtra>>{
+    dayNumber(_d(2)): const {
+      1: DayExtra(overtimeMinutes: 120, overtimeNote: '替班,两小时'),
+    },
+    dayNumber(_d(3)): const {
+      1: DayExtra(
+          leaveMinutes: 720, leaveKind: 'annual', leaveNote: '说"好"的假'),
+    },
   };
 
   StatsCsvResult run(Set<StatsExportField> fields) => buildStatsCsv(
@@ -107,7 +110,7 @@ void main() {
     );
     final r = buildStatsCsv(
       chain: ScheduleChain(fallback: night),
-      extras: const {},
+      extras: const <int, Map<int, DayExtra>>{},
       from: _d(1),
       to: _d(1),
       fields: {StatsExportField.times, StatsExportField.hours},
@@ -125,7 +128,7 @@ void main() {
     addTearDown(() => L10n.locale = 'zh');
     final rEn = buildStatsCsv(
       chain: ScheduleChain(fallback: night),
-      extras: const {},
+      extras: const <int, Map<int, DayExtra>>{},
       from: _d(1),
       to: _d(1),
       fields: {StatsExportField.times, StatsExportField.hours},

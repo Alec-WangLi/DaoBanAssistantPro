@@ -9,6 +9,8 @@
 import 'dart:convert';
 
 import '../core/l10n.dart';
+import 'schedule_chain.dart';
+import 'shift_ref.dart';
 import 'shift_rotation.dart';
 
 /// 自定义闹钟的重复方式（`custom_alarms.repeat_type` 的取值）。
@@ -20,22 +22,26 @@ const int customRepeatDaily = 1;
 const int customRepeatWeekly = 2;
 const int customRepeatShift = 3;
 
-/// `shift_names` 列（JSON 数组）→ 名字列表。空 / 坏数据一律当「没选」。
+/// `shift_names` 列（JSON 数组）→ 引用键列表。空 / 坏数据一律当「没选」。
 ///
-/// 与重复待办同一口径：按 `ShiftClass.name` 匹配，换排班表后新表里有同名班次
-/// 就继续生效。坏数据不崩 —— 这列只在界面写，用户手改坏了不该让整个闹钟页打不开。
+/// 数组元素可以是旧纯班次名，也可以是 `shiftRefKey()` 产出的「方案 · 班次」
+/// 限定引用（见 `domain/shift_ref.dart`）。坏数据不崩 —— 这列只在界面写，用户
+/// 手改坏了不该让整个闹钟页打不开。
 List<String> decodeShiftNames(String? raw) {
   if (raw == null || raw.trim().isEmpty) return const [];
   try {
     final v = jsonDecode(raw);
     if (v is! List) return const [];
-    return [for (final x in v) if (x is String) x.trim()].where((s) => s.isNotEmpty).toList();
+    return [
+      for (final x in v)
+        if (x is String) x.trim(),
+    ].where((s) => s.isNotEmpty && shiftRefName(s).isNotEmpty).toList();
   } catch (_) {
     return const [];
   }
 }
 
-/// 名字列表 → `shift_names` 列：去空白、去重、保序；空列表写 null。
+/// 引用键列表 → `shift_names` 列：去空白、去重、保序；空列表写 null。
 String? encodeShiftNames(List<String> names) {
   final clean = <String>[];
   for (final n in names) {
@@ -77,7 +83,7 @@ String customAlarmRuleLabel({
       return L10n.everyWeekOn(days);
     case customRepeatShift:
       if (shiftNames.isEmpty) return L10n.repeatShift;
-      return L10n.everyShift(shiftNames);
+      return L10n.everyShift(shiftRefNames(shiftNames));
     case customRepeatDaily:
     default:
       return L10n.daily;
@@ -99,6 +105,10 @@ String customAlarmRuleLabel({
 /// [shiftOn] 来自排班链的 `shiftOn`（已含按时段衔接与按天改班）；**不读**
 /// 「按天关班次闹钟」覆盖表与请假表 —— 那是班次联动闹钟自己的规则，自定义闹钟
 /// 独立于上班（与重复待办同一条边界）。
+///
+/// [lanesOn] 给的是带方案 id 的完整轨道（叠加二期）：限定引用靠它区分「主方案
+/// 的夜班」和「叠加方案的夜班」。旧回调 [shiftsOn] / [shiftOn] 没有方案 id，只
+/// 能按旧口径匹配纯班次名。
 List<DateTime> upcomingCustomShiftAlarmTimes({
   required int hour,
   required int minute,
@@ -108,11 +118,12 @@ List<DateTime> upcomingCustomShiftAlarmTimes({
   int cap = 200,
   ShiftClass? Function(DateTime day)? shiftOn,
   Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+  Iterable<DayShift> Function(DateTime day)? lanesOn,
 }) {
-  if (shiftNames.isEmpty || (shiftOn == null && shiftsOn == null)) {
+  if (shiftNames.isEmpty ||
+      (shiftOn == null && shiftsOn == null && lanesOn == null)) {
     return const [];
   }
-  final names = shiftNames.toSet();
   final clock = hour * 60 + minute;
   // 日期加减一律 UTC 纯日期（溢出由 DateTime.utc 规范化），与 `dateOnly` 同口径。
   final base = DateTime.utc(from.year, from.month, from.day);
@@ -120,13 +131,27 @@ List<DateTime> upcomingCustomShiftAlarmTimes({
   final horizon = from.add(Duration(days: days));
   final hits = <DateTime>[];
   Iterable<ShiftClass> matchingShifts(DateTime day) sync* {
-    if (shiftsOn != null) {
+    if (lanesOn != null) {
+      for (final lane in lanesOn(day)) {
+        if (shiftNames.any((k) => shiftRefMatches(k,
+            name: lane.shift.name, scheduleId: lane.scheduleId))) {
+          yield lane.shift;
+        }
+      }
+    } else if (shiftsOn != null) {
       for (final s in shiftsOn(day)) {
-        if (names.contains(s.name)) yield s;
+        if (shiftNames.any(
+            (k) => shiftRefMatches(k, name: s.name, scheduleId: null))) {
+          yield s;
+        }
       }
     } else {
       final shift = shiftOn?.call(day);
-      if (shift != null && names.contains(shift.name)) yield shift;
+      if (shift != null &&
+          shiftNames.any(
+              (k) => shiftRefMatches(k, name: shift.name, scheduleId: null))) {
+        yield shift;
+      }
     }
   }
 

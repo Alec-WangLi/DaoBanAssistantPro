@@ -49,6 +49,14 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.24\n'
+    '· 叠加排班二期补齐：请假、加班与调班备注现在按方案各自记录 —— 有叠加表时，信息卡里每一轨显示各自那一套，点哪一轨就只改那套方案；整天请假也只压那一轨的班次闹钟\n'
+    '· 「未来 30 天」里叠加轨的每一条闹钟都有独立开关，同一天可以只关其中一轨；叠加排班表可改绑方案、上下移动调整先后顺序\n'
+    '· 日历顶栏可「只看某层」：把某一层暂时隐起来只是视图筛选，不改数据也不动闹钟\n'
+    '· 长按拖选批量调班时可选择改主方案还是某条叠加层；所选日期里叠加表没生效、或叠加与主方案是同一套时，会直接提示原因\n'
+    '· 统计页有叠加表时可切换统计范围（全部 / 主方案 / 某条叠加）；导出的 CSV 每条轨一行，多一列「方案/来源」\n'
+    '· 「按班次」的闹钟与重复待办现在能精确选「方案 · 班次」；旧规则里只写了班次名的仍按同名匹配全部方案\n'
+    '\n'
         'v0.14.23\n'
     '· 支持者专属「叠加排班表」上线：在「我的 → 支持者」里打开开关，再到「排班管理」添加最多 3 张叠加排班表（可设名称、颜色、生效日期范围、单独停用）—— 主业之外兼职、学车、临时支援都能挂进同一张日历\n'
     '· 同一天多个班次都生效：日历格子、信息卡、闹钟页、统计与导出、桌面小组件都按多班次显示；同一天的多个闹钟会分别提醒，时间撞到同一刻就合并成一条，通知标题写明各自来源\n'
@@ -91,12 +99,17 @@ const String _changelogZh =
     '· 支持者专属页新增「专属外观」：第一件是圣诞外观开关，现在打开会记住，下个版本更新后自动生效\n'
     '· 文案：把「支持不会解锁更多功能」改成「不会解锁必需的功能 —— 排班、闹钟、待办永远对所有人开放」，给专属装饰留出位置\n'
     '\n'
-'v0.14.14\n'
-    '· 日历：写了备注的那天，格子左上角多一个深蓝小点，翻月时一眼就能看出哪天有备注；备注全文仍然在选中那天的信息卡里\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.24\n'
+    '· Overlay schedules, part two: leave, overtime and schedule notes are now stored per schedule - with overlays active, each lane on the info card shows its own record and tapping a lane edits only that schedule; a full-day leave suppresses only that lane\'s shift alarms\n'
+    '· In the 30-day preview, each overlay lane alarm has its own switch, so you can turn off one lane without affecting the other; overlays can be rebound to another schedule and reordered up or down\n'
+    '· The calendar top bar adds an Only this layer view filter: hiding a layer changes the view only, never data or alarms\n'
+    '· Long-press drag to batch-adjust days now asks which layer to edit (main or an overlay) and explains when the selected dates are outside that overlay\'s range or point at the same schedule as the main one\n'
+    '· With overlays active, stats can be scoped to All, Main or a single overlay; CSV export writes one row per lane and adds a Source column\n'
+    '· By-shift custom alarms and recurring todos can now pick an exact schedule and shift; old rules that only name a shift still match that shift on every schedule\n'
+    '\n'
             'v0.14.23\n'
     '· Supporter-exclusive Overlay schedules are here: turn on the switch in Me > Supporter, then add up to 3 overlay schedules in Schedule management (name, colour, active date range, enable/disable each) - a side job, classes or temporary cover can live on the same calendar\n'
     '· Multiple shifts on one day all take effect: calendar cells, the info card, alarm list, stats and export, and the home widget all show every shift; alarms for the same day ring separately, and alarms at the same instant merge into one notification whose title names each source\n'
@@ -138,9 +151,6 @@ const String _changelogEn =
     '· The todo title field now grows with the text instead of stopping at 3 lines - write as much as you need and scroll inside the dialog, so long titles are easier to edit\n'
     '· The supporter page gains Supporter looks: the first item is a Christmas look switch. Turn it on now and it is remembered; it applies after the next update\n'
     '· Wording: "support does not unlock more features" becomes "does not unlock essential features - scheduling, alarms and todos stay open to everyone", making room for supporter decorations\n'
-    '\n'
-'v0.14.14\n'
-    '· Calendar: a day with a note now shows a small deep-blue dot in its top-left corner, so you can spot noted days while browsing months; the full note stays on the info card for the selected day\n'
     '\n'
     ;
 

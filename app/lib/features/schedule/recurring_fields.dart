@@ -27,7 +27,8 @@ import '../../core/widgets/glass_value_row.dart';
 import '../../core/widgets/glass_weekday_picker.dart';
 import '../../core/widgets/shift_name_picker.dart';
 import '../../domain/recurring_todo.dart';
-import '../../domain/shift_rotation.dart' show formatClock, ShiftClass;
+import '../../domain/shift_ref.dart';
+import '../../domain/shift_rotation.dart' show formatClock;
 
 /// 规则的一组值：周期 + 星期掩码 + 每月掩码 + 按班次的名字。
 ///
@@ -50,7 +51,7 @@ class RecurRuleValue {
   /// 每月选中的日子（1..31 的位掩码）。
   final int monthDays;
 
-  /// 按班次：选中的班次名字（`ShiftClass.name`）。
+  /// 按班次：选中的班次引用键（旧纯名字或「方案 · 班次」限定键）。
   final List<String> shiftNames;
 
   RecurRuleValue copyWith({
@@ -80,8 +81,8 @@ class RecurringRulePicker extends StatelessWidget {
 
   final RecurRuleValue value;
 
-  /// 当前排班链上「从今天起还可能生效」的班次（`classChoicesFrom`）。
-  final List<ShiftClass> shiftChoices;
+  /// 当前排班链上「从今天起还可能生效」的班次（`shiftChoicesFrom`，带方案身份）。
+  final List<ShiftChoice> shiftChoices;
 
   /// 切到「每周 / 每月 / 按班次」而还没有选择时，默认按哪一天补。
   ///
@@ -110,12 +111,18 @@ class RecurringRulePicker extends StatelessWidget {
       m = 1 << (fallbackDay.day - 1);
     }
     if (next == RecurRepeat.shift && names.isEmpty) {
-      final choiceNames = {for (final c in shiftChoices) c.name};
       final fallback = fallbackShiftName;
-      if (fallback != null && choiceNames.contains(fallback)) {
-        names = [fallback];
-      } else if (shiftChoices.isNotEmpty) {
-        names = [shiftChoices.first.name];
+      ShiftChoice? picked;
+      if (fallback != null) {
+        for (final c in shiftChoices) {
+          if (c.shift.name == fallback) {
+            picked = c;
+            break;
+          }
+        }
+      }
+      if (shiftChoices.isNotEmpty) {
+        names = [(picked ?? shiftChoices.first).refKey];
       }
     }
     onChanged(RecurRuleValue(

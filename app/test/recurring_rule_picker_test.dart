@@ -8,15 +8,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
+import 'package:shiftassistantpro/domain/shift_ref.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
 
-ShiftClass _cls(String name) => ShiftClass(
+ShiftChoice _cls(String name) => ShiftChoice.fromClass(ShiftClass(
       name: name,
       abbr: name.substring(0, 1),
       startMinute: 480,
       endMinute: 1200,
-    );
+    ));
 
 /// 有状态的宿主：选择器自己不持有状态，点一下要由父层重建 —— 真界面里是
 /// 弹窗的 `setState`，测试里就用这个。
@@ -30,7 +31,7 @@ class _Host extends StatefulWidget {
   });
 
   final RecurRuleValue initial;
-  final List<ShiftClass> choices;
+  final List<ShiftChoice> choices;
   final String? fallbackShiftName;
   final String? validationMessage;
   final ValueChanged<RecurRuleValue>? onValue;
@@ -179,6 +180,48 @@ void main() {
     );
     expect(find.text(L10n.shiftRuleNoSchedule), findsOneWidget);
     expect(find.text(L10n.ruleNeedsShift), findsOneWidget);
+  });
+
+  testWidgets('叠加下选项带方案名；旧纯名字显示为全部方案 chip，改选限定班次时升级', (tester) async {
+    RecurRuleValue? out;
+    const night = ShiftClass(
+      name: '夜班',
+      abbr: '夜',
+      startMinute: 20 * 60,
+      endMinute: 8 * 60,
+    );
+    final choices = [
+      const ShiftChoice(
+          scheduleId: 1, scheduleName: '主方案', shift: night),
+      const ShiftChoice(
+          scheduleId: 2, scheduleName: '副方案', shift: night),
+    ];
+    await _pump(
+      tester,
+      _Host(
+        initial: const RecurRuleValue(
+            repeat: RecurRepeat.shift, shiftNames: ['夜班']),
+        choices: choices,
+        onValue: (v) => out = v,
+      ),
+    );
+
+    expect(find.text('主方案 · 夜班'), findsOneWidget);
+    expect(find.text('副方案 · 夜班'), findsOneWidget);
+    expect(find.text(L10n.shiftRuleLegacy('夜班')), findsOneWidget);
+    expect(find.text(L10n.shiftRuleMissing(['夜班'])), findsNothing);
+
+    // 改选限定班次：把同名旧口径引用升级成带方案 id 的限定键。
+    await tester.tap(find.text('副方案 · 夜班'));
+    await tester.pumpAndSettle();
+    expect(out!.shiftNames, [shiftRefKey(2, '夜班')]);
+    expect(find.text(L10n.shiftRuleLegacy('夜班')), findsNothing);
+
+    // 再选另一方案的夜班：两条限定引用并存，互不覆盖。
+    await tester.tap(find.text('主方案 · 夜班'));
+    await tester.pumpAndSettle();
+    expect(out!.shiftNames.toSet(),
+        {shiftRefKey(2, '夜班'), shiftRefKey(1, '夜班')});
   });
 
   testWidgets('选中的班次在当前排班表里找不到：仍然显示，并给出缺名提示', (tester) async {

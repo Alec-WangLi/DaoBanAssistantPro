@@ -37,18 +37,23 @@ ShiftSchedule _sched(List<ShiftClass> classes, List<int> cycle,
       teamOffsets: const [0],
     );
 
-ScheduleChain _chain(ShiftSchedule s) => ScheduleChain(fallback: s);
+ScheduleChain _chain(ShiftSchedule s) =>
+    ScheduleChain(fallback: s, fallbackId: 1);
 
 ShiftStats _stats(ScheduleChain? chain,
         {required DateTime from,
         required DateTime to,
         Map<int, DayExtra> extras = const {},
+        StatsScope scope = StatsScope.all,
         bool Function(DateTime)? isHoliday}) =>
     shiftStatsFor(
       chain: chain,
       from: from,
       to: to,
-      extras: extras,
+      extras: {
+        for (final e in extras.entries) e.key: {1: e.value},
+      },
+      scope: scope,
       isHoliday: isHoliday ?? (_) => false,
     );
 

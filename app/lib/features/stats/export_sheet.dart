@@ -26,7 +26,7 @@ import '../../domain/stats_export.dart';
 Future<StatsCsvResult?> showStatsExportSheet(
   BuildContext context, {
   required ScheduleChain? chain,
-  required Map<int, DayExtra> extras,
+  required DayExtrasByDay extras,
   required DateTime from,
   required DateTime to,
 }) {
@@ -52,7 +52,7 @@ class _StatsExportSheet extends StatefulWidget {
   });
 
   final ScheduleChain? chain;
-  final Map<int, DayExtra> extras;
+  final DayExtrasByDay extras;
   final DateTime from;
   final DateTime to;
 

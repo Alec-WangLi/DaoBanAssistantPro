@@ -542,6 +542,10 @@ class L10n {
   static String get overlayAdd => t('添加叠加排班表', 'Add overlay schedule');
   static String get overlayLimitReached =>
       t('最多叠加 3 套排班表', 'Up to 3 overlay schedules');
+  static String get overlayDuplicate =>
+      t('这套排班表已经叠加上去了', 'That schedule is already overlaid');
+  static String get overlayMoveUp => t('上移', 'Move up');
+  static String get overlayMoveDown => t('下移', 'Move down');
   static String get overlayNoSchedules =>
       t('还没有排班表，先添加一套排班表', 'No schedules yet — add a schedule first');
   static String get overlayDisabled => t('已停用', 'Off');
@@ -559,6 +563,19 @@ class L10n {
       t('删除叠加排班表？', 'Delete overlay schedule?');
   static String get overlayRangeInvalid => t(
       '结束日期不能早于开始日期', 'End date cannot be earlier than start date');
+  static String get overlayNotActiveRange => t(
+      '所选日期里这条叠加排班表并非每天生效，不能批量调整',
+      'This overlay is not active on every selected day');
+  static String get overlaySameAsPrimary => t(
+      '所选日期里叠加表与主方案是同一套，无需调整叠加层',
+      'The overlay is the same as the main schedule on these days');
+
+  // ── 日历层显示筛选 / 跨层批量调整 ──
+  static String get laneFilterTitle => t('显示哪一层', 'Show layer');
+  static String get laneFilterAll => t('全部层', 'All layers');
+  static String get laneFilterPrimary => t('主方案', 'Main');
+  static String get lanePickTitle => t('调整哪一层', 'Adjust which layer?');
+  static String get lanePickPrimary => t('主方案', 'Main schedule');
   static String deleteOverlayContent(String name) => t(
       '「$name」的叠加配置会删除，主排班表不受影响。',
       'The overlay “$name” will be removed. The main schedule is untouched.');
@@ -630,10 +647,13 @@ class L10n {
       '小月没有的日期会落在当月最后一天；同一天只出现一次',
       'Days that do not exist in a month fall on its last day; never twice in a day');
 
-  /// 「按班次」一档的匹配口径 —— 用户 2026-10-22 点名要的提醒。
+  /// 「按班次」一档的匹配口径（叠加二期：精确到方案 · 班次）。
   static String get shiftRuleHint => t(
-      '按班次名称匹配；换排班表后，新表里有同名班次就会继续生效',
-      'Matched by shift name — switching schedules keeps it working if the new one has the same name');
+      '按「方案 · 班次」精确匹配；旧规则里的纯班次名仍按同名匹配全部轨道',
+      'Matched by schedule + shift; legacy name-only rules still match every layer with that name');
+
+  static String shiftRuleLegacy(String name) =>
+      t('$name（全部方案）', '$name (any schedule)');
 
   static String get shiftAnchorHint => t(
       '提醒落在班次值班时间里时按那天的班次算（跨午夜的班次会落在次日）',
@@ -1522,6 +1542,7 @@ class L10n {
 
   static String get exportFieldDate => t('日期', 'Date');
   static String get exportFieldWeekday => t('星期', 'Weekday');
+  static String get exportFieldSource => t('方案/来源', 'Source');
   static String get exportFieldStatus => t('状态', 'Status');
   static String get exportFieldShift => t('班次', 'Shift');
   static String get exportFieldTimes => t('起止时间', 'Start–end');
@@ -1540,6 +1561,17 @@ class L10n {
   static String get exportStatusUnscheduled => t('未排班', 'Unscheduled');
   static String get exportYes => t('是', 'Yes');
   static String get exportNo => t('否', 'No');
+
+  /// 统计页的方案筛选条。
+  static String get statsScopeLabel => t('统计范围', 'Scope');
+  static String get statsScopeAll => t('全部', 'All');
+  static String get statsScopePrimary => t('主方案', 'Main');
+
+  /// CSV「方案/来源」列：主方案 / 各叠加层。
+  static String statsSourcePrimary(String name) =>
+      t('主方案 · $name', 'Main · $name');
+  static String statsSourceOverlay(String name) =>
+      t('叠加 · $name', 'Overlay · $name');
 
   /// 星期几的短名（CSV 一列用）。
   static String weekdayShort(DateTime d) {

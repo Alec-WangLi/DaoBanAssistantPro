@@ -43,7 +43,9 @@ void main() {
     await tester.tap(find.byKey(const Key('shift-override-save-note')));
     await tester.pumpAndSettle();
 
-    expect((await AppRepository(db).listDayNotes())[day], '跟张三换了班');
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    expect((await repo.listDayNotes())[day]![sid], '跟张三换了班');
     expect(find.byKey(const Key('info-card-shift-note')), findsOneWidget);
     expect(find.textContaining('跟张三换了班'), findsWidgets);
     expect(_shiftLine(tester), before, reason: '只存备注不该动这一天的班次');
@@ -64,7 +66,8 @@ void main() {
 
     expect(find.byKey(dotKey), findsNothing, reason: '没备注就不该有标记');
 
-    await repo.setDayNote(dayNumber(day), '跟张三换了班');
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayNote(dayNumber(day), '跟张三换了班', scheduleId: sid);
     await tester.pumpAndSettle();
 
     final dot = find.byKey(dotKey);
@@ -79,7 +82,7 @@ void main() {
     final box = tester.widget<Container>(dot).decoration! as BoxDecoration;
     expect(box.color, AppTokens.noteMark);
 
-    await repo.setDayNote(dayNumber(day), null);
+    await repo.setDayNote(dayNumber(day), null, scheduleId: sid);
     await tester.pumpAndSettle();
     expect(find.byKey(dotKey), findsNothing, reason: '备注删掉，标记要跟着消失');
 
@@ -91,7 +94,9 @@ void main() {
     // `shiftOn` 恒为 null，备注仍然属于这一天、信息卡也照常显示它。
     final db = await pumpCalendar(tester, 'day_night_rest_rest', blank: true);
     final day = dateOnly(DateTime(2026, 10, 15));
-    await AppRepository(db).setDayNote(dayNumber(day), '这天有说明');
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayNote(dayNumber(day), '这天有说明', scheduleId: sid);
     await tester.pumpAndSettle();
 
     expect(find.byKey(ValueKey('day-chip-${day.day}')), findsNothing,
@@ -109,7 +114,8 @@ void main() {
     final classes = await db.select(db.shiftClassRows).get();
 
     await repo.setDayOverrides([day], classId: classes.first.id);
-    await repo.setDayNote(dayNumber(day), '跟张三换了班');
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayNote(dayNumber(day), '跟张三换了班', scheduleId: sid);
     await tester.pumpAndSettle();
 
     final adjusted = find.byKey(ValueKey('day-adjusted-${day.day}'));

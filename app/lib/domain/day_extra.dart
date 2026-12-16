@@ -1,11 +1,10 @@
 // app/lib/domain/day_extra.dart
 //
-// 日级「请假 / 加班」的值类型 —— 全局按天记，不挂在某套排班方案上。
+// 日级「请假 / 加班」的值类型 —— 按方案（层）记，同一天不同方案各一份。
 //
-// 为什么不挂在方案上：请假是「那天我不在」、加班是「那天我多干了」，
-// 换一套班表这两个事实仍然成立（与 `ShiftAlarmOverrides` 全局按天的理由相同）。
-//
-// 一天各最多一条：请假与加班可以同时存在（上午请假、晚上加班是正常排法）。
+// 一天（同一方案下）各最多一条：请假与加班可以同时存在（上午请假、晚上加班是
+// 正常排法）。日期键 `day` 是自 epoch 天数；方案键 `scheduleId` 指
+// `shift_schedule_rows.id`（主线用当天所属方案，叠加轨用它自己那套方案）。
 //
 // 请假类型存的是**键**而不是下标：
 //  · 内置五类用固定英文键（`annual` / `personal` / …），换语言、加类型都不会串；
@@ -14,6 +13,63 @@
 //
 // 备注也是按行存的（请假一行、加班一行各一份）：同一天上午请假、晚上加班时，
 // 两件事的说明本来就不是一句话。
+
+/// `day → scheduleId → DayExtra`（只含实际存在的行）。
+typedef DayExtrasByDay = Map<int, Map<int, DayExtra>>;
+
+/// `day → scheduleId → 备注`。
+typedef DayNotesByDay = Map<int, Map<int, String>>;
+
+/// 取某天某方案的请假 / 加班记录；没有返回 null。
+DayExtra? dayExtraOn(DayExtrasByDay extras, int day, int? scheduleId) =>
+    scheduleId == null ? null : extras[day]?[scheduleId];
+
+/// 取某天某方案的调班备注；没有返回 null。
+String? dayNoteOn(DayNotesByDay notes, int day, int? scheduleId) =>
+    scheduleId == null ? null : notes[day]?[scheduleId];
+
+/// 把按天的嵌套记录摊成「day → scheduleId → 请假分钟数」。
+///
+/// 闹钟排定只需要「那一轨那天整日请假没有」这一判据，不需要备注 / 类型，
+/// 所以在边界处收窄成最小信息量，避免排定层依赖整个 [DayExtra]。
+Map<int, Map<int, int>> leaveMinutesByLane(DayExtrasByDay extras) {
+  final out = <int, Map<int, int>>{};
+  for (final day in extras.entries) {
+    for (final lane in day.value.entries) {
+      final m = lane.value.leaveMinutes;
+      if (m > 0) {
+        (out[day.key] ??= <int, int>{})[lane.key] = m;
+      }
+    }
+  }
+  return out;
+}
+
+/// 两天/两套方案合并成界面用的单一 [DayExtra]（同一天多轨都请假时取合计）。
+/// [DayExtra.leaveKind] 取第一条有类型的记录。给日历格子角标这类「只问有没有」
+/// 的场景用；信息卡逐轨各自显示，不合并。
+DayExtra mergeDayExtras(Iterable<DayExtra> items) {
+  var leave = 0, overtime = 0;
+  String? kind, leaveNote, overtimeNote;
+  for (final e in items) {
+    leave += e.leaveMinutes;
+    overtime += e.overtimeMinutes;
+    kind ??= e.leaveKind;
+    if (leaveNote == null && (e.leaveNote?.isNotEmpty ?? false)) {
+      leaveNote = e.leaveNote;
+    }
+    if (overtimeNote == null && (e.overtimeNote?.isNotEmpty ?? false)) {
+      overtimeNote = e.overtimeNote;
+    }
+  }
+  return DayExtra(
+    leaveMinutes: leave,
+    overtimeMinutes: overtime,
+    leaveKind: kind,
+    leaveNote: leaveNote,
+    overtimeNote: overtimeNote,
+  );
+}
 
 /// 日级记录的种类。
 enum DayExtraKind { leave, overtime }

@@ -25,25 +25,25 @@ void main() {
     final db = await _openV17();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 20);
+    expect(db.schemaVersion, 22);
     final repo = AppRepository(db);
     final day = dayNumber(DateTime.utc(2026, 11, 28));
 
     expect(await repo.listDayNotes(), isEmpty, reason: '老库不该凭空有备注');
 
-    await repo.setDayNote(day, '跟张三换了班');
-    expect((await repo.listDayNotes())[day], '跟张三换了班');
+    await repo.setDayNote(day, '跟张三换了班', scheduleId: 0);
+    expect((await repo.listDayNotes())[day]![0], '跟张三换了班');
 
     // 写入要 trim（输入框来的原文可能带首尾空白）。
-    await repo.setDayNote(day, '  改了口径  ');
-    expect((await repo.listDayNotes())[day], '改了口径');
+    await repo.setDayNote(day, '  改了口径  ', scheduleId: 0);
+    expect((await repo.listDayNotes())[day]![0], '改了口径');
 
     // 同一天再写是覆盖，不是两行。
-    await repo.setDayNote(day, '第二次');
+    await repo.setDayNote(day, '第二次', scheduleId: 0);
     expect((await repo.listDayNotes()).length, 1);
 
     // 空白（含只有空格的）等于清除。
-    await repo.setDayNote(day, '   ');
+    await repo.setDayNote(day, '   ', scheduleId: 0);
     expect(await repo.listDayNotes(), isEmpty);
   });
 }

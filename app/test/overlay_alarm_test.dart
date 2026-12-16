@@ -209,6 +209,104 @@ void main() {
     });
   });
 
+  group('按轨按天开关', () {
+    test('主轨与叠加轨各自独立：关一轨不连带另一轨，隔天不串', () {
+      final chain = _chain();
+      final from = DateTime(2026, 1, 5);
+      final day1 = DateTime(2026, 1, 5);
+      final day2 = DateTime(2026, 1, 6);
+      final d1 = dayNumber(day1);
+      final d2 = dayNumber(day2);
+
+      bool primaryOn(List<ShiftAlarmPlan> plans, DateTime day) =>
+          plans.any((p) => p.slot == 0 && p.fireAt == DateTime(day.year, day.month, day.day, 7));
+      bool overlayOn(List<ShiftAlarmPlan> plans, DateTime day) =>
+          plans.any((p) => p.slot == 1 && p.fireAt == DateTime(day.year, day.month, day.day, 19));
+
+      // 对照组：默认两轨都在。
+      final base = planShiftAlarms(chain, from: from, days: 4);
+      expect(primaryOn(base, day1), isTrue);
+      expect(overlayOn(base, day1), isTrue);
+      expect(primaryOn(base, day2), isTrue);
+      expect(overlayOn(base, day2), isTrue);
+
+      // 关主轨的 day1：主轨当天没了，叠加轨仍在；day2 主轨仍在。
+      final primaryOff = planShiftAlarms(chain,
+          from: from, days: 4, overrides: {d1: false});
+      expect(primaryOn(primaryOff, day1), isFalse);
+      expect(overlayOn(primaryOff, day1), isTrue,
+          reason: '按天关主轨不能把同一天的叠加轨一起关掉');
+      expect(primaryOn(primaryOff, day2), isTrue);
+
+      // 关叠加轨的 day1：叠加当天没了，主轨仍在；day2 叠加仍在。
+      final overlayOff = planShiftAlarms(chain,
+          from: from, days: 4, overlayOverrides: {3: {d1: false}});
+      expect(overlayOn(overlayOff, day1), isFalse);
+      expect(primaryOn(overlayOff, day1), isTrue,
+          reason: '按天关叠加轨不能把同一天的主轨一起关掉');
+      expect(overlayOn(overlayOff, day2), isTrue);
+
+      // 别的叠加 id 的覆盖不影响这一条叠加。
+      final otherId = planShiftAlarms(chain,
+          from: from, days: 4, overlayOverrides: {99: {d1: false}});
+      expect(overlayOn(otherId, day1), isTrue);
+      expect(primaryOn(otherId, day1), isTrue);
+      expect(d2, isNot(d1));
+    });
+  });
+
+  group('按方案各自抑制整天请假', () {
+    test('主方案整日请假只压主轨；叠加轨请假只压叠加轨；部分请假不压', () {
+      final chain = _chain();
+      final from = DateTime(2026, 1, 5);
+      final day = dayNumber(from);
+      bool primaryOn(List<ShiftAlarmPlan> p) =>
+          p.any((x) => x.slot == 0 && x.fireAt == DateTime(2026, 1, 5, 7));
+      bool overlayOn(List<ShiftAlarmPlan> p) =>
+          p.any((x) => x.slot == 1 && x.fireAt == DateTime(2026, 1, 5, 19));
+
+      final base = planShiftAlarms(chain, from: from, days: 2);
+      expect(primaryOn(base), isTrue);
+      expect(overlayOn(base), isTrue);
+
+      final mainLeave = planShiftAlarms(chain,
+          from: from,
+          days: 2,
+          leaveMinutes: {
+            day: {1: 720},
+          });
+      expect(primaryOn(mainLeave), isFalse, reason: '主方案整天请假要压主轨');
+      expect(overlayOn(mainLeave), isTrue, reason: '主轨请假不能连带压叠加轨');
+
+      final overlayLeave = planShiftAlarms(chain,
+          from: from,
+          days: 2,
+          leaveMinutes: {
+            day: {2: 720},
+          });
+      expect(overlayOn(overlayLeave), isFalse, reason: '叠加轨整天请假要压叠加轨');
+      expect(primaryOn(overlayLeave), isTrue, reason: '叠加轨请假不能连带压主轨');
+
+      final partial = planShiftAlarms(chain,
+          from: from,
+          days: 2,
+          leaveMinutes: {
+            day: {1: 60, 2: 60},
+          });
+      expect(primaryOn(partial), isTrue, reason: '部分请假不抑制闹钟');
+      expect(overlayOn(partial), isTrue);
+
+      final otherDay = planShiftAlarms(chain,
+          from: from,
+          days: 2,
+          leaveMinutes: {
+            day + 1: {1: 720, 2: 720},
+          });
+      expect(primaryOn(otherDay), isTrue, reason: '别的日子的请假不串到这天');
+      expect(overlayOn(otherDay), isTrue);
+    });
+  });
+
   group('按班次规则跨叠加轨匹配', () {
     test('自定义按班次闹钟：匹配叠加轨里的同名班次并去重同一时刻', () {
       // 两轨都是「夜班」且同一触发时刻时只留一条；这里用只出现在叠加轨的班次

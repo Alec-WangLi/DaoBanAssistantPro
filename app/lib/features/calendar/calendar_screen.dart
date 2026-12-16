@@ -14,6 +14,7 @@ import '../../core/layout.dart';
 import '../../core/l10n.dart';
 import '../../core/theme/animated_background.dart';
 import '../../core/widgets/app_icon.dart';
+import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pill.dart';
@@ -30,6 +31,7 @@ import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
 import '../widget/widget_service.dart';
 import 'info_card_metrics.dart';
+import 'calendar_lane_view.dart';
 import 'calendar_lens.dart';
 import 'lens_warp_scope.dart';
 import 'calendar_range_band.dart';
@@ -114,6 +116,16 @@ class BlockFrame {
   int get hashCode => Object.hash(pos, velocity, live);
 }
 
+/// 跨层批量调整时的目标层选项：主方案（overlay == null）或某条叠加。
+class _LaneTarget {
+  const _LaneTarget({required this.overlay});
+
+  final ScheduleOverlay? overlay;
+
+  String get label =>
+      overlay == null ? L10n.lanePickPrimary : overlay!.displayLabel;
+}
+
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
@@ -160,6 +172,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
 
   late DateTime _month; // 显示月的 1 号
   late DateTime _selected; // 选中的日期（默认今天）
+
+  /// 日历 / 信息卡的**只读视图筛选**：全部层 / 主方案 / 某条叠加。
+  /// 只影响看什么，不写库、不改闹钟、不改启用状态。
+  LaneViewFilter _laneFilter = LaneViewFilter.all;
+
+  /// 当前筛选；若选中的叠加已被删 / 关掉，退回「全部层」。
+  LaneViewFilter _effectiveLaneFilter(ScheduleChain? chain) {
+    if (!_laneFilter.isOverlay || chain == null) return _laneFilter;
+    final exists = chain.overlays
+        .any((o) => o.enabled && o.id == _laneFilter.overlayId);
+    return exists ? _laneFilter : LaneViewFilter.all;
+  }
 
   bool _pressed = false; // 按下膨胀
   bool _dragActive = false; // 拖拽中（跟手，无过渡）
@@ -347,14 +371,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   /// 底栏信息卡该多高、以及本月每一天各自的内容高度（见 `info_card_metrics.dart`）。
-  InfoCardMetrics _cardMetricsFor(
-      BuildContext context, ScheduleChain? chain, double cardOuterWidth) {
+  InfoCardMetrics _cardMetricsFor(BuildContext context, ScheduleChain? chain,
+      double cardOuterWidth, LaneViewFilter filter) {
     final bool hasTodoHint = _monthHasPendingTodos;
     final bool hasOverrideHint = _monthHasOverrideHint(chain);
-    final extras =
-        ref.read(dayExtrasProvider).valueOrNull ?? const <int, DayExtra>{};
+    final extras = ref.read(dayExtrasProvider).valueOrNull ??
+        const <int, Map<int, DayExtra>>{};
     final dayNotes =
-        ref.read(dayNotesProvider).valueOrNull ?? const <int, String>{};
+        ref.read(dayNotesProvider).valueOrNull ?? const <int, Map<int, String>>{};
     final key = [
       _month.year,
       _month.month,
@@ -375,6 +399,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       _extrasSignature(extras),
       // 调班备注同理：它也是一行、也参与定高。
       _dayNotesSignature(dayNotes),
+      // 视图筛选改变可见轨道数，也影响行数 / 高度。
+      filter.key,
     ].join('|');
     if (key == _cardMetricsKey && _cardMetrics != null) return _cardMetrics!;
     final m = measureBottomInfoCardHeight(
@@ -386,6 +412,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       hasOverrideHint: hasOverrideHint,
       extras: extras,
       dayNotes: dayNotes,
+      laneFilter: filter,
     );
     _cardMetricsKey = key;
     _cardMetrics = m;
@@ -393,13 +420,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   /// 本月日级记录（请假 / 加班 / 类型 / 备注）的指纹，参与卡片高度的缓存键。
-  String _extrasSignature(Map<int, DayExtra> extras) {    final b = StringBuffer();
+  String _extrasSignature(DayExtrasByDay extras) {
+    final b = StringBuffer();
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     for (var d = 1; d <= days; d++) {
-      final e = extras[dayNumber(DateTime(_month.year, _month.month, d))];
-      if (e == null) continue;
-      b.write('$d:${e.leaveMinutes},${e.overtimeMinutes},'
-          '${e.leaveKind ?? ''},${e.leaveNote ?? ''},${e.overtimeNote ?? ''};');
+      final lanes = extras[dayNumber(DateTime(_month.year, _month.month, d))];
+      if (lanes == null || lanes.isEmpty) continue;
+      final ids = lanes.keys.toList()..sort();
+      for (final sid in ids) {
+        final e = lanes[sid]!;
+        b.write('$d:$sid:${e.leaveMinutes},${e.overtimeMinutes},'
+            '${e.leaveKind ?? ''},${e.leaveNote ?? ''},${e.overtimeNote ?? ''};');
+      }
     }
     return b.toString();
   }
@@ -408,13 +440,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   ///
   /// 只把**这个月里真有备注的那几天**串进来：备注是全库一张表，拿整张表的哈希当
   /// 缓存键的话，别处加一条备注也会让本月卡片重量一次（重量不便宜）。
-  String _dayNotesSignature(Map<int, String> notes) {
+  String _dayNotesSignature(DayNotesByDay notes) {
     final b = StringBuffer();
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     for (var d = 1; d <= days; d++) {
-      final n = notes[dayNumber(DateTime(_month.year, _month.month, d))];
-      if (n == null || n.isEmpty) continue;
-      b.write('$d:$n;');
+      final lanes = notes[dayNumber(DateTime(_month.year, _month.month, d))];
+      if (lanes == null || lanes.isEmpty) continue;
+      final ids = lanes.keys.toList()..sort();
+      for (final sid in ids) {
+        final n = lanes[sid];
+        if (n == null || n.isEmpty) continue;
+        b.write('$d:$sid:$n;');
+      }
     }
     return b.toString();
   }
@@ -812,11 +849,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         child: SafeArea(child: Builder(builder: (context) {
           final layout = AppLayout.of(context);
           final dayExtras = ref.watch(dayExtrasProvider).valueOrNull ??
-              const <int, DayExtra>{};
-          // 备注也是全局按天的一张表。网格要它来画「这天有备注」的角标
+              const <int, Map<int, DayExtra>>{};
+          // 备注也是全局按方案的一张表。网格要它来画「这天有备注」的角标
           // （v0.14.14）；信息卡那一路在 `_infoCard` 里另外 watch 一次。
-          final dayNotes = ref.watch(dayNotesProvider).valueOrNull ??
-              const <int, String>{};
+          final dayNotes =
+              ref.watch(dayNotesProvider).valueOrNull ?? const <int, Map<int, String>>{};
           final grid = Expanded(
             // 给下面两支宽屏的几何用例一个抓手。
             key: const Key('calendar-grid'),
@@ -872,7 +909,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       // 网格那一支不受影响：`Expanded` 里的 `LayoutBuilder` 拿到的
                       // 松约束 `maxWidth` 仍是整栏宽，它按 `constraints.biggest` 铺满。
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [_header(context), grid],
+                      children: [
+                        _header(context),
+                        _laneFilterBar(context, chain),
+                        grid,
+                      ],
                     ),
                   ),
                   const SizedBox(width: AppTokens.spaceMd),
@@ -894,6 +935,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             return Column(
               children: [
                 _header(context),
+                _laneFilterBar(context, chain),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: kNavCapsuleInset),
@@ -914,6 +956,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           return Column(
             children: [
               _header(context),
+              _laneFilterBar(context, chain),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, c) {
@@ -1188,6 +1231,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     );
   }
 
+  /// 叠加排班存在时才出现的「只看某层」视图筛选条。
+  /// 纯视图状态，不写库、不影响闹钟与叠加开关；没有叠加时返回 0 高占位。
+  Widget _laneFilterBar(BuildContext context, ScheduleChain? chain) {
+    final overlays = <ScheduleOverlay>[
+      for (final o in chain?.overlays ?? const <ScheduleOverlay>[])
+        if (o.enabled) o,
+    ];
+    if (overlays.isEmpty) return const SizedBox.shrink();
+    final filter = _effectiveLaneFilter(chain);
+    final primary = Theme.of(context).colorScheme.primary;
+    Widget chip(LaneViewFilter f, String label, Color color, Key key) {
+      return GlassChoiceChip(
+        key: key,
+        label: label,
+        color: color,
+        selected: filter == f,
+        onTap: () => setState(() => _laneFilter = f),
+      );
+    }
+
+    return SingleChildScrollView(
+      key: const Key('lane-filter-bar'),
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, AppTokens.spaceXs),
+      child: Row(
+        children: [
+          chip(LaneViewFilter.all, L10n.laneFilterAll, primary,
+              const Key('lane-filter-all')),
+          const SizedBox(width: AppTokens.spaceXs),
+          chip(LaneViewFilter.primary, L10n.laneFilterPrimary, primary,
+              const Key('lane-filter-primary')),
+          for (final o in overlays)
+            if (o.id != null) ...[
+              const SizedBox(width: AppTokens.spaceXs),
+              chip(
+                LaneViewFilter.overlay(o.id!),
+                o.displayLabel,
+                o.color != null ? Color(o.color!) : primary,
+                Key('lane-filter-overlay-${o.id}'),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
   Widget _circleIcon(BuildContext context, IconData icon, String tooltip,
       VoidCallback onTap,
       {double size = 40}) {
@@ -1236,30 +1325,83 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   /// 改完必须重排闹钟：这天可能从工作班变成休班（不该响），或从休班变成夜班
   /// （要响）—— 不重排的话闹钟跟日历就对不上了。
   Future<void> adjustDays(DateTime from, DateTime to, {DayShift? lane}) async {
-    // 过渡态：跨时段边界要**拦住**是下一个任务；此刻先按**起点那天**所属的方案
-    // 办事，与从前在「只有一套」时完全一致。
-    //
-    // [lane] 非空 = 用户点的是信息卡里某一条叠加（或主方案）的「调整」；此时
-    // 用那一轨自己的方案定义与方案 id 写覆盖，且只作用于单天（信息卡永远选中
-    // 一天）。拖选多天仍然走主链，不传 lane。
     final chain = ref.read(activeScheduleProvider).valueOrNull?.chain;
-    final schedule = lane?.schedule ?? chain?.scheduleOn(from);
-    final targetScheduleId = lane?.scheduleId ?? chain?.scheduleIdOn(from);
-    if (chain == null ||
-        schedule == null ||
-        schedule.isBlank ||
-        schedule.classes.isEmpty) {
-      // 空白表（跟随法定节假日）没有班次定义可挑，入口本来就不该出现；
-      // 这里再兜一次，免得别处误调。
-      return;
-    }
+    if (chain == null) return;
     final days = <DateTime>[];
     final span = daysBetween(from, to);
     for (var i = 0; i <= span; i++) {
       days.add(dateOnly(DateTime(from.year, from.month, from.day + i)));
     }
 
-    // 拖选跨了时段边界 → **拦住**。
+    // 多天拖选（没有从信息卡指定某一轨）且有叠加层时，先让用户选目标层：
+    // 主方案或某条叠加。选中的层会把它自己的方案 id 写进 `{scheduleId, day}`
+    // 覆盖表；没有叠加层时沿用旧路径，不弹选择。
+    ScheduleOverlay? chosenOverlay;
+    if (lane == null) {
+      final overlays = <ScheduleOverlay>[
+        for (final o in chain.overlays)
+          if (o.enabled && o.id != null) o,
+      ];
+      if (overlays.isNotEmpty) {
+        final options = <_LaneTarget>[
+          const _LaneTarget(overlay: null),
+          for (final o in overlays) _LaneTarget(overlay: o),
+        ];
+        final chosen = await showGlassOptionPicker<_LaneTarget>(
+          context,
+          title: L10n.lanePickTitle,
+          options: options,
+          labelOf: (t) => t.label,
+          selected: options.first,
+        );
+        if (chosen == null || !mounted) return;
+        chosenOverlay = chosen.overlay;
+      }
+    }
+
+    final ShiftSchedule? schedule;
+    final int? targetScheduleId;
+    final bool explicitLane;
+    if (lane != null) {
+      schedule = lane.schedule;
+      targetScheduleId = lane.scheduleId ?? chain.scheduleIdOn(from);
+      explicitLane = true;
+    } else if (chosenOverlay != null) {
+      final o = chosenOverlay;
+      for (final d in days) {
+        if (!o.activeOn(d)) {
+          if (mounted) {
+            showGlassSnack(context, L10n.overlayNotActiveRange,
+                icon: Icons.info_outline);
+          }
+          return;
+        }
+        if (chain.scheduleIdOn(d) == o.scheduleId) {
+          if (mounted) {
+            showGlassSnack(context, L10n.overlaySameAsPrimary,
+                icon: Icons.info_outline);
+          }
+          return;
+        }
+      }
+      schedule = o.schedule;
+      targetScheduleId = o.scheduleId;
+      explicitLane = true;
+    } else {
+      schedule = chain.scheduleOn(from);
+      targetScheduleId = null;
+      explicitLane = false;
+    }
+
+    if (schedule == null ||
+        schedule.isBlank ||
+        schedule.classes.isEmpty) {
+      // 空白表（跟随法定节假日）没有班次定义可挑，入口本来就不该出现；
+      // 这里再兜一次，免得别处误调。
+      return;
+    }
+
+    // 拖选跨了时段边界 → **拦住**（只针对主链；叠加层本身按全段校验）。
     //
     // 选择层列的是**某一套**的班次定义，而覆盖表的主键是 `{scheduleId, day}`、
     // 按天归属 —— 放过去只能得到「列了 A 的班次、却只对 A 的日子生效」这种
@@ -1268,7 +1410,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     //
     // 判等用 `identical` 而不是 `==`：`ShiftSchedule` 没有 `operator ==`，
     // 两份内容相同的不同实例会被 `==` 判成不等 —— 这里问的是「是不是**同一套**」。
-    if (lane == null) {
+    if (!explicitLane) {
       for (var i = 1; i < days.length; i++) {
         final before = chain.scheduleOn(days[i - 1]);
         final here = chain.scheduleOn(days[i]);
@@ -1285,19 +1427,25 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       }
     }
 
+    final activeSchedule = schedule;
     final hasOverride =
-        days.any((d) => schedule.dayOverrides.containsKey(dayNumber(d)));
+        days.any((d) => activeSchedule.dayOverrides.containsKey(dayNumber(d)));
     final current =
         days.length == 1 ? schedule.shiftOn(days.single) : null;
-    // 调班备注的预填：单日直接取；多天只在「各天一致且非空」时预填，否则留空 ——
-    // 与请假备注同一条纪律（预填「其实是某一天的值」比空着更容易误导）。
-    final dayNotes =
-        ref.read(dayNotesProvider).valueOrNull ?? const <int, String>{};
+    // 调班备注按方案存。预填：单日直接取；多天只在「各天一致且非空」时预填，
+    // 否则留空 —— 预填「其实是某一天的值」比空着更容易误导。
+    final allNotes =
+        ref.read(dayNotesProvider).valueOrNull ?? const <int, Map<int, String>>{};
+    int noteScheduleIdFor(DateTime d) => explicitLane
+        ? (targetScheduleId ?? chain.scheduleIdOn(d) ?? 0)
+        : (chain.scheduleIdOn(d) ?? 0);
+    String? noteOn(DateTime d) =>
+        dayNoteOn(allNotes, dayNumber(d), noteScheduleIdFor(d));
     String? initialNote;
     if (days.length == 1) {
-      initialNote = dayNotes[dayNumber(days.single)];
+      initialNote = noteOn(days.single);
     } else {
-      final notes = <String>{for (final d in days) dayNotes[dayNumber(d)] ?? ''};
+      final notes = <String>{for (final d in days) noteOn(d) ?? ''};
       if (notes.length == 1 && notes.first.isNotEmpty) initialNote = notes.first;
     }
 
@@ -1317,7 +1465,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     if (choice.intent == ShiftOverrideIntent.noteOnly) {
       final repo = ref.read(appRepositoryProvider);
       for (final d in days) {
-        await repo.setDayNote(dayNumber(d), choice.note);
+        await repo.setDayNote(dayNumber(d), choice.note,
+            scheduleId: noteScheduleIdFor(d));
       }
       Haptics.commit();
       if (!mounted) return;
@@ -1338,24 +1487,26 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         to: to,
         days: days,
         current: current,
-        laneSchedule: lane?.schedule,
+        schedule: schedule,
+        targetScheduleId: explicitLane ? targetScheduleId : null,
       );
       return;
     }
 
     final repo = ref.read(appRepositoryProvider);
     if (choice.restore) {
-      if (lane != null && targetScheduleId != null) {
+      if (explicitLane && targetScheduleId != null) {
         await repo.clearDayOverridesForSchedule(targetScheduleId, days);
       } else {
         await repo.clearDayOverrides(days);
       }
       // 班都恢复成轮转了，那天「为什么调班」的备注就没有意义了 —— 一并清掉。
       for (final d in days) {
-        await repo.setDayNote(dayNumber(d), null);
+        await repo.setDayNote(dayNumber(d), null,
+            scheduleId: noteScheduleIdFor(d));
       }
     } else {
-      if (lane != null && targetScheduleId != null) {
+      if (explicitLane && targetScheduleId != null) {
         await repo.setDayOverridesForSchedule(targetScheduleId, days,
             classId: choice.shift!.id!);
       } else {
@@ -1365,7 +1516,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       // 空值，照「空即删除」写库会把那些天的备注一起抹掉。
       if (choice.noteChanged) {
         for (final d in days) {
-          await repo.setDayNote(dayNumber(d), choice.note);
+          await repo.setDayNote(dayNumber(d), choice.note,
+              scheduleId: noteScheduleIdFor(d));
         }
       }
     }
@@ -1382,11 +1534,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     );
   }
 
-  /// 写某段日子的请假 / 加班记录。
+  /// 写某段日子的请假 / 加班记录（按方案存）。
   ///
   /// 「整天」按**每天各自的班次时长**写库：区间里各天时长不同也各自算；某天没有
   /// 班次（空白表 / 未排班）时整天算不出分钟数，跳过那天而不是写一条 0 记录。
-  /// 写库后必须重排闹钟：整天请假要让那天的班次闹钟不再排（见 `planShiftAlarms`）。
+  /// 写库后必须重排闹钟：整天请假只会抑制那一轨的班次闹钟（见 `planShiftAlarms`）。
   Future<void> _applyDayExtra({
     required DayExtraKind kind,
     required ScheduleChain chain,
@@ -1394,12 +1546,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     required DateTime to,
     required List<DateTime> days,
     required ShiftClass? current,
-    ShiftSchedule? laneSchedule,
+    required ShiftSchedule schedule,
+    int? targetScheduleId,
   }) async {
-    final extras =
-        ref.read(dayExtrasProvider).valueOrNull ?? const <int, DayExtra>{};
+    final extras = ref.read(dayExtrasProvider).valueOrNull ??
+        const <int, Map<int, DayExtra>>{};
+    int scheduleIdFor(DateTime d) =>
+        targetScheduleId ?? chain.scheduleIdOn(d) ?? 0;
+    DayExtra? extraOf(DateTime d) =>
+        dayExtraOn(extras, dayNumber(d), scheduleIdFor(d));
     int existingOf(DateTime d) {
-      final e = extras[dayNumber(d)];
+      final e = extraOf(d);
       if (e == null) return 0;
       return kind == DayExtraKind.leave ? e.leaveMinutes : e.overtimeMinutes;
     }
@@ -1411,16 +1568,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     String? existingKind;
     String? existingNote;
     if (kind == DayExtraKind.leave) {
-      final kinds = <String?>{
-        for (final d in days) extras[dayNumber(d)]?.leaveKind,
-      };
+      final kinds = <String?>{for (final d in days) extraOf(d)?.leaveKind};
       if (kinds.length == 1) existingKind = kinds.first;
     }
     final notes = <String?>{
       for (final d in days)
         kind == DayExtraKind.leave
-            ? extras[dayNumber(d)]?.leaveNote
-            : extras[dayNumber(d)]?.overtimeNote,
+            ? extraOf(d)?.leaveNote
+            : extraOf(d)?.overtimeNote,
     };
     if (notes.length == 1) existingNote = notes.first;
     final selection = await showDayExtraSheet(
@@ -1446,12 +1601,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     final repo = ref.read(appRepositoryProvider);
     for (final d in days) {
       final n = dayNumber(d);
+      final sid = scheduleIdFor(d);
       if (selection.clear) {
-        await repo.clearDayExtra(n, kind);
+        await repo.clearDayExtra(n, kind, scheduleId: sid);
         continue;
       }
-      final dayShift =
-          laneSchedule?.shiftOn(d) ?? chain.shiftOn(d) ?? current;
+      final dayShift = schedule.shiftOn(d) ?? current;
       final minutes = selection.isFullDay
           ? (dayShift == null ? 0 : (shiftDurationMinutes(dayShift) ?? 0))
           : selection.minutes;
@@ -1460,6 +1615,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           n,
           kind,
           minutes,
+          scheduleId: sid,
           leaveKind:
               kind == DayExtraKind.leave ? selection.leaveKind : null,
           note: selection.note,
@@ -1499,8 +1655,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   Widget _gridBody(BuildContext context, ScheduleChain? chain,
-      double availHeight, Map<int, DayExtra> extras,
-      Map<int, String> dayNotes) {
+      double availHeight, DayExtrasByDay extras,
+      DayNotesByDay dayNotes) {
+    final laneFilter = _effectiveLaneFilter(chain);
     return LayoutBuilder(
       builder: (context, constraints) {
         final cellW = (constraints.maxWidth - _hPad * 2) / 7;
@@ -1746,8 +1903,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                   child: Column(
                     children: [
                       _weekdayRow(context, cellW),
-                      ..._dayRows(
-                          context, cellW, cellH, chain, extras, dayNotes),
+                      ..._dayRows(context, cellW, cellH, chain, extras, dayNotes,
+                          laneFilter),
                     ],
                   ),
                 ),
@@ -1830,8 +1987,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   }
 
   List<Widget> _dayRows(BuildContext context, double cellW, double cellH,
-      ScheduleChain? chain, Map<int, DayExtra> extras,
-      Map<int, String> dayNotes) {
+      ScheduleChain? chain, DayExtrasByDay extras,
+      DayNotesByDay dayNotes, LaneViewFilter laneFilter) {
     // 比「同一天」用 `isSameDay` 而不是 `==`：`dateOnly` 是 UTC 日期、这里的
     // `date` 是本地日期，`DateTime.==` 连 `isUtc` 一起比，`==` 恒为假
     // （「今天」的日期因此一直没加粗过）。
@@ -1851,12 +2008,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       final int slot = _leading + d - 1;
       final Offset cellCenter = Offset(_hPad + (slot % 7 + 0.5) * cellW,
           _weekdayH + (slot ~/ 7 + 0.5) * cellH);
+      final view = buildLaneDayView(
+        chain: chain,
+        date: date,
+        filter: laneFilter,
+        extras: extras,
+        notes: dayNotes,
+      );
       cells.add(_dayCell(
           context,
           date,
-          // 这一天的各轨班次（主方案 + 叠加）。无叠加时至多一条，与从前单值
-          // 的口径逐像素一致；空白表 / 未排班为空。
-          chain?.shiftsOn(date) ?? const <DayShift>[],
+          // 当前筛选下的各轨班次（全部层 = 主方案 + 叠加；也可只看单层）。
+          view.entries,
           lunarOf(date),
           cellW,
           cellH,
@@ -1869,8 +2032,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               _inSelectedRange(date),
           // 液态档才有：这一格的内容听那个「挤压场中心」自己变。
           // 标准档传 null ⇒ **一个 LensWarpScope 都不挂**，那棵树与今天逐字节相同。
-          extra: extras[dayNumber(date)],
-          hasNote: dayNotes[dayNumber(date)]?.isNotEmpty ?? false,
+          extra: view.cellExtra,
+          hasNote: view.hasNoteMarker,
           warpCenter: liquidGlassActive.value ? cellCenter : null));
     }
     final rows = <Widget>[];
@@ -2655,26 +2818,32 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   Widget _infoCard(BuildContext context, ScheduleChain? chain,
       {bool inSidePane = false, bool compact = false, double? maxOuterHeight}) {
     final lunar = lunarOf(_selected);
-    // 这天的请假 / 加班（全局日级记录）。没有记录时整块不画。
-    final extra =
-        ref.watch(dayExtrasProvider).valueOrNull?[dayNumber(_selected)];
-    // 这天的**调班备注**（「跟张三换了班」这类）。与请假 / 加班备注分开存，
-    // 但显示在同一个位置、同一套样式。
-    final shiftNote =
-        ref.watch(dayNotesProvider).valueOrNull?[dayNumber(_selected)];
-    // 这一屏讲的是**选中那天**，所以取那天所属的方案；下面「班次行 / 已调班 /
-    // 空白表 / 其他班组」四处全用它。跨时段之后**不能再认「当前方案」** ——
-    // 「今天归哪套」是链才知道的事。
-    final daySchedule = chain?.scheduleOn(_selected);
-    // 这一天生效的全部轨（主方案 + 叠加）。只取一条时与从前单值世界一致。
-    final entries = chain?.shiftsOn(_selected) ?? const <DayShift>[];
+    // 这天的请假 / 加班与调班备注都按方案存；下面由层视图模型统一挑出当前筛选
+    // 可见的几轨以及各自的记录。
+    final extras = ref.watch(dayExtrasProvider).valueOrNull ??
+        const <int, Map<int, DayExtra>>{};
+    final notes =
+        ref.watch(dayNotesProvider).valueOrNull ?? const <int, Map<int, String>>{};
+    final laneFilter = _effectiveLaneFilter(chain);
+    final view = buildLaneDayView(
+      chain: chain,
+      date: _selected,
+      filter: laneFilter,
+      extras: extras,
+      notes: notes,
+    );
+    // 这一屏讲的是**选中那天**，所以取那天所属的方案（按当前筛选）。
+    final daySchedule = view.daySchedule;
+    // 当前筛选下这天生效的轨（全部层 = 主方案 + 叠加）。
+    final entries = view.entries;
     // 真值：空白表（跟随法定节假日）**没有班次定义**，这里就是 null —— 于是
     // 信息卡、小窗精简卡都不替它写「上班」。
     //
     // 别退回「给空白表合成一个班次」那一版（v0.9.15 试过）：那是拿显示去迁就判据。
-    // 「有没有班表在管」是**另一件事**，由 `chain.hasScheduleOn` 回答（只有
+    // 「有没有班表在管」是**另一件事**，由 `view.hasSchedule` 回答（只有
     // 「整月没有任何班表」时才写「这段时间没有排班」）。
     final shift = entries.isEmpty ? null : entries.first.shift;
+    final fallbackExtra = view.fallbackExtra;
     final isToday = _selected == dateOnly(appNow());
     final muted = AppTokens.inkMuted(context);
     // 「信息胶囊」那套配方一律走主色（「今天」「N 项待办」「已调整」同一族），
@@ -2694,6 +2863,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               ? _timeRange(shift)
               : null;
       final isAdjusted = entries.isNotEmpty && entries.first.adjusted;
+      final singleExtra =
+          entries.isEmpty ? fallbackExtra : view.entryExtras.first;
       return Padding(
         // 右栏里没有底部悬浮控件要躲：那一栏外面的 `kNavCapsuleInset` 已经让过位，
         // 这里再留 76 就是双份空白（卡片被顶到栏底外面）。
@@ -2833,12 +3004,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                                   ),
                                 ),
                               ],
-                              if (extra != null && !extra.isEmpty) ...[
+                              if (singleExtra != null && !singleExtra.isEmpty) ...[
                                 const SizedBox(height: AppTokens.gapHair),
                                 Text(
-                                  L10n.dayExtraLine(extra.leaveMinutes,
-                                          extra.overtimeMinutes,
-                                          leaveKind: extra.leaveKind) ??
+                                  L10n.dayExtraLine(
+                                          singleExtra.leaveMinutes,
+                                          singleExtra.overtimeMinutes,
+                                          leaveKind: singleExtra.leaveKind) ??
                                       '',
                                   key: const Key('compact-day-extra'),
                                   maxLines: 1,
@@ -2864,7 +3036,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                     ),
                   ] else if (entries.length > 1) ...[
                     const SizedBox(height: AppTokens.spaceSm),
-                    for (final e in entries)
+                    for (var ei = 0; ei < entries.length; ei++)
                       Padding(
                         padding: const EdgeInsets.only(
                             bottom: AppTokens.spaceXs),
@@ -2878,24 +3050,46 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                                 width: 10,
                                 height: 10,
                                 decoration: BoxDecoration(
-                                    color: Color(e.displayColor),
+                                    color: Color(entries[ei].displayColor),
                                     shape: BoxShape.circle),
                               ),
                             ),
                             const SizedBox(width: AppTokens.gapIconText),
                             Expanded(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  '${e.sourceLabel} · ${e.shift.name}'
-                                  '${e.shift.startMinute != null && e.shift.endMinute != null ? '  ${_timeRange(e.shift)}' : ''}',
-                                  maxLines: 1,
-                                  style: AppTokens.rowSecondary,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      '${entries[ei].sourceLabel} · ${entries[ei].shift.name}'
+                                      '${entries[ei].shift.startMinute != null && entries[ei].shift.endMinute != null ? '  ${_timeRange(entries[ei].shift)}' : ''}',
+                                      maxLines: 1,
+                                      style: AppTokens.rowSecondary,
+                                    ),
+                                  ),
+                                  if (view.entryExtras[ei] != null &&
+                                      !view.entryExtras[ei]!.isEmpty)
+                                    Text(
+                                      L10n.dayExtraLine(
+                                              view.entryExtras[ei]!.leaveMinutes,
+                                              view.entryExtras[ei]!
+                                                  .overtimeMinutes,
+                                              leaveKind:
+                                                  view.entryExtras[ei]!.leaveKind) ??
+                                          '',
+                                      key: Key('compact-day-extra-${entries[ei].slot}'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTokens.microText
+                                          .copyWith(color: primary),
+                                    ),
+                                ],
                               ),
                             ),
-                            if (e.schedule.classes.isNotEmpty)
+                            if (entries[ei].schedule.classes.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(
                                     left: AppTokens.gapIconText,
@@ -2907,16 +3101,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                               ),
                           ],
                         ),
-                      ),
-                    if (extra != null && !extra.isEmpty)
-                      Text(
-                        L10n.dayExtraLine(extra.leaveMinutes,
-                                extra.overtimeMinutes,
-                                leaveKind: extra.leaveKind) ??
-                            '',
-                        key: const Key('compact-day-extra'),
-                        style:
-                            AppTokens.microText.copyWith(color: primary),
                       ),
                   ],
                 ],
@@ -3048,54 +3232,41 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             _infoShiftRow(
               context,
               entries[i],
-              i == 0 ? extra : null,
+              // 每轨显示它自己那套方案的请假 / 加班记录（按方案各自核算）。
+              i < view.entryExtras.length ? view.entryExtras[i] : null,
               showSource: entries.length > 1 || entries[i].isOverlay,
               isFirst: i == 0,
               primary: primary,
               muted: muted,
             ),
           ]
-        // 判据是「**这天有没有班表在管**」，不是「这天有没有班次」：
-        //   · 「其余时间」是「无」、又没有段覆盖 → 真的没有排班，写那句说明；
-        //   · 有班表在管、只是那天没有班次定义（空白表 = 跟随法定节假日）
-        //     → **什么都不写**。那套班表的语义就是「当日历看」：日期、农历、
-        //       法定节假日标红都在，不替它断言今天上不上班（v0.9.16 用户反馈）。
-        // 写成 `shift == null` 会把第二种误判成第一种 —— 那正是 v0.9.14 用户报的
-        // 「一直弹窗提示这段时间没有排班，可我们是按法定节假日上班的」。
-        else if (!(chain?.hasScheduleOn(_selected) ?? false))
+        // 判据是「**这天有没有班表在管**」，不是「这天有没有班次」。
+        else if (!view.hasSchedule)
           Text(L10n.noSchedule,
               style: AppTokens.rowSecondary.copyWith(color: muted)),
         // 没有班次可挂的那天，请假 / 加班摘要单独占一行 —— 它本来在班次那行
         // 富文本尾巴上，没有班次时就没地方显示了。完整换行，不省略。
         if (entries.isEmpty &&
-            extra != null &&
-            (extra.leaveMinutes > 0 || extra.overtimeMinutes > 0)) ...[
+            fallbackExtra != null &&
+            (fallbackExtra.leaveMinutes > 0 ||
+                fallbackExtra.overtimeMinutes > 0)) ...[
           const SizedBox(height: AppTokens.spaceXs),
           Text(
-            L10n.dayExtraLine(extra.leaveMinutes, extra.overtimeMinutes,
-                    leaveKind: extra.leaveKind) ??
+            L10n.dayExtraLine(
+                    fallbackExtra.leaveMinutes, fallbackExtra.overtimeMinutes,
+                    leaveKind: fallbackExtra.leaveKind) ??
                 '',
             key: const Key('info-card-extra-line'),
             style: AppTokens.rowSecondary.copyWith(color: primary),
           ),
         ],
-        // 备注：单独一行、完整折行（不省略）。这行只在有备注时出现，高度由
-        // `info_card_metrics` 逐日量进去 —— 定高模型不认「凭空多一行」。
-        if (extra != null && extra.hasNote) ...[
+        // 备注：请假 / 加班备注与调班备注按方案逐行展示，完整折行（不省略）。
+        // 这些行与 `info_card_metrics.dart` 量的是同一份 `view.noteLines`。
+        for (final line in view.noteLines) ...[
           const SizedBox(height: AppTokens.spaceXs),
           Text(
-            L10n.dayExtraNoteLine(extra.leaveNote, extra.overtimeNote) ?? '',
-            key: const Key('info-card-extra-note'),
-            style: AppTokens.microText.copyWith(color: primary),
-          ),
-        ],
-        // 调班备注（v0.13.20）：同样自占一行、完整折行。高度由
-        // `info_card_metrics` 逐日量进去 —— 渲染与度量两处必须一一对应。
-        if (shiftNote != null && shiftNote.isNotEmpty) ...[
-          const SizedBox(height: AppTokens.spaceXs),
-          Text(
-            L10n.shiftNoteLine(shiftNote),
-            key: const Key('info-card-shift-note'),
+            line.text,
+            key: Key(line.key),
             style: AppTokens.microText.copyWith(color: primary),
           ),
         ],
@@ -3168,7 +3339,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         builder: (context, constraints) {
           final metrics = inSidePane
               ? null
-              : _cardMetricsFor(context, chain, constraints.maxWidth);
+              : _cardMetricsFor(context, chain, constraints.maxWidth, laneFilter);
 
           // ── 「网格优先」的上限（v0.14.8）────────────────────────────────
           // 卡片自然高度（当月最满的一天）超过竖屏给的预算时按预算截断，并收紧
@@ -3227,8 +3398,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           // 备注优先：只有在「这一天确实有备注」且「卡片已被预算压住、内容
           // 还装不下」时，才把农历降成单行短标签。备注是用户特地写的，
           // 不能因为农历占了三行就被静默裁到卡边下面（卡内滚动没有提示）。
-          final bool hasNote =
-              (extra?.hasNote ?? false) || (shiftNote?.isNotEmpty ?? false);
+          final bool hasNote = view.noteLines.isNotEmpty || view.hasNoteMarker;
           final bool denseAux = tight && hasNote && contentH > inner;
 
           double sectionGap = baseGap;

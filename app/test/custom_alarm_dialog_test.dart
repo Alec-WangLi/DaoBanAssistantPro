@@ -22,6 +22,7 @@ import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
 import 'package:shiftassistantpro/core/widgets/glass_delete_button.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/custom_alarm_rule.dart';
+import 'package:shiftassistantpro/domain/shift_ref.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
 import 'package:shiftassistantpro/features/alarm/custom_alarm_dialog.dart';
@@ -96,7 +97,7 @@ Future<AppDatabase> _pumpAlarmScreen(
 /// 指定可选班次的情形，不走 AlarmScreen 的固定一套早班方案）。
 Future<AppDatabase> _pumpDialogHost(
   WidgetTester tester, {
-  List<ShiftClass> shiftChoices = const [],
+  List<ShiftChoice> shiftChoices = const [],
   String? fallbackShiftName,
   Size size = const Size(420, 900),
 }) async {
@@ -164,8 +165,8 @@ void main() {
     await tester.tap(find.text(L10n.repeatShift));
     await _settle(tester);
 
-    // 按班次一档：给出可选班次 chip，且默认已经选中一个（今天班次）。
-    expect(find.text('早班'), findsOneWidget);
+    // 按班次一档：给出「方案 · 班次」chip，且默认已经选中一个（今天班次）。
+    expect(find.text('测试方案 · 早班'), findsOneWidget);
     expect(find.text(L10n.shiftAnchorHint), findsOneWidget);
 
     await tester.tap(find.text(L10n.add));
@@ -176,7 +177,8 @@ void main() {
     final a = alarms.single;
     expect(a.title, '大休出门');
     expect(a.repeatType, customRepeatShift);
-    expect(decodeShiftNames(a.shiftNames), ['早班']);
+    final sid = await AppRepository(db).currentScheduleId() ?? 0;
+    expect(decodeShiftNames(a.shiftNames), [shiftRefKey(sid, '早班')]);
     expect(a.hour * 60 + a.minute, appNow().hour * 60 + appNow().minute);
 
     // 列表行：时间 + 标题一行，下面是统一的规则文案。
@@ -269,7 +271,7 @@ void main() {
     final field = tester.widget<TextField>(
         find.byKey(const Key('alarm-title-field')));
     expect(field.controller!.text, '大休出门');
-    expect(find.text('早班'), findsOneWidget);
+    expect(find.text(L10n.shiftRuleLegacy('早班')), findsOneWidget);
     expect(find.text(L10n.save), findsOneWidget);
 
     await tester.enterText(
@@ -352,9 +354,11 @@ void main() {
     await _pumpDialogHost(
       tester,
       size: const Size(320, 640),
-      shiftChoices: const [
-        ShiftClass(name: '早班', abbr: '早', color: 0xFF7A5CFF),
-        ShiftClass(name: '大休', abbr: '休', isRest: true, color: 0xFF44AA88),
+      shiftChoices: [
+        ShiftChoice.fromClass(
+            const ShiftClass(name: '早班', abbr: '早', color: 0xFF7A5CFF)),
+        ShiftChoice.fromClass(
+            const ShiftClass(name: '大休', abbr: '休', isRest: true, color: 0xFF44AA88)),
       ],
       fallbackShiftName: '早班',
     );

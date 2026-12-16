@@ -23,11 +23,13 @@ import 'package:shiftassistantpro/core/clock.dart';
 import 'package:shiftassistantpro/core/layout.dart';
 import 'package:shiftassistantpro/core/widgets/glass_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_delete_button.dart';
+import 'package:shiftassistantpro/core/widgets/glass_switch.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_service.dart'
     show nextOnceDate;
+import 'package:shiftassistantpro/state/app_settings.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import 'support/fixed_clock.dart';
@@ -86,6 +88,73 @@ Future<AppDatabase> _pumpAlarmScreen(
 
   await tester.pumpWidget(ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db)],
+    child: const MaterialApp(home: AlarmScreen()),
+  ));
+  await _settle(tester);
+  return db;
+}
+
+/// 主方案（白班 07:00）+ 叠加轨（夜班 19:00），并打开叠加功能。
+Future<AppDatabase> _pumpOverlayAlarmScreen(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(420, 1400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final raw = sqlite3.sqlite3.openInMemory();
+  final db = AppDatabase.forTesting(NativeDatabase.opened(raw));
+  addTearDown(db.close);
+  final repo = AppRepository(db);
+  await repo.saveSchedule(
+    name: '主方案',
+    anchorDate: dateOnly(kAnchor),
+    classes: const [
+      ShiftClass(
+        name: '白班',
+        abbr: '白',
+        startMinute: 8 * 60,
+        endMinute: 20 * 60,
+        color: 0xFF4C8DFF,
+        alarmEnabled: true,
+        alarms: [ShiftAlarm(minute: 7 * 60, label: '主闹钟')],
+      ),
+    ],
+    cycle: const [0],
+    makeCurrent: true,
+    teamCount: 1,
+    teamNames: const ['我'],
+    teamOffsets: const [0],
+  );
+  final extraId = await repo.saveSchedule(
+    name: '副方案',
+    anchorDate: dateOnly(kAnchor),
+    classes: const [
+      ShiftClass(
+        name: '夜班',
+        abbr: '夜',
+        startMinute: 20 * 60,
+        endMinute: 8 * 60,
+        color: 0xFF7A5CFF,
+        alarmEnabled: true,
+        alarms: [ShiftAlarm(minute: 19 * 60, label: '副闹钟')],
+      ),
+    ],
+    cycle: const [0],
+    makeCurrent: false,
+    teamCount: 1,
+    teamNames: const ['我'],
+    teamOffsets: const [0],
+  );
+  await repo.addScheduleOverlay(scheduleId: extraId, label: '兼职');
+
+  overlayFeatureActive = true;
+  addTearDown(() => overlayFeatureActive = false);
+
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      overlayFeatureActiveProvider.overrideWithValue(true),
+    ],
     child: const MaterialApp(home: AlarmScreen()),
   ));
   await _settle(tester);
@@ -243,6 +312,67 @@ void main() {
     expect(find.descendant(of: _alarmBlock(date, 0), matching: find.text(L10n.prevDay)),
         findsOneWidget);
     expect(find.text('前一天'), findsNothing, reason: '英文界面不该出现中文标记');
+
+    await _dispose(tester);
+  });
+
+  // 用户 2026-12-16 真机截图：同一天有主轨 + 叠加轨时，只有第一行有开关，
+  // 叠加轨那一行挂的是占位空盒，看起来「叠加班次的闹钟没有开关」。修成每一轨
+  // 每一行各有独立开关：主轨写 `ShiftAlarmOverrides`，叠加轨写
+  // `ShiftOverlayAlarmOverrides`（按 overlayId + 天），互不影响，摘要也跟着变。
+  testWidgets('叠加轨每一行都有自己的按天开关，互不影响且摘要同步', (tester) async {
+    final db = await _pumpOverlayAlarmScreen(tester);
+    final repo = AppRepository(db);
+    final overlay = (await repo.listScheduleOverlays()).single;
+    final overlayId = overlay.id;
+    final date = dateOnly(kAnchor);
+    final day = dayNumber(date);
+
+    final primaryRow = find.byKey(Key('alarm-day-row-$day'));
+    final overlayRow = find.byKey(Key('alarm-day-row-$day-s1'));
+    expect(primaryRow, findsOneWidget);
+    expect(overlayRow, findsOneWidget);
+    final primarySwitch =
+        find.descendant(of: primaryRow, matching: find.byType(GlassSwitch));
+    final overlaySwitch =
+        find.descendant(of: overlayRow, matching: find.byType(GlassSwitch));
+    expect(primarySwitch, findsOneWidget);
+    expect(overlaySwitch, findsOneWidget,
+        reason: '叠加轨每一行也必须有自己的开关');
+    expect(tester.widget<GlassSwitch>(primarySwitch).value, isTrue);
+    expect(tester.widget<GlassSwitch>(overlaySwitch).value, isTrue);
+    expect(find.textContaining('今天 07:00'), findsOneWidget);
+
+    // 关叠加轨：只写叠加覆盖表，主轨开关和摘要（仍是 07:00）都不受影响。
+    await tester.tap(overlaySwitch);
+    await _settle(tester, frames: 30);
+    expect(await repo.listOverlayAlarmOverrides(), {
+      overlayId: {day: false},
+    });
+    expect(await repo.listShiftAlarmOverrides(), isEmpty);
+    expect(tester.widget<GlassSwitch>(overlaySwitch).value, isFalse);
+    expect(tester.widget<GlassSwitch>(primarySwitch).value, isTrue);
+    expect(find.textContaining('今天 07:00'), findsOneWidget);
+
+    // 再关主轨：只写主轨按天表，两轨当天都关 → 摘要跳到明天主轨。
+    await tester.tap(primarySwitch);
+    await _settle(tester, frames: 30);
+    expect(await repo.listShiftAlarmOverrides(), {day: false});
+    expect(await repo.listOverlayAlarmOverrides(), {
+      overlayId: {day: false},
+    });
+    expect(tester.widget<GlassSwitch>(primarySwitch).value, isFalse);
+    expect(find.textContaining('明天 07:00'), findsOneWidget,
+        reason: '两轨当天都关掉后，摘要不能还停在今天');
+
+    // 只把叠加轨开回来：摘要取今天 19:00 的叠加轨，主轨仍关着。
+    await tester.tap(overlaySwitch);
+    await _settle(tester, frames: 30);
+    expect((await repo.listOverlayAlarmOverrides())[overlayId]![day], isTrue);
+    expect(await repo.listShiftAlarmOverrides(), {day: false});
+    expect(tester.widget<GlassSwitch>(overlaySwitch).value, isTrue);
+    expect(tester.widget<GlassSwitch>(primarySwitch).value, isFalse);
+    expect(find.textContaining('今天 19:00'), findsOneWidget);
 
     await _dispose(tester);
   });

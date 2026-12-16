@@ -27,17 +27,19 @@ import '../../core/widgets/glass_weekday_picker.dart';
 import '../../core/widgets/shift_name_picker.dart';
 import '../../data/app_repository.dart';
 import '../../domain/custom_alarm_rule.dart';
+import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import 'alarm_service.dart';
 
 /// 打开新建（[alarm] 为 null）或编辑自定义闹钟的弹窗。
 ///
-/// [shiftChoices] 是当前排班链上从今天起还可能生效的班次（`classChoicesFrom`）；
-/// [fallbackShiftName] 是今天我们班组的班次名（切到「按班次」时的默认选项）。
+/// [shiftChoices] 是当前排班链上从今天起还可能生效的班次（`shiftChoicesFrom`，
+/// 带方案身份）；[fallbackShiftName] 是今天我们班组的班次名（切到「按班次」时
+/// 的默认选项）。
 Future<void> showCustomAlarmDialog(
   BuildContext context, {
   CustomAlarm? alarm,
-  required List<ShiftClass> shiftChoices,
+  required List<ShiftChoice> shiftChoices,
   required String? fallbackShiftName,
 }) {
   return showGlassDialog<void>(
@@ -59,7 +61,7 @@ class CustomAlarmDialog extends ConsumerStatefulWidget {
   });
 
   final CustomAlarm? alarm;
-  final List<ShiftClass> shiftChoices;
+  final List<ShiftChoice> shiftChoices;
   final String? fallbackShiftName;
 
   @override
@@ -116,13 +118,17 @@ class _CustomAlarmDialogState extends ConsumerState<CustomAlarmDialog> {
   void _seedShiftDefault() {
     final choices = widget.shiftChoices;
     if (choices.isEmpty) return;
-    final names = {for (final c in choices) c.name};
     final fallback = widget.fallbackShiftName;
-    if (fallback != null && names.contains(fallback)) {
-      _shiftNames = [fallback];
-    } else {
-      _shiftNames = [choices.first.name];
+    ShiftChoice? picked;
+    if (fallback != null) {
+      for (final c in choices) {
+        if (c.shift.name == fallback) {
+          picked = c;
+          break;
+        }
+      }
     }
+    _shiftNames = [(picked ?? choices.first).refKey];
   }
 
   void _selectRepeat(int i) {

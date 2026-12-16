@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
@@ -338,6 +339,219 @@ void main() {
       final after = (await repo.getActiveSchedules())!.chain.shiftsOn(day);
       expect(after[1].adjusted, isFalse);
       expect(after[1].shift.name, '夜班');
+    });
+
+    test('叠加轨按天闹钟覆盖：可读写、按叠加隔离，删叠加/删方案/清空会连带清掉',
+        () async {
+      final (_, repo) = await _openRepo();
+      await _saveSchedule(repo, '主方案',
+          classes: const [
+            ShiftClass(name: '白班', abbr: '白', startMinute: 480, endMinute: 1200),
+          ],
+          current: true);
+      final extraA = await _saveSchedule(repo, '副方案A',
+          classes: const [
+            ShiftClass(name: '夜班', abbr: '夜', startMinute: 1200, endMinute: 480),
+          ],
+          current: false);
+      final extraB = await _saveSchedule(repo, '副方案B',
+          classes: const [
+            ShiftClass(name: '中班', abbr: '中', startMinute: 960, endMinute: 1440),
+          ],
+          current: false);
+      final a = await repo.addScheduleOverlay(scheduleId: extraA, label: 'A');
+      final b = await repo.addScheduleOverlay(scheduleId: extraB, label: 'B');
+      final day = DateTime(2026, 1, 5);
+      final dayNo = dayNumber(day);
+
+      // 初始为空；写入后按 overlayId 分组、与主轨按天表互不影响。
+      expect(await repo.listOverlayAlarmOverrides(), isEmpty);
+      await repo.setOverlayAlarmOverride(day, a, false);
+      await repo.setOverlayAlarmOverride(day, b, false);
+      expect(await repo.listOverlayAlarmOverrides(), {
+        a: {dayNo: false},
+        b: {dayNo: false},
+      });
+      expect(await repo.listShiftAlarmOverrides(), isEmpty,
+          reason: '叠加轨覆盖不能写进主轨那张按天表');
+
+      await repo.setShiftAlarmOverride(day, false);
+      expect(await repo.listShiftAlarmOverrides(), {dayNo: false});
+      expect(await repo.listOverlayAlarmOverrides(), {
+        a: {dayNo: false},
+        b: {dayNo: false},
+      });
+
+      // 同键再写是覆盖。
+      await repo.setOverlayAlarmOverride(day, a, true);
+      expect((await repo.listOverlayAlarmOverrides())[a]![dayNo], isTrue);
+      expect((await repo.listOverlayAlarmOverrides())[b]![dayNo], isFalse);
+
+      // 删一条叠加：只清它自己的覆盖。
+      await repo.deleteScheduleOverlay(a);
+      final afterDeleteA = await repo.listOverlayAlarmOverrides();
+      expect(afterDeleteA.containsKey(a), isFalse);
+      expect(afterDeleteA[b]![dayNo], isFalse);
+
+      // 删方案：它引用的叠加连同覆盖一起清。
+      await repo.deleteSchedule(extraB);
+      expect(await repo.listOverlayAlarmOverrides(), isEmpty);
+
+      // 清空重置也要清掉。
+      final c = await repo.addScheduleOverlay(scheduleId: extraA, label: 'C');
+      await repo.setOverlayAlarmOverride(day, c, false);
+      expect(await repo.listOverlayAlarmOverrides(), isNotEmpty);
+      await repo.clearAll();
+      expect(await repo.listOverlayAlarmOverrides(), isEmpty);
+    });
+
+    test('按方案隔离的请假 / 加班与调班备注：同日各记各的，清一个不动另一个', () async {
+      final (_, repo) = await _openRepo();
+      final mainId = await _saveSchedule(repo, '主方案',
+          classes: const [
+            ShiftClass(name: '白班', abbr: '白', startMinute: 480, endMinute: 1200),
+          ],
+          current: true);
+      final extraId = await _saveSchedule(repo, '副方案',
+          classes: const [
+            ShiftClass(name: '夜班', abbr: '夜', startMinute: 1200, endMinute: 480),
+          ],
+          current: false);
+      await repo.addScheduleOverlay(scheduleId: extraId, label: '兼职');
+      final day = dayNumber(DateTime(2026, 1, 5));
+
+      await repo.setDayExtra(day, DayExtraKind.leave, 480,
+          scheduleId: mainId, leaveKind: 'annual', note: '主假');
+      await repo.setDayExtra(day, DayExtraKind.leave, 240,
+          scheduleId: extraId, leaveKind: 'sick', note: '副假');
+      await repo.setDayNote(day, '主备注', scheduleId: mainId);
+      await repo.setDayNote(day, '副备注', scheduleId: extraId);
+
+      var extras = await repo.listDayExtras();
+      expect(extras[day]?[mainId]?.leaveMinutes, 480);
+      expect(extras[day]?[mainId]?.leaveNote, '主假');
+      expect(extras[day]?[extraId]?.leaveMinutes, 240);
+      expect(extras[day]?[extraId]?.leaveKind, 'sick');
+      expect(extras[day]?[extraId]?.leaveNote, '副假');
+      var notes = await repo.listDayNotes();
+      expect(notes[day]?[mainId], '主备注');
+      expect(notes[day]?[extraId], '副备注');
+
+      await repo.clearDayExtra(day, DayExtraKind.leave, scheduleId: extraId);
+      await repo.setDayNote(day, null, scheduleId: mainId);
+      extras = await repo.listDayExtras();
+      expect(extras[day]?[extraId], isNull);
+      expect(extras[day]?[mainId]?.leaveMinutes, 480);
+      notes = await repo.listDayNotes();
+      expect(notes[day]?[mainId], isNull);
+      expect(notes[day]?[extraId], '副备注');
+
+      // 删掉副方案：它的记录一并清掉，主方案的记录还在。
+      await repo.deleteSchedule(extraId);
+      extras = await repo.listDayExtras();
+      expect(extras[day]?[extraId], isNull);
+      expect(extras[day]?[mainId]?.leaveMinutes, 480);
+      notes = await repo.listDayNotes();
+      expect(notes[day]?[extraId], isNull);
+    });
+
+    test('编辑叠加可改绑方案：拒绝重复 / 不存在的方案，保留未传字段', () async {
+      final (_, repo) = await _openRepo();
+      final mainId = await _saveSchedule(repo, '主方案',
+          classes: const [
+            ShiftClass(name: '白班', abbr: '白', startMinute: 480, endMinute: 1200),
+          ],
+          current: true);
+      final aId = await _saveSchedule(repo, '方案A',
+          classes: const [
+            ShiftClass(name: 'A班', abbr: 'A', startMinute: 480, endMinute: 1200),
+          ],
+          current: false);
+      final bId = await _saveSchedule(repo, '方案B',
+          classes: const [
+            ShiftClass(name: 'B班', abbr: 'B', startMinute: 480, endMinute: 1200),
+          ],
+          current: false);
+      final cId = await _saveSchedule(repo, '方案C',
+          classes: const [
+            ShiftClass(name: 'C班', abbr: 'C', startMinute: 480, endMinute: 1200),
+          ],
+          current: false);
+      final a = await repo.addScheduleOverlay(
+          scheduleId: aId, label: 'A叠', color: 0xFF112233);
+      final b = await repo.addScheduleOverlay(scheduleId: bId, label: 'B叠');
+
+      await expectLater(
+          repo.updateScheduleOverlay(a, scheduleId: bId),
+          throwsA(predicate((e) => e is StateError && e.message == 'overlay_duplicate')));
+      await expectLater(
+          repo.updateScheduleOverlay(a, scheduleId: null),
+          throwsA(predicate((e) =>
+              e is StateError && e.message == 'overlay_schedule_missing')));
+      await expectLater(
+          repo.updateScheduleOverlay(a, scheduleId: 99999),
+          throwsA(predicate((e) =>
+              e is StateError && e.message == 'overlay_schedule_missing')));
+
+      // 改绑到未被占用的方案 C：label / color 不动。
+      await repo.updateScheduleOverlay(a, scheduleId: cId);
+      final rows = await repo.listScheduleOverlays();
+      final rowA = rows.firstWhere((r) => r.id == a);
+      expect(rowA.scheduleId, cId);
+      expect(rowA.label, 'A叠');
+      expect(rowA.color, 0xFF112233);
+      expect(rows.firstWhere((r) => r.id == b).scheduleId, bId);
+      expect(mainId, isNot(cId));
+    });
+
+    test('moveScheduleOverlay：上下移并归一化 sortOrder，链里的叠加顺序跟着变', () async {
+      final (_, repo) = await _openRepo();
+      await _saveSchedule(repo, '主方案',
+          classes: const [
+            ShiftClass(name: '白班', abbr: '白', startMinute: 480, endMinute: 1200),
+          ],
+          current: true);
+      final ids = <int>[];
+      for (final name in ['甲', '乙', '丙']) {
+        final sid = await _saveSchedule(repo, '方案$name',
+            classes: [
+              ShiftClass(name: '$name班', abbr: name, startMinute: 480, endMinute: 1200),
+            ],
+            current: false);
+        ids.add(sid);
+      }
+      final a = await repo.addScheduleOverlay(scheduleId: ids[0], label: '甲叠');
+      final b = await repo.addScheduleOverlay(scheduleId: ids[1], label: '乙叠');
+      final c = await repo.addScheduleOverlay(scheduleId: ids[2], label: '丙叠');
+
+      Future<List<int>> order() async =>
+          [for (final r in await repo.listScheduleOverlays()) r.id];
+      Future<List<int>> chainOrder() async =>
+          [for (final o in (await repo.getActiveSchedules())!.chain.overlays) o.id!];
+
+      expect(await order(), [a, b, c]);
+      expect(await chainOrder(), [a, b, c]);
+
+      await repo.moveScheduleOverlay(c, -1);
+      expect(await order(), [a, c, b]);
+      expect([for (final r in await repo.listScheduleOverlays()) r.sortOrder],
+          [0, 1, 2]);
+      expect(await chainOrder(), [a, c, b]);
+
+      // 越界夹到两端；移动已到端点的项不动别的行。
+      await repo.moveScheduleOverlay(c, -99);
+      expect(await order(), [c, a, b]);
+      expect([for (final r in await repo.listScheduleOverlays()) r.sortOrder],
+          [0, 1, 2]);
+      await repo.moveScheduleOverlay(c, -1);
+      expect(await order(), [c, a, b]);
+      await repo.moveScheduleOverlay(a, 99);
+      expect(await order(), [c, b, a]);
+      expect([for (final r in await repo.listScheduleOverlays()) r.sortOrder],
+          [0, 1, 2]);
+      await repo.moveScheduleOverlay(99999, -1);
+      expect(await order(), [c, b, a]);
+      expect(await chainOrder(), [c, b, a]);
     });
   });
 }

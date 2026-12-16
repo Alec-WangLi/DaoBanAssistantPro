@@ -74,7 +74,9 @@ void main() {
   test('仓库层：clearAll 连自定义闹钟与「我的模板」一起清，并种回默认排班', () async {
     await repo.addCustomAlarm(hour: 6, minute: 30, repeatType: 1);
     await repo.saveTemplate(_template());
-    await repo.setDayNote(dayNumber(DateTime(2026, 11, 30)), '跟张三换了班');
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayNote(dayNumber(DateTime(2026, 11, 30)), '跟张三换了班',
+        scheduleId: sid);
     expect(await repo.listCustomAlarms(), hasLength(1));
     expect(await repo.listTemplates(), hasLength(1));
     expect(await repo.listDayNotes(), isNotEmpty);

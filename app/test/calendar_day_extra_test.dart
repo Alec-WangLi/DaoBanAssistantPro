@@ -43,8 +43,10 @@ void main() {
     await tester.tap(find.text(L10n.confirm));
     await tester.pumpAndSettle();
 
-    final extras = await AppRepository(db).listDayExtras();
-    expect(extras[day]!.leaveMinutes, 720,
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    final extras = await repo.listDayExtras();
+    expect(extras[day]![sid]!.leaveMinutes, 720,
         reason: 'anchor 那天是 08:30–20:30 的白班，整天请假 = 720 分钟');
     expect(_shiftLine(tester), contains(L10n.extraLeaveLine(720)));
 
@@ -54,15 +56,17 @@ void main() {
   testWidgets('已有请假记录时可以清除', (tester) async {
     final db = await pumpCalendar(tester, 'day_night_rest_rest');
     final day = dayNumber(DateTime(2026, 10, 15));
-    await AppRepository(db).setDayExtra(day, DayExtraKind.leave, 240);
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: sid);
     await tester.pumpAndSettle();
 
     await _openLeave(tester);
     await tester.tap(find.text(L10n.clear));
     await tester.pumpAndSettle();
 
-    final extras = await AppRepository(db).listDayExtras();
-    expect(extras[day], isNull);
+    final extras = await repo.listDayExtras();
+    expect(extras[day]?[sid], isNull);
     expect(_shiftLine(tester), isNot(contains(L10n.extraLeaveLine(240))));
 
     await disposeCalendar(tester);
@@ -80,7 +84,9 @@ void main() {
     await tester.tap(find.text(L10n.confirm));
     await tester.pumpAndSettle();
 
-    final extra = (await AppRepository(db).listDayExtras())[day]!;
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    final extra = (await repo.listDayExtras())[day]![sid]!;
     expect(extra.leaveKind, 'annual');
     expect(extra.leaveNote, '家里有事');
 

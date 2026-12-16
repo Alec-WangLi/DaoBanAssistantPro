@@ -174,7 +174,7 @@ Future<AppDatabase> pumpCalendar(WidgetTester tester, String templateId,
   final db = AppDatabase.forTesting(NativeDatabase.opened(raw));
   addTearDown(db.close);
 
-  await AppRepository(db).saveSchedule(
+  final scheduleId = await AppRepository(db).saveSchedule(
     name: blank ? L10n.holidayScheduleName : template.subtitle,
     anchorDate: dateOnly(appNow()),
     classes: blank ? const [] : template.classes,
@@ -193,7 +193,7 @@ Future<AppDatabase> pumpCalendar(WidgetTester tester, String templateId,
   if (dayNotes != null) {
     final repo = AppRepository(db);
     for (final entry in dayNotes.entries) {
-      await repo.setDayNote(entry.key, entry.value);
+      await repo.setDayNote(entry.key, entry.value, scheduleId: scheduleId);
     }
   }
 

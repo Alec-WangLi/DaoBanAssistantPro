@@ -35,7 +35,7 @@ import '../../core/l10n.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/lunar_info.dart';
 import '../../domain/schedule_chain.dart';
-import '../../domain/shift_rotation.dart';
+import 'calendar_lane_view.dart';
 
 /// 卡片**内部**的垂直固定开销：上下内边距 `spaceMd`×2 + 描边 1×2（[GlassTile]
 /// 的 `Border.all(width: 1)`，`Container` 会把它算进自己的内边距）。
@@ -111,8 +111,9 @@ InfoCardMetrics measureBottomInfoCardHeight({
   required DateTime month,
   required bool hasTodoHint,
   required bool hasOverrideHint,
-  Map<int, DayExtra> extras = const <int, DayExtra>{},
-  Map<int, String> dayNotes = const <int, String>{},
+  DayExtrasByDay extras = const <int, Map<int, DayExtra>>{},
+  DayNotesByDay dayNotes = const <int, Map<int, String>>{},
+  LaneViewFilter laneFilter = LaneViewFilter.all,
 }) {
   final measure = _Measure(
     // 卡片里的 `Text` 用的都是 `AppTokens` 的角色令牌，字体族与其它属性来自
@@ -212,7 +213,15 @@ InfoCardMetrics measureBottomInfoCardHeight({
     ).height;
 
     // 那天归哪套方案 —— 「其他班组」有没有、有几行，都跟着它走。
-    final daySchedule = chain?.scheduleOn(date);
+    // 与渲染侧同样走当前层筛选（看单层时「其他班组」也只看那一层的方案）。
+    final view = buildLaneDayView(
+      chain: chain,
+      date: date,
+      filter: laneFilter,
+      extras: extras,
+      notes: dayNotes,
+    );
+    final daySchedule = view.daySchedule;
     final showChips = daySchedule != null && daySchedule.teamCount > 1;
 
     var chipsH = 0.0;
@@ -234,7 +243,7 @@ InfoCardMetrics measureBottomInfoCardHeight({
     //   · 那天没有任何班表在管 → 「这段时间没有排班」那一句。
     // 间距照给：渲染那边那根 `SizedBox(height: spaceMd)` 是无条件的（见
     // `calendar_screen.dart` 的 `_infoCard`），少了它卡片会矮一截、内容顶出定高。
-    final dayShifts = chain?.shiftsOn(date) ?? const <DayShift>[];
+    final dayShifts = view.entries;
     final singleRowH = [
       shiftLineH,
       _shiftDot,
@@ -243,10 +252,7 @@ InfoCardMetrics measureBottomInfoCardHeight({
     final rowH = dayShifts.isNotEmpty
         ? singleRowH * dayShifts.length +
             (dayShifts.length - 1) * AppTokens.spaceXs
-        : ((daySchedule == null &&
-                !(chain?.hasScheduleOn(date) ?? false))
-            ? noShiftH
-            : 0.0);
+        : ((daySchedule == null && !view.hasSchedule) ? noShiftH : 0.0);
 
     var dayContent =
         dateH + _gapAfterDate + lunarH + _gapBetweenSections + rowH;
@@ -256,7 +262,7 @@ InfoCardMetrics measureBottomInfoCardHeight({
     //  · 有班次那天，请假 / 加班挤在班次行的富文本尾巴上，**不多占行**；
     //  · 没有班次那天，摘要自占一行（否则它没地方显示）；
     //  · 备注永远自占一行，且完整折行 —— 所以这里按真实宽度、不设 maxLines 量。
-    final extra = extras[dayNumber(date)];
+    final extra = view.fallbackExtra;
     if (dayShifts.isEmpty &&
         extra != null &&
         (extra.leaveMinutes > 0 || extra.overtimeMinutes > 0)) {
@@ -271,24 +277,13 @@ InfoCardMetrics measureBottomInfoCardHeight({
               )
               .height;
     }
-    final noteText = extra == null
-        ? null
-        : L10n.dayExtraNoteLine(extra.leaveNote, extra.overtimeNote);
-    if (noteText != null) {
-      dayContent += AppTokens.spaceXs +
-          measure
-              .text(noteText, AppTokens.microText, maxWidth: contentW)
-              .height;
-    }
 
-    // 调班备注（v0.13.20）：与请假备注同一个形状、同样自占一行、同样完整折行 ——
-    // 渲染侧 `_infoCard` 里那段 `if (shiftNote != null)` 必须与这里一一对应。
-    final String? shiftNote = dayNotes[dayNumber(date)];
-    if (shiftNote != null && shiftNote.isNotEmpty) {
+    // 备注行：请假 / 加班备注与调班备注都按方案逐行展示，文本与渲染侧
+    // （calendar_lane_view.dart 的 noteLines）是同一份。
+    for (final line in view.noteLines) {
       dayContent += AppTokens.spaceXs +
           measure
-              .text(L10n.shiftNoteLine(shiftNote), AppTokens.microText,
-                  maxWidth: contentW)
+              .text(line.text, AppTokens.microText, maxWidth: contentW)
               .height;
     }
 

@@ -106,8 +106,11 @@ void main() {
 
   testWidgets('指标：正常工时扣请假、上班 / 休息天数', (tester) async {
     final db = await _seed(tester);
-    await AppRepository(db).setDayExtra(
-        dayNumber(DateTime.utc(2026, 10, 15)), DayExtraKind.leave, 240);
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayExtra(
+        dayNumber(DateTime.utc(2026, 10, 15)), DayExtraKind.leave, 240,
+        scheduleId: sid);
     await _pump(tester, db);
 
     final total = tester.widget<Text>(find.byKey(const Key('stats-total-hours')));
@@ -200,16 +203,19 @@ void main() {
   testWidgets('请假构成按类型列出；没类型的旧记录归「未分类」', (tester) async {
     final db = await _seed(tester);
     final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
     await repo.setDayExtra(
       dayNumber(DateTime.utc(2026, 10, 15)),
       DayExtraKind.leave,
       240,
+      scheduleId: sid,
       leaveKind: 'annual',
     );
     await repo.setDayExtra(
       dayNumber(DateTime.utc(2026, 10, 16)),
       DayExtraKind.leave,
       120,
+      scheduleId: sid,
     );
     await _pump(tester, db);
 

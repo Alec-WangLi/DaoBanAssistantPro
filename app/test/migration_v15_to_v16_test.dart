@@ -76,7 +76,7 @@ void main() {
 
     final repo = AppRepository(db);
     final day = dayNumber(DateTime.utc(2026, 11, 12));
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
-    expect((await repo.listDayExtras())[day]!.leaveMinutes, 240);
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
+    expect((await repo.listDayExtras())[day]![0]!.leaveMinutes, 240);
   });
 }

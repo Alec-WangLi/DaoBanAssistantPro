@@ -22,7 +22,9 @@ import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../data/app_repository.dart';
 import '../../domain/custom_alarm_rule.dart';
+import '../../domain/day_extra.dart';
 import '../../domain/schedule_chain.dart';
+import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import 'alarm_service.dart';
@@ -104,6 +106,11 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         ref.watch(customAlarmsProvider).valueOrNull ?? const <CustomAlarm>[];
     final overrides = ref.watch(shiftAlarmOverridesProvider).valueOrNull ??
         const <int, bool>{};
+    final overlayOverrides =
+        ref.watch(shiftOverlayAlarmOverridesProvider).valueOrNull ??
+            const <int, Map<int, bool>>{};
+    final dayExtras = ref.watch(dayExtrasProvider).valueOrNull ??
+        const <int, Map<int, DayExtra>>{};
     ref.watch(appSettingsProvider.select((s) => s.language)); // 语言切换时重建（**只订阅语言** —— 全量 watch 会让拨触觉开关也白重建整页）
 
     final now = appNow();
@@ -112,37 +119,46 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     if (chain != null) {
       for (var i = 0; i < 30; i++) {
         final date = today.add(Duration(days: i));
+        final day = dayNumber(date);
         final lanes = chain.shiftsOn(date);
-        var switchShown = false;
         for (final lane in lanes) {
           final t = lane.shift;
           if (t.isRest || !t.alarmEnabled || t.alarms.isEmpty) continue;
           // 这个班次当天**只要还有没响过的闹钟**就保留这一行（响过的自动隐藏）。
           // 判据不能只看第一条 —— 见 `hasPendingShiftAlarm`。
           if (!hasPendingShiftAlarm(t, date, now)) continue;
+          // 主轨与叠加轨各有各的按天开关，互不影响。
+          final enabled = lane.isOverlay
+              ? (lane.overlayId == null
+                  ? true
+                  : (overlayOverrides[lane.overlayId!]?[day] ?? true))
+              : (overrides[day] ?? true);
           shiftAlarms.add(_ShiftAlarmEntry(
             date,
             t,
-            overrides[dayNumber(date)] ?? true,
+            enabled,
             slot: lane.slot,
             sourceLabel: lane.sourceLabel,
             isOverlay: lane.isOverlay,
+            overlayId: lane.overlayId,
             showSource: lanes.length > 1,
-            showDaySwitch: !switchShown,
           ));
-          switchShown = true;
         }
       }
     }
-    // 下一次响铃：班次联动 + 自定义里最近的一条。**必须把按天开关一起传进去**，
-    // 否则用户关掉某一天的闹钟后，摘要还停在原处（2026-11-25 实测报的）。
+    // 下一次响铃：班次联动 + 自定义里最近的一条。**必须把两轨的按天开关一起传
+    // 进去**，否则用户关掉某一天的闹钟后，摘要还停在原处（2026-11-25 实测报的）。
     // 没有排班链时自定义闹钟仍能算出下一次（自定义闹钟独立于排班）；一条都没有
     // 才返回 null，那一行不画。
-    final NextAlarmInfo? nextAlarm =
-        nextAlarmInfo(chain, alarms, now: now, overrides: overrides);
+    final NextAlarmInfo? nextAlarm = nextAlarmInfo(chain, alarms,
+        now: now,
+        overrides: overrides,
+        overlayOverrides: overlayOverrides,
+        leaveMinutes: leaveMinutesByLane(dayExtras));
     // 按班次的自定义闹钟与弹窗共用这一份可选班次（当前链 + 兜底 + 未结束时段；
     // 休班不排除）。
-    final shiftChoices = chain?.classChoicesFrom(today) ?? const <ShiftClass>[];
+    final shiftChoices =
+        chain?.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
 
     // 横屏双排（v0.14.10）：**又矮又够宽**才分栏（手机横屏那一档）。
     //
@@ -178,7 +194,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     List<CustomAlarm> alarms,
     NextAlarmInfo? nextAlarm,
     DateTime now,
-    List<ShiftClass> shiftChoices,
+    List<ShiftChoice> shiftChoices,
   ) {
     return Column(
       children: [
@@ -262,7 +278,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     List<CustomAlarm> alarms,
     NextAlarmInfo? nextAlarm,
     DateTime now,
-    List<ShiftClass> shiftChoices,
+    List<ShiftChoice> shiftChoices,
   ) {
     return Column(
       children: [
@@ -428,7 +444,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   Widget _customAlarmSection(BuildContext context, List<CustomAlarm> alarms,
       {double bottomInset = kFloatingActionInset,
       String? emptyHint,
-      List<ShiftClass> shiftChoices = const []}) {
+      List<ShiftChoice> shiftChoices = const []}) {
     if (alarms.isEmpty) {
       // 与上面「班次闹钟」那处同一个角色、同一种形状 —— 收进同一个共享件，
       // 两处同时为空时留白一致（原先这里是 `fromLTRB(16,16,16,8)`、上面是
@@ -507,20 +523,20 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
-          // 按天关闹钟是**整天口径**（所有轨共用）：同一天的多条轨里只在
-          // 第一行放开关，避免几颗开关拨哪颗都关掉整天。
-          if (e.showDaySwitch)
-            GlassSwitch(
-              value: e.enabled,
-              onChanged: (v) async {
-                await ref
-                    .read(appRepositoryProvider)
-                    .setShiftAlarmOverride(e.date, v);
-                _reschedule();
-              },
-            )
-          else
-            const SizedBox(width: 52),
+          // 每一轨都有独立的按天开关：主轨写 ShiftAlarmOverrides，叠加轨按
+          // overlayId 写 ShiftOverlayAlarmOverrides —— 同一天可以只关其中一条轨。
+          GlassSwitch(
+            value: e.enabled,
+            onChanged: (v) async {
+              final repo = ref.read(appRepositoryProvider);
+              if (e.isOverlay && e.overlayId != null) {
+                await repo.setOverlayAlarmOverride(e.date, e.overlayId!, v);
+              } else {
+                await repo.setShiftAlarmOverride(e.date, v);
+              }
+              _reschedule();
+            },
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -594,19 +610,15 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   }
 
   Widget _alarmTile(BuildContext context, CustomAlarm a,
-      List<ShiftClass> shiftChoices) {
+      List<ShiftChoice> shiftChoices) {
     final muted = AppTokens.inkMuted(context);
     final timeText = _fmt(a.hour * 60 + a.minute);
     final title = a.title.trim();
     final shiftNames =
         a.repeatType == customRepeatShift ? decodeShiftNames(a.shiftNames) : const <String>[];
-    // 选过、但当前排班表里找不到的班次名：按班次的自定义闹钟永远不会响，必须
-    // 在列表里显式提示（与重复待办面板同一口径），否则用户以为设好了。
-    final choiceNames = {for (final c in shiftChoices) c.name};
-    final missing = [
-      for (final n in shiftNames)
-        if (!choiceNames.contains(n)) n,
-    ];
+    // 选过、但当前排班链里找不到的班次：按班次的自定义闹钟永远不会响，必须在
+    // 列表里显式提示（与重复待办面板同一口径），否则用户以为设好了。
+    final missing = shiftRefsMissing(shiftNames, shiftChoices);
     return GlassTile(
       key: Key('custom-alarm-tile-${a.id}'),
       translucentFill: false,
@@ -734,7 +746,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     await showCustomAlarmDialog(
       context,
       alarm: a,
-      shiftChoices: chain?.classChoicesFrom(today) ?? const <ShiftClass>[],
+      shiftChoices: chain?.shiftChoicesFrom(today) ?? const <ShiftChoice>[],
       fallbackShiftName: chain?.shiftOn(today)?.name,
     );
   }
@@ -748,8 +760,8 @@ class _ShiftAlarmEntry {
     this.slot = 0,
     this.sourceLabel = '',
     this.isOverlay = false,
+    this.overlayId,
     this.showSource = false,
-    this.showDaySwitch = true,
   });
 
   final DateTime date;
@@ -758,8 +770,10 @@ class _ShiftAlarmEntry {
   final int slot;
   final String sourceLabel;
   final bool isOverlay;
+
+  /// 叠加排班行的行 id（主轨为 null）；叠加轨按天开关写覆盖表时要用。
+  final int? overlayId;
   final bool showSource;
-  final bool showDaySwitch;
 }
 
 

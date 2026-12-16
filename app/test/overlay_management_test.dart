@@ -211,4 +211,76 @@ void main() {
     expect(find.byKey(const Key('overlay-add-button')), findsOneWidget);
     await dispose(tester);
   });
+
+  testWidgets('编辑叠加可改绑方案，上下移改变顺序并重排闹钟', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kOverlaySchedulesKey: true,
+    });
+    final db = await _seedDb();
+    final repo = AppRepository(db);
+    final main = (await repo.listSchedules())
+        .firstWhere((s) => s.name == '主方案');
+    final extraA = (await repo.listSchedules())
+        .firstWhere((s) => s.name == '副方案');
+    final extraB = await repo.saveSchedule(
+      name: '副方案B',
+      anchorDate: DateTime.utc(2026, 1, 1),
+      classes: const [
+        ShiftClass(
+            name: '中班', abbr: '中', startMinute: 12 * 60, endMinute: 24 * 60),
+      ],
+      cycle: const [0],
+      makeCurrent: false,
+      teamCount: 1,
+      teamNames: const ['我'],
+      teamOffsets: const [0],
+    );
+    final a = await repo.addScheduleOverlay(scheduleId: extraA.id, label: '兼职A');
+    final b = await repo.addScheduleOverlay(scheduleId: extraB, label: '兼职B');
+    await pumpScreen(tester, db);
+    expect(find.text('兼职A'), findsOneWidget);
+    expect(find.text('兼职B'), findsOneWidget);
+
+    // 下移 / 上移：顺序立刻落库并重排闹钟。
+    calls.clear();
+    await tester.tap(find.byKey(Key('overlay-up-$b')));
+    await tester.pumpAndSettle();
+    var rows = await repo.listScheduleOverlays();
+    expect(rows.map((r) => r.id).toList(), [b, a]);
+    expect(rows.map((r) => r.sortOrder).toList(), [0, 1]);
+    expect(calls['reconcileNativeAlarms'] ?? 0, greaterThan(0),
+        reason: '顺序决定槽位与原生闹钟 id，移完必须重排');
+    // 已经到顶的「上移」按钮禁用。
+    final upB = tester.widget<IconButton>(find.byKey(Key('overlay-up-$b')));
+    expect(upB.onPressed, isNull);
+
+    calls.clear();
+    await tester.tap(find.byKey(Key('overlay-down-$b')));
+    await tester.pumpAndSettle();
+    rows = await repo.listScheduleOverlays();
+    expect(rows.map((r) => r.id).toList(), [a, b]);
+    expect(rows.map((r) => r.sortOrder).toList(), [0, 1]);
+    expect(calls['reconcileNativeAlarms'] ?? 0, greaterThan(0));
+
+    // 点开「兼职A」重选排班表为主方案并保存：改绑真的写入库。
+    await tester.tap(find.text('兼职A'));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.overlayEditorEditTitle), findsOneWidget);
+    await tester.tap(find.byKey(const Key('overlay-schedule-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '主方案').last);
+    await tester.pumpAndSettle();
+    calls.clear();
+    await tester.tap(find.byKey(const Key('overlay-save-button')));
+    await tester.pumpAndSettle();
+
+    rows = await repo.listScheduleOverlays();
+    final rowA = rows.firstWhere((r) => r.id == a);
+    expect(rowA.scheduleId, main.id);
+    expect(rowA.label, '兼职A');
+    expect(rows.firstWhere((r) => r.id == b).scheduleId, extraB);
+    expect(calls['reconcileNativeAlarms'] ?? 0, greaterThan(0));
+    await dispose(tester);
+  });
 }

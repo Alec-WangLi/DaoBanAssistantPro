@@ -3796,6 +3796,244 @@ class ShiftAlarmOverridesCompanion extends UpdateCompanion<ShiftAlarmOverride> {
   }
 }
 
+class $ShiftOverlayAlarmOverridesTable extends ShiftOverlayAlarmOverrides
+    with
+        TableInfo<$ShiftOverlayAlarmOverridesTable, ShiftOverlayAlarmOverride> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShiftOverlayAlarmOverridesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _overlayIdMeta =
+      const VerificationMeta('overlayId');
+  @override
+  late final GeneratedColumn<int> overlayId = GeneratedColumn<int>(
+      'overlay_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+      'day', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  @override
+  List<GeneratedColumn> get $columns => [overlayId, day, enabled];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shift_overlay_alarm_overrides';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<ShiftOverlayAlarmOverride> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('overlay_id')) {
+      context.handle(_overlayIdMeta,
+          overlayId.isAcceptableOrUnknown(data['overlay_id']!, _overlayIdMeta));
+    } else if (isInserting) {
+      context.missing(_overlayIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+          _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {overlayId, day};
+  @override
+  ShiftOverlayAlarmOverride map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ShiftOverlayAlarmOverride(
+      overlayId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}overlay_id'])!,
+      day: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}day'])!,
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+    );
+  }
+
+  @override
+  $ShiftOverlayAlarmOverridesTable createAlias(String alias) {
+    return $ShiftOverlayAlarmOverridesTable(attachedDatabase, alias);
+  }
+}
+
+class ShiftOverlayAlarmOverride extends DataClass
+    implements Insertable<ShiftOverlayAlarmOverride> {
+  final int overlayId;
+  final int day;
+  final bool enabled;
+  const ShiftOverlayAlarmOverride(
+      {required this.overlayId, required this.day, required this.enabled});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['overlay_id'] = Variable<int>(overlayId);
+    map['day'] = Variable<int>(day);
+    map['enabled'] = Variable<bool>(enabled);
+    return map;
+  }
+
+  ShiftOverlayAlarmOverridesCompanion toCompanion(bool nullToAbsent) {
+    return ShiftOverlayAlarmOverridesCompanion(
+      overlayId: Value(overlayId),
+      day: Value(day),
+      enabled: Value(enabled),
+    );
+  }
+
+  factory ShiftOverlayAlarmOverride.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ShiftOverlayAlarmOverride(
+      overlayId: serializer.fromJson<int>(json['overlayId']),
+      day: serializer.fromJson<int>(json['day']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'overlayId': serializer.toJson<int>(overlayId),
+      'day': serializer.toJson<int>(day),
+      'enabled': serializer.toJson<bool>(enabled),
+    };
+  }
+
+  ShiftOverlayAlarmOverride copyWith(
+          {int? overlayId, int? day, bool? enabled}) =>
+      ShiftOverlayAlarmOverride(
+        overlayId: overlayId ?? this.overlayId,
+        day: day ?? this.day,
+        enabled: enabled ?? this.enabled,
+      );
+  ShiftOverlayAlarmOverride copyWithCompanion(
+      ShiftOverlayAlarmOverridesCompanion data) {
+    return ShiftOverlayAlarmOverride(
+      overlayId: data.overlayId.present ? data.overlayId.value : this.overlayId,
+      day: data.day.present ? data.day.value : this.day,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShiftOverlayAlarmOverride(')
+          ..write('overlayId: $overlayId, ')
+          ..write('day: $day, ')
+          ..write('enabled: $enabled')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(overlayId, day, enabled);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ShiftOverlayAlarmOverride &&
+          other.overlayId == this.overlayId &&
+          other.day == this.day &&
+          other.enabled == this.enabled);
+}
+
+class ShiftOverlayAlarmOverridesCompanion
+    extends UpdateCompanion<ShiftOverlayAlarmOverride> {
+  final Value<int> overlayId;
+  final Value<int> day;
+  final Value<bool> enabled;
+  final Value<int> rowid;
+  const ShiftOverlayAlarmOverridesCompanion({
+    this.overlayId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ShiftOverlayAlarmOverridesCompanion.insert({
+    required int overlayId,
+    required int day,
+    this.enabled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : overlayId = Value(overlayId),
+        day = Value(day);
+  static Insertable<ShiftOverlayAlarmOverride> custom({
+    Expression<int>? overlayId,
+    Expression<int>? day,
+    Expression<bool>? enabled,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (overlayId != null) 'overlay_id': overlayId,
+      if (day != null) 'day': day,
+      if (enabled != null) 'enabled': enabled,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ShiftOverlayAlarmOverridesCompanion copyWith(
+      {Value<int>? overlayId,
+      Value<int>? day,
+      Value<bool>? enabled,
+      Value<int>? rowid}) {
+    return ShiftOverlayAlarmOverridesCompanion(
+      overlayId: overlayId ?? this.overlayId,
+      day: day ?? this.day,
+      enabled: enabled ?? this.enabled,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (overlayId.present) {
+      map['overlay_id'] = Variable<int>(overlayId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShiftOverlayAlarmOverridesCompanion(')
+          ..write('overlayId: $overlayId, ')
+          ..write('day: $day, ')
+          ..write('enabled: $enabled, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ShiftDayOverridesTable extends ShiftDayOverrides
     with TableInfo<$ShiftDayOverridesTable, ShiftDayOverride> {
   @override
@@ -4036,6 +4274,14 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $ShiftDayExtrasTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _scheduleIdMeta =
+      const VerificationMeta('scheduleId');
+  @override
+  late final GeneratedColumn<int> scheduleId = GeneratedColumn<int>(
+      'schedule_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   static const VerificationMeta _dayMeta = const VerificationMeta('day');
   @override
   late final GeneratedColumn<int> day = GeneratedColumn<int>(
@@ -4064,7 +4310,8 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
       'note', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
   @override
-  List<GeneratedColumn> get $columns => [day, kind, minutes, leaveKind, note];
+  List<GeneratedColumn> get $columns =>
+      [scheduleId, day, kind, minutes, leaveKind, note];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4075,6 +4322,12 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('schedule_id')) {
+      context.handle(
+          _scheduleIdMeta,
+          scheduleId.isAcceptableOrUnknown(
+              data['schedule_id']!, _scheduleIdMeta));
+    }
     if (data.containsKey('day')) {
       context.handle(
           _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
@@ -4105,11 +4358,13 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {day, kind};
+  Set<GeneratedColumn> get $primaryKey => {scheduleId, day, kind};
   @override
   ShiftDayExtra map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ShiftDayExtra(
+      scheduleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}schedule_id'])!,
       day: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}day'])!,
       kind: attachedDatabase.typeMapping
@@ -4130,6 +4385,7 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
 }
 
 class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
+  final int scheduleId;
   final int day;
   final int kind;
   final int minutes;
@@ -4144,7 +4400,8 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
   /// 备注（请假 / 加班各自一行各一份）。v17 新增。
   final String? note;
   const ShiftDayExtra(
-      {required this.day,
+      {required this.scheduleId,
+      required this.day,
       required this.kind,
       required this.minutes,
       this.leaveKind,
@@ -4152,6 +4409,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['schedule_id'] = Variable<int>(scheduleId);
     map['day'] = Variable<int>(day);
     map['kind'] = Variable<int>(kind);
     map['minutes'] = Variable<int>(minutes);
@@ -4166,6 +4424,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
 
   ShiftDayExtrasCompanion toCompanion(bool nullToAbsent) {
     return ShiftDayExtrasCompanion(
+      scheduleId: Value(scheduleId),
       day: Value(day),
       kind: Value(kind),
       minutes: Value(minutes),
@@ -4180,6 +4439,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ShiftDayExtra(
+      scheduleId: serializer.fromJson<int>(json['scheduleId']),
       day: serializer.fromJson<int>(json['day']),
       kind: serializer.fromJson<int>(json['kind']),
       minutes: serializer.fromJson<int>(json['minutes']),
@@ -4191,6 +4451,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'scheduleId': serializer.toJson<int>(scheduleId),
       'day': serializer.toJson<int>(day),
       'kind': serializer.toJson<int>(kind),
       'minutes': serializer.toJson<int>(minutes),
@@ -4200,12 +4461,14 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
   }
 
   ShiftDayExtra copyWith(
-          {int? day,
+          {int? scheduleId,
+          int? day,
           int? kind,
           int? minutes,
           Value<String?> leaveKind = const Value.absent(),
           Value<String?> note = const Value.absent()}) =>
       ShiftDayExtra(
+        scheduleId: scheduleId ?? this.scheduleId,
         day: day ?? this.day,
         kind: kind ?? this.kind,
         minutes: minutes ?? this.minutes,
@@ -4214,6 +4477,8 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
       );
   ShiftDayExtra copyWithCompanion(ShiftDayExtrasCompanion data) {
     return ShiftDayExtra(
+      scheduleId:
+          data.scheduleId.present ? data.scheduleId.value : this.scheduleId,
       day: data.day.present ? data.day.value : this.day,
       kind: data.kind.present ? data.kind.value : this.kind,
       minutes: data.minutes.present ? data.minutes.value : this.minutes,
@@ -4225,6 +4490,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
   @override
   String toString() {
     return (StringBuffer('ShiftDayExtra(')
+          ..write('scheduleId: $scheduleId, ')
           ..write('day: $day, ')
           ..write('kind: $kind, ')
           ..write('minutes: $minutes, ')
@@ -4235,11 +4501,13 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
   }
 
   @override
-  int get hashCode => Object.hash(day, kind, minutes, leaveKind, note);
+  int get hashCode =>
+      Object.hash(scheduleId, day, kind, minutes, leaveKind, note);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ShiftDayExtra &&
+          other.scheduleId == this.scheduleId &&
           other.day == this.day &&
           other.kind == this.kind &&
           other.minutes == this.minutes &&
@@ -4248,6 +4516,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
 }
 
 class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
+  final Value<int> scheduleId;
   final Value<int> day;
   final Value<int> kind;
   final Value<int> minutes;
@@ -4255,6 +4524,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
   final Value<String?> note;
   final Value<int> rowid;
   const ShiftDayExtrasCompanion({
+    this.scheduleId = const Value.absent(),
     this.day = const Value.absent(),
     this.kind = const Value.absent(),
     this.minutes = const Value.absent(),
@@ -4263,6 +4533,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
     this.rowid = const Value.absent(),
   });
   ShiftDayExtrasCompanion.insert({
+    this.scheduleId = const Value.absent(),
     required int day,
     required int kind,
     required int minutes,
@@ -4273,6 +4544,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
         kind = Value(kind),
         minutes = Value(minutes);
   static Insertable<ShiftDayExtra> custom({
+    Expression<int>? scheduleId,
     Expression<int>? day,
     Expression<int>? kind,
     Expression<int>? minutes,
@@ -4281,6 +4553,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (scheduleId != null) 'schedule_id': scheduleId,
       if (day != null) 'day': day,
       if (kind != null) 'kind': kind,
       if (minutes != null) 'minutes': minutes,
@@ -4291,13 +4564,15 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
   }
 
   ShiftDayExtrasCompanion copyWith(
-      {Value<int>? day,
+      {Value<int>? scheduleId,
+      Value<int>? day,
       Value<int>? kind,
       Value<int>? minutes,
       Value<String?>? leaveKind,
       Value<String?>? note,
       Value<int>? rowid}) {
     return ShiftDayExtrasCompanion(
+      scheduleId: scheduleId ?? this.scheduleId,
       day: day ?? this.day,
       kind: kind ?? this.kind,
       minutes: minutes ?? this.minutes,
@@ -4310,6 +4585,9 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (scheduleId.present) {
+      map['schedule_id'] = Variable<int>(scheduleId.value);
+    }
     if (day.present) {
       map['day'] = Variable<int>(day.value);
     }
@@ -4334,6 +4612,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
   @override
   String toString() {
     return (StringBuffer('ShiftDayExtrasCompanion(')
+          ..write('scheduleId: $scheduleId, ')
           ..write('day: $day, ')
           ..write('kind: $kind, ')
           ..write('minutes: $minutes, ')
@@ -4351,18 +4630,26 @@ class $ShiftDayNotesTable extends ShiftDayNotes
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $ShiftDayNotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _scheduleIdMeta =
+      const VerificationMeta('scheduleId');
+  @override
+  late final GeneratedColumn<int> scheduleId = GeneratedColumn<int>(
+      'schedule_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   static const VerificationMeta _dayMeta = const VerificationMeta('day');
   @override
   late final GeneratedColumn<int> day = GeneratedColumn<int>(
       'day', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: false);
+      type: DriftSqlType.int, requiredDuringInsert: true);
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
       'note', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns => [day, note];
+  List<GeneratedColumn> get $columns => [scheduleId, day, note];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4373,9 +4660,17 @@ class $ShiftDayNotesTable extends ShiftDayNotes
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('schedule_id')) {
+      context.handle(
+          _scheduleIdMeta,
+          scheduleId.isAcceptableOrUnknown(
+              data['schedule_id']!, _scheduleIdMeta));
+    }
     if (data.containsKey('day')) {
       context.handle(
           _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
+    } else if (isInserting) {
+      context.missing(_dayMeta);
     }
     if (data.containsKey('note')) {
       context.handle(
@@ -4387,11 +4682,13 @@ class $ShiftDayNotesTable extends ShiftDayNotes
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {day};
+  Set<GeneratedColumn> get $primaryKey => {scheduleId, day};
   @override
   ShiftDayNote map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ShiftDayNote(
+      scheduleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}schedule_id'])!,
       day: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}day'])!,
       note: attachedDatabase.typeMapping
@@ -4406,14 +4703,17 @@ class $ShiftDayNotesTable extends ShiftDayNotes
 }
 
 class ShiftDayNote extends DataClass implements Insertable<ShiftDayNote> {
+  final int scheduleId;
   final int day;
 
   /// 备注正文（已 trim；写入侧空串直接删行）。
   final String note;
-  const ShiftDayNote({required this.day, required this.note});
+  const ShiftDayNote(
+      {required this.scheduleId, required this.day, required this.note});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['schedule_id'] = Variable<int>(scheduleId);
     map['day'] = Variable<int>(day);
     map['note'] = Variable<String>(note);
     return map;
@@ -4421,6 +4721,7 @@ class ShiftDayNote extends DataClass implements Insertable<ShiftDayNote> {
 
   ShiftDayNotesCompanion toCompanion(bool nullToAbsent) {
     return ShiftDayNotesCompanion(
+      scheduleId: Value(scheduleId),
       day: Value(day),
       note: Value(note),
     );
@@ -4430,6 +4731,7 @@ class ShiftDayNote extends DataClass implements Insertable<ShiftDayNote> {
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ShiftDayNote(
+      scheduleId: serializer.fromJson<int>(json['scheduleId']),
       day: serializer.fromJson<int>(json['day']),
       note: serializer.fromJson<String>(json['note']),
     );
@@ -4438,17 +4740,22 @@ class ShiftDayNote extends DataClass implements Insertable<ShiftDayNote> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'scheduleId': serializer.toJson<int>(scheduleId),
       'day': serializer.toJson<int>(day),
       'note': serializer.toJson<String>(note),
     };
   }
 
-  ShiftDayNote copyWith({int? day, String? note}) => ShiftDayNote(
+  ShiftDayNote copyWith({int? scheduleId, int? day, String? note}) =>
+      ShiftDayNote(
+        scheduleId: scheduleId ?? this.scheduleId,
         day: day ?? this.day,
         note: note ?? this.note,
       );
   ShiftDayNote copyWithCompanion(ShiftDayNotesCompanion data) {
     return ShiftDayNote(
+      scheduleId:
+          data.scheduleId.present ? data.scheduleId.value : this.scheduleId,
       day: data.day.present ? data.day.value : this.day,
       note: data.note.present ? data.note.value : this.note,
     );
@@ -4457,6 +4764,7 @@ class ShiftDayNote extends DataClass implements Insertable<ShiftDayNote> {
   @override
   String toString() {
     return (StringBuffer('ShiftDayNote(')
+          ..write('scheduleId: $scheduleId, ')
           ..write('day: $day, ')
           ..write('note: $note')
           ..write(')'))
@@ -4464,51 +4772,75 @@ class ShiftDayNote extends DataClass implements Insertable<ShiftDayNote> {
   }
 
   @override
-  int get hashCode => Object.hash(day, note);
+  int get hashCode => Object.hash(scheduleId, day, note);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ShiftDayNote &&
+          other.scheduleId == this.scheduleId &&
           other.day == this.day &&
           other.note == this.note);
 }
 
 class ShiftDayNotesCompanion extends UpdateCompanion<ShiftDayNote> {
+  final Value<int> scheduleId;
   final Value<int> day;
   final Value<String> note;
+  final Value<int> rowid;
   const ShiftDayNotesCompanion({
+    this.scheduleId = const Value.absent(),
     this.day = const Value.absent(),
     this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   ShiftDayNotesCompanion.insert({
-    this.day = const Value.absent(),
+    this.scheduleId = const Value.absent(),
+    required int day,
     required String note,
-  }) : note = Value(note);
+    this.rowid = const Value.absent(),
+  })  : day = Value(day),
+        note = Value(note);
   static Insertable<ShiftDayNote> custom({
+    Expression<int>? scheduleId,
     Expression<int>? day,
     Expression<String>? note,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (scheduleId != null) 'schedule_id': scheduleId,
       if (day != null) 'day': day,
       if (note != null) 'note': note,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
-  ShiftDayNotesCompanion copyWith({Value<int>? day, Value<String>? note}) {
+  ShiftDayNotesCompanion copyWith(
+      {Value<int>? scheduleId,
+      Value<int>? day,
+      Value<String>? note,
+      Value<int>? rowid}) {
     return ShiftDayNotesCompanion(
+      scheduleId: scheduleId ?? this.scheduleId,
       day: day ?? this.day,
       note: note ?? this.note,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (scheduleId.present) {
+      map['schedule_id'] = Variable<int>(scheduleId.value);
+    }
     if (day.present) {
       map['day'] = Variable<int>(day.value);
     }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
     }
     return map;
   }
@@ -4516,8 +4848,10 @@ class ShiftDayNotesCompanion extends UpdateCompanion<ShiftDayNote> {
   @override
   String toString() {
     return (StringBuffer('ShiftDayNotesCompanion(')
+          ..write('scheduleId: $scheduleId, ')
           ..write('day: $day, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -5733,6 +6067,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CustomAlarmsTable customAlarms = $CustomAlarmsTable(this);
   late final $ShiftAlarmOverridesTable shiftAlarmOverrides =
       $ShiftAlarmOverridesTable(this);
+  late final $ShiftOverlayAlarmOverridesTable shiftOverlayAlarmOverrides =
+      $ShiftOverlayAlarmOverridesTable(this);
   late final $ShiftDayOverridesTable shiftDayOverrides =
       $ShiftDayOverridesTable(this);
   late final $ShiftDayExtrasTable shiftDayExtras = $ShiftDayExtrasTable(this);
@@ -5756,6 +6092,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         scheduleEvents,
         customAlarms,
         shiftAlarmOverrides,
+        shiftOverlayAlarmOverrides,
         shiftDayOverrides,
         shiftDayExtras,
         shiftDayNotes,
@@ -7772,6 +8109,163 @@ typedef $$ShiftAlarmOverridesTableProcessedTableManager = ProcessedTableManager<
     ),
     ShiftAlarmOverride,
     PrefetchHooks Function()>;
+typedef $$ShiftOverlayAlarmOverridesTableCreateCompanionBuilder
+    = ShiftOverlayAlarmOverridesCompanion Function({
+  required int overlayId,
+  required int day,
+  Value<bool> enabled,
+  Value<int> rowid,
+});
+typedef $$ShiftOverlayAlarmOverridesTableUpdateCompanionBuilder
+    = ShiftOverlayAlarmOverridesCompanion Function({
+  Value<int> overlayId,
+  Value<int> day,
+  Value<bool> enabled,
+  Value<int> rowid,
+});
+
+class $$ShiftOverlayAlarmOverridesTableFilterComposer
+    extends Composer<_$AppDatabase, $ShiftOverlayAlarmOverridesTable> {
+  $$ShiftOverlayAlarmOverridesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get overlayId => $composableBuilder(
+      column: $table.overlayId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnFilters(column));
+}
+
+class $$ShiftOverlayAlarmOverridesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ShiftOverlayAlarmOverridesTable> {
+  $$ShiftOverlayAlarmOverridesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get overlayId => $composableBuilder(
+      column: $table.overlayId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ShiftOverlayAlarmOverridesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ShiftOverlayAlarmOverridesTable> {
+  $$ShiftOverlayAlarmOverridesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get overlayId =>
+      $composableBuilder(column: $table.overlayId, builder: (column) => column);
+
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+}
+
+class $$ShiftOverlayAlarmOverridesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ShiftOverlayAlarmOverridesTable,
+    ShiftOverlayAlarmOverride,
+    $$ShiftOverlayAlarmOverridesTableFilterComposer,
+    $$ShiftOverlayAlarmOverridesTableOrderingComposer,
+    $$ShiftOverlayAlarmOverridesTableAnnotationComposer,
+    $$ShiftOverlayAlarmOverridesTableCreateCompanionBuilder,
+    $$ShiftOverlayAlarmOverridesTableUpdateCompanionBuilder,
+    (
+      ShiftOverlayAlarmOverride,
+      BaseReferences<_$AppDatabase, $ShiftOverlayAlarmOverridesTable,
+          ShiftOverlayAlarmOverride>
+    ),
+    ShiftOverlayAlarmOverride,
+    PrefetchHooks Function()> {
+  $$ShiftOverlayAlarmOverridesTableTableManager(
+      _$AppDatabase db, $ShiftOverlayAlarmOverridesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShiftOverlayAlarmOverridesTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ShiftOverlayAlarmOverridesTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ShiftOverlayAlarmOverridesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> overlayId = const Value.absent(),
+            Value<int> day = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ShiftOverlayAlarmOverridesCompanion(
+            overlayId: overlayId,
+            day: day,
+            enabled: enabled,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required int overlayId,
+            required int day,
+            Value<bool> enabled = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ShiftOverlayAlarmOverridesCompanion.insert(
+            overlayId: overlayId,
+            day: day,
+            enabled: enabled,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ShiftOverlayAlarmOverridesTable,
+                        ShiftOverlayAlarmOverride>(table),
+                    BaseReferences<
+                        _$AppDatabase,
+                        $ShiftOverlayAlarmOverridesTable,
+                        ShiftOverlayAlarmOverride>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ShiftOverlayAlarmOverridesTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $ShiftOverlayAlarmOverridesTable,
+        ShiftOverlayAlarmOverride,
+        $$ShiftOverlayAlarmOverridesTableFilterComposer,
+        $$ShiftOverlayAlarmOverridesTableOrderingComposer,
+        $$ShiftOverlayAlarmOverridesTableAnnotationComposer,
+        $$ShiftOverlayAlarmOverridesTableCreateCompanionBuilder,
+        $$ShiftOverlayAlarmOverridesTableUpdateCompanionBuilder,
+        (
+          ShiftOverlayAlarmOverride,
+          BaseReferences<_$AppDatabase, $ShiftOverlayAlarmOverridesTable,
+              ShiftOverlayAlarmOverride>
+        ),
+        ShiftOverlayAlarmOverride,
+        PrefetchHooks Function()>;
 typedef $$ShiftDayOverridesTableCreateCompanionBuilder
     = ShiftDayOverridesCompanion Function({
   required int scheduleId,
@@ -7924,6 +8418,7 @@ typedef $$ShiftDayOverridesTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function()>;
 typedef $$ShiftDayExtrasTableCreateCompanionBuilder = ShiftDayExtrasCompanion
     Function({
+  Value<int> scheduleId,
   required int day,
   required int kind,
   required int minutes,
@@ -7933,6 +8428,7 @@ typedef $$ShiftDayExtrasTableCreateCompanionBuilder = ShiftDayExtrasCompanion
 });
 typedef $$ShiftDayExtrasTableUpdateCompanionBuilder = ShiftDayExtrasCompanion
     Function({
+  Value<int> scheduleId,
   Value<int> day,
   Value<int> kind,
   Value<int> minutes,
@@ -7950,6 +8446,9 @@ class $$ShiftDayExtrasTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => ColumnFilters(column));
+
   ColumnFilters<int> get day => $composableBuilder(
       column: $table.day, builder: (column) => ColumnFilters(column));
 
@@ -7975,6 +8474,9 @@ class $$ShiftDayExtrasTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get day => $composableBuilder(
       column: $table.day, builder: (column) => ColumnOrderings(column));
 
@@ -8000,6 +8502,9 @@ class $$ShiftDayExtrasTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => column);
+
   GeneratedColumn<int> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
 
@@ -8043,6 +8548,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
           createComputedFieldComposer: () =>
               $$ShiftDayExtrasTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
+            Value<int> scheduleId = const Value.absent(),
             Value<int> day = const Value.absent(),
             Value<int> kind = const Value.absent(),
             Value<int> minutes = const Value.absent(),
@@ -8051,6 +8557,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             Value<int> rowid = const Value.absent(),
           }) =>
               ShiftDayExtrasCompanion(
+            scheduleId: scheduleId,
             day: day,
             kind: kind,
             minutes: minutes,
@@ -8059,6 +8566,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           createCompanionCallback: ({
+            Value<int> scheduleId = const Value.absent(),
             required int day,
             required int kind,
             required int minutes,
@@ -8067,6 +8575,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             Value<int> rowid = const Value.absent(),
           }) =>
               ShiftDayExtrasCompanion.insert(
+            scheduleId: scheduleId,
             day: day,
             kind: kind,
             minutes: minutes,
@@ -8102,13 +8611,17 @@ typedef $$ShiftDayExtrasTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function()>;
 typedef $$ShiftDayNotesTableCreateCompanionBuilder = ShiftDayNotesCompanion
     Function({
-  Value<int> day,
+  Value<int> scheduleId,
+  required int day,
   required String note,
+  Value<int> rowid,
 });
 typedef $$ShiftDayNotesTableUpdateCompanionBuilder = ShiftDayNotesCompanion
     Function({
+  Value<int> scheduleId,
   Value<int> day,
   Value<String> note,
+  Value<int> rowid,
 });
 
 class $$ShiftDayNotesTableFilterComposer
@@ -8120,6 +8633,9 @@ class $$ShiftDayNotesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => ColumnFilters(column));
+
   ColumnFilters<int> get day => $composableBuilder(
       column: $table.day, builder: (column) => ColumnFilters(column));
 
@@ -8136,6 +8652,9 @@ class $$ShiftDayNotesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get day => $composableBuilder(
       column: $table.day, builder: (column) => ColumnOrderings(column));
 
@@ -8152,6 +8671,9 @@ class $$ShiftDayNotesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => column);
+
   GeneratedColumn<int> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
 
@@ -8185,20 +8707,28 @@ class $$ShiftDayNotesTableTableManager extends RootTableManager<
           createComputedFieldComposer: () =>
               $$ShiftDayNotesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
+            Value<int> scheduleId = const Value.absent(),
             Value<int> day = const Value.absent(),
             Value<String> note = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
           }) =>
               ShiftDayNotesCompanion(
+            scheduleId: scheduleId,
             day: day,
             note: note,
+            rowid: rowid,
           ),
           createCompanionCallback: ({
-            Value<int> day = const Value.absent(),
+            Value<int> scheduleId = const Value.absent(),
+            required int day,
             required String note,
+            Value<int> rowid = const Value.absent(),
           }) =>
               ShiftDayNotesCompanion.insert(
+            scheduleId: scheduleId,
             day: day,
             note: note,
+            rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -8801,6 +9331,10 @@ class $AppDatabaseManager {
       $$CustomAlarmsTableTableManager(_db, _db.customAlarms);
   $$ShiftAlarmOverridesTableTableManager get shiftAlarmOverrides =>
       $$ShiftAlarmOverridesTableTableManager(_db, _db.shiftAlarmOverrides);
+  $$ShiftOverlayAlarmOverridesTableTableManager
+      get shiftOverlayAlarmOverrides =>
+          $$ShiftOverlayAlarmOverridesTableTableManager(
+              _db, _db.shiftOverlayAlarmOverrides);
   $$ShiftDayOverridesTableTableManager get shiftDayOverrides =>
       $$ShiftDayOverridesTableTableManager(_db, _db.shiftDayOverrides);
   $$ShiftDayExtrasTableTableManager get shiftDayExtras =>

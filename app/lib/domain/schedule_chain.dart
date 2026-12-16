@@ -14,6 +14,7 @@
 library;
 
 import 'monthly_pattern.dart';
+import 'shift_ref.dart';
 import 'shift_rotation.dart';
 
 /// 一条「叠加排班表」：在主链之外额外生效的一套路子。
@@ -303,29 +304,49 @@ class ScheduleChain implements ShiftSource {
     }
   }
 
-  /// 从 [day] 起**还可能生效**的方案里的班次（按名字去重、保持首次出现的顺序）。
+  /// 从 [day] 起**还可能生效**的方案里的班次，带方案身份（「方案 · 班次」）。
   ///
   /// 顺序：那天归谁的方案 → 兜底（其余时间）方案 → 时段终点为 null 或 ≥ day 的
-  /// 各段方案。**已结束时段的方案不贡献选项** —— 选中那种班次等于造一条从今往后
-  /// 永不触发的规则，而界面上完全看不出来（重复待办的「按班次」用它）。
-  /// 休班类班次**不过滤**：「每个休息日提醒做某事」是合理用法。
-  List<ShiftClass> classChoicesFrom(DateTime day) {
-    final out = <ShiftClass>[];
+  /// 各段方案（外加启用的叠加方案）。同一方案内按班次名去重；不同方案即使班次
+  /// 同名也各留一条 —— 按班次规则要能精确选中其中一层。
+  List<ShiftChoice> shiftChoicesFrom(DateTime day) {
+    final out = <ShiftChoice>[];
     final seen = <String>{};
-    void add(ShiftSchedule? s) {
+    void add(ShiftSchedule? s, int? scheduleId) {
       if (s == null) return;
+      final owner = scheduleId ?? 'obj-${identityHashCode(s)}';
       for (final c in s.classes) {
-        if (seen.add(c.name)) out.add(c);
+        if (seen.add('$owner|${c.name}')) {
+          out.add(ShiftChoice(
+            scheduleId: scheduleId,
+            scheduleName: s.name,
+            shift: c,
+          ));
+        }
       }
     }
 
-    add(scheduleOn(day));
-    add(fallback);
+    add(scheduleOn(day), scheduleIdOn(day));
+    add(fallback, fallbackId);
     for (final o in overlays) {
-      if (o.enabled) add(o.schedule);
+      if (o.enabled) add(o.schedule, o.scheduleId);
     }
     for (final s in spans) {
-      if (s.to == null || dayNumber(s.to!) >= dayNumber(day)) add(s.schedule);
+      if (s.to == null || dayNumber(s.to!) >= dayNumber(day)) {
+        add(s.schedule, s.scheduleId);
+      }
+    }
+    return out;
+  }
+
+  /// 从 [day] 起**还可能生效**的方案里的班次（按名字去重、保持首次出现的顺序）。
+  ///
+  /// 旧调用点只需要班次定义本身（不知道方案 id）；新界面用 [shiftChoicesFrom]。
+  List<ShiftClass> classChoicesFrom(DateTime day) {
+    final out = <ShiftClass>[];
+    final seen = <String>{};
+    for (final c in shiftChoicesFrom(day)) {
+      if (seen.add(c.shift.name)) out.add(c.shift);
     }
     return out;
   }

@@ -22,6 +22,7 @@ import '../../data/app_repository.dart';
 import '../../data/todo_archive.dart';
 import '../../domain/recurring_todo.dart';
 import '../../domain/schedule_chain.dart';
+import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
@@ -361,7 +362,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     //   ③ 那天的班次名**在这条系列选过的名字里** —— 改排班后留在原地的旧行，
     //      排定侧根本不会给它排提醒，标了就是从无关班次算出来的谎话；
     //   ④ 有排班链（没有就查不到班次）。
-    final shift = chain?.shiftOn(e.date);
+    DayShift? matchedLane;
+    if (series != null) {
+      for (final lane in chain?.shiftsOn(e.date) ?? const <DayShift>[]) {
+        if (series.shiftNames.any((k) => shiftRefMatches(k,
+            name: lane.shift.name, scheduleId: lane.scheduleId))) {
+          matchedLane = lane;
+          break;
+        }
+      }
+    }
+    final shift = matchedLane?.shift;
     final markedClock = (e.seriesId != null &&
             series != null &&
             series.enabled &&
@@ -369,8 +380,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             series.repeat == RecurRepeat.shift &&
             series.timeMinute != null &&
             series.timeMinute == e.timeMinute &&
-            shift != null &&
-            series.shiftNames.contains(shift.name))
+            matchedLane != null)
         ? series.timeMinute
         : null;
     final timeText = e.timeMinute == null
@@ -541,7 +551,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     // （drift 流取消时的零时长定时器会让 widget 用例报 Timer still pending）。
     final active = await ref.read(appRepositoryProvider).getActiveSchedules();
     if (!context.mounted) return;
-    final choices = active?.chain.classChoicesFrom(today) ?? const <ShiftClass>[];
+    final choices =
+        active?.chain.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
     final fields = _EventFields(
       date: today,
       shiftChoices: choices,
@@ -671,8 +682,8 @@ class _EventFields {
   /// 按班次选中的名字。
   List<String> shiftNames;
 
-  /// 当前排班链上「从今天起可选」的班次。
-  final List<ShiftClass> shiftChoices;
+  /// 当前排班链上「从今天起可选」的班次（带方案身份）。
+  final List<ShiftChoice> shiftChoices;
 
   /// 今天我们班组的班次名（切到「按班次」时默认勾它）。
   final String? fallbackShiftName;
@@ -881,7 +892,8 @@ class _EventFields {
       final today = dateOnly(appNow());
       final s = (await repo.listRecurringTodos()).firstWhere((x) => x.id == sid);
       final chain = (await repo.getActiveSchedules())?.chain;
-      final occ = occurrenceOnOrBefore(s, today, shiftOn: chain?.shiftOn);
+      final occ = occurrenceOnOrBefore(s, today,
+          shiftOn: chain?.shiftOn, lanesOn: chain?.shiftsOn);
       final notStarted =
           occ == null && daysBetween(today, dateOnly(s.startDate)) > 0;
       final live = (await repo.listEvents())
@@ -919,7 +931,7 @@ Future<void> showEditEventDialog(
 
   final active = await ref.read(appRepositoryProvider).getActiveSchedules();
   final today = dateOnly(appNow());
-  final choices = active?.chain.classChoicesFrom(today) ?? const <ShiftClass>[];
+  final choices = active?.chain.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
   final todayShift = active?.chain.shiftOn(today)?.name;
   var shiftNames = series?.shiftNames ?? const <String>[];
   var monthDays = series?.monthDays ?? 0;
@@ -928,11 +940,17 @@ Future<void> showEditEventDialog(
     monthDays = 1 << (today.day - 1);
   }
   if (series?.repeat == RecurRepeat.shift && shiftNames.isEmpty) {
-    final names = {for (final c in choices) c.name};
-    if (todayShift != null && names.contains(todayShift)) {
-      shiftNames = [todayShift];
-    } else if (choices.isNotEmpty) {
-      shiftNames = [choices.first.name];
+    ShiftChoice? picked;
+    if (todayShift != null) {
+      for (final c in choices) {
+        if (c.shift.name == todayShift) {
+          picked = c;
+          break;
+        }
+      }
+    }
+    if (choices.isNotEmpty) {
+      shiftNames = [(picked ?? choices.first).refKey];
     }
   }
 

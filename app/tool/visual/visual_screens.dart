@@ -14,6 +14,7 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/custom_alarm_rule.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
+import 'package:shiftassistantpro/domain/shift_ref.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_ringing_screen.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
@@ -894,7 +895,7 @@ class _RecurringRuleHost extends StatelessWidget {
               repeat: RecurRepeat.monthly,
               monthDays: (1 << 0) | (1 << 13) | (1 << 27),
             ),
-            shiftChoices: const <ShiftClass>[],
+            shiftChoices: const <ShiftChoice>[],
             fallbackDay: DateTime(2026, 11, 26),
             fallbackShiftName: null,
             onChanged: (_) {},
@@ -1242,9 +1243,11 @@ class _CustomAlarmDialogHost extends StatefulWidget {
 }
 
 class _CustomAlarmDialogHostState extends State<_CustomAlarmDialogHost> {
-  static const _choices = <ShiftClass>[
-    ShiftClass(name: '白班', abbr: '白', color: 0xFF7A5CFF),
-    ShiftClass(name: '大休', abbr: '休', isRest: true, color: 0xFF9AA0B4),
+  static final _choices = <ShiftChoice>[
+    ShiftChoice.fromClass(
+        const ShiftClass(name: '白班', abbr: '白', color: 0xFF7A5CFF)),
+    ShiftChoice.fromClass(
+        const ShiftClass(name: '大休', abbr: '休', isRest: true, color: 0xFF9AA0B4)),
   ];
 
   @override

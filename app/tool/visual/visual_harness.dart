@@ -439,10 +439,11 @@ Future<void> seedTodayOverride(AppDatabase db) async {
 Future<void> seedTodayDayExtra(AppDatabase db) async {
   final repo = AppRepository(db);
   final today = dayNumber(dateOnly(appNow()));
+  final scheduleId = await repo.currentScheduleId() ?? 0;
   await repo.setDayExtra(today, DayExtraKind.leave, 240,
-      leaveKind: 'annual', note: '上午去医院');
+      scheduleId: scheduleId, leaveKind: 'annual', note: '上午去医院');
   await repo.setDayExtra(today, DayExtraKind.overtime, 120,
-      note: '替同事值晚班');
+      scheduleId: scheduleId, note: '替同事值晚班');
 }
 
 /// 给「今天」写一条调班备注 —— v0.14.14 格子角标的出图样本。
@@ -452,8 +453,11 @@ Future<void> seedTodayDayExtra(AppDatabase db) async {
 Future<void> seedTodayNote(AppDatabase db) async {
   final repo = AppRepository(db);
   final now = appNow();
-  await repo.setDayNote(dayNumber(dateOnly(now)), '跟张三换了班');
-  await repo.setDayNote(dayNumber(DateTime(now.year, now.month, 15)), '家里有事');
+  final scheduleId = await repo.currentScheduleId() ?? 0;
+  await repo.setDayNote(dayNumber(dateOnly(now)), '跟张三换了班',
+      scheduleId: scheduleId);
+  await repo.setDayNote(dayNumber(DateTime(now.year, now.month, 15)), '家里有事',
+      scheduleId: scheduleId);
 }
 
 /// 把一套「零点班」设为当前方案：夜班 00:00 上班、23:00 响铃。
