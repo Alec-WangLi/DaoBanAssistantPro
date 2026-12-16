@@ -179,13 +179,28 @@ bool _matchesWeekday(int weekdays, DateTime d) =>
 const int _shiftScanDays = 400;
 
 /// 这天是不是这条规则要的班次。没给 resolver / 名字为空都算「不是」。
+///
+/// [shiftsOn] 给出当天全部轨的班次（主方案 + 叠加）；没给时退回单值 [shiftOn]，
+/// 与加入叠加之前的行为一致。名字匹配沿用既有口径。
 bool _matchesShift(
-        RecurringTodo s, DateTime day, ShiftClass? Function(DateTime day)? on) =>
-    on != null && s.shiftNames.isNotEmpty && s.shiftNames.contains(on(day)?.name);
+    RecurringTodo s,
+    DateTime day,
+    ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn) {
+  if (s.shiftNames.isEmpty) return false;
+  if (shiftsOn != null) {
+    for (final sh in shiftsOn(day)) {
+      if (s.shiftNames.contains(sh.name)) return true;
+    }
+    return false;
+  }
+  return shiftOn != null && s.shiftNames.contains(shiftOn(day)?.name);
+}
 
 /// 不早于 [from] 的**第一次**发生日；受 `startDate` 约束，无解返回 null。
 DateTime? firstOccurrenceOnOrAfter(RecurringTodo s, DateTime from,
-    {ShiftClass? Function(DateTime day)? shiftOn}) {
+    {ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn}) {
   final start = dateOnly(s.startDate);
   var base = dateOnly(from);
   if (daysBetween(start, base) < 0) base = start;
@@ -214,7 +229,7 @@ DateTime? firstOccurrenceOnOrAfter(RecurringTodo s, DateTime from,
       if (s.shiftNames.isEmpty) return null;
       for (var i = 0; i <= _shiftScanDays; i++) {
         final c = _addDays(base, i);
-        if (_matchesShift(s, c, shiftOn)) return c;
+        if (_matchesShift(s, c, shiftOn, shiftsOn)) return c;
       }
       return null;
   }
@@ -222,7 +237,8 @@ DateTime? firstOccurrenceOnOrAfter(RecurringTodo s, DateTime from,
 
 /// 不晚于 [day] 的**最近一次**发生日；`startDate` 之前返回 null。
 DateTime? occurrenceOnOrBefore(RecurringTodo s, DateTime day,
-    {ShiftClass? Function(DateTime day)? shiftOn}) {
+    {ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn}) {
   final start = dateOnly(s.startDate);
   final d = dateOnly(day);
   if (daysBetween(start, d) < 0) return null;
@@ -254,7 +270,7 @@ DateTime? occurrenceOnOrBefore(RecurringTodo s, DateTime day,
       for (var back = 0; back <= _shiftScanDays; back++) {
         final c = _addDays(d, -back);
         if (daysBetween(start, c) < 0) return null;
-        if (_matchesShift(s, c, shiftOn)) return c;
+        if (_matchesShift(s, c, shiftOn, shiftsOn)) return c;
       }
       return null;
   }
@@ -262,9 +278,10 @@ DateTime? occurrenceOnOrBefore(RecurringTodo s, DateTime day,
 
 /// **严格晚于** [day] 的下一次发生日。
 DateTime? nextOccurrenceAfter(RecurringTodo s, DateTime day,
-        {ShiftClass? Function(DateTime day)? shiftOn}) =>
+        {ShiftClass? Function(DateTime day)? shiftOn,
+        Iterable<ShiftClass> Function(DateTime day)? shiftsOn}) =>
     firstOccurrenceOnOrAfter(s, _addDays(dateOnly(day), 1),
-        shiftOn: shiftOn);
+        shiftOn: shiftOn, shiftsOn: shiftsOn);
 
 /// 某一次发生日的**触发时刻**（本地时间）。
 ///
@@ -333,6 +350,7 @@ List<DateTime> upcomingFireTimes(
   int days = 180,
   int cap = 200,
   ShiftClass? Function(DateTime day)? shiftOn,
+  Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
 }) {
   final advance = s.advanceRemindMinutes;
   if (advance == null || !s.enabled) return const [];
@@ -350,19 +368,40 @@ List<DateTime> upcomingFireTimes(
   // （夜班 → 次日、零点班 → 前一天），而原生只弹队首、续队尾 ——
   // 乱序队列里排在后面、时刻却更早的那条永远不会响。
   final candidates = <DateTime>[];
-  var occ = occurrenceOnOrBefore(s, start, shiftOn: shiftOn) ??
-      firstOccurrenceOnOrAfter(s, start, shiftOn: shiftOn);
+  var occ = occurrenceOnOrBefore(s, start,
+          shiftOn: shiftOn, shiftsOn: shiftsOn) ??
+      firstOccurrenceOnOrAfter(s, start, shiftOn: shiftOn, shiftsOn: shiftsOn);
   while (occ != null && daysBetween(dateOnly(occ), lastOcc) >= 0) {
     // 「这一次已经了结」：打勾 / 删除都会把 skipThrough 写到发生日。
     // 生成器读它，排提醒也必须读 —— 否则勾完还会响（2026-11-09 用户反馈）。
     if (s.skipThrough != null && dayNumber(occ) <= s.skipThrough!) {
-      occ = nextOccurrenceAfter(s, occ, shiftOn: shiftOn);
+      occ = nextOccurrenceAfter(s, occ, shiftOn: shiftOn, shiftsOn: shiftsOn);
       continue;
     }
-    final shift = shiftRule ? shiftOn?.call(occ) : null;
-    final fire = _fireAt(occ, clockMinute, advance, shift: shift);
-    if (!fire.isBefore(from)) candidates.add(fire);
-    occ = nextOccurrenceAfter(s, occ, shiftOn: shiftOn);
+    // 一次发生日只出一条提醒：同一天多轨都命中同名班次时，取最早落点。
+    final fires = <DateTime>[];
+    if (shiftRule) {
+      if (shiftsOn != null) {
+        for (final sh in shiftsOn(occ)) {
+          if (s.shiftNames.contains(sh.name)) {
+            fires.add(_fireAt(occ, clockMinute, advance, shift: sh));
+          }
+        }
+      } else {
+        fires.add(_fireAt(occ, clockMinute, advance, shift: shiftOn?.call(occ)));
+      }
+    } else {
+      fires.add(_fireAt(occ, clockMinute, advance));
+    }
+    fires.sort();
+    for (final fire in fires) {
+      // 同一次只取最早的可用落点（一个发生日一条提醒的不变量）。
+      if (!fire.isBefore(from)) {
+        candidates.add(fire);
+        break;
+      }
+    }
+    occ = nextOccurrenceAfter(s, occ, shiftOn: shiftOn, shiftsOn: shiftsOn);
   }
   candidates.sort();
   final out = <DateTime>[];

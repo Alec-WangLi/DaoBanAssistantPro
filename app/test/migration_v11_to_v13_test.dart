@@ -99,6 +99,7 @@ void main() {
         '0,6',
       ],
     );
+    raw.execute(v10ShiftClassAlarmsDdl);
     raw.execute(v3CustomAlarmsDdl);
     raw.execute('PRAGMA user_version = 11');
 

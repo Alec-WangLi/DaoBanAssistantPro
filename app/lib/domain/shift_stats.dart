@@ -160,8 +160,8 @@ ShiftStats shiftStatsFor({
           ifAbsent: () => leave);
     }
 
-    final shift = chain?.shiftOn(date);
-    if (shift == null) {
+    final lanes = chain?.shiftsOn(date) ?? const <DayShift>[];
+    if (lanes.isEmpty) {
       // 两种情况不能合并：有班表在管（空白表）vs 真的没有班表。
       if (chain?.hasScheduleOn(date) ?? false) {
         blankDays++;
@@ -174,10 +174,16 @@ ShiftStats shiftStatsFor({
       continue;
     }
 
-    classDayCounts.update(shift.shortLabel, (v) => v + 1,
-        ifAbsent: () => 1);
+    for (final lane in lanes) {
+      classDayCounts.update(lane.shift.shortLabel, (v) => v + 1,
+          ifAbsent: () => 1);
+    }
 
-    if (shift.isRest) {
+    final working = [
+      for (final lane in lanes)
+        if (!lane.shift.isRest) lane.shift,
+    ];
+    if (working.isEmpty) {
       restDays++;
       restRun++;
       workRun = 0;
@@ -185,9 +191,20 @@ ShiftStats shiftStatsFor({
       continue;
     }
 
-    final duration = shiftDurationMinutes(shift);
-    // 没设时间时无法判断「整天」——按出勤算，工时记 0。
-    final attended = duration == null || leave < duration;
+    // 一天多轨时按「这一天合计」算：时长相加，请假扣一次；缺时长的轨按缺时长
+    // 记（不猜它的工时）。
+    var totalDuration = 0;
+    var missingTime = false;
+    for (final c in working) {
+      final d = shiftDurationMinutes(c);
+      if (d == null) {
+        missingTime = true;
+      } else {
+        totalDuration += d;
+      }
+    }
+    // 有缺时长的轨时无法判断「整天」——按出勤算，缺的那部分工时不计。
+    final attended = missingTime || leave < totalDuration;
     if (!attended) {
       // 整天请假：不计出勤、不扣工时（本来就没算），连续两段都断开。
       fullLeaveDays++;
@@ -201,13 +218,12 @@ ShiftStats shiftStatsFor({
     restRun = 0;
     if (workRun > longestWork) longestWork = workRun;
 
-    if (duration == null) {
-      missingTimeDays++;
-    } else {
-      final worked = duration - leave;
+    if (missingTime) missingTimeDays++;
+    if (totalDuration > 0) {
+      final worked = totalDuration - leave;
       normalMinutes += worked > 0 ? worked : 0;
     }
-    if (shift.isNight) nightShiftDays++;
+    if (working.any((c) => c.isNight)) nightShiftDays++;
     if (holidayOf(date)) holidayWorkDays++;
   }
 

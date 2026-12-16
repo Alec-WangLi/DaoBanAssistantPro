@@ -59,35 +59,83 @@ String formatClock(int minutes) {
   return '$h:${(m % 60).toString().padLeft(2, '0')}';
 }
 
+/// 闹钟的触发锚点：固定钟点 / 上班那一刻 / 下班那一刻。
+///
+/// 固定钟点沿用原来的三档落点（[alarmDayAnchor]）；后两档不看用户填的钟点，
+/// 直接落在班次的实际起止时刻上（跨午夜 / 24 小时班按 [shiftActualWindowMinutes]
+/// 的真实窗口算，不套固定钟点的落点规则）。
+enum ShiftAlarmAnchor {
+  absolute,
+  shiftStart,
+  shiftEnd;
+
+  static ShiftAlarmAnchor fromIndex(int? v) =>
+      (v != null && v >= 0 && v < values.length) ? values[v] : absolute;
+}
+
+/// 一个班次实际的起止偏移（分钟，自班次当天零点）。
+///
+/// 返回 null：休班 / 时间没填 / 零长度。结束偏移兼容三种存法（累计值、回绕值、
+/// 正好 1440），与 [shiftDurationMinutes] / `stats` 同一套口径。
+/// 24 小时值班用 480→1920（累计）或 480→480（回绕）表示时都要落到次日同一时刻。
+({int start, int end})? shiftActualWindow(ShiftClass c) {
+  if (c.isRest) return null;
+  final s = c.startMinute, e = c.endMinute;
+  if (s == null || e == null) return null;
+  final int duration;
+  if (e > s) {
+    duration = e - s;
+  } else if (e < s) {
+    duration = e + 1440 - s;
+  } else {
+    return null;
+  }
+  if (duration <= 0) return null;
+  return (start: s, end: s + duration);
+}
+
 /// 一个班次上的**一条**联动闹钟。
 ///
-/// [minute] 是钟面值（0..1439，分钟自午夜）。[label] 是可选名字（「起床」「午休」），
-/// 为空时响铃标题退回「白班提醒」。名字的空白由**输入侧**（编辑器）负责 trim，
-/// 值类型本身不做归一化 —— 它是纯数据，跟库里存的一致。
+/// [minute] 是钟面值（0..1439，分钟自午夜）；[anchor] 为 [ShiftAlarmAnchor.shiftStart]
+/// / [ShiftAlarmAnchor.shiftEnd] 时它是占位值（编辑器里仍会保留，切回固定钟点时不丢）。
+/// [label] 是可选名字（「起床」「午休」），为空时响铃标题退回「白班提醒」。
+/// 名字的空白由**输入侧**（编辑器）负责 trim，值类型本身不做归一化 —— 它是纯数据，
+/// 跟库里存的一致。
 class ShiftAlarm {
-  const ShiftAlarm({required this.minute, this.label});
+  const ShiftAlarm({
+    required this.minute,
+    this.label,
+    this.anchor = ShiftAlarmAnchor.absolute,
+  });
 
   final int minute;
   final String? label;
+  final ShiftAlarmAnchor anchor;
 
   @override
   bool operator ==(Object other) =>
-      other is ShiftAlarm && other.minute == minute && other.label == label;
+      other is ShiftAlarm &&
+      other.minute == minute &&
+      other.label == label &&
+      other.anchor == anchor;
 
   @override
-  int get hashCode => Object.hash(minute, label);
+  int get hashCode => Object.hash(minute, label, anchor);
 
   @override
-  String toString() => 'ShiftAlarm($minute${label == null ? '' : ', $label'})';
+  String toString() =>
+      'ShiftAlarm(${anchor.name}:$minute${label == null ? '' : ', $label'})';
 }
 
 /// 一个班次最多挂几个联动闹钟。
 ///
 /// **不是产品口味，是原生 id 空间的硬上限**：原生 id 是
-/// `序号 × 天数窗口 + 天数偏移`（见 `alarm_service.dart` 的 `_shiftDaysHorizon`），
-/// Kotlin 侧 `cancelAllNativeAlarms` / `cancelAllNotificationAlarms` 扫的是
-/// `0..600`（`MainActivity.kt:604` 与 `:620`）。
-/// 10 × 60 = 600 ≤ 600 刚好放得下。**改这个数或改天数窗口，必须同时改另一边。**
+/// `轨 × 600 + 序号 × 天数窗口 + 天数偏移`（见 `alarm_service.dart` 的
+/// `_shiftDaysHorizon` 与 `shiftAlarmNativeIdOf`），Kotlin 侧
+/// `cancelAllNativeAlarms` / `cancelAllNotificationAlarms` 扫的是 `0..9600`
+/// （`MainActivity.kt`）。每轨 10 × 60 = 600，16 轨刚好填满 9600；
+/// 产品上限只叠 3 套（4 轨 = 2400），留足余量。**改这个数或改天数窗口，必须
+/// 同时改另一边。**
 const int maxAlarmsPerShift = 10;
 
 /// 一条闹钟的钟点落在**班次当天那一圈钟点**的哪一边。
@@ -125,6 +173,8 @@ enum AlarmDayAnchor {
 /// 时间没填：上班没填 → 判不了，按当天（不瞎挪一天）；下班没填 → 窗口算不出，
 /// 退回两档（只按上班钟点判），**永远不会是次日**。
 AlarmDayAnchor alarmDayAnchor(ShiftClass shift, ShiftAlarm alarm) {
+  // 上班 / 下班锚点直接落在班次当天（或下班的次日），不套固定钟点的三档挪日。
+  if (alarm.anchor != ShiftAlarmAnchor.absolute) return AlarmDayAnchor.same;
   final s = shift.startMinute;
   if (s == null) return AlarmDayAnchor.same;
   final t = alarm.minute;

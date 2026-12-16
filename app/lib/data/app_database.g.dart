@@ -791,6 +791,431 @@ class ScheduleSpanRowsCompanion extends UpdateCompanion<ScheduleSpanRow> {
   }
 }
 
+class $ScheduleOverlayRowsTable extends ScheduleOverlayRows
+    with TableInfo<$ScheduleOverlayRowsTable, ScheduleOverlayRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScheduleOverlayRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _scheduleIdMeta =
+      const VerificationMeta('scheduleId');
+  @override
+  late final GeneratedColumn<int> scheduleId = GeneratedColumn<int>(
+      'schedule_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+      'label', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+      'color', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _sortOrderMeta =
+      const VerificationMeta('sortOrder');
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+      'sort_order', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _startDateMeta =
+      const VerificationMeta('startDate');
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+      'start_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _endDateMeta =
+      const VerificationMeta('endDate');
+  @override
+  late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
+      'end_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, scheduleId, label, color, sortOrder, enabled, startDate, endDate];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'schedule_overlay_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<ScheduleOverlayRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('schedule_id')) {
+      context.handle(
+          _scheduleIdMeta,
+          scheduleId.isAcceptableOrUnknown(
+              data['schedule_id']!, _scheduleIdMeta));
+    } else if (isInserting) {
+      context.missing(_scheduleIdMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+          _labelMeta, label.isAcceptableOrUnknown(data['label']!, _labelMeta));
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+          _colorMeta, color.isAcceptableOrUnknown(data['color']!, _colorMeta));
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(_sortOrderMeta,
+          sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(_startDateMeta,
+          startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta));
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(_endDateMeta,
+          endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ScheduleOverlayRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScheduleOverlayRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      scheduleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}schedule_id'])!,
+      label: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}label']),
+      color: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}color']),
+      sortOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      startDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}start_date']),
+      endDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}end_date']),
+    );
+  }
+
+  @override
+  $ScheduleOverlayRowsTable createAlias(String alias) {
+    return $ScheduleOverlayRowsTable(attachedDatabase, alias);
+  }
+}
+
+class ScheduleOverlayRow extends DataClass
+    implements Insertable<ScheduleOverlayRow> {
+  final int id;
+  final int scheduleId;
+
+  /// 展示名；空 = 用方案自己的名字。
+  final String? label;
+
+  /// 展示色（ARGB）；空 = 用班次自己的颜色。
+  final int? color;
+  final int sortOrder;
+
+  /// 开关：关掉只是不参与当天的叠加（配置保留），不是删除。
+  final bool enabled;
+
+  /// 生效区间（**闭区间**、纯日期，`dateOnly` 口径）；null = 不限。
+  final DateTime? startDate;
+  final DateTime? endDate;
+  const ScheduleOverlayRow(
+      {required this.id,
+      required this.scheduleId,
+      this.label,
+      this.color,
+      required this.sortOrder,
+      required this.enabled,
+      this.startDate,
+      this.endDate});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['schedule_id'] = Variable<int>(scheduleId);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<int>(color);
+    }
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['enabled'] = Variable<bool>(enabled);
+    if (!nullToAbsent || startDate != null) {
+      map['start_date'] = Variable<DateTime>(startDate);
+    }
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<DateTime>(endDate);
+    }
+    return map;
+  }
+
+  ScheduleOverlayRowsCompanion toCompanion(bool nullToAbsent) {
+    return ScheduleOverlayRowsCompanion(
+      id: Value(id),
+      scheduleId: Value(scheduleId),
+      label:
+          label == null && nullToAbsent ? const Value.absent() : Value(label),
+      color:
+          color == null && nullToAbsent ? const Value.absent() : Value(color),
+      sortOrder: Value(sortOrder),
+      enabled: Value(enabled),
+      startDate: startDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
+    );
+  }
+
+  factory ScheduleOverlayRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScheduleOverlayRow(
+      id: serializer.fromJson<int>(json['id']),
+      scheduleId: serializer.fromJson<int>(json['scheduleId']),
+      label: serializer.fromJson<String?>(json['label']),
+      color: serializer.fromJson<int?>(json['color']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      startDate: serializer.fromJson<DateTime?>(json['startDate']),
+      endDate: serializer.fromJson<DateTime?>(json['endDate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'scheduleId': serializer.toJson<int>(scheduleId),
+      'label': serializer.toJson<String?>(label),
+      'color': serializer.toJson<int?>(color),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'enabled': serializer.toJson<bool>(enabled),
+      'startDate': serializer.toJson<DateTime?>(startDate),
+      'endDate': serializer.toJson<DateTime?>(endDate),
+    };
+  }
+
+  ScheduleOverlayRow copyWith(
+          {int? id,
+          int? scheduleId,
+          Value<String?> label = const Value.absent(),
+          Value<int?> color = const Value.absent(),
+          int? sortOrder,
+          bool? enabled,
+          Value<DateTime?> startDate = const Value.absent(),
+          Value<DateTime?> endDate = const Value.absent()}) =>
+      ScheduleOverlayRow(
+        id: id ?? this.id,
+        scheduleId: scheduleId ?? this.scheduleId,
+        label: label.present ? label.value : this.label,
+        color: color.present ? color.value : this.color,
+        sortOrder: sortOrder ?? this.sortOrder,
+        enabled: enabled ?? this.enabled,
+        startDate: startDate.present ? startDate.value : this.startDate,
+        endDate: endDate.present ? endDate.value : this.endDate,
+      );
+  ScheduleOverlayRow copyWithCompanion(ScheduleOverlayRowsCompanion data) {
+    return ScheduleOverlayRow(
+      id: data.id.present ? data.id.value : this.id,
+      scheduleId:
+          data.scheduleId.present ? data.scheduleId.value : this.scheduleId,
+      label: data.label.present ? data.label.value : this.label,
+      color: data.color.present ? data.color.value : this.color,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduleOverlayRow(')
+          ..write('id: $id, ')
+          ..write('scheduleId: $scheduleId, ')
+          ..write('label: $label, ')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('enabled: $enabled, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, scheduleId, label, color, sortOrder, enabled, startDate, endDate);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScheduleOverlayRow &&
+          other.id == this.id &&
+          other.scheduleId == this.scheduleId &&
+          other.label == this.label &&
+          other.color == this.color &&
+          other.sortOrder == this.sortOrder &&
+          other.enabled == this.enabled &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate);
+}
+
+class ScheduleOverlayRowsCompanion extends UpdateCompanion<ScheduleOverlayRow> {
+  final Value<int> id;
+  final Value<int> scheduleId;
+  final Value<String?> label;
+  final Value<int?> color;
+  final Value<int> sortOrder;
+  final Value<bool> enabled;
+  final Value<DateTime?> startDate;
+  final Value<DateTime?> endDate;
+  const ScheduleOverlayRowsCompanion({
+    this.id = const Value.absent(),
+    this.scheduleId = const Value.absent(),
+    this.label = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+  });
+  ScheduleOverlayRowsCompanion.insert({
+    this.id = const Value.absent(),
+    required int scheduleId,
+    this.label = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+  }) : scheduleId = Value(scheduleId);
+  static Insertable<ScheduleOverlayRow> custom({
+    Expression<int>? id,
+    Expression<int>? scheduleId,
+    Expression<String>? label,
+    Expression<int>? color,
+    Expression<int>? sortOrder,
+    Expression<bool>? enabled,
+    Expression<DateTime>? startDate,
+    Expression<DateTime>? endDate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scheduleId != null) 'schedule_id': scheduleId,
+      if (label != null) 'label': label,
+      if (color != null) 'color': color,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (enabled != null) 'enabled': enabled,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+    });
+  }
+
+  ScheduleOverlayRowsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? scheduleId,
+      Value<String?>? label,
+      Value<int?>? color,
+      Value<int>? sortOrder,
+      Value<bool>? enabled,
+      Value<DateTime?>? startDate,
+      Value<DateTime?>? endDate}) {
+    return ScheduleOverlayRowsCompanion(
+      id: id ?? this.id,
+      scheduleId: scheduleId ?? this.scheduleId,
+      label: label ?? this.label,
+      color: color ?? this.color,
+      sortOrder: sortOrder ?? this.sortOrder,
+      enabled: enabled ?? this.enabled,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (scheduleId.present) {
+      map['schedule_id'] = Variable<int>(scheduleId.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<DateTime>(endDate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduleOverlayRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('scheduleId: $scheduleId, ')
+          ..write('label: $label, ')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('enabled: $enabled, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ShiftClassRowsTable extends ShiftClassRows
     with TableInfo<$ShiftClassRowsTable, ShiftClassRow> {
   @override
@@ -1936,8 +2361,15 @@ class $ShiftClassAlarmsTable extends ShiftClassAlarms
   late final GeneratedColumn<String> label = GeneratedColumn<String>(
       'label', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _anchorMeta = const VerificationMeta('anchor');
   @override
-  List<GeneratedColumn> get $columns => [classId, order, minute, label];
+  late final GeneratedColumn<int> anchor = GeneratedColumn<int>(
+      'anchor', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns => [classId, order, minute, label, anchor];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1970,6 +2402,10 @@ class $ShiftClassAlarmsTable extends ShiftClassAlarms
       context.handle(
           _labelMeta, label.isAcceptableOrUnknown(data['label']!, _labelMeta));
     }
+    if (data.containsKey('anchor')) {
+      context.handle(_anchorMeta,
+          anchor.isAcceptableOrUnknown(data['anchor']!, _anchorMeta));
+    }
     return context;
   }
 
@@ -1987,6 +2423,8 @@ class $ShiftClassAlarmsTable extends ShiftClassAlarms
           .read(DriftSqlType.int, data['${effectivePrefix}minute'])!,
       label: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}label']),
+      anchor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}anchor'])!,
     );
   }
 
@@ -2001,11 +2439,18 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
   final int order;
   final int minute;
   final String? label;
+
+  /// 触发锚点：0 = 固定钟点（[minute] 是钟面值），1 = 上班那一刻，2 = 下班那一刻。
+  ///
+  /// 老数据 / 老模板一律 0，与升级前逐条相同。用整数存而不是新表：每条闹钟
+  /// 本来就只活在这一行上，锚点只是它自己的属性。
+  final int anchor;
   const ShiftClassAlarm(
       {required this.classId,
       required this.order,
       required this.minute,
-      this.label});
+      this.label,
+      required this.anchor});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2015,6 +2460,7 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
     if (!nullToAbsent || label != null) {
       map['label'] = Variable<String>(label);
     }
+    map['anchor'] = Variable<int>(anchor);
     return map;
   }
 
@@ -2025,6 +2471,7 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
       minute: Value(minute),
       label:
           label == null && nullToAbsent ? const Value.absent() : Value(label),
+      anchor: Value(anchor),
     );
   }
 
@@ -2036,6 +2483,7 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
       order: serializer.fromJson<int>(json['order']),
       minute: serializer.fromJson<int>(json['minute']),
       label: serializer.fromJson<String?>(json['label']),
+      anchor: serializer.fromJson<int>(json['anchor']),
     );
   }
   @override
@@ -2046,6 +2494,7 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
       'order': serializer.toJson<int>(order),
       'minute': serializer.toJson<int>(minute),
       'label': serializer.toJson<String?>(label),
+      'anchor': serializer.toJson<int>(anchor),
     };
   }
 
@@ -2053,12 +2502,14 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
           {int? classId,
           int? order,
           int? minute,
-          Value<String?> label = const Value.absent()}) =>
+          Value<String?> label = const Value.absent(),
+          int? anchor}) =>
       ShiftClassAlarm(
         classId: classId ?? this.classId,
         order: order ?? this.order,
         minute: minute ?? this.minute,
         label: label.present ? label.value : this.label,
+        anchor: anchor ?? this.anchor,
       );
   ShiftClassAlarm copyWithCompanion(ShiftClassAlarmsCompanion data) {
     return ShiftClassAlarm(
@@ -2066,6 +2517,7 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
       order: data.order.present ? data.order.value : this.order,
       minute: data.minute.present ? data.minute.value : this.minute,
       label: data.label.present ? data.label.value : this.label,
+      anchor: data.anchor.present ? data.anchor.value : this.anchor,
     );
   }
 
@@ -2075,13 +2527,14 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
           ..write('classId: $classId, ')
           ..write('order: $order, ')
           ..write('minute: $minute, ')
-          ..write('label: $label')
+          ..write('label: $label, ')
+          ..write('anchor: $anchor')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(classId, order, minute, label);
+  int get hashCode => Object.hash(classId, order, minute, label, anchor);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2089,7 +2542,8 @@ class ShiftClassAlarm extends DataClass implements Insertable<ShiftClassAlarm> {
           other.classId == this.classId &&
           other.order == this.order &&
           other.minute == this.minute &&
-          other.label == this.label);
+          other.label == this.label &&
+          other.anchor == this.anchor);
 }
 
 class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
@@ -2097,12 +2551,14 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
   final Value<int> order;
   final Value<int> minute;
   final Value<String?> label;
+  final Value<int> anchor;
   final Value<int> rowid;
   const ShiftClassAlarmsCompanion({
     this.classId = const Value.absent(),
     this.order = const Value.absent(),
     this.minute = const Value.absent(),
     this.label = const Value.absent(),
+    this.anchor = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShiftClassAlarmsCompanion.insert({
@@ -2110,6 +2566,7 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
     required int order,
     required int minute,
     this.label = const Value.absent(),
+    this.anchor = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : classId = Value(classId),
         order = Value(order),
@@ -2119,6 +2576,7 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
     Expression<int>? order,
     Expression<int>? minute,
     Expression<String>? label,
+    Expression<int>? anchor,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2126,6 +2584,7 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
       if (order != null) 'order': order,
       if (minute != null) 'minute': minute,
       if (label != null) 'label': label,
+      if (anchor != null) 'anchor': anchor,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2135,12 +2594,14 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
       Value<int>? order,
       Value<int>? minute,
       Value<String?>? label,
+      Value<int>? anchor,
       Value<int>? rowid}) {
     return ShiftClassAlarmsCompanion(
       classId: classId ?? this.classId,
       order: order ?? this.order,
       minute: minute ?? this.minute,
       label: label ?? this.label,
+      anchor: anchor ?? this.anchor,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2160,6 +2621,9 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
     if (label.present) {
       map['label'] = Variable<String>(label.value);
     }
+    if (anchor.present) {
+      map['anchor'] = Variable<int>(anchor.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2173,6 +2637,7 @@ class ShiftClassAlarmsCompanion extends UpdateCompanion<ShiftClassAlarm> {
           ..write('order: $order, ')
           ..write('minute: $minute, ')
           ..write('label: $label, ')
+          ..write('anchor: $anchor, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5256,6 +5721,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ShiftScheduleRowsTable(this);
   late final $ScheduleSpanRowsTable scheduleSpanRows =
       $ScheduleSpanRowsTable(this);
+  late final $ScheduleOverlayRowsTable scheduleOverlayRows =
+      $ScheduleOverlayRowsTable(this);
   late final $ShiftClassRowsTable shiftClassRows = $ShiftClassRowsTable(this);
   late final $ShiftCycleRowsTable shiftCycleRows = $ShiftCycleRowsTable(this);
   late final $ScheduleMonthSegmentRowsTable scheduleMonthSegmentRows =
@@ -5281,6 +5748,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
         shiftScheduleRows,
         scheduleSpanRows,
+        scheduleOverlayRows,
         shiftClassRows,
         shiftCycleRows,
         scheduleMonthSegmentRows,
@@ -5704,6 +6172,228 @@ typedef $$ScheduleSpanRowsTableProcessedTableManager = ProcessedTableManager<
       BaseReferences<_$AppDatabase, $ScheduleSpanRowsTable, ScheduleSpanRow>
     ),
     ScheduleSpanRow,
+    PrefetchHooks Function()>;
+typedef $$ScheduleOverlayRowsTableCreateCompanionBuilder
+    = ScheduleOverlayRowsCompanion Function({
+  Value<int> id,
+  required int scheduleId,
+  Value<String?> label,
+  Value<int?> color,
+  Value<int> sortOrder,
+  Value<bool> enabled,
+  Value<DateTime?> startDate,
+  Value<DateTime?> endDate,
+});
+typedef $$ScheduleOverlayRowsTableUpdateCompanionBuilder
+    = ScheduleOverlayRowsCompanion Function({
+  Value<int> id,
+  Value<int> scheduleId,
+  Value<String?> label,
+  Value<int?> color,
+  Value<int> sortOrder,
+  Value<bool> enabled,
+  Value<DateTime?> startDate,
+  Value<DateTime?> endDate,
+});
+
+class $$ScheduleOverlayRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduleOverlayRowsTable> {
+  $$ScheduleOverlayRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get label => $composableBuilder(
+      column: $table.label, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+      column: $table.startDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get endDate => $composableBuilder(
+      column: $table.endDate, builder: (column) => ColumnFilters(column));
+}
+
+class $$ScheduleOverlayRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduleOverlayRowsTable> {
+  $$ScheduleOverlayRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get label => $composableBuilder(
+      column: $table.label, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+      column: $table.startDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get endDate => $composableBuilder(
+      column: $table.endDate, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ScheduleOverlayRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduleOverlayRowsTable> {
+  $$ScheduleOverlayRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get scheduleId => $composableBuilder(
+      column: $table.scheduleId, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+}
+
+class $$ScheduleOverlayRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ScheduleOverlayRowsTable,
+    ScheduleOverlayRow,
+    $$ScheduleOverlayRowsTableFilterComposer,
+    $$ScheduleOverlayRowsTableOrderingComposer,
+    $$ScheduleOverlayRowsTableAnnotationComposer,
+    $$ScheduleOverlayRowsTableCreateCompanionBuilder,
+    $$ScheduleOverlayRowsTableUpdateCompanionBuilder,
+    (
+      ScheduleOverlayRow,
+      BaseReferences<_$AppDatabase, $ScheduleOverlayRowsTable,
+          ScheduleOverlayRow>
+    ),
+    ScheduleOverlayRow,
+    PrefetchHooks Function()> {
+  $$ScheduleOverlayRowsTableTableManager(
+      _$AppDatabase db, $ScheduleOverlayRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScheduleOverlayRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScheduleOverlayRowsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ScheduleOverlayRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> scheduleId = const Value.absent(),
+            Value<String?> label = const Value.absent(),
+            Value<int?> color = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<DateTime?> startDate = const Value.absent(),
+            Value<DateTime?> endDate = const Value.absent(),
+          }) =>
+              ScheduleOverlayRowsCompanion(
+            id: id,
+            scheduleId: scheduleId,
+            label: label,
+            color: color,
+            sortOrder: sortOrder,
+            enabled: enabled,
+            startDate: startDate,
+            endDate: endDate,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int scheduleId,
+            Value<String?> label = const Value.absent(),
+            Value<int?> color = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<DateTime?> startDate = const Value.absent(),
+            Value<DateTime?> endDate = const Value.absent(),
+          }) =>
+              ScheduleOverlayRowsCompanion.insert(
+            id: id,
+            scheduleId: scheduleId,
+            label: label,
+            color: color,
+            sortOrder: sortOrder,
+            enabled: enabled,
+            startDate: startDate,
+            endDate: endDate,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ScheduleOverlayRowsTable, ScheduleOverlayRow>(
+                        table),
+                    BaseReferences<_$AppDatabase, $ScheduleOverlayRowsTable,
+                        ScheduleOverlayRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ScheduleOverlayRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ScheduleOverlayRowsTable,
+    ScheduleOverlayRow,
+    $$ScheduleOverlayRowsTableFilterComposer,
+    $$ScheduleOverlayRowsTableOrderingComposer,
+    $$ScheduleOverlayRowsTableAnnotationComposer,
+    $$ScheduleOverlayRowsTableCreateCompanionBuilder,
+    $$ScheduleOverlayRowsTableUpdateCompanionBuilder,
+    (
+      ScheduleOverlayRow,
+      BaseReferences<_$AppDatabase, $ScheduleOverlayRowsTable,
+          ScheduleOverlayRow>
+    ),
+    ScheduleOverlayRow,
     PrefetchHooks Function()>;
 typedef $$ShiftClassRowsTableCreateCompanionBuilder = ShiftClassRowsCompanion
     Function({
@@ -6312,6 +7002,7 @@ typedef $$ShiftClassAlarmsTableCreateCompanionBuilder
   required int order,
   required int minute,
   Value<String?> label,
+  Value<int> anchor,
   Value<int> rowid,
 });
 typedef $$ShiftClassAlarmsTableUpdateCompanionBuilder
@@ -6320,6 +7011,7 @@ typedef $$ShiftClassAlarmsTableUpdateCompanionBuilder
   Value<int> order,
   Value<int> minute,
   Value<String?> label,
+  Value<int> anchor,
   Value<int> rowid,
 });
 
@@ -6343,6 +7035,9 @@ class $$ShiftClassAlarmsTableFilterComposer
 
   ColumnFilters<String> get label => $composableBuilder(
       column: $table.label, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get anchor => $composableBuilder(
+      column: $table.anchor, builder: (column) => ColumnFilters(column));
 }
 
 class $$ShiftClassAlarmsTableOrderingComposer
@@ -6365,6 +7060,9 @@ class $$ShiftClassAlarmsTableOrderingComposer
 
   ColumnOrderings<String> get label => $composableBuilder(
       column: $table.label, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get anchor => $composableBuilder(
+      column: $table.anchor, builder: (column) => ColumnOrderings(column));
 }
 
 class $$ShiftClassAlarmsTableAnnotationComposer
@@ -6387,6 +7085,9 @@ class $$ShiftClassAlarmsTableAnnotationComposer
 
   GeneratedColumn<String> get label =>
       $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<int> get anchor =>
+      $composableBuilder(column: $table.anchor, builder: (column) => column);
 }
 
 class $$ShiftClassAlarmsTableTableManager extends RootTableManager<
@@ -6420,6 +7121,7 @@ class $$ShiftClassAlarmsTableTableManager extends RootTableManager<
             Value<int> order = const Value.absent(),
             Value<int> minute = const Value.absent(),
             Value<String?> label = const Value.absent(),
+            Value<int> anchor = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               ShiftClassAlarmsCompanion(
@@ -6427,6 +7129,7 @@ class $$ShiftClassAlarmsTableTableManager extends RootTableManager<
             order: order,
             minute: minute,
             label: label,
+            anchor: anchor,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -6434,6 +7137,7 @@ class $$ShiftClassAlarmsTableTableManager extends RootTableManager<
             required int order,
             required int minute,
             Value<String?> label = const Value.absent(),
+            Value<int> anchor = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               ShiftClassAlarmsCompanion.insert(
@@ -6441,6 +7145,7 @@ class $$ShiftClassAlarmsTableTableManager extends RootTableManager<
             order: order,
             minute: minute,
             label: label,
+            anchor: anchor,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -8079,6 +8784,8 @@ class $AppDatabaseManager {
       $$ShiftScheduleRowsTableTableManager(_db, _db.shiftScheduleRows);
   $$ScheduleSpanRowsTableTableManager get scheduleSpanRows =>
       $$ScheduleSpanRowsTableTableManager(_db, _db.scheduleSpanRows);
+  $$ScheduleOverlayRowsTableTableManager get scheduleOverlayRows =>
+      $$ScheduleOverlayRowsTableTableManager(_db, _db.scheduleOverlayRows);
   $$ShiftClassRowsTableTableManager get shiftClassRows =>
       $$ShiftClassRowsTableTableManager(_db, _db.shiftClassRows);
   $$ShiftCycleRowsTableTableManager get shiftCycleRows =>

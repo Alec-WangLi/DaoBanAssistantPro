@@ -88,6 +88,7 @@ Future<AppDatabase> _openV10() async {
     ['我的三班倒', '[]', '0,1,2', '0,1,2', _sec(DateTime.utc(2026, 2, 1))],
   );
 
+  raw.execute(v10ShiftClassAlarmsDdl);
   raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 10');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
@@ -99,7 +100,7 @@ void main() {
     addTearDown(db.close);
 
     // 一路升到**最新**（迁移分支全部倒序跑过），所以这里跟的是当前 schemaVersion。
-    expect(db.schemaVersion, 19);
+    expect(db.schemaVersion, 20);
 
     // ① 方案行原样 —— 注意中间被 `TableMigration` 重建过一次
     final rows = await db.select(db.shiftScheduleRows).get();

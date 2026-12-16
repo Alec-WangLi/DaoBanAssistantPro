@@ -288,7 +288,9 @@ class ProfileScreen extends ConsumerWidget {
       final wasSupporter = sp.getBool(kSupporterUnlockedKey) ?? false;
       await sp.clear();
       if (wasSupporter) await sp.setBool(kSupporterUnlockedKey, true);
-      ref.read(appSettingsProvider.notifier).resetToDefaults();
+      ref
+          .read(appSettingsProvider.notifier)
+          .resetToDefaults(supporterUnlocked: wasSupporter);
       // **放在清 prefs 之后**：这一步会把上面几样一起算进推给桌面的快照里。
       await AlarmService.rescheduleAll(repo);
       if (context.mounted) {

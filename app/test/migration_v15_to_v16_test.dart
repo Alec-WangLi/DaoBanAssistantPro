@@ -50,6 +50,7 @@ Future<AppDatabase> _openV15() async {
     'VALUES (2, 7, 1, ?, ?, NULL, NULL, 1, ?, 0)',
     ['大休', '休', 0xFF5A5F73],
   );
+  raw.execute(v10ShiftClassAlarmsDdl);
   raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 15');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));

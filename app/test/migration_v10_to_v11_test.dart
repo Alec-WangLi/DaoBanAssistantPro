@@ -100,6 +100,7 @@ void main() {
         DateTime.utc(2026, 8, 30).millisecondsSinceEpoch ~/ 1000,
       ],
     );
+    raw.execute(v10ShiftClassAlarmsDdl);
     raw.execute(v3CustomAlarmsDdl);
     raw.execute('PRAGMA user_version = 10');
 
@@ -109,7 +110,7 @@ void main() {
     addTearDown(db.close);
     // 从 v10 升上来会一路跑到**最新**的 schema（迁移分支按倒序全部执行），
     // 所以这里跟的是当前的 `schemaVersion`，不是 11 —— 每加一版 schema 都要回来改。
-    expect(db.schemaVersion, 19);
+    expect(db.schemaVersion, 20);
 
     // ① 老待办原样保留，且新列取到的是 null
     final events = await db.select(db.scheduleEvents).get();

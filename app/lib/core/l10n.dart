@@ -490,10 +490,11 @@ class L10n {
   // 支持者专属（打赏后自报解锁）
   static String get supporterOnly => t('支持者专属', 'For supporters');
   static String get supportUnlockHint => t(
-      '打赏后解锁 · 一封来信与专属外观',
-      'Unlocks after a tip — a letter and supporter looks');
-  static String get supportUnlockedHint =>
-      t('一封来信 · 圣诞外观', 'A letter · Christmas look');
+      '打赏后解锁 · 一封来信与专属功能',
+      'Unlocks after a tip — a letter and supporter features');
+  static String get supportUnlockedHint => t(
+      '一封来信 · 圣诞外观 · 叠加排班表',
+      'A letter · Christmas look · Overlay schedules');
   static String get donatePaidUnlock => t('我已完成支付', "I've paid");
   static String get donateUnlockTitle => t('已完成支付？', 'Payment complete?');
   static String get donateUnlockContent => t(
@@ -511,15 +512,56 @@ class L10n {
   static String get supporterLetterBody => t(
       '谢谢你愿意为这个 App 花一杯奶茶的钱。\n\n'
       '倒班助手Pro 没有广告，没有会员，也没有后台。它只是把倒班的人每天要算的那几件事 —— 今天什么班、几点该起、交班要记住什么 —— 老老实实做好。\n\n'
-      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边只多一点装饰 —— 比如下面这套节日外观。\n\n'
-      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。以后还会有更新手记、提前体验的新版本。\n\n'
+      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边会多一点装饰和可选的进阶功能 —— 比如下面这套节日外观，以及叠加排班表。\n\n'
+      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。叠加排班表是另一项支持者专属功能：打开后可在排班管理里让同一天叠加多套排班表，各自展示并各自提醒。以后还会有更新手记、提前体验的新版本。\n\n'
       '—— Alec',
       'Thank you for spending the price of a milk tea on this app.\n\n'
       'Shift Assistant Pro has no ads, no membership and no server. It just does the few things a shift worker needs to work out every day — which shift today, when to get up, what to hand over — as plainly as it can.\n\n'
-      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters just get a little extra decoration — like the festive look below.\n\n'
-      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. More notes and early builds will follow.\n\n'
+      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters get a little extra decoration and optional extras — like the festive look below, and overlay schedules.\n\n'
+      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. Overlay schedules are another supporter feature: turn it on to layer multiple schedules on the same day in Schedule management, each shown and each with its own alarms. More notes and early builds will follow.\n\n'
       '— Alec');
   static String get supporterLooksTitle => t('专属外观', 'Supporter looks');
+
+  // ── 支持者专属功能：叠加排班表 ──
+  static String get supporterFeaturesTitle =>
+      t('专属功能', 'Supporter features');
+  static String get supporterOverlaySchedulesTitle =>
+      t('叠加排班表', 'Overlay schedules');
+  static String get supporterOverlaySchedulesHintOff => t(
+      '打开后可在「排班管理」里叠加其他排班表：同一天生效多套班次，各自展示并各自提醒闹钟。',
+      'Turn on to layer other schedules in Schedule management — multiple shifts on the same day, each shown and each with its own alarms.');
+  static String get supporterOverlaySchedulesHintOn => t(
+      '已打开，可到「我的 → 排班管理 → 叠加排班表」添加。',
+      'On — add overlays under Profile → Schedule management → Overlay schedules.');
+
+  // ── 叠加排班表管理 ──
+  static String get overlaySchedulesTitle => t('叠加排班表', 'Overlay schedules');
+  static String get overlaySchedulesHint => t(
+      '在当前排班之外再叠加方案：同一天生效多套班次，各自展示并各自提醒闹钟。最多 3 套。',
+      'Layer extra schedules on top of the current one: multiple shifts can be active on the same day, each shown and each with its own alarms. Up to 3.');
+  static String get overlayAdd => t('添加叠加排班表', 'Add overlay schedule');
+  static String get overlayLimitReached =>
+      t('最多叠加 3 套排班表', 'Up to 3 overlay schedules');
+  static String get overlayNoSchedules =>
+      t('还没有排班表，先添加一套排班表', 'No schedules yet — add a schedule first');
+  static String get overlayDisabled => t('已停用', 'Off');
+  static String get overlayEditorAddTitle =>
+      t('添加叠加排班表', 'Add overlay schedule');
+  static String get overlayEditorEditTitle =>
+      t('编辑叠加排班表', 'Edit overlay schedule');
+  static String get overlayScheduleLabel => t('排班表', 'Schedule');
+  static String get overlayLabelField => t('展示名', 'Name');
+  static String get overlayLabelHint => t('留空用方案名', 'Blank uses schedule name');
+  static String get overlayColorLabel => t('标识色', 'Accent colour');
+  static String get overlayColorFollowShift =>
+      t('跟随班次颜色', 'Follow shift colours');
+  static String get deleteOverlayTitle =>
+      t('删除叠加排班表？', 'Delete overlay schedule?');
+  static String get overlayRangeInvalid => t(
+      '结束日期不能早于开始日期', 'End date cannot be earlier than start date');
+  static String deleteOverlayContent(String name) => t(
+      '「$name」的叠加配置会删除，主排班表不受影响。',
+      'The overlay “$name” will be removed. The main schedule is untouched.');
   static String get supporterChristmasTitle =>
       t('圣诞外观', 'Christmas look');
   static String get supporterChristmasHintOff => t(
@@ -908,6 +950,14 @@ class L10n {
       'Counts towards night days in Statistics only — no effect on rotation or alarms');
   static String get alarmTime => t('响铃', 'Alarm');
 
+  /// 联动闹钟的触发锚点：固定钟点 / 上班时刻 / 下班时刻。
+  ///
+  /// 分段器只有 3 格，窄屏（200dp 小窗）里容不下长标签 —— 用两字短词，
+  /// 实际响铃钟点显示在上面的时间块里。
+  static String get alarmAnchorFixed => t('固定', 'Fixed');
+  static String get alarmAnchorStart => t('上班', 'Start');
+  static String get alarmAnchorEnd => t('下班', 'End');
+
   static String get addAlarm => t('添加闹钟', 'Add alarm');
 
   /// 闹钟名输入框的标签与提示。
@@ -937,6 +987,14 @@ class L10n {
       return t('$shiftName提醒', '$shiftName alarm');
     }
     return '$shiftName · $name';
+  }
+
+  /// 叠加轨的班次闹钟标题：带上方案 / 叠加的展示名，和主轨区分开。
+  static String overlayShiftAlarmTitle(
+      String sourceLabel, String shiftName, String? label) {
+    final base = shiftAlarmTitle(shiftName, label);
+    final src = sourceLabel.trim();
+    return src.isEmpty ? base : '$src · $base';
   }
 
   /// 响铃时间落在上班**前一天**时的钟点写法（班次编辑的选择块 / 日历信息卡）。
@@ -1580,6 +1638,8 @@ class L10n {
             'Once it looks right, "Save as template" and pick it next time you create one'),
         t('要换哪套上场：在「排班时段」加一段，或改「其余时间」那一行；想只跟着法定节假日休班，开「跟随法定节假日（无班次）」',
             'To put another schedule in force, add a period under "Schedule timeline" or edit the "Other dates" row; turn on "Follow legal holidays (no shifts)" for a blank schedule that rests on legal holidays'),
+        t('叠加排班表（支持者专属）：在「我的 → 支持者 → 支持者功能」打开开关后，这里会多出「叠加排班表」，最多叠 3 张，可设名称、颜色、生效日期范围与停用；同一天多个班次都会显示并各自提醒',
+            'Overlay schedules (supporter feature): turn on the switch in Me → Supporter → Supporter features and this page gains "Overlay schedules" — up to 3 layers with a name, colour, active date range and enable toggle; every shift on a day shows and rings'),
       ];
   static String get guideAlarmTitle => t('闹钟', 'Alarms');
   static List<String> get guideAlarmDesc => [
@@ -1593,6 +1653,8 @@ class L10n {
             'Add custom alarms too: once / daily / weekly / by shift (rest shifts included), with an optional title'),
         t('响铃落在前一天、当天还是次日，是按上班时间算出来的，班次列表里会标出来',
             'Whether an alarm lands the day before, the same day or the next day is worked out from the shift times, and the list marks which'),
+        t('每条班次闹钟还能选「固定 / 上班 / 下班」：固定照旧按设定钟点，上班或下班则跟随当天班次的实际上班 / 下班时刻',
+            'Each shift alarm can also anchor to Fixed, Start or End: Fixed keeps the set clock time, while Start or End follows that day\'s actual shift start or end time'),
         t('铃声可用内置、系统铃声、从手机里自选，或选「仅震动」只震不响',
             'Pick a built-in, system or your own ringtone — or "Vibrate only" to ring silently'),
       ];

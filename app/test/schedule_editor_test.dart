@@ -1961,4 +1961,42 @@ void main() {
 
     expect(find.text(L10n.teamSettingsHint('二班 · 三班 · 四班')), findsOneWidget);
   });
+
+  testWidgets('联动闹钟锚点：选上下班时刻时时间块显示实际钟点，保存保留锚点', (tester) async {
+    final repo = await _pumpEditor(
+      tester,
+      _oneShift(const ShiftClass(
+        name: '白班',
+        abbr: '白',
+        startMinute: 8 * 60 + 30,
+        endMinute: 20 * 60 + 30,
+        color: 0xFF4C8DFF,
+        alarmEnabled: true,
+        alarms: [ShiftAlarm(minute: 23 * 60, label: '点名')],
+      )),
+    );
+    expect(find.byKey(const Key('shift-alarm-anchor-0-0')), findsOneWidget);
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('shift-alarm-anchor-0-0')),
+      matching: find.text(L10n.alarmAnchorStart),
+    ));
+    await tester.pumpAndSettle();
+    expect(_chipValueOf(tester, L10n.alarmTime), '08:30',
+        reason: '上班锚点显示实际上班时刻，而不是占位的 23:00');
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('shift-alarm-anchor-0-0')),
+      matching: find.text(L10n.alarmAnchorEnd),
+    ));
+    await tester.pumpAndSettle();
+    expect(_chipValueOf(tester, L10n.alarmTime), '20:30');
+
+    await tester.tap(find.text(L10n.saveAndReschedule));
+    await tester.pumpAndSettle();
+    final alarm = repo.saved!.classes.first.alarms.single;
+    expect(alarm.anchor, ShiftAlarmAnchor.shiftEnd);
+    expect(alarm.minute, 23 * 60, reason: '切回固定钟点时不丢原来的占位钟点');
+    expect(alarm.label, '点名');
+  });
 }

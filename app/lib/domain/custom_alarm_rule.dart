@@ -107,8 +107,11 @@ List<DateTime> upcomingCustomShiftAlarmTimes({
   int days = 180,
   int cap = 200,
   ShiftClass? Function(DateTime day)? shiftOn,
+  Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
 }) {
-  if (shiftNames.isEmpty || shiftOn == null) return const [];
+  if (shiftNames.isEmpty || (shiftOn == null && shiftsOn == null)) {
+    return const [];
+  }
   final names = shiftNames.toSet();
   final clock = hour * 60 + minute;
   // 日期加减一律 UTC 纯日期（溢出由 DateTime.utc 规范化），与 `dateOnly` 同口径。
@@ -116,15 +119,26 @@ List<DateTime> upcomingCustomShiftAlarmTimes({
   final start = DateTime.utc(base.year, base.month, base.day - 1);
   final horizon = from.add(Duration(days: days));
   final hits = <DateTime>[];
+  Iterable<ShiftClass> matchingShifts(DateTime day) sync* {
+    if (shiftsOn != null) {
+      for (final s in shiftsOn(day)) {
+        if (names.contains(s.name)) yield s;
+      }
+    } else {
+      final shift = shiftOn?.call(day);
+      if (shift != null && names.contains(shift.name)) yield shift;
+    }
+  }
+
   // 最多偏移一天：扫到 from+days+1 天才不会漏掉「from+days 那天的前一天档」附近
   // 的边界，之后按 horizon 统一截断。
   for (var i = 0; i <= days + 2; i++) {
     final day = DateTime.utc(start.year, start.month, start.day + i);
-    final shift = shiftOn(day);
-    if (shift == null || !names.contains(shift.name)) continue;
-    final fire = shiftAnchoredMoment(day, clock, shift: shift);
-    if (fire.isBefore(from)) continue;
-    hits.add(fire);
+    for (final shift in matchingShifts(day)) {
+      final fire = shiftAnchoredMoment(day, clock, shift: shift);
+      if (fire.isBefore(from)) continue;
+      hits.add(fire);
+    }
   }
   hits.sort();
   final out = <DateTime>[];

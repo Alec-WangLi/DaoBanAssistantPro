@@ -34,6 +34,7 @@ Future<AppDatabase> _openV16() async {
     'INSERT INTO shift_day_extras (day, kind, minutes) VALUES (?, ?, ?)',
     [dayNumber(DateTime.utc(2026, 11, 12)), DayExtraKind.overtime.index, 120],
   );
+  raw.execute(v10ShiftClassAlarmsDdl);
   raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 16');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));

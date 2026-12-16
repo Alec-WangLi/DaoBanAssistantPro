@@ -108,41 +108,64 @@ StatsCsvResult buildStatsCsv({
     final extra = extras[n];
     final leave = extra?.leaveMinutes ?? 0;
     final overtime = extra?.overtimeMinutes ?? 0;
-    final shift = chain?.shiftOn(date);
+    final lanes = chain?.shiftsOn(date) ?? const <DayShift>[];
 
     String status;
     int? worked;
-    if (shift == null) {
+    if (lanes.isEmpty) {
       status = (chain?.hasScheduleOn(date) ?? false)
           ? L10n.exportStatusBlank
           : L10n.exportStatusUnscheduled;
-    } else if (shift.isRest) {
+    } else if (lanes.every((e) => e.shift.isRest)) {
       status = L10n.exportStatusRest;
     } else {
-      final duration = shiftDurationMinutes(shift);
-      final attended = duration == null || leave < duration;
+      // 多轨一天：出勤轨时长相加，请假扣一次；缺时长的轨按缺时长记。
+      var total = 0;
+      var missing = false;
+      for (final e in lanes) {
+        final c = e.shift;
+        if (c.isRest) continue;
+        final d = shiftDurationMinutes(c);
+        if (d == null) {
+          missing = true;
+        } else {
+          total += d;
+        }
+      }
+      final attended = missing || leave < total;
       status =
           attended ? L10n.exportStatusWork : L10n.exportStatusFullLeave;
-      if (attended && duration != null) {
-        final w = duration - leave;
+      if (attended && !missing) {
+        final w = total - leave;
         worked = w > 0 ? w : 0;
       }
     }
+
+    final shiftNames = [
+      for (final e in lanes) e.shift.name,
+    ].join(' / ');
+    final times = [
+      for (final e in lanes)
+        if (_timeRange(e.shift).isNotEmpty) _timeRange(e.shift),
+    ].join(' / ');
+    final nightText = lanes.isEmpty
+        ? ''
+        : (lanes.any((e) => e.shift.isNight)
+            ? L10n.exportYes
+            : L10n.exportNo);
 
     final values = <StatsExportField, String>{
       StatsExportField.date: L10n.isoDate(date),
       StatsExportField.weekday: L10n.weekdayShort(date),
       StatsExportField.status: status,
-      StatsExportField.shift: shift?.name ?? '',
-      StatsExportField.times: _timeRange(shift),
+      StatsExportField.shift: shiftNames,
+      StatsExportField.times: times,
       StatsExportField.hours: worked == null ? '' : _hours(worked),
       StatsExportField.leaveKind:
           leave > 0 ? (L10n.leaveKindLabel(extra?.leaveKind) ?? '') : '',
       StatsExportField.leave: leave > 0 ? _hours(leave) : '',
       StatsExportField.overtime: overtime > 0 ? _hours(overtime) : '',
-      StatsExportField.night: shift == null
-          ? ''
-          : (shift.isNight ? L10n.exportYes : L10n.exportNo),
+      StatsExportField.night: nightText,
       StatsExportField.holiday: holidayNameOf(date) ?? '',
       StatsExportField.note:
           L10n.dayExtraNoteLine(extra?.leaveNote, extra?.overtimeNote) ?? '',

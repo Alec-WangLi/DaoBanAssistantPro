@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.23\n'
+    '· 支持者专属「叠加排班表」上线：在「我的 → 支持者」里打开开关，再到「排班管理」添加最多 3 张叠加排班表（可设名称、颜色、生效日期范围、单独停用）—— 主业之外兼职、学车、临时支援都能挂进同一张日历\n'
+    '· 同一天多个班次都生效：日历格子、信息卡、闹钟页、统计与导出、桌面小组件都按多班次显示；同一天的多个闹钟会分别提醒，时间撞到同一刻就合并成一条，通知标题写明各自来源\n'
+    '· 班次闹钟可设「固定 / 上班 / 下班」：选固定照旧按设定时刻；选上班或下班则跟随当天的班次时间，换班次、改时间后自动跟着走（跨午夜的班次落在正确的日子）\n'
+    '· 开关默认关闭：支持者开关关着时，叠加排班表不会生效也不出现在排班管理里，既有日历、闹钟与数据保持原样\n'
+    '\n'
         'v0.14.22\n'
     '· 自定义闹钟多了「标题」：新建或编辑时可以起个名字（如「起床」「大休出门」），留空仍显示「自定义闹钟」；列表、响铃界面、通知和「下一次响铃」摘要都会带上它\n'
     '· 自定义闹钟多了「按班次」重复：选一个或几个班次（含休班），到这些班次那天按统一的三档落点规则响（跨午夜班次落在次日）—— 想「每次大休 07:00 出门提醒」直接建一条即可\n'
@@ -88,12 +94,15 @@ const String _changelogZh =
 'v0.14.14\n'
     '· 日历：写了备注的那天，格子左上角多一个深蓝小点，翻月时一眼就能看出哪天有备注；备注全文仍然在选中那天的信息卡里\n'
     '\n'
-'v0.14.13\n'
-    '· 修：在「调整班次」里改完备注、又没换班次时，备注存不下来 —— 以前只有点某个班次才会连带保存。现在备注改过之后，输入框下方会出现「保存备注」，点一下单独保存；清空后再保存就是删除这条备注\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.23\n'
+    '· Supporter-exclusive Overlay schedules are here: turn on the switch in Me > Supporter, then add up to 3 overlay schedules in Schedule management (name, colour, active date range, enable/disable each) - a side job, classes or temporary cover can live on the same calendar\n'
+    '· Multiple shifts on one day all take effect: calendar cells, the info card, alarm list, stats and export, and the home widget all show every shift; alarms for the same day ring separately, and alarms at the same instant merge into one notification whose title names each source\n'
+    '· Shift alarms can use Fixed, Start or End timing: Fixed keeps the set clock time; Start or End follows the day shift time, updating when the shift or its time changes (cross-midnight shifts land on the correct day)\n'
+    '· The switch is off by default: while it is off, overlay schedules neither take effect nor appear in Schedule management, and existing calendars, alarms and data stay unchanged\n'
+    '\n'
             'v0.14.22\n'
     '· Custom alarms now take a title: name one when creating or editing (e.g. "Wake up") and leave it empty to keep "Custom alarm"; the alarm list, ringing screen, notifications and the next-alarm line all show it\n'
     '· Custom alarms gain a By shift repeat: pick one or more shifts (rest shifts included) and it rings on those days with the same three-tier timing rule as shift alarms (cross-midnight shifts land on the next day)\n'
@@ -132,9 +141,6 @@ const String _changelogEn =
     '\n'
 'v0.14.14\n'
     '· Calendar: a day with a note now shows a small deep-blue dot in its top-left corner, so you can spot noted days while browsing months; the full note stays on the info card for the selected day\n'
-    '\n'
-'v0.14.13\n'
-    '· Fix: if you edited the note in Adjust shift but did not pick a shift, the note was lost - it used to be saved only together with a shift. A Save note button now appears as soon as the note changes; saving an emptied note clears it\n'
     '\n'
     ;
 

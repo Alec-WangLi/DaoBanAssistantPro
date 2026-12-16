@@ -204,7 +204,13 @@ String encodeTemplateClasses(List<ShiftClass> classes) => jsonEncode([
           'color': c.color,
           'alarmEnabled': c.alarmEnabled,
           'alarms': [
-            for (final a in c.alarms) {'minute': a.minute, 'label': a.label},
+            for (final a in c.alarms)
+              {
+                'minute': a.minute,
+                'label': a.label,
+                if (a.anchor != ShiftAlarmAnchor.absolute)
+                  'anchor': a.anchor.index,
+              },
           ],
         }
     ]);
@@ -250,6 +256,8 @@ List<ShiftAlarm> _decodeAlarms(Map e) {
           ShiftAlarm(
             minute: (a['minute'] as num).toInt(),
             label: a['label'] is String ? a['label'] as String : null,
+            anchor: ShiftAlarmAnchor.fromIndex(
+                a['anchor'] is num ? (a['anchor'] as num).toInt() : null),
           ),
     ];
   }

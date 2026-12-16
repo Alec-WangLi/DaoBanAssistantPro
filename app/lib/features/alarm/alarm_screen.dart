@@ -112,14 +112,26 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     if (chain != null) {
       for (var i = 0; i < 30; i++) {
         final date = today.add(Duration(days: i));
-        final t = chain.shiftOn(date);
-        if (t == null || t.isRest || !t.alarmEnabled || t.alarms.isEmpty) {
-          continue;
+        final lanes = chain.shiftsOn(date);
+        var switchShown = false;
+        for (final lane in lanes) {
+          final t = lane.shift;
+          if (t.isRest || !t.alarmEnabled || t.alarms.isEmpty) continue;
+          // 这个班次当天**只要还有没响过的闹钟**就保留这一行（响过的自动隐藏）。
+          // 判据不能只看第一条 —— 见 `hasPendingShiftAlarm`。
+          if (!hasPendingShiftAlarm(t, date, now)) continue;
+          shiftAlarms.add(_ShiftAlarmEntry(
+            date,
+            t,
+            overrides[dayNumber(date)] ?? true,
+            slot: lane.slot,
+            sourceLabel: lane.sourceLabel,
+            isOverlay: lane.isOverlay,
+            showSource: lanes.length > 1,
+            showDaySwitch: !switchShown,
+          ));
+          switchShown = true;
         }
-        // 这个班次当天**只要还有没响过的闹钟**就保留这一行（响过的自动隐藏）。
-        // 判据不能只看第一条 —— 见 `hasPendingShiftAlarm`。
-        if (!hasPendingShiftAlarm(t, date, now)) continue;
-        shiftAlarms.add(_ShiftAlarmEntry(date, t, overrides[dayNumber(date)] ?? true));
       }
     }
     // 下一次响铃：班次联动 + 自定义里最近的一条。**必须把按天开关一起传进去**，
@@ -473,31 +485,53 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
 
   Widget _shiftAlarmTile(BuildContext context, _ShiftAlarmEntry e) {
     final muted = AppTokens.inkMuted(context);
+    final day = dayNumber(e.date);
+    // 主轨（或没有叠加时的单轨）保留原来的抓手上，叠加轨按 slot 加后缀，
+    // 避免同一天多轨出现重复 Key。
+    final rowKey = Key(e.slot == 0
+        ? 'alarm-day-row-$day'
+        : 'alarm-day-row-$day-s${e.slot}');
+    final blockPrefix = e.slot == 0
+        ? 'alarm-block-$day'
+        : 'alarm-block-$day-s${e.slot}';
+    final title = e.showSource
+        ? '${e.sourceLabel} · ${e.shift.name}'
+        : e.shift.name;
+    final tint = Color(e.shift.color);
     return GlassTile(
       // 测试用抓手：按天的行 + 行里每条闹钟的块（`alarm-block-<天>-<序号>`）。
       // 「前一天」标记要断言**跟着各自那条走**，只能靠这个块定位。
-      key: Key('alarm-day-row-${dayNumber(e.date)}'),
+      key: rowKey,
       translucentFill: false,
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
-          GlassSwitch(
-            value: e.enabled,
-            onChanged: (v) async {
-              await ref.read(appRepositoryProvider).setShiftAlarmOverride(e.date, v);
-              _reschedule();
-            },
-          ),
+          // 按天关闹钟是**整天口径**（所有轨共用）：同一天的多条轨里只在
+          // 第一行放开关，避免几颗开关拨哪颗都关掉整天。
+          if (e.showDaySwitch)
+            GlassSwitch(
+              value: e.enabled,
+              onChanged: (v) async {
+                await ref
+                    .read(appRepositoryProvider)
+                    .setShiftAlarmOverride(e.date, v);
+                _reschedule();
+              },
+            )
+          else
+            const SizedBox(width: 52),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  e.shift.name,
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTokens.titleStrong.copyWith(
-                    color: AppTokens.inkFor(Color(e.shift.color),
+                    color: AppTokens.inkFor(tint,
                         Theme.of(context).colorScheme.surface),
                   ),
                 ),
@@ -521,31 +555,36 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (var k = 0; k < e.shift.alarms.length; k++)
-                  Column(
-                    key: Key('alarm-block-${dayNumber(e.date)}-$k'),
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        e.shift.alarms[k].label == null ||
-                                e.shift.alarms[k].label!.trim().isEmpty
-                            ? _fmt(e.shift.alarms[k].minute)
-                            : '${_fmt(e.shift.alarms[k].minute)} '
-                                '${e.shift.alarms[k].label!.trim()}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTokens.titleStrong,
-                      ),
-                      // 不落在班次当天时标一下：只写钟点会被读成班次当天
-                      // （16:30–次日 00:30 的 00:15 就是这一类）。
-                      if (_dayMarkerOf(e.shift, e.shift.alarms[k])
-                          case final marker?)
+                  Builder(builder: (context) {
+                    final alarm = e.shift.alarms[k];
+                    final fire = shiftAlarmFireAt(e.date, e.shift, alarm);
+                    final clock = _fmt(fire.hour * 60 + fire.minute);
+                    final label = alarm.label == null ||
+                            alarm.label!.trim().isEmpty
+                        ? clock
+                        : '$clock ${alarm.label!.trim()}';
+                    final marker = _dayMarkerOf(e.date, e.shift, alarm);
+                    return Column(
+                      key: Key('$blockPrefix-$k'),
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
                         Text(
-                          marker,
-                          style: AppTokens.microText.copyWith(color: muted),
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTokens.titleStrong,
                         ),
-                    ],
-                  ),
+                        // 不落在班次当天时标一下：只写钟点会被读成班次当天
+                        // （16:30–次日 00:30 的 00:15 就是这一类）。
+                        if (marker != null)
+                          Text(
+                            marker,
+                            style: AppTokens.microText.copyWith(color: muted),
+                          ),
+                      ],
+                    );
+                  }),
               ],
             ),
           ),
@@ -702,10 +741,25 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
 }
 
 class _ShiftAlarmEntry {
-  const _ShiftAlarmEntry(this.date, this.shift, this.enabled);
+  const _ShiftAlarmEntry(
+    this.date,
+    this.shift,
+    this.enabled, {
+    this.slot = 0,
+    this.sourceLabel = '',
+    this.isOverlay = false,
+    this.showSource = false,
+    this.showDaySwitch = true,
+  });
+
   final DateTime date;
   final ShiftClass shift;
   final bool enabled;
+  final int slot;
+  final String sourceLabel;
+  final bool isOverlay;
+  final bool showSource;
+  final bool showDaySwitch;
 }
 
 
@@ -719,9 +773,10 @@ String _fmt(int minutes) {
 ///
 /// 只写钟点会被读成班次当天 —— 16:30–次日 00:30 的 00:15 一旦只写「00:15」，
 /// 看着就像上班前的那个凌晨（比上班早 16 小时）。
-String? _dayMarkerOf(ShiftClass shift, ShiftAlarm alarm) =>
-    switch (alarmDayAnchor(shift, alarm)) {
-      AlarmDayAnchor.prev => L10n.prevDay,
-      AlarmDayAnchor.next => L10n.nextDayMarker,
-      AlarmDayAnchor.same => null,
-    };
+String? _dayMarkerOf(DateTime date, ShiftClass shift, ShiftAlarm alarm) {
+  final fire = shiftAlarmFireAt(date, shift, alarm);
+  final delta = dayNumber(fire) - dayNumber(date);
+  if (delta < 0) return L10n.prevDay;
+  if (delta > 0) return L10n.nextDayMarker;
+  return null;
+}

@@ -134,6 +134,12 @@ class ShiftClassAlarms extends Table {
   IntColumn get minute => integer()();
   TextColumn get label => text().nullable()();
 
+  /// 触发锚点：0 = 固定钟点（[minute] 是钟面值），1 = 上班那一刻，2 = 下班那一刻。
+  ///
+  /// 老数据 / 老模板一律 0，与升级前逐条相同。用整数存而不是新表：每条闹钟
+  /// 本来就只活在这一行上，锚点只是它自己的属性。
+  IntColumn get anchor => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {classId, order};
 }
@@ -368,9 +374,39 @@ class RecurringSeriesRows extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+/// 「叠加排班表」：在主排班链之外，某套方案在指定日期范围内**额外**生效。
+///
+/// 独立成表而不再往 [ScheduleSpanRows] 里叠：时段表的「不重叠」是一个人一天
+/// 只归一套方案的不变量（v0.9.14 用户拍板）；叠加是用户显式打开的第二层，
+/// 不会让主链解析变成多解。主链该怎么算还怎么算，[ScheduleOverlayRows]
+/// 只回答「今天还叠加了哪几套、各算第几轨」。
+///
+/// `scheduleId` 唯一：同一套方案最多叠一轨（防止自己叠自己）。其余排序靠
+/// [sortOrder]（小在前），同一时刻多条闹钟的合并顺序也按它来。
+class ScheduleOverlayRows extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get scheduleId => integer().unique()();
+
+  /// 展示名；空 = 用方案自己的名字。
+  TextColumn get label => text().nullable()();
+
+  /// 展示色（ARGB）；空 = 用班次自己的颜色。
+  IntColumn get color => integer().nullable()();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// 开关：关掉只是不参与当天的叠加（配置保留），不是删除。
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
+  /// 生效区间（**闭区间**、纯日期，`dateOnly` 口径）；null = 不限。
+  DateTimeColumn get startDate => dateTime().nullable()();
+  DateTimeColumn get endDate => dateTime().nullable()();
+}
+
 @DriftDatabase(tables: [
   ShiftScheduleRows,
   ScheduleSpanRows,
+  ScheduleOverlayRows,
   ShiftClassRows,
   ShiftCycleRows,
   ScheduleMonthSegmentRows,
@@ -391,7 +427,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   /// 当前 schema 版本（备份导入时用来拒绝「来自更新版本」的库）。
-  static const int schemaVersionNumber = 19;
+  static const int schemaVersionNumber = 20;
 
   @override
   int get schemaVersion => schemaVersionNumber;
@@ -400,6 +436,17 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
+          if (from < 20) {
+            // 叠加排班表（纯新增一张表）+ 班次闹钟锚点列（默认 0 = 固定时刻）。
+            //
+            // ⚠️ `shift_class_alarms` 只有 v10 及以后才有（由 `from < 10` 那段
+            // 按当前 schema 建）—— 从 v9 及更早升上来时这里表还不存在，先判版本；
+            // 那种老库的闹钟落在新表里时自带 anchor 默认值。
+            await m.createTable(scheduleOverlayRows);
+            if (from >= 10) {
+              await m.addColumn(shiftClassAlarms, shiftClassAlarms.anchor);
+            }
+          }
           if (from < 19) {
             // 自定义闹钟加标题 + 按班次的班次名列表：纯新增两列，老行由默认值
             // （title=''、shiftNames=NULL）兜底。⚠️ custom_alarms 只有 v3 及以后

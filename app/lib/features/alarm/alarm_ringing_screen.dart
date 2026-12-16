@@ -318,6 +318,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
           Text(
             widget.label,
             textAlign: TextAlign.center,
+            // 多轨同刻合并后的标题可能含两个来源，最多折 3 行（D12：不省略）。
+            maxLines: 3,
             style: AppTokens.rowPrimary.copyWith(color: AppTokens.inkDark),
           ),
           // 说明走这一屏既有的次要文字色（上滑滑块的提示字用的也是它）。
@@ -326,6 +328,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
             Text(
               detail,
               textAlign: TextAlign.center,
+              maxLines: 4,
               style: AppTokens.microText
                   .copyWith(color: AppTokens.inkMutedDark),
             ),

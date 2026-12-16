@@ -1,6 +1,6 @@
-# 倒班助手Pro · 产品与技术规格（现状规格 · v0.14.22）
+# 倒班助手Pro · 产品与技术规格（现状规格 · v0.14.23）
 
-> 本文档是**唯一权威规格**，反映当前实现现状（v0.14.22；0.13.1~0.13.27、0.14.1~0.14.22 为测试版）。早期「MVP 确认稿」的功能已随 0.2~0.6 各版演进并入正文，不再单列历史章节。
+> 本文档是**唯一权威规格**，反映当前实现现状（v0.14.23；0.13.1~0.13.27、0.14.1~0.14.23 为测试版）。早期「MVP 确认稿」的功能已随 0.2~0.6 各版演进并入正文，不再单列历史章节。
 
 ---
 
@@ -18,7 +18,7 @@
 | 冻结 / 未交付 | iOS（无 Mac，冻结，仅保持跨端干净）、鸿蒙（无设备）、Windows（按需插队） |
 | 数据迁移 | 「我的 → 数据备份」导出 / 导入 `.dshbackup`（库快照 + 设置 + 自选铃声） |
 
-## 2. 功能范围（现状 v0.14.22）
+## 2. 功能范围（现状 v0.14.23）
 
 ### 排班日历
 1. **两层轮换模型**：**班次定义**（一个班次只定义一次）+ **周期序列**（长度即周期，元素引用班次定义），周期长度 1–60 天；班组相位由「每班组一个周期起始日」表达。轮换算法为纯函数，某天班次由（日期 − 周期起始日）对周期取模得出，天数差用 UTC 日期整数，避免时区问题。
@@ -37,9 +37,13 @@
 9b. **按月排班（v0.11.15）**：一套方案二选一 —— 周期轮换，或「按月」（每月 1 号归零）。按月切法是一串**段**：每段「每月第 N 天起 → 某个班次」，第一段恒从 1 起，可加可删；多班组按段错开（撞班会点名）。两种规则**各存各的、切换不丢数据**，分段器在编辑排班「周期设置」卡顶部。老的周期排班一个字没变。
 9c. **班次颜色 16 种 + 自定义取色（v0.11.6）**：`core/shift_palette.dart` 的 `kShiftPalette` 是唯一一处盘（16 颗，前 8 颗与原顺序不动）；取色层是色相条 + 饱和度/明度方盘 + 十六进制输入 + 两颗真的日历小样，**选完点确定**才提交。自定义色一律不透明（八位判非法）—— 桌面小组件的 `tintedChip` 会覆盖颜色自带的 alpha，且快照用 `color: 0` 当「没班」的哨兵。可读性门槛见 §6。
 
+9d. **叠加排班表（v0.14.23，支持者专属功能开关）**：`ScheduleOverlayRows` 把最多 3 张额外排班表叠在主排班之上（每张指向一套 `ShiftScheduleRows`，可设名称 / 颜色 / 生效日期范围 / 单独停用；`label` / `color` 为空时沿用方案名与首班颜色）。开关在「我的 → 支持者 → 支持者功能」里，**默认关闭**（`AppSettings.supporterUnlocked && overlaySchedules`，`overlayFeatureActive` 进程级标志 + `overlayFeatureActiveProvider`）；关着时叠加行既不参与装配也不在排班管理出现，既有缓存键 / 轮转键 / 标签与单排班逐字节一致。开启后同一张日历按 **lane** 显示：主排班为 slot 0，启用的叠加按 `sortOrder` 依次为 slot 1..N；`ScheduleChain.shiftsOn(day)` 返回全部生效班次（含休班、越过日期范围的跳过、与主排班同 scheduleId 的跳过），`shiftClassesOn` 去重供自定义闹钟 / 重复待办匹配。日历格子、信息卡、闹钟页、统计 / 导出（每行一天、班次名与时间用 ` / ` 合并、工时合计）、桌面小组件都走多轨逻辑；单轨输出与旧版一致。按天改班覆盖可按 scheduleId 写入（`setDayOverridesForSchedule`），按天关闹钟与备注仍是全局按天。测试：`overlay_schedule_test`、`overlay_alarm_test`、`overlay_feature_gate_test`、`overlay_management_test`、`migration_v19_to_v20_test`。
+
 ### 联动班次闹钟
 10. **每个班次最多 10 个联动闹钟**（各自的钟点 + 可选名字，如「起床」「午休」），加一个总开关（关掉**不清空**已配的钟点）；`AlarmService.reschedule` 按排班自动排定**未来 60 天**并自动续排。响铃标题取「班次名 · 闹钟名」（没起名就是「白班提醒」）。**按天改班自动流进闹钟排定**：改成休班那天不排闹钟，改成别的班次就按那个班自己的闹钟排。这与「按天关闹钟」（`ShiftAlarmOverrides`）**正交**，两条规则各管各的 —— 那天被单独关过闹钟的，改完班之后仍然关着（关的是当天这个班次的**全部**闹钟，不是逐个）。**落在哪天的规则**（`alarmDayAnchor` / `shiftAlarmFireAt`，三档：前一天 / 当天 / **次日**）：钟点落在**值班窗口** `[start, end)` 内 → **那一刻出现所在的那一天**（窗口跨过午夜时就是**次日**：中班 16:30–次日 0:30 的 00:15、零点班班中的 03:00 是这一档）；否则**晚于上班钟点** → **前一天**同一钟点（00:00 上班、23:00 响铃的夜班排的是前一天晚上 23:00 —— 排在班次当天那一刻这个班已经结束 15 小时）；否则 → **当天与次日里离窗口更近的那一个**（「下班之后那一刻」：同一个班次配 01:00 → 次日 01:00）。**24 小时值班（窗口整整一整天）一律算当天**。班次编辑里不落在班次当天的那条写成「前一天 23:00」/「次日 00:15」并补一行说明，闹钟列表行与日历信息卡同样标（多条时**每条标各自的**）；上班时间没填时无从判断、仍按当天算。原生 id 与 `offset` 始终按**班次那一天**算，不跟着前移的触发时刻走；id = `序号 × 60 + 天数偏移`，**上限 10 就是这么来的**（Kotlin 侧只扫 0..600）。排定窗口从**昨天**起算（次日档的闹钟属于昨天那个班次、在今天响）。
 11. **未来 30 天预览列表**：每条可单独开关（写入按天覆盖表 `ShiftAlarmOverrides`，主键 `day` = 自 epoch 天数，由 `dayNumber()` 计算），响过后自动隐藏；`Timer.periodic(1min)` + 回前台重建刷新。
+10b. **闹钟时刻锚点（v0.14.23）**：`ShiftClassAlarms.anchor`（0 固定 / 1 上班 / 2 下班，默认 0）让每条班次闹钟选「固定钟点」或跟随当天班次的实际上班 / 下班时刻；`shiftActualWindow` 处理跨午夜与累计型（`endMinute` 可 > 1440）窗口，`shiftAlarmFireAt` 按锚点算出时刻，闹钟列表 / 信息卡 / 通知 / 摘要统一走 `shiftAlarmFireAt` 与 `clockNextDay` 显示。**叠加多轨合并**：同一时刻的多条闹钟计划合并成一条原生闹钟（`mergeShiftAlarmPlans`，规范 id 取排序后的首条，标题与 detail 用 ` / ` 连接各自来源），避免同一刻重复响铃。
+
 12. **自定义闹钟**：一次性 / 每天 / 每周（多选星期，位掩码）/ **按班次**（`repeatType = 3`，`shiftNames` 存 JSON 名字数组，含休班；按 `ShiftClass.name` 匹配、换表后同名班次继续生效）；可选**标题**（`title`，trim 空串 = 没设，界面回落 `L10n.customAlarmTitle`，列表 / 响铃 / 通知 / 下一次响铃摘要 / 诊断共用 `customAlarmLabel`）。**按班次不新增原生 repeatType**：Dart 侧 `upcomingCustomShiftAlarmTimes` 从 from−1 天起算 180 天内最多 200 个时刻（落点与班次闹钟 / 重复待办共用 `shiftAnchoredMoment` + `alarmDayAnchor`，跨午夜班次落在次日），复用原生 `repeatType 3` 时刻表队列（弹队首、续队尾）；每天 / 每周由原生侧同一 id 续排；一次性日期由 `nextOnceDate` 取「该钟点的下一次出现」——写「今天」的话那一刻已经过去了，这种闹钟既排不出去又会被 `deleteExpiredOnceAlarms` 收走（判据与边界见 `alarm_service.dart` / `once_alarm_date_test.dart`）。新建默认时间即此刻，**重复方式默认「一次性」**（v0.9.6 起）；切「每周」默认补当天，按班次默认补当天 / 首个可选班次，选过的班次不在当前表里标红提示；规则不完整时保存被拦下并在弹窗里写明原因（`alarm-validation`），删除先确认（D17）。列表第二行 / 响铃界面第二行 / 通知正文 / 诊断的 `detail` 统一走 `customAlarmRuleLabel`（一次性 · 今天 / 明天 / 月日，每周用 `everyWeekOn`，按班次用 `everyShift`）；通知点击 Intent 与响铃 Intent 都带 `alarm_label` / `alarm_detail`，Android 通知兜底文案走 `values` / `values-en` 资源。响铃界面 / 通知 / 摘要都读同一个 `label`；无排班表时 `nextAlarmInfo` 与 `rescheduleAll` 仍照顾自定义闹钟（班次部分跳过）。
 13. **可靠响铃**：系统精确闹钟（`setAlarmClock`）+ 前台服务（`AlarmRingService`：MediaPlayer + Vibrator + WakeLock + fullScreenIntent）+ 全屏响铃界面（贪睡时长可选 1 / 5 / 10 / 15 / 20 / 30 分钟、默认 5（v0.11.8；响铃那颗按钮上直接写着时长）/ 上滑关闭滑块 —— 可见轨道 72dp、触摸热区 112dp，整屏也可上滑关闭，矮屏 `AppLayout.isShort` 下轨道与底部留白各收一档）；铃声内置、系统可选，**或从手机里挑自己的音频**（系统文件选择器选中后复制进应用私有目录，换回内置/系统时自动删掉副本；自选文件损坏或丢失时回落内置，不会一声不出），**或选「仅震动」——到点只震动、不发声**（存在同一个 `ringtoneUri` 键里的哨兵值 `vibrateOnly`，不是新字段；原生 `AlarmSound` 认它并**显式不播放**，不回落内置）、可试听，「我的」页那一行显示当前选的是哪一档；**测试闹钟**一键排定 10 秒后响；**响铃界面亮着超过 15 分钟仍无人操作会自己停**（v0.10.22，与用户手动关闭走**完全相同**的拆除路径：撤通知、放锁、放 WakeLock、`stopSelf`，并经 `MainActivity.onAlarmAutoStopped` 让 Dart 侧收掉那一层路由）—— 此前它会一直响、一直震，手机扔在包里也停不下来。通知小图标统一用 `drawable/ic_notification`（白剪影矢量），原生前台服务与 `flutter_local_notifications` 共用同一个 —— 启动器图标是彩色的 mipmap/自适应图标，不能当通知小图标。**重启重排**：排定时同步落盘一份清单（`AlarmStore`），开机由 `BootReceiver` 排回去 —— 每天/每周的顺延到下一次，一次性且未到点的按原时刻排回，**关机期间已经错过的直接丢掉、不补**；「待办提醒」那条安静链路（`scheduleQuiet` → `TodoReminderReceiver`）走同一套。取消路径必须同步删清单（`AlarmScheduler.cancel` / `cancelAllNativeAlarms` / `cancelTodoReminders`），漏一处就留下一条重启后才现形的「幽灵闹钟」。
 14. **小米机型「锁屏/后台弹不出响铃界面」= 少开了一项系统权限，不是 OS 限制**（v0.7.4 起更正 —— 此前这里记的「已接受的 OS 限制：小米/华为免解锁弹全屏受限」是**错的**，当时没接真机调试）：MIUI 把「后台弹出界面」（系统英文界面里叫 `Open new windows while running in the background`）单独设成一项权限，不开时 `ActivityStarterImpl` 会**静默**拒绝从后台拉起 Activity（系统把它降级成 "invisible launch"，连 `onNewIntent` 都不走），**通知那条 `fullScreenIntent` 的 PendingIntent 也一起被拒** —— 所以「靠通知兜底」这条路不存在。它与「显示悬浮窗」（AOSP 的 `SYSTEM_ALERT_WINDOW`，管 AOSP 层的后台启动豁免）、「锁屏显示」（管锁屏下能否顶掉 keyguard）是**三项不同的权限**；后两项 App 能检测或跳转，前者读不到状态、也没法用 adb 授予（MIUI 的 op 常量 `OP_BACKGROUND_START_ACTIVITY` 没进 `AppOpsManager` 的名字表），只能用 `miui.intent.action.APP_PERM_EDITOR` + `extra_pkgname` 跳转引导。实测三项齐备后：退后台会自动拉回前台；锁屏会点亮屏幕并顶掉 keyguard。
@@ -91,7 +95,7 @@
 
 - **官网与国内下载镜像**（v0.13.1）：`site/` 一页静态站与 APK 同域（Cloudflare Pages），发版脚本第 9 步自动部署；`UpdateChecker` 三通道（官网清单 → 仓库清单 → GitHub API），国内不再先卡满 8 秒超时。
 - **关于页与打赏**（v0.13.2）：`AboutScreen`（作者 / 版本 / 官网 / 仓库 / Issues / 隐私）；打赏弹层（支付宝一键、微信扫码，5 / 10 / 20 元或自定义）。v0.14.17 起「问题反馈」下面多两行**酷安 / 小红书**：酷安直达作者主页（`coolmarket://www.coolapk.com/u/1181167`，未装回落网页），小红书 v0.14.18 起也直达作者主页（`xhsdiscover://user/656fdec200000000190135bb`，备用 `xiaohongshu://user/profile?user_id=…`，未装回落网页；这个 24 位 user_id 是从主页分享短链解析出来的，不是 10 位小红书号）；两个平台都没有公开的「直达私信」scheme，用户进主页后再点私信或评论。`FeedbackLinks` 是地址的唯一出处。
-- **支持者专属**（v0.13.3）：`supporterUnlocked` 自报式解锁；`SupporterScreen` 首期是一封支持者来信；清空重置保留支持者状态。v0.14.15 起信后多一节「专属外观」，第一件是**圣诞外观** —— v0.14.16 起正式生效（A · 极夜霜光）：`AppTokens.christmasLook` 驱动主题强调色、页面/玻璃轻染、底栏与顶栏胶囊金边、日历雪，以及页内一张恒深的场景卡；关掉后逐像素回到中性档，响铃页始终中性。
+- **支持者专属**（v0.13.3）：`supporterUnlocked` 自报式解锁；`SupporterScreen` 首期是一封支持者来信；清空重置保留支持者状态。v0.14.15 起信后多一节「专属外观」，第一件是**圣诞外观** —— v0.14.16 起正式生效（A · 极夜霜光）：`AppTokens.christmasLook` 驱动主题强调色、页面/玻璃轻染、底栏与顶栏胶囊金边、日历雪，以及页内一张恒深的场景卡；关掉后逐像素回到中性档，响铃页始终中性。v0.14.23 起「支持者功能」区新增**叠加排班表**开关（默认关，详见 §2 排班日历 9d；打开 / 关闭后立即重排闹钟）。
 - **数据备份 / 恢复**（v0.13.4，v0.13.5 修重启）：`.dshbackup` 是 zip —— `manifest.json`（format / appId / schemaVersion / 导出时刻）+ `VACUUM INTO` 的库快照 + `prefs.json`（类型化）+ 自选铃声。导出走系统文档选择器（SAF）；导入先校验（格式 / appId / schema 不得比当前新），暂存到 `pending_restore/`，再清空任务栈起新任务，由 `main()` 在**任何数据库打开之前**原子替换库文件、恢复 prefs 与铃声，并置 `needsAlarmReplan` 让 HomeShell 按新库重排闹钟。导入后把 `lastSeenVersion` 写成当前版本，不弹更新日志。
 - **文案与文档校对**（v0.13.6）：官网更新日志、帮助页、README / 本规格 / BUILD 的过时文案同步；新增 `site_copy_test` 护栏（App 版本号必须出现在 `site/index.html`）。
 - **触觉改走原生预定义效果**（v0.13.7）：三档语义改由 `com.daoban.shiftassistantpro/haptics` 通道交给原生 `Haptics.kt`，按设备能力点播 `EFFECT_CLICK` / `EFFECT_HEAVY_CLICK`（预定义效果由 HAL 按机型调好）；系统「触摸时振动」关掉时不发。背景：Flutter 的 `selectionClick` 走 `CLOCK_TICK → TEXTURE_TICK`，小米机不支持而回退成 70ms 的 TICK，手感是转子长震（`dumpsys vibrator_manager` 实测）。同版把「关于」页开发者名写全为 Alexander Wang（简称 Alec），并核对高刷屏自适应（滑动/动画 120Hz、静止回落 60Hz）。
@@ -144,7 +148,7 @@
 - 班组相位由「每班组一个周期起始日」表达：编辑器中为每个班组指定它的周期第 1 天（持久化为相对基准日的天数偏移 `teamOffsets`）。
 - 「法定班次」型方案（空白表）：`classes` 为空、周期为空、跟随法定节假日，不做轮换。
 
-## 4. 数据模型（Drift · schemaVersion = 19）
+## 4. 数据模型（Drift · schemaVersion = 20）
 
 | 表 | 关键字段 / 说明 |
 |---|---|
@@ -153,13 +157,14 @@
 | `ShiftClassRows` | 班次定义：scheduleId、order、name、abbr?、startMinute?、endMinute?、isRest、color、alarmEnabled（联动闹钟**总开关**） |
 | `ShiftCycleRows` | 周期序列：scheduleId、order、classId（第 N 天用哪个班次定义） |
 | `ScheduleMonthSegmentRows` | **v14 起**（按月排班）：scheduleId、order、`startDay`（每月的第几天起，1..31，第一段恒为 1）、classId（→ 本方案的班次定义）。一行 = 一个「每月 1 号重新开始」的切法里的一个段；多班组按 `ShiftScheduleRows.teamSegOffsets` 错开 |
-| `ShiftClassAlarms` | 班次闹钟：复合主键 `{classId, order}` + minute + label?（可选名字）。`order` 同时是原生 id 的**序号**；**没有自增 id** —— 没有任何东西引用单条闹钟（按天关闹钟是按天、模板不存身份），别为了对称给它加。上限 10 由原生 id 空间决定（见 §2 第 10 条） |
+| `ShiftClassAlarms` | 班次闹钟：复合主键 `{classId, order}` + minute + label?（可选名字）+ **anchor（v20：0 固定 / 1 相对上班 / 2 相对下班，默认 0）**。`order` 同时是原生 id 的**序号**；**没有自增 id** —— 没有任何东西引用单条闹钟（按天关闹钟是按天、模板不存身份），别为了对称给它加。上限 10 由原生 id 空间决定（见 §2 第 10 条） |
 | `ScheduleEvents` | 待办日程：title、date、timeMinute?、advanceRemindMinutes?、isCompleted、alarmEnabled（联动闹钟）、`seriesId?`（属于哪个重复系列；空 = 一次性待办）、createdAt |
 | `RecurringSeriesRows` | 重复待办的**系列定义**：title、timeMinute?、advanceRemindMinutes?、alarmEnabled、repeatType（0 每天 / 1 每周 / 2 每月 / **3 按班次**）、weekdays（位掩码）、**monthDays（31 位掩码，v15 起；`monthDay` 单日列迁完即删）**、**shiftNames（JSON 名字数组，repeatType=3 用；v15 起）**、startDate（首次生效日）、`skipThrough?`（「这次已经了结」记到哪天为止，自 epoch 天数）、enabled、createdAt。**表名带 `Rows` 后缀**：drift 按表名生成行类，叫 `RecurringTodos` 会与领域层的 `RecurringTodo` 撞名（`ShiftClassRows` → `ShiftClassRow` 是同一回事） |
 | `CustomAlarms` | 自定义闹钟：title（标题，默认空串）+ 一次性 / 每天 / 每周（星期位掩码）/ 按班次（shiftNames JSON 名字数组，可空）等；v19 加 title 与 shiftNames |
 | `CustomTemplates` | 「我的模板」：name + **整块快照**（classes 走 JSON、cycle / teamOffsets 走逗号分隔）+ teamCount + createdAt；**v14 补了按月排班那三列**（`monthly` / `monthSegments` / `teamSegOffsets`）。模板是只读快照（没有按字段查询、没有跨表引用、也不与任何行共享身份），所以整块存不拆表；比方案少两张表与一整套装配代码 |
 | `ShiftAlarmOverrides` | 按天覆盖班次闹钟开关：主键 `day`（自 epoch 天数），false 的日期重排时跳过 |
 | `ShiftDayOverrides` | 按天改班覆盖：复合主键 `{scheduleId, day}`（`day` = 自 epoch 天数），`classId` 指到本方案的某个班次定义；只作用于我们班组 |
+| `ScheduleOverlayRows` | **v20 起（叠加排班表）**：自增 id + `scheduleId`（唯一，一张方案最多一条叠加）+ label?（覆盖显示名）+ color?（覆盖色）+ sortOrder（默认 0）+ enabled（默认 true）+ startDate? / endDate?（闭区间纯日期）。最多 3 条（`kMaxOverlaySchedules`）；删除方案 / 清空重置级联删除 |
 
 > 某天的班次**默认不落库**，按「周期起始日 + 周期序列」实时计算；只有被**按天覆盖**的那些天才在 `ShiftDayOverrides` 里有一行（表里存 `classId`，读时转成 `classes` 下标）。
 > **改表后必须重生成**：`dart run build_runner build`。
@@ -173,6 +178,7 @@
 > **v12 → v13 迁移**：新建 `ScheduleSpanRows`（段独立成表），把方案行上那两列**按旧解析结果等价重放**成段、再删掉那两列。算法是「按边界切 → 逐区间重放旧规则 → 合并相邻同胜者」，**天然无损**（含「外段被内段截断之后接着用」那种一套方案出现在两段上的形状）。从 v11 及更早升上来时那两列还不存在（`from < 12` 那段排在**后面**跑），所以读列之前先判 `from >= 12`。
 > **v13 → v14 迁移**：按月排班，**纯新增，一行既有数据都不碰** —— 新建 `ScheduleMonthSegmentRows`，给 `ShiftScheduleRows` 加 `monthly` / `team_seg_offsets` 两列，给 `CustomTemplates` 加 `monthly` / `month_segments` / `team_seg_offsets` **三**列。⚠️ 这段**必须排在 `from < 13` 之前**（分支倒序跑），因为那一段会用 `TableMigration` 重建方案表；而 `custom_templates` 只有 v9 及以后才有，所以 `from >= 9` 才碰它，否则 `no such table`（真机上不会现形，只有 v5~v8 的 fixture 会）。
 > **v14 → v15 迁移**：重复待办的「每月」从单日 `month_day` 改成 31 位掩码 `month_days`，并新增 `shift_names`（JSON 名字数组，按班次规则用）；`month_day` 迁完即删（不留死列，照 v10 删 `alarm_minute` 的先例）。⚠️ **`addColumn` 必须在 `alterTable` 之前** —— `TableMigration` 只拷「新旧表都有的列」，先重建会让 `month_days` 拿到默认值 0、迁移数据全丢；这段还要排在 `from < 11`（它才建 `recurring_series_rows`）之前，所以先判 `from >= 11`。
+> **v19 → v20 迁移**：新建 `ScheduleOverlayRows`（叠加排班表）；`from >= 10` 时给 `ShiftClassAlarms` 加 `anchor`（默认 0）。所有更早版本的迁移 fixture 因此都补了 `shift_class_alarms` 的 DDL。
 
 > ⚠️ **迁移分支一律按倒序跑**（`from < 12` 在所有更早分支的前面），所以**谁碰了什么表，所有更早版本的迁移 fixture 就都得有那张表** —— v10→v11 给 `schedule_events` 加列，于是 v7/v8/v9 三份 fixture 都被迫补上了它的 DDL；v11→v12 给 `shift_schedule_rows` 加列，于是 v6→v7 与 v10→v11 两份又补上了那张表（它们按「只抄自己碰到的表」的惯例没建它）。两者都会在缺表时抛 `no such table`，而**真机上不会** —— 只在这个仓库的测试里现形。改动迁移链时先看这一条。
 

@@ -14,6 +14,7 @@ import 'support/migration_fixtures.dart';
 
 Future<AppDatabase> _openV17() async {
   final raw = sqlite3.sqlite3.openInMemory();
+  raw.execute(v10ShiftClassAlarmsDdl);
   raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 17');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
@@ -24,7 +25,7 @@ void main() {
     final db = await _openV17();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 19);
+    expect(db.schemaVersion, 20);
     final repo = AppRepository(db);
     final day = dayNumber(DateTime.utc(2026, 11, 28));
 

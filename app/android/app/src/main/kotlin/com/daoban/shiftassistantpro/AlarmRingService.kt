@@ -178,18 +178,20 @@ class AlarmRingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return Notification.Builder(this, channelId)
+        val builder = Notification.Builder(this, channelId)
             .setSmallIcon(getDrawableId("ic_notification"))
             .setContentTitle(label)
-            // 待办的联动闹钟会带说明（「9月15日 周二 · 14:30」），那比一句通用的
-            // 「闹钟响了」有用得多 —— 用户瞟一眼通知就知道是什么事。
+            // 待办的联动闹钟 / 多轨合并的班次闹钟会带说明（「9月15日 周二 · 14:30」、
+            // 「方案A · 白班 / 方案B · 夜班」），用 BigTextStyle 让说明在拉开的通知里
+            // 完整可读，而不是被单行 contentText 截成省略号。
             .setContentText(detail ?: getString(R.string.alarm_ring_fallback))
+            .setStyle(Notification.BigTextStyle().bigText(detail ?: getString(R.string.alarm_ring_fallback)))
             .setContentIntent(pi)
             .setFullScreenIntent(fullScreenPi, true)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
             .setAutoCancel(false)
-            .build()
+        return builder.build()
     }
 
     private fun getDrawableId(name: String): Int =

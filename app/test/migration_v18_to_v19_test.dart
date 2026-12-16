@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 int _sec(DateTime d) => d.toUtc().millisecondsSinceEpoch ~/ 1000;
 
 Future<AppDatabase> _openV18() async {
@@ -34,6 +36,7 @@ Future<AppDatabase> _openV18() async {
     "INSERT INTO custom_alarms (hour, minute, repeat_type, weekdays, enabled) "
     "VALUES (22, 0, 2, 1, 1)",
   );
+  raw.execute(v10ShiftClassAlarmsDdl);
   raw.execute('PRAGMA user_version = 18');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }
@@ -43,7 +46,7 @@ void main() {
     final db = await _openV18();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 19);
+    expect(db.schemaVersion, 20);
     final repo = AppRepository(db);
     final rows = await repo.listCustomAlarms();
     expect(rows, hasLength(2));

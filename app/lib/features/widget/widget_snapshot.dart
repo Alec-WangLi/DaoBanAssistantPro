@@ -100,7 +100,7 @@ Map<String, Object?> buildWidgetSnapshot({
     // 真值：空白表（跟随法定节假日）没有班次定义，这里就是 null —— 卡片上那格
     // 只画日期与农历，**不替它断言今天上不上班**（v0.9.16 用户反馈）。
     // 「这一天有没有班表在管」是另一件事，见顶层 `hasSchedule`。
-    final shift = chain?.shiftOn(date);
+    final lanes = chain?.shiftsOn(date) ?? const <DayShift>[];
 
     // 本地零点也是边界：跨天要翻页。
     final nextMidnight = DateTime(date.year, date.month, date.day + 1);
@@ -108,20 +108,22 @@ Map<String, Object?> buildWidgetSnapshot({
       boundaries.add(nextMidnight.millisecondsSinceEpoch);
     }
 
-    String? timeRange;
-    if (shift != null && shift.startMinute != null && shift.endMinute != null) {
-      final start = dayStart.add(Duration(minutes: shift.startMinute!));
-      var end = dayStart.add(Duration(minutes: shift.endMinute!));
+    final timeParts = <String>[];
+    for (final lane in lanes) {
+      final s = lane.shift;
+      if (s.startMinute == null || s.endMinute == null) continue;
+      final start = dayStart.add(Duration(minutes: s.startMinute!));
+      var end = dayStart.add(Duration(minutes: s.endMinute!));
       // 结束时间有两种表示法，都要接住：
       //   · endMinute < startMinute —— 跨午夜（20:30 → 08:30，end=510）
       //   · endMinute ≥ 1440      —— 24 小时班 / 24:00（480 → 1920）
       // 前者加一天；后者本身就落在次日，加了反而过头。
       if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
-      timeRange = L10n.timeRange(
-        formatClock(shift.startMinute!),
-        formatClock(shift.endMinute!),
-        shift.endsNextDay,
-      );
+      timeParts.add(L10n.timeRange(
+        formatClock(s.startMinute!),
+        formatClock(s.endMinute!),
+        s.endsNextDay,
+      ));
       if (start.millisecondsSinceEpoch > nowMs) {
         boundaries.add(start.millisecondsSinceEpoch);
       }
@@ -129,17 +131,18 @@ Map<String, Object?> buildWidgetSnapshot({
         boundaries.add(end.millisecondsSinceEpoch);
       }
     }
+    final timeRange = timeParts.isEmpty ? null : timeParts.join(' / ');
 
     final lunar = lunarOf(date);
     days.add({
       'day': dayNumber(date),
       'weekday': L10n.weekday(date.weekday - 1),
       'dateShort': L10n.monthDay(date),
-      'hasShift': shift != null,
-      'isRest': shift?.isRest ?? true,
-      'shiftName': shift?.name ?? '',
-      'shiftAbbr': shift?.shortLabel ?? '',
-      'color': shift?.color ?? 0,
+      'hasShift': lanes.isNotEmpty,
+      'isRest': lanes.isEmpty || lanes.every((e) => e.shift.isRest),
+      'shiftName': lanes.map((e) => e.shift.name).join(' / '),
+      'shiftAbbr': lanes.map((e) => e.shift.shortLabel).join(' / '),
+      'color': lanes.isEmpty ? 0 : lanes.first.displayColor,
       'timeRange': timeRange,
       // 月历格子的第三行。原生不查农历（那是 Dart 侧的事），所以按日期烘焙。
       //
@@ -155,7 +158,9 @@ Map<String, Object?> buildWidgetSnapshot({
       // **挂在每条 day 上**（而不是 todayCard 里）：todayCard 只要跨天就整块留空，
       // 而小组件跨天刷新时**只重渲染旧快照、不跑 Dart** —— 挂那边等于每天过零点
       // 它消失、直到用户打开一次 App。
-      'shiftNote': shift == null ? null : alarmNote(shift),
+      'shiftNote': lanes.isEmpty
+          ? null
+          : lanes.map((e) => alarmNote(e.shift)).join(' / '),
       // v1 的 `abbrInk`（`AppTokens.onSolid` 算出的胶囊字色）在本版**删掉**：
       // 胶囊底从实心班次色改成 14% 淡染后，`onSolid` 给的黑/白字在淡染底上是错的
       // （深色班次的淡染底接近白，它却会给白字）。字色改走原生 `wg_ink_*`。
@@ -193,7 +198,9 @@ Map<String, Object?> buildWidgetSnapshot({
     'lunarIsHoliday': lunar.isLegalHoliday,
     'lunarFull': lunar.fullDescription,
     'adjusted':
-        todaySchedule?.dayOverrides.containsKey(dayNumber(todayDate)) ?? false,
+        (todaySchedule?.dayOverrides.containsKey(dayNumber(todayDate)) ??
+            false) ||
+            (chain?.shiftsOn(todayDate).any((e) => e.adjusted) ?? false),
     'todoCount': todayTodoCount,
     // 徽章上的**文字**也在这里给全 —— 原生不许有中文字面量，而
     // `'$n 项待办'` / `'$n todos'` 是双语的。没有待办时给 null，原生据此隐藏徽章。

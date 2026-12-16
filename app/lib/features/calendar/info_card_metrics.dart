@@ -228,19 +228,25 @@ InfoCardMetrics measureBottomInfoCardHeight({
     }
 
     // 那一行到底占多少 —— 三种情况各不相同，别退回「一次性算好的常量」：
-    //   · 那天有班次 → 班次行（有覆盖时还挂着「已调班」胶囊）；
+    //   · 那天有班次（可多轨）→ 每轨一行班次行，轨间 4dp（与渲染侧
+    //     `info_card_metrics.dart` 的 `_infoShiftRow` 循环一致）；
     //   · 那天**有班表在管、只是没有班次定义**（空白表）→ **0**，那一支什么都不写；
     //   · 那天没有任何班表在管 → 「这段时间没有排班」那一句。
     // 间距照给：渲染那边那根 `SizedBox(height: spaceMd)` 是无条件的（见
     // `calendar_screen.dart` 的 `_infoCard`），少了它卡片会矮一截、内容顶出定高。
-    final dayShift = chain?.shiftOn(date);
-    final rowH = dayShift != null
-        ? [
-            shiftLineH,
-            _shiftDot,
-            if (hasOverrideHint) _adjustedBadgeH(measure),
-          ].reduce((a, b) => a > b ? a : b)
-        : (daySchedule == null ? noShiftH : 0.0);
+    final dayShifts = chain?.shiftsOn(date) ?? const <DayShift>[];
+    final singleRowH = [
+      shiftLineH,
+      _shiftDot,
+      if (hasOverrideHint) _adjustedBadgeH(measure),
+    ].reduce((a, b) => a > b ? a : b);
+    final rowH = dayShifts.isNotEmpty
+        ? singleRowH * dayShifts.length +
+            (dayShifts.length - 1) * AppTokens.spaceXs
+        : ((daySchedule == null &&
+                !(chain?.hasScheduleOn(date) ?? false))
+            ? noShiftH
+            : 0.0);
 
     var dayContent =
         dateH + _gapAfterDate + lunarH + _gapBetweenSections + rowH;
@@ -251,7 +257,7 @@ InfoCardMetrics measureBottomInfoCardHeight({
     //  · 没有班次那天，摘要自占一行（否则它没地方显示）；
     //  · 备注永远自占一行，且完整折行 —— 所以这里按真实宽度、不设 maxLines 量。
     final extra = extras[dayNumber(date)];
-    if (dayShift == null &&
+    if (dayShifts.isEmpty &&
         extra != null &&
         (extra.leaveMinutes > 0 || extra.overtimeMinutes > 0)) {
       dayContent += AppTokens.spaceXs +

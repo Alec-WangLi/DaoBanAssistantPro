@@ -34,13 +34,22 @@ void main() {
     expect(find.byType(ChristmasScene), findsNothing,
         reason: '关着就不该有那张场景卡');
 
-    expect(tester.widget<GlassSwitch>(find.byType(GlassSwitch)).value, isFalse,
+    expect(
+        tester
+            .widget<GlassSwitch>(find.byKey(const Key('supporter-christmas-switch')))
+            .value,
+        isFalse,
         reason: '默认关，不能替用户静默打开一个还没上线的外观');
 
-    await tester.tap(find.byType(GlassSwitch));
+    await tester
+        .tap(find.byKey(const Key('supporter-christmas-switch')));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<GlassSwitch>(find.byType(GlassSwitch)).value, isTrue);
+    expect(
+        tester
+            .widget<GlassSwitch>(find.byKey(const Key('supporter-christmas-switch')))
+            .value,
+        isTrue);
     expect(find.text(L10n.supporterChristmasHintOn), findsOneWidget,
         reason: '打开后说明文案要换成「已打开」');
     // 场景卡在开关下面，超出首屏，要滚下去才会被构建。

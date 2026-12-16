@@ -16,6 +16,8 @@ import 'christmas_scene.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../state/app_settings.dart';
+import '../alarm/alarm_service.dart';
+import '../../data/app_repository.dart';
 
 class SupporterScreen extends ConsumerWidget {
   const SupporterScreen({super.key});
@@ -25,6 +27,8 @@ class SupporterScreen extends ConsumerWidget {
     final primary = Theme.of(context).colorScheme.primary;
     final christmas =
         ref.watch(appSettingsProvider.select((s) => s.christmasTheme));
+    final overlaySchedules =
+        ref.watch(appSettingsProvider.select((s) => s.overlaySchedules));
     final notifier = ref.read(appSettingsProvider.notifier);
     return Scaffold(
       appBar: AppBar(
@@ -91,8 +95,51 @@ class SupporterScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: AppTokens.spaceSm),
                   GlassSwitch(
+                    key: const Key('supporter-christmas-switch'),
                     value: christmas,
                     onChanged: notifier.setChristmasTheme,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppTokens.space2xl),
+            SectionHeading(L10n.supporterFeaturesTitle),
+            // 支持者专属功能开关：默认关，不替用户静默打开会改变排班 / 闹钟
+            // 的功能；拨动后立刻让当前链按新开关重排闹钟。
+            GlassTile(
+              translucentFill: false,
+              padding: const EdgeInsets.all(AppTokens.spaceLg),
+              child: Row(
+                children: [
+                  Icon(Icons.layers_outlined,
+                      size: AppTokens.iconMd, color: primary),
+                  const SizedBox(width: AppTokens.spaceMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(L10n.supporterOverlaySchedulesTitle,
+                            style: AppTokens.labelStrong),
+                        const SizedBox(height: AppTokens.gapHair),
+                        Text(
+                          overlaySchedules
+                              ? L10n.supporterOverlaySchedulesHintOn
+                              : L10n.supporterOverlaySchedulesHintOff,
+                          style: AppTokens.microText.copyWith(
+                              color: AppTokens.inkMuted(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.spaceSm),
+                  GlassSwitch(
+                    key: const Key('supporter-overlay-switch'),
+                    value: overlaySchedules,
+                    onChanged: (v) async {
+                      await notifier.setOverlaySchedules(v);
+                      await AlarmService.replanAfterScheduleChange(
+                          ref.read(appRepositoryProvider));
+                    },
                   ),
                 ],
               ),

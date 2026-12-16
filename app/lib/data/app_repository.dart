@@ -17,8 +17,15 @@ import 'seed.dart';
 import 'todo_archive.dart';
 import '../core/clock.dart';
 import '../core/migration_flags.dart';
+import '../state/app_settings.dart';
 
 export 'app_database.dart';
+
+/// 最多叠加几套排班表（叠加轨 = 这个数；加主方案共 4 轨）。
+///
+/// 上限来自原生 id 空间与提醒密度：每轨 600 个号，加了叠加之后界面格子、
+/// 信息卡与同刻合并都按 4 轨设计；再多一天里的事排不开。
+const int kMaxOverlaySchedules = 3;
 
 List<String> parseTeamNames(String s) => s.split(',');
 
@@ -252,10 +259,11 @@ extension AppDatabaseQueries on AppDatabase {
   ///
   /// 覆盖表与闹钟表是独立的子表，各挂一条；班次 / 周期跟着方案行一起改
   /// （`saveSchedule` 会 update 那一行），靠方案行的通知就够了。
-  Stream<ActiveSchedules?> watchActiveSchedule() {
+  Stream<ActiveSchedules?> watchActiveSchedule({bool overlaysEnabled = true}) {
     final triggers = <Stream<Object?>>[
       select(shiftScheduleRows).watch(),
       select(scheduleSpanRows).watch(),
+      select(scheduleOverlayRows).watch(),
       select(shiftDayOverrides).watch(),
       select(shiftClassAlarms).watch(),
     ];
@@ -272,7 +280,7 @@ extension AppDatabaseQueries on AppDatabase {
             ..orderBy([(t) => OrderingTerm.asc(t.id)]))
           .get();
       if (rows.isEmpty) return null;
-      return assembleSchedules(rows);
+      return assembleSchedules(rows, overlaysEnabled: overlaysEnabled);
     });
   }
 
@@ -283,7 +291,8 @@ extension AppDatabaseQueries on AppDatabase {
   ///
   /// 公开是因为 `AppRepository.getActiveSchedules()` 与两个 `*ForTesting` 都要它；
   /// 生产路径只走 [watchActiveSchedule]。
-  Future<ActiveSchedules> assembleSchedules(List<ShiftScheduleRow> rows) async {
+  Future<ActiveSchedules> assembleSchedules(List<ShiftScheduleRow> rows,
+      {bool overlaysEnabled = true}) async {
     final all = <ActiveSchedule>[];
     for (final r in rows) {
       all.add(await _loadChildren(r));
@@ -314,10 +323,36 @@ extension AppDatabaseQueries on AppDatabase {
     // 与时间线的显示顺序、以及冲突提示的报出顺序**共用同一条比较**（三处不一致
     // 的话，「界面上看到的顺序」与「提示里点名的那个」会对不上）。
     spans.sort(compareSpansByStart);
+    // 叠加排班：功能关闭时一条都不装（数据保留，打开开关即恢复）。装配时
+    // 跳过指向已删方案的脏行；按 sortOrder → id 排序，与解析 / 闹钟轨号一致。
+    final overlayRows = overlaysEnabled
+        ? await (select(scheduleOverlayRows)
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.sortOrder),
+                (t) => OrderingTerm.asc(t.id),
+              ]))
+            .get()
+        : const <ScheduleOverlayRow>[];
+    final overlays = <ScheduleOverlay>[
+      for (final r in overlayRows)
+        if (byId[r.scheduleId] != null)
+          ScheduleOverlay(
+            id: r.id,
+            scheduleId: r.scheduleId,
+            schedule: byId[r.scheduleId]!.toDomain(),
+            label: r.label,
+            color: r.color,
+            sortOrder: r.sortOrder,
+            enabled: r.enabled,
+            startDate: r.startDate,
+            endDate: r.endDate,
+          ),
+    ];
     return ActiveSchedules(
       all: all,
       chain: ScheduleChain(
         spans: spans,
+        overlays: overlays,
         fallback: current?.toDomain(),
         // 兜底那套的**行 id** 要单独递进去：`ShiftSchedule` 是领域模型、不带 id，
         // 而「写按天覆盖该记在哪套名下」得靠它（见 `ScheduleChain.scheduleIdOn`）。
@@ -356,8 +391,11 @@ extension AppDatabaseQueries on AppDatabase {
             .get();
     final alarmsByClass = <int, List<ShiftAlarm>>{};
     for (final r in alarmRows) {
-      (alarmsByClass[r.classId] ??= [])
-          .add(ShiftAlarm(minute: r.minute, label: r.label));
+      (alarmsByClass[r.classId] ??= []).add(ShiftAlarm(
+        minute: r.minute,
+        label: r.label,
+        anchor: ShiftAlarmAnchor.fromIndex(r.anchor),
+      ));
     }
     return ActiveSchedule(
       schedule: sched,
@@ -404,9 +442,16 @@ extension AppDatabaseQueries on AppDatabase {
 
 /// 数据访问仓库。
 class AppRepository {
-  AppRepository(this.db);
+  AppRepository(this.db, {bool Function()? overlaysEnabled})
+      : _overlaysEnabled = overlaysEnabled ?? _alwaysOverlaysEnabled;
+
+  static bool _alwaysOverlaysEnabled() => true;
 
   final AppDatabase db;
+
+  /// 非界面路径（闹钟重排 / 重复待办 / 统计）判断叠加功能是否生效。
+  /// 生产 provider 传入读 [overlayFeatureActive] 的闭包；纯数据层用例默认开。
+  final bool Function() _overlaysEnabled;
 
   Future<void> ensureSeeded() => seedIfEmpty(db);
 
@@ -435,6 +480,8 @@ class AppRepository {
       await db.delete(db.scheduleMonthSegmentRows).go();
       // 时间线上的段指着方案行，也是子表。
       await db.delete(db.scheduleSpanRows).go();
+      // 叠加排班同样指着方案行。
+      await db.delete(db.scheduleOverlayRows).go();
       await db.delete(db.shiftClassRows).go();
       await db.delete(db.shiftScheduleRows).go();
       // 重复待办的**系列定义**。它的「行」就是 `schedule_events`，上面已经删了 ——
@@ -473,7 +520,101 @@ class AppRepository {
           ..orderBy([(t) => OrderingTerm.asc(t.id)]))
         .get();
     if (rows.isEmpty) return null;
-    return db.assembleSchedules(rows);
+    return db.assembleSchedules(rows, overlaysEnabled: _overlaysEnabled());
+  }
+
+  // ---------------------------------------------------------------------------
+  // 叠加排班表
+  //
+  // 一套方案占一条（scheduleId 唯一），多了界面 / 仓库都拦在上限 [kMaxOverlaySchedules]。
+  // 日期区间是闭区间、纯日期；空值表示不限。关掉 enabled 只停用不删配置。
+  // ---------------------------------------------------------------------------
+
+  Future<List<ScheduleOverlayRow>> listScheduleOverlays() {
+    final q = db.select(db.scheduleOverlayRows)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.sortOrder),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    return q.get();
+  }
+
+  String? _normalizeOverlayLabel(String? label) {
+    final t = label?.trim() ?? '';
+    return t.isEmpty ? null : t;
+  }
+
+  Future<int> addScheduleOverlay({
+    required int scheduleId,
+    String? label,
+    int? color,
+    bool enabled = true,
+    DateTime? startDate,
+    DateTime? endDate,
+    int? sortOrder,
+  }) async {
+    final existing = await listScheduleOverlays();
+    if (existing.length >= kMaxOverlaySchedules) {
+      throw StateError('overlay_limit');
+    }
+    if (existing.any((r) => r.scheduleId == scheduleId)) {
+      throw StateError('overlay_duplicate');
+    }
+    final nextOrder = sortOrder ??
+        (existing.isEmpty
+            ? 0
+            : existing.map((r) => r.sortOrder).reduce((a, b) => a > b ? a : b) + 1);
+    return db.into(db.scheduleOverlayRows).insert(
+          ScheduleOverlayRowsCompanion.insert(
+            scheduleId: scheduleId,
+            label: Value(_normalizeOverlayLabel(label)),
+            color: Value(color),
+            sortOrder: Value(nextOrder),
+            enabled: Value(enabled),
+            startDate: Value(startDate == null ? null : dateOnly(startDate)),
+            endDate: Value(endDate == null ? null : dateOnly(endDate)),
+          ),
+        );
+  }
+
+  /// 覆盖一条叠加的可编辑字段。
+  ///
+  /// 没传的字段保持原值；显式传 `null` 才清空（label / color / startDate /
+  /// endDate 都是可空列，用哨兵区分「没传」与「清空」）。
+  Future<void> updateScheduleOverlay(
+    int id, {
+    Object? label = _unsetOverlayField,
+    Object? color = _unsetOverlayField,
+    bool? enabled,
+    Object? startDate = _unsetOverlayField,
+    Object? endDate = _unsetOverlayField,
+    int? sortOrder,
+  }) async {
+    await (db.update(db.scheduleOverlayRows)
+          ..where((t) => t.id.equals(id)))
+        .write(ScheduleOverlayRowsCompanion(
+      label: identical(label, _unsetOverlayField)
+          ? const Value.absent()
+          : Value(_normalizeOverlayLabel(label as String?)),
+      color: identical(color, _unsetOverlayField)
+          ? const Value.absent()
+          : Value(color as int?),
+      enabled: enabled == null ? const Value.absent() : Value(enabled),
+      startDate: identical(startDate, _unsetOverlayField)
+          ? const Value.absent()
+          : Value(startDate == null ? null : dateOnly(startDate as DateTime)),
+      endDate: identical(endDate, _unsetOverlayField)
+          ? const Value.absent()
+          : Value(endDate == null ? null : dateOnly(endDate as DateTime)),
+      sortOrder: sortOrder == null ? const Value.absent() : Value(sortOrder),
+    ));
+  }
+
+  static const Object _unsetOverlayField = Object();
+
+  Future<void> deleteScheduleOverlay(int id) {
+    return (db.delete(db.scheduleOverlayRows)..where((t) => t.id.equals(id)))
+        .go();
   }
 
   // ---------------------------------------------------------------------------
@@ -593,6 +734,10 @@ class AppRepository {
           .go();
       // 时间线上的段也指着这套方案 —— 它同样是子表，先于方案行删。
       await (db.delete(db.scheduleSpanRows)
+            ..where((t) => t.scheduleId.equals(id)))
+          .go();
+      // 这套方案若被某条叠加引用，也一起删（叠加本身没有独立存在意义）。
+      await (db.delete(db.scheduleOverlayRows)
             ..where((t) => t.scheduleId.equals(id)))
           .go();
       await (db.delete(db.shiftClassRows)
@@ -813,6 +958,7 @@ class AppRepository {
                   order: k,
                   minute: c.alarms[k].minute,
                   label: Value(c.alarms[k].label),
+                  anchor: Value(c.alarms[k].anchor.index),
                 ),
               );
         }
@@ -896,6 +1042,7 @@ class AppRepository {
               order: k,
               minute: alarms[k].minute,
               label: Value(alarms[k].label),
+              anchor: Value(alarms[k].anchor.index),
             ),
           );
     }
@@ -1190,6 +1337,7 @@ class AppRepository {
     // 读在事务外：装配要做好几次查询，没必要把写事务撑大。
     final schedules = await getActiveSchedules();
     final shiftOn = schedules?.chain.shiftOn;
+    final shiftsOn = schedules?.chain.shiftClassesOn;
     await db.transaction(() async {
       final series = await listRecurringTodos();
       final rows = await listEvents();
@@ -1198,7 +1346,8 @@ class AppRepository {
         // 替他删掉他就再也看不见了。
         if (!s.enabled) continue;
 
-        final occ = occurrenceOnOrBefore(s, today, shiftOn: shiftOn);
+        final occ = occurrenceOnOrBefore(s, today,
+            shiftOn: shiftOn, shiftsOn: shiftsOn);
         if (occ == null) {
           // 还没到起始日（或规则在起始日之后无解）：**这个系列一条行都不该有**。
           //
@@ -1516,6 +1665,39 @@ class AppRepository {
   /// 「当前方案」名下：有了时段衔接之后，用户可以在日历上选中属于**非当前**方案的
   /// 那天去调整 —— 记在当前方案名下的话那条覆盖**既查不出来、也不报错**，用户
   /// 看到的是「改了班，日历纹丝不动」。老库没有时段时两者恒等，行为与从前一致。
+  /// 把 [dates] 这些天改成 [classId] 指定的班次，记在指定 [scheduleId] 名下
+  /// （叠加轨调班用；`scheduleId` 必须真实存在）。
+  Future<void> setDayOverridesForSchedule(
+    int scheduleId,
+    List<DateTime> dates, {
+    required int classId,
+  }) async {
+    await db.transaction(() async {
+      for (final date in dates) {
+        await db.into(db.shiftDayOverrides).insertOnConflictUpdate(
+              ShiftDayOverridesCompanion.insert(
+                scheduleId: scheduleId,
+                day: dayNumber(date),
+                classId: classId,
+              ),
+            );
+      }
+    });
+  }
+
+  Future<void> clearDayOverridesForSchedule(
+      int scheduleId, List<DateTime> dates) async {
+    await db.transaction(() async {
+      for (final date in dates) {
+        await (db.delete(db.shiftDayOverrides)
+              ..where((t) =>
+                  t.scheduleId.equals(scheduleId) &
+                  t.day.equals(dayNumber(date))))
+            .go();
+      }
+    });
+  }
+
   Future<void> setDayOverrides(List<DateTime> dates,
       {required int classId}) async {
     final chain = (await getActiveSchedules())?.chain;
@@ -1556,6 +1738,14 @@ class AppRepository {
     });
   }
 
+  /// 指定方案名下的覆盖天数（编辑器 / 管理页用；叠加轨用 [dayOverrideCountFor]）。
+  Future<int> dayOverrideCountFor(int scheduleId) async {
+    final rows = await (db.select(db.shiftDayOverrides)
+          ..where((t) => t.scheduleId.equals(scheduleId)))
+        .get();
+    return rows.length;
+  }
+
   /// 当前方案已设置的覆盖天数（编辑器顶部提示用）。
   Future<int> dayOverrideCount() async {
     final scheduleId = await currentScheduleId();
@@ -1592,14 +1782,34 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final appRepositoryProvider = Provider<AppRepository>((ref) {
-  return AppRepository(ref.watch(databaseProvider));
+  return AppRepository(ref.watch(databaseProvider),
+      overlaysEnabled: () => overlayFeatureActive);
 });
+
+/// 当前设置下叠加排班功能是否生效（支持者解锁 && 开关打开）。
+final overlayFeatureActiveProvider =
+    Provider<bool>((ref) => ref.watch(appSettingsProvider.select((s) => s.overlayFeatureActive)));
 
 final activeScheduleProvider =
     StreamProvider<ActiveSchedules?>((ref) async* {
   final db = ref.watch(databaseProvider);
+  final overlaysEnabled = ref.watch(overlayFeatureActiveProvider);
   await seedIfEmpty(db);
-  yield* db.watchActiveSchedule();
+  yield* db.watchActiveSchedule(overlaysEnabled: overlaysEnabled);
+});
+
+/// 叠加排班配置行（设置页 / 管理页用；开关关闭也照样列出以便管理）。
+final scheduleOverlaysProvider = StreamProvider<List<ScheduleOverlayRow>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db
+      .select(db.scheduleOverlayRows)
+      .watch()
+      .map((rows) => rows
+          .toList()
+        ..sort((a, b) {
+          final c = a.sortOrder.compareTo(b.sortOrder);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        }));
 });
 
 final schedulesProvider = StreamProvider<List<ShiftScheduleRow>>((ref) {

@@ -995,7 +995,7 @@ class MainActivity : FlutterActivity() {
                         Thread {
                             try {
                                 val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                for (id in 0..600) am.cancel(nativePendingIntent(id))
+                                for (id in 0 until 9600) am.cancel(nativePendingIntent(id))
                                 for (id in 10000..11000) am.cancel(nativePendingIntent(id))
                                 for (id in 99990..100000) am.cancel(nativePendingIntent(id))
                                 // 清单一起清空：随后 Dart 会把要留的重新排一遍，
@@ -1011,7 +1011,7 @@ class MainActivity : FlutterActivity() {
                         Thread {
                             try {
                                 val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                for (id in 0..600) cancelNotificationAlarm(am, id)
+                                for (id in 0 until 9600) cancelNotificationAlarm(am, id)
                                 for (id in 10000..11000) cancelNotificationAlarm(am, id)
                                 for (id in 99990..100000) cancelNotificationAlarm(am, id)
                                 result.success(null)
