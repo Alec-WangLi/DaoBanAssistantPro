@@ -22,7 +22,7 @@ import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import 'shift_color_picker.dart';
 
-/// 弹窗结果：保存（带填好的 [ManualShift]）或请求删除（删除确认由调用方另开）。
+/// 弹窗结果：保存（带填好的 [ManualShift]）或已确认删除。
 class ManualShiftEditResult {
   const ManualShiftEditResult.save(ManualShift this.shift) : delete = false;
   const ManualShiftEditResult.delete()
@@ -129,6 +129,41 @@ class _ManualShiftDialogState extends State<_ManualShiftDialog> {
       sampleLabel: _abbrCtrl.text.trim().isEmpty ? null : _abbrCtrl.text.trim(),
     );
     if (picked != null && mounted) setState(() => _color = picked);
+  }
+
+  /// 删除前的二次确认。
+  ///
+  /// 确认框叠在编辑弹窗之上：点「取消」只关确认框并回到编辑弹窗（保留已改的
+  /// 名称 / 时间 / 开关），点「删除」才把编辑弹窗一起关掉并带回删除结果。
+  /// 之前是编辑弹窗先关、日历页再弹确认框，导致取消后直接回到日历 —— 用户
+  /// 2026-12-17 真机点测时反馈「取消后想留在编辑弹窗」。
+  Future<void> _confirmDelete() async {
+    final typed = _nameCtrl.text.trim();
+    final name =
+        typed.isNotEmpty ? typed : (widget.existing?.name ?? '');
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (confirmContext) => GlassDialog(
+        title: L10n.deleteManualShiftTitle,
+        content: Text(L10n.deleteManualShiftContent(name)),
+        actions: [
+          GlassActionButton(
+            key: const Key('manual-shift-delete-cancel'),
+            onPressed: dialogCloser(confirmContext),
+            label: L10n.cancel,
+          ),
+          const SizedBox(width: 8),
+          GlassActionButton(
+            key: const Key('manual-shift-delete-confirm'),
+            variant: GlassActionVariant.danger,
+            onPressed: () => Navigator.of(confirmContext).pop(true),
+            label: L10n.delete,
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    Navigator.of(context).pop(const ManualShiftEditResult.delete());
   }
 
   @override
@@ -245,8 +280,7 @@ class _ManualShiftDialogState extends State<_ManualShiftDialog> {
             key: const Key('manual-shift-delete'),
             variant: GlassActionVariant.danger,
             label: L10n.delete,
-            onPressed: () =>
-                Navigator.of(context).pop(const ManualShiftEditResult.delete()),
+            onPressed: _confirmDelete,
           ),
           const SizedBox(width: 8),
         ],

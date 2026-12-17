@@ -199,14 +199,35 @@ void main() {
     expect(rows.single.enabled, isFalse, reason: '改名不能顺手把停用状态打开');
     expect(find.text('副业'), findsOneWidget);
 
-    // 删除：带确认框。
+    // 删除：询问确认；取消应留在编辑弹窗并保留刚改的内容。
     await tester.tap(find.text('副业'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('overlay-label-field')), '副业改名');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('overlay-delete-button')));
     await tester.pumpAndSettle();
     expect(find.text(L10n.deleteOverlayTitle), findsOneWidget);
+    expect(find.text(L10n.deleteOverlayContent('副业改名')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('overlay-delete-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.deleteOverlayTitle), findsNothing);
+    expect(find.text(L10n.overlayEditorEditTitle), findsOneWidget,
+        reason: '取消删除确认后应回到编辑弹窗，而不是退回管理页');
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('overlay-label-field')))
+            .controller!
+            .text,
+        '副业改名',
+        reason: '取消删除确认不应丢失编辑弹窗里的内容');
+    expect(await repo.listScheduleOverlays(), hasLength(1),
+        reason: '取消删除不能落库');
+    await tester.tap(find.byKey(const Key('overlay-delete-button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('overlay-delete-confirm')));
     await tester.pumpAndSettle();
+    expect(find.text(L10n.overlayEditorEditTitle), findsNothing);
     expect(await repo.listScheduleOverlays(), isEmpty);
     expect(find.text('副业'), findsNothing);
     expect(find.byKey(const Key('overlay-add-button')), findsOneWidget);

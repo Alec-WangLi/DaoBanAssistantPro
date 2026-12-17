@@ -39,8 +39,6 @@ import 'range_band.dart';
 import 'shift_override_picker.dart';
 import 'day_extra_sheet.dart';
 import 'manual_shift_dialog.dart';
-import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_action_button.dart';
 import '../stats/stats_screen.dart';
 
 /// 月历主界面：简约灰白背景 + 磨砂卡片日期格 + 农历 + 可拖拽玻璃选择块 + 底部信息卡。
@@ -1338,28 +1336,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     if (result == null || !mounted) return;
     final repo = ref.read(appRepositoryProvider);
     if (result.delete) {
-      final name = existing?.name ?? '';
-      final confirmed = await showGlassDialog<bool>(
-        context: context,
-        builder: (confirmContext) => GlassDialog(
-          title: L10n.deleteManualShiftTitle,
-          content: Text(L10n.deleteManualShiftContent(name)),
-          actions: [
-            GlassActionButton(
-              onPressed: dialogCloser(confirmContext),
-              label: L10n.cancel,
-            ),
-            const SizedBox(width: 8),
-            GlassActionButton(
-              key: const Key('manual-shift-delete-confirm'),
-              variant: GlassActionVariant.danger,
-              onPressed: () => Navigator.of(confirmContext).pop(true),
-              label: L10n.delete,
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
       await repo.deleteManualShift(dayNumber(day));
       Haptics.commit();
       await AlarmService.replanAfterScheduleChange(repo);
@@ -2995,18 +2971,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       ],
                     ],
                   ),
-                  const SizedBox(height: AppTokens.spaceSm),
-                  Text(
-                    // 用格子用的那个短农历（「初八」），不用 `fullDescription`
-                    // —— 后者在 200dp 宽下要三行、截出来是「九…」这种半截字。
-                    // 窄窗里要的是「哪天、什么班、调没调过」，农历是点缀。
-                    lunar.shortLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTokens.rowSecondary.copyWith(
-                      color: lunar.isLegalHoliday ? AppTokens.holiday : muted,
+                  // 多轨（主排班 + 附加排班 + 临时班次）在紧凑卡里要显示好几行，
+                  // 200×400 小窗下再加上农历会超出卡片 18px。农历本来就是点缀 ——
+                  // 单轨保留，多轨让位给每一轨的日期与班次。
+                  if (entries.length <= 1) ...[
+                    const SizedBox(height: AppTokens.spaceSm),
+                    Text(
+                      // 用格子用的那个短农历（「初八」），不用 `fullDescription`
+                      // —— 后者在 200dp 宽下要三行、截出来是「九…」这种半截字。
+                      // 窄窗里要的是「哪天、什么班、调没调过」，农历是点缀。
+                      lunar.shortLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTokens.rowSecondary.copyWith(
+                        color:
+                            lunar.isLegalHoliday ? AppTokens.holiday : muted,
+                      ),
                     ),
-                  ),
+                  ],
                   if (entries.length == 1) ...[
                     const SizedBox(height: AppTokens.spaceSm),
                     Row(
@@ -3105,11 +3087,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       ],
                     ),
                   ] else if (entries.length > 1) ...[
-                    const SizedBox(height: AppTokens.spaceSm),
+                    // 多轨紧凑卡行数多：段间距与行间距各收一档，200×400
+                    // 特大字号下也能整张装下（原来会溢出 4px）。
+                    const SizedBox(height: AppTokens.spaceXs),
                     for (var ei = 0; ei < entries.length; ei++)
                       Padding(
-                        padding: const EdgeInsets.only(
-                            bottom: AppTokens.spaceXs),
+                        padding: EdgeInsets.only(
+                            bottom: ei == entries.length - 1
+                                ? 0
+                                : AppTokens.gapHair),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

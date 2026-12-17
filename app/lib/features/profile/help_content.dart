@@ -95,6 +95,14 @@ const List<HelpFaqGroup> helpFaqGroups = [
               'Use the bookmark button at the top right of the schedule editor — "Save as template". Next time you create a schedule it sits at the top, under "My templates".',
             ),
           ),
+          (
+            question: L10nText('我还有一份兼职（或另一个排班），想在同一天一起显示',
+                'I have a second job (or another schedule) that runs on the same days'),
+            answer: L10nText(
+              '在「我的 → 支持者 → 支持者功能」打开「附加排班」，再到「我的 → 排班管理 → 附加排班」添加：选一套排班表，可设显示名称、显示颜色和生效日期。同一天会同时显示主排班与附加排班的班次，闹钟各自提醒，也能在日历顶栏筛选只看其中一套。',
+              'Turn on Additional schedules under Me → Supporter → Supporter features, then add one under Me → Schedule management → Additional schedules: pick a schedule and optionally set a display name, colour and active dates. Both the main schedule and the additional schedule show their shifts on the same day, each with its own alarms, and the calendar bar lets you filter to one of them.',
+            ),
+          ),
         ],
       ),
       (
@@ -104,15 +112,22 @@ const List<HelpFaqGroup> helpFaqGroups = [
             question: L10nText('这天我请假、或者跟同事换了班',
                 'I am taking a day off, or swapping with a colleague'),
             answer: L10nText(
-              '在日历上点底栏那张信息卡里的班次那一行：选择层里可以换一个班次，也可以选「请假」「加班」并填时长。要改连着好几天，就长按某一天往旁边拖，把一段日子圈出来。',
-              'In the calendar, tap the shift row on the info card at the bottom: the sheet lets you pick another shift, or choose Leave / Overtime and set the duration. To change several days in a row, long-press one day and drag sideways to ring a stretch of dates.',
+              '在日历上点底栏那张信息卡里的班次那一行：弹出的「调整班次」面板里可以换一个班次，也可以选「请假」「加班」并填时长。要改连着好几天，就长按某一天往旁边拖，把一段日子圈出来。',
+              'In the calendar, tap the shift row on the info card at the bottom: the Adjust shift sheet lets you pick another shift, or choose Leave / Overtime and set the duration. To change several days in a row, long-press one day and drag sideways to ring a stretch of dates.',
             ),
           ),
           (
             question: L10nText('改错了想改回去', 'I changed the wrong day and want it back'),
             answer: L10nText(
-              '再点一次那几天，选择层最上面有「恢复轮转」。',
-              'Tap those days again — "Restore rotation" is at the top of the picker.',
+              '再点一次那几天，在「调整班次」面板最上面点「恢复轮转」。',
+              'Tap those days again — "Restore rotation" is at the top of the Adjust shift sheet.',
+            ),
+          ),
+          (
+            question: L10nText('某天临时替班、额外加一班', 'A one-off cover shift on a single day'),
+            answer: L10nText(
+              '先开启「我的 → 支持者 → 支持者功能 → 附加排班」。之后在日历选中那一天，点信息卡上的班次行（或长按选中这一天），在「调整班次」面板里选「临时加一班」：填名称、起止时间、颜色和上下班提醒即可，不影响主排班与附加排班。',
+              'First turn on Additional schedules under Me → Supporter → Supporter features. Then select that day in the calendar, tap the shift row on the info card (or long-press the day) and choose Add one-off shift in the Adjust shift sheet: set its name, times, colour and start/end reminders. The main and additional schedules stay untouched.',
             ),
           ),
         ],

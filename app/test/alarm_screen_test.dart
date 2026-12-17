@@ -522,6 +522,37 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('未来 30 天没有班次闹钟时：自定义闹钟提到上半屏', (tester) async {
+    final db = await _pumpAlarmScreen(
+      tester,
+      name: '早班',
+      startMinute: 8 * 60,
+      endMinute: 16 * 60,
+      alarms: const [], // 没有班次闹钟
+      size: const Size(360, 780),
+    );
+    await AppRepository(db)
+        .addCustomAlarm(hour: 7, minute: 30, repeatType: 1, title: '早起');
+    await _settle(tester);
+
+    final shiftEmpty = find.byKey(const Key('alarm-shift-empty'));
+    expect(shiftEmpty, findsOneWidget);
+    final emptyRect = tester.getRect(shiftEmpty);
+    final customTitle = tester.getRect(find.text(L10n.customAlarms));
+    final customTile = tester.getRect(find.text('07:30  早起'));
+
+    expect(emptyRect.height, lessThan(140),
+        reason: '空态只能占自己的自然高度，不能再用 Expanded 撑满上半屏');
+    expect(customTitle.top, lessThan(300),
+        reason: '班次闹钟为空时自定义闹钟应紧跟着提到上半屏（实际 ${customTitle.top}）');
+    expect(customTitle.top - emptyRect.bottom, lessThan(40),
+        reason: '空态与自定义小节之间只该留正常间距');
+    expect(customTile.top, lessThan(380),
+        reason: '自定义闹钟第一行也应落在上半屏，而不是被空态挤到屏幕中部');
+
+    await _dispose(tester);
+  });
+
   testWidgets('编辑一条「每天」的闹钟：不被新默认值盖成一次性', (tester) async {
     final db = await _pumpAlarmScreen(
       tester,

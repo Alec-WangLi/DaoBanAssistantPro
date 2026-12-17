@@ -76,6 +76,12 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       // 让工装拍到「信」而不是「锁」。
       '73_support_unlocked' =>
         const <String, Object>{'supporterUnlocked': true},
+      // 附加排班：管理页与日历（多排班）都要求支持者解锁 + 功能开关打开。
+      '93_additional_management' || '94_calendar_additional' =>
+        const <String, Object>{
+          'supporterUnlocked': true,
+          'overlaySchedules': true,
+        },
       // 圣诞外观已打开态：SupporterScreen 从 AppSettings 读这个键。
       '88_supporter_christmas_on' => const <String, Object>{
           'supporterUnlocked': true,
@@ -605,6 +611,44 @@ final List<VisualScreen> visualScreens = [
     title: '闹钟 · 空态',
     build: (db) async {
       await seedEmptyStates(db);
+      return const AlarmScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 附加排班（支持者专属）管理页：说明、两个附加排班行（含显示名 / 方案名 /
+    // 日期范围）、添加按钮都在同一屏。改名成「主排班 / 附加排班」后首次进屏单。
+    slug: '93_additional_management',
+    title: '排班管理 · 附加排班',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const ScheduleManagementScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 日历 · 多排班：顶栏筛选（全部 / 主排班 / 兼职 / 学车）与信息卡多轨
+    // （主排班 + 两个附加排班 + 临时班次）同屏，检验新叫法与排版。
+    slug: '94_calendar_additional',
+    title: '日历 · 附加排班与临时班次',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const CalendarScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 闹钟页没有班次闹钟、只有自定义闹钟：验证「空态收起到自然高度、自定义
+    // 闹钟提到上半屏」的自适应布局；与 `62_alarm_empty`（两边都空）成对。
+    slug: '95_alarm_custom_only',
+    title: '闹钟 · 仅自定义闹钟',
+    build: (db) async {
+      await seedBlankSchedule(db);
+      final repo = AppRepository(db);
+      await repo.addCustomAlarm(
+          hour: 7, minute: 30, repeatType: 1, title: '起床');
+      await repo.addCustomAlarm(
+          hour: 22, minute: 0, repeatType: 1, title: '睡前吃药');
       return const AlarmScreen();
     },
     needsOnboardingPrefs: false,

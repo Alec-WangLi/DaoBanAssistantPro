@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.27\n'
+    '· 排班名称更好懂了：原来的「主方案 / 叠加排班表」统一改称「主排班 / 附加排班」，临时加的班叫「临时班次」；排班管理里的「显示名称」「显示颜色」一眼就明白，日历筛选与批量调班也跟着改名\n'
+    '· 附加排班管理行重新排版：窄屏下日期范围与上下移按钮自动换到第二行，字号放大或小窗里不再挤成一团\n'
+    '· 闹钟页自适应：「未来 30 天」没有班次闹钟时，上半屏不再空一大块，自定义闹钟紧跟在提示下方；两边都有内容时仍各占一半独立滚动\n'
+    '\n'
         'v0.14.26\n'
     '· 修：已有 3 张叠加排班表时用组合模板新建排班，之前会悄悄留下一两套没挂上叠加的「未使用」排班且没有任何提示；现在会在建任何东西之前先拦下并说明现有几套、模板还需几套，腾出名额再试即可，原有排班一条不动\n'
     '· 顺带：组合模板恢复的叠加排班表现在排在现有叠加表后面，不会打乱已有的先后顺序\n'
@@ -93,14 +98,14 @@ const String _changelogZh =
         'v0.14.18\n'
     '· 小红书反馈入口从「搜索小红书号」改成直达作者主页：点一下就能进主页，再点私信或评论；酷安入口不变\n'
     '\n'
-        'v0.14.17\n'
-    '· 关于页新增「酷安」「小红书」两个反馈入口：点一下打开作者主页或搜索页，可直接私信、留言，不用再翻 GitHub（大部分用户没有代理）\n'
-    '· 有备注的那天，日历信息卡先把农历收成一行短标签，把位置留给备注 —— 卡片被高度压住时也不用往卡里滑才看得到；没有备注的日子保持原样\n'
-    '· 修：清空重置没有清掉日历备注 —— 重置后旧备注和格子上的深蓝点还留在新日历上\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.27\n'
+    '· Clearer schedule names: Main / overlay schedules are now Main schedule / Additional schedules, and a one-off shift is a Manual shift; the overlay editor labels are Display name and Display colour, and the calendar filters and batch-adjust picker follow the same wording\n'
+    '· Overlay schedule rows have a new responsive layout: on narrow screens the date range and reorder arrows move to a second line, so they no longer crowd together with large fonts or in small windows\n'
+    '· The alarm page now adapts: when the upcoming 30-day shift alarms list is empty, custom alarms move up right below the notice instead of being pushed down by a large empty half-screen; when both lists have content they still split the screen and scroll independently\n'
+    '\n'
             'v0.14.26\n'
     '· Fix: creating a schedule from a combo template when 3 overlay schedules already exist could silently leave one or two unused schedule entries with no overlays attached and no message; now it stops before writing anything and explains how many overlays exist and how many the template needs, so free a slot and try again - existing schedules stay untouched\n'
     '· Also: overlays restored by a combo template are now appended after existing overlays, keeping your current order intact\n'
@@ -144,11 +149,6 @@ const String _changelogEn =
     '\n'
             'v0.14.18\n'
     '· The RedNote feedback entry now opens the author profile directly instead of searching for the RedNote ID - one tap to the profile, then message or comment; Coolapk is unchanged\n'
-    '\n'
-            'v0.14.17\n'
-    '· About gains Coolapk and RedNote feedback entries: one tap opens the author profile or search page, where users can message or comment without needing a proxy for GitHub\n'
-    '· On days with a note, the calendar info card now folds the lunar line into one short label to make room for the note - no need to scroll inside the card when height is tight; days without a note are unchanged\n'
-    '· Fix: factory reset did not clear calendar notes - old notes and their blue dots stayed on the fresh calendar\n'
     '\n'
     ;
 

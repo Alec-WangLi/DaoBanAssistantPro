@@ -61,7 +61,7 @@ class OverlaySchedulesSection extends ConsumerWidget {
                   style: AppTokens.microText.copyWith(color: muted),
                 ),
               ),
-              const SizedBox(height: AppTokens.spaceXs),
+              const SizedBox(height: AppTokens.spaceSm),
               for (var i = 0; i < rows.length; i++)
                 _OverlayRow(
                   key: ValueKey('overlay-row-${rows[i].id}'),
@@ -74,7 +74,7 @@ class OverlaySchedulesSection extends ConsumerWidget {
                 ),
               if (rows.length < kMaxOverlaySchedules)
                 Padding(
-                  padding: const EdgeInsets.only(top: AppTokens.spaceXs),
+                  padding: const EdgeInsets.only(top: AppTokens.spaceSm),
                   child: GlassActionButton(
                     key: const Key('overlay-add-button'),
                     variant: GlassActionVariant.secondary,
@@ -127,26 +127,21 @@ class _OverlayRow extends ConsumerWidget {
     final name = schedule?.name ?? '—';
     final label = row.label?.trim();
     final hasLabel = label != null && label.isNotEmpty;
-    final parts = <String>[
-      if (hasLabel) name,
-      spanRangeLabel(row.startDate, row.endDate),
-      if (!row.enabled) L10n.overlayDisabled,
-    ];
-    return GlassPressable(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSm),
-        leading: const Icon(Icons.layers_outlined),
-        title: Text(
-          hasLabel ? label : name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          parts.join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Row(
+    final title = hasLabel ? label : name;
+    final muted = AppTokens.inkMuted(context);
+    final primary = Theme.of(context).colorScheme.primary;
+    final dotColor = row.color != null ? Color(row.color!) : primary;
+    final range = spanRangeLabel(row.startDate, row.endDate);
+    final meta = row.enabled ? range : '$range · ${L10n.overlayDisabled}';
+
+    Widget dot() => Container(
+          width: 10,
+          height: 10,
+          margin: const EdgeInsets.only(top: AppTokens.padChipV),
+          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+        );
+
+    Widget arrows() => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
@@ -167,14 +162,108 @@ class _OverlayRow extends ConsumerWidget {
               onPressed: canMoveDown ? () => onMove(1) : null,
               icon: const Icon(Icons.keyboard_arrow_down_rounded),
             ),
-            GlassSwitch(
-              key: Key('overlay-switch-${row.id}'),
-              value: row.enabled,
-              onChanged: (v) => _setOverlayEnabled(ref, row, v),
-            ),
           ],
+        );
+
+    Widget titleBlock({required bool withMeta}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTokens.titleStrong.copyWith(
+                color: row.enabled ? null : muted,
+              ),
+            ),
+            if (hasLabel)
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTokens.microText.copyWith(color: muted),
+              ),
+            if (withMeta) ...[
+              const SizedBox(height: AppTokens.gapHair),
+              Text(
+                meta,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTokens.microText.copyWith(color: muted),
+              ),
+            ],
+          ],
+        );
+
+    final toggle = GlassSwitch(
+      key: Key('overlay-switch-${row.id}'),
+      value: row.enabled,
+      onChanged: (v) => _setOverlayEnabled(ref, row, v),
+    );
+
+    return GlassPressable(
+      onTap: () => _showOverlayEditor(context, ref, existing: row),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.spaceSm, vertical: AppTokens.spaceXs),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // 窄屏（小窗 / 320 宽）：开关与标题放第一行，日期和上移 / 下移放
+            // 第二行 —— 把三个控件全塞进 ListTile trailing 会吃掉整行宽度
+            // （200×400 实测 ListTile 直接断言「trailing 占满 tile」）。
+            if (constraints.maxWidth < 300) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      dot(),
+                      const SizedBox(width: AppTokens.gapIconText),
+                      Expanded(child: titleBlock(withMeta: false)),
+                      const SizedBox(width: AppTokens.spaceXs),
+                      toggle,
+                    ],
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(width: 10 + AppTokens.gapIconText),
+                      Expanded(
+                        child: Text(
+                          meta,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTokens.microText.copyWith(color: muted),
+                        ),
+                      ),
+                      arrows(),
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                dot(),
+                const SizedBox(width: AppTokens.gapIconText),
+                Expanded(child: titleBlock(withMeta: true)),
+                const SizedBox(width: AppTokens.spaceXs),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    toggle,
+                    arrows(),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
-        onTap: () => _showOverlayEditor(context, ref, existing: row),
       ),
     );
   }
@@ -248,42 +337,7 @@ Future<void> _showOverlayEditor(
     await AlarmService.replanAfterScheduleChange(repo);
     return;
   }
-  if (action != _OverlayEditorAction.delete ||
-      existing == null ||
-      !context.mounted) {
-    return;
-  }
-
-  // 删除确认放在编辑弹窗关掉之后另开一层：不在弹窗里再叠弹窗（路由栈 / 控制器
-  // 生命周期容易互相打架）。
-  final overlayName = (existing.label?.trim().isNotEmpty ?? false)
-      ? existing.label!.trim()
-      : (schedules
-              .where((s) => s.id == existing.scheduleId)
-              .map((s) => s.name)
-              .firstOrNull ??
-          '');
-  final confirmed = await showGlassDialog<bool>(
-    context: context,
-    builder: (confirmContext) => GlassDialog(
-      title: L10n.deleteOverlayTitle,
-      content: Text(L10n.deleteOverlayContent(overlayName)),
-      actions: [
-        GlassActionButton(
-          onPressed: dialogCloser(confirmContext),
-          label: L10n.cancel,
-        ),
-        const SizedBox(width: 8),
-        GlassActionButton(
-          key: const Key('overlay-delete-confirm'),
-          variant: GlassActionVariant.danger,
-          onPressed: () => Navigator.of(confirmContext).pop(true),
-          label: L10n.delete,
-        ),
-      ],
-    ),
-  );
-  if (confirmed == true) {
+  if (action == _OverlayEditorAction.delete && existing != null) {
     await repo.deleteScheduleOverlay(existing.id);
     await AlarmService.replanAfterScheduleChange(repo);
   }
@@ -331,6 +385,38 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
   void dispose() {
     _labelCtrl.dispose();
     super.dispose();
+  }
+
+  /// 删除前的二次确认（与「编辑临时班次」同一套行为）。
+  ///
+  /// 确认框叠在编辑弹窗之上：点「取消」只关确认框并回到编辑弹窗，保留刚改过的
+  /// 展示名 / 方案 / 日期 / 颜色；点「删除」才把编辑弹窗一起关掉并带回删除结果。
+  Future<void> _confirmDelete() async {
+    final label = _labelCtrl.text.trim();
+    final name = label.isNotEmpty ? label : _picked.name;
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (confirmContext) => GlassDialog(
+        title: L10n.deleteOverlayTitle,
+        content: Text(L10n.deleteOverlayContent(name)),
+        actions: [
+          GlassActionButton(
+            key: const Key('overlay-delete-cancel'),
+            onPressed: dialogCloser(confirmContext),
+            label: L10n.cancel,
+          ),
+          const SizedBox(width: 8),
+          GlassActionButton(
+            key: const Key('overlay-delete-confirm'),
+            variant: GlassActionVariant.danger,
+            onPressed: () => Navigator.of(confirmContext).pop(true),
+            label: L10n.delete,
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    Navigator.of(context).pop(_OverlayEditorAction.delete);
   }
 
   Future<void> _save() async {
@@ -470,8 +556,7 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
             key: const Key('overlay-delete-button'),
             variant: GlassActionVariant.danger,
             label: L10n.delete,
-            onPressed: () =>
-                Navigator.of(context).pop(_OverlayEditorAction.delete),
+            onPressed: _confirmDelete,
           ),
           const SizedBox(width: 8),
         ],

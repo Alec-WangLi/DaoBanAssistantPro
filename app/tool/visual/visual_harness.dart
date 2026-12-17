@@ -41,6 +41,7 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/monthly_pattern.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
+import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/schedule_template.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
@@ -963,6 +964,61 @@ Future<void> seedBlankSchedule(AppDatabase db) async {
 ///     「一张排班都没有」的空库 —— 那样 `seedIfEmpty` 会补回默认的四班两倒、反而画
 ///     满闹钟。要的是 `seedBlankSchedule` 那张**没有班次**的空白表。
 ///   · 待办页那句「还没有待办事项」只在**一条待办都没有**时出现。
+/// 附加排班 / 临时班次出图样本：给默认方案加两个附加排班与今天的一条临时班次。
+///
+/// 附加排班的小节与日历筛选条此前不在屏单里 —— 改名成「主排班 / 附加排班」
+/// 之后必须眼睛看过：管理页的说明 + 列表行 + 添加按钮、日历上的多轨信息卡。
+Future<void> seedAdditionalSchedulesShowcase(AppDatabase db) async {
+  final repo = AppRepository(db);
+  final rows = await repo.listSchedules();
+  final fallback = rows.firstWhere((r) => r.name.contains('12 天'));
+  final today = dateOnly(appNow());
+  final sideId = await repo.saveSchedule(
+    name: '兼职 · 周末班',
+    anchorDate: today,
+    classes: const [
+      ShiftClass(
+          name: '早班',
+          abbr: '早',
+          startMinute: 9 * 60,
+          endMinute: 17 * 60,
+          color: 0xFF34C759),
+      ShiftClass(
+          name: '晚班',
+          abbr: '晚',
+          startMinute: 17 * 60,
+          endMinute: 22 * 60,
+          color: 0xFFFF9F0A),
+    ],
+    cycle: const [0, 1],
+    makeCurrent: false,
+    teamCount: 1,
+    teamNames: L10n.defaultTeamNames(1),
+    ourTeamIndex: 0,
+    teamOffsets: const [0],
+  );
+  await repo.addScheduleOverlay(
+    scheduleId: sideId,
+    label: '兼职',
+    color: 0xFF34C759,
+    startDate: DateTime(today.year, today.month, 1),
+    endDate: DateTime(today.year, today.month + 1, 0),
+  );
+  await repo.addScheduleOverlay(
+    scheduleId: fallback.id,
+    label: '学车',
+    color: 0xFFFF9F0A,
+  );
+  await repo.saveManualShift(ManualShift(
+    day: dayNumber(today),
+    name: '临时支援',
+    abbr: '支',
+    startMinute: 9 * 60,
+    endMinute: 17 * 60,
+    color: 0xFFFF453A,
+  ));
+}
+
 Future<void> seedEmptyStates(AppDatabase db) async {
   await seedBlankSchedule(db);
   final repo = AppRepository(db);

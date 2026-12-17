@@ -144,14 +144,32 @@ void main() {
     expect(_line(tester, const Key('info-card-shift-line-4')),
         contains('临时替班'));
 
-    // 删除：先确认框（写明移除范围），确认后才落库。
+    // 删除：先弹确认框（写明移除范围）—— 取消应留在编辑弹窗，确认才落库。
     await tester.tap(find.byKey(const Key('info-card-shift-entry-4')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('manual-shift-delete')));
     await tester.pumpAndSettle();
     expect(find.text(L10n.deleteManualShiftTitle), findsOneWidget);
+    await tester.tap(find.byKey(const Key('manual-shift-delete-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.deleteManualShiftTitle), findsNothing);
+    expect(find.text(L10n.manualShiftEdit), findsOneWidget,
+        reason: '取消删除确认后应回到编辑弹窗，而不是退回日历');
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('manual-shift-name')))
+            .controller!
+            .text,
+        '临时替班',
+        reason: '取消删除确认不应丢失编辑弹窗里的内容');
+    expect(await repo.listManualShifts(), hasLength(1),
+        reason: '取消删除不能落库');
+
+    await tester.tap(find.byKey(const Key('manual-shift-delete')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('manual-shift-delete-confirm')));
     await tester.pumpAndSettle();
+    expect(find.text(L10n.manualShiftEdit), findsNothing);
     expect(await repo.listManualShifts(), isEmpty);
     expect(find.byKey(const Key('info-card-shift-entry-4')), findsNothing);
     await disposeCalendar(tester);

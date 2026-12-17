@@ -493,8 +493,8 @@ class L10n {
       '打赏后解锁 · 一封来信与专属功能',
       'Unlocks after a tip — a letter and supporter features');
   static String get supportUnlockedHint => t(
-      '一封来信 · 圣诞外观 · 叠加排班表',
-      'A letter · Christmas look · Overlay schedules');
+      '一封来信 · 圣诞外观 · 附加排班',
+      'A letter · Christmas look · Additional schedules');
   static String get donatePaidUnlock => t('我已完成支付', "I've paid");
   static String get donateUnlockTitle => t('已完成支付？', 'Payment complete?');
   static String get donateUnlockContent => t(
@@ -512,63 +512,64 @@ class L10n {
   static String get supporterLetterBody => t(
       '谢谢你愿意为这个 App 花一杯奶茶的钱。\n\n'
       '倒班助手Pro 没有广告，没有会员，也没有后台。它只是把倒班的人每天要算的那几件事 —— 今天什么班、几点该起、交班要记住什么 —— 老老实实做好。\n\n'
-      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边会多一点装饰和可选的进阶功能 —— 比如下面这套节日外观，以及叠加排班表。\n\n'
-      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。叠加排班表是另一项支持者专属功能：打开后可在排班管理里让同一天叠加多套排班表，各自展示并各自提醒。以后还会有更新手记、提前体验的新版本。\n\n'
+      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边会多一点装饰和可选的进阶功能 —— 比如下面这套节日外观，以及附加排班（同一天再套用其他排班表）。\n\n'
+      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。附加排班是另一项支持者专属功能：打开后可在排班管理里给主排班加上最多 3 个附加排班，同一天各自显示班次、各自提醒。以后还会有更新手记、提前体验的新版本。\n\n'
       '—— Alec',
       'Thank you for spending the price of a milk tea on this app.\n\n'
       'Shift Assistant Pro has no ads, no membership and no server. It just does the few things a shift worker needs to work out every day — which shift today, when to get up, what to hand over — as plainly as it can.\n\n'
-      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters get a little extra decoration and optional extras — like the festive look below, and overlay schedules.\n\n'
-      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. Overlay schedules are another supporter feature: turn it on to layer multiple schedules on the same day in Schedule management, each shown and each with its own alarms. More notes and early builds will follow.\n\n'
+      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters get a little extra decoration and optional extras — like the festive look below, and additional schedules (another schedule that also applies on the same day).\n\n'
+      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. Additional schedules are another supporter feature: turn it on to add up to 3 schedules alongside your main schedule in Schedule management, each showing its shifts and ringing its own alarms. More notes and early builds will follow.\n\n'
       '— Alec');
   static String get supporterLooksTitle => t('专属外观', 'Supporter looks');
 
-  // ── 支持者专属功能：叠加排班表 ──
+  // ── 支持者专属功能：附加排班 ──
   static String get supporterFeaturesTitle =>
       t('专属功能', 'Supporter features');
   static String get supporterOverlaySchedulesTitle =>
-      t('叠加排班表', 'Overlay schedules');
+      t('附加排班', 'Additional schedules');
   static String get supporterOverlaySchedulesHintOff => t(
-      '打开后可在「排班管理」里叠加其他排班表，也可给某天临时加一班：同一天生效多套班次，各自展示并各自提醒闹钟。',
-      'Turn on to layer other schedules in Schedule management or add a one-off shift to a day — multiple shifts on the same day, each shown and each with its own alarms.');
+      '打开后可在「排班管理」里添加附加排班，也可给某天临时加一班：同一天生效多套班次，各自展示并各自提醒闹钟。',
+      'Turn on to add additional schedules in Schedule management or add a one-off shift to a day — multiple shifts on the same day, each shown and each with its own alarms.');
   static String get supporterOverlaySchedulesHintOn => t(
-      '已打开，可到「我的 → 排班管理 → 叠加排班表」添加。',
-      'On — add overlays under Profile → Schedule management → Overlay schedules.');
+      '已打开，可到「我的 → 排班管理 → 附加排班」添加。',
+      'On — add them under Profile → Schedule management → Additional schedules.');
 
-  // ── 叠加排班表管理 ──
-  static String get overlaySchedulesTitle => t('叠加排班表', 'Overlay schedules');
+  // ── 附加排班管理 ──
+  static String get overlaySchedulesTitle => t('附加排班', 'Additional schedules');
   static String get overlaySchedulesHint => t(
-      '在当前排班之外再叠加方案：同一天生效多套班次，各自展示并各自提醒闹钟。最多 3 套。',
-      'Layer extra schedules on top of the current one: multiple shifts can be active on the same day, each shown and each with its own alarms. Up to 3.');
-  static String get overlayAdd => t('添加叠加排班表', 'Add overlay schedule');
+      '主排班之外，同一天还要按另一套排班表上班或上课时，在这里加一个附加排班。各自显示班次、各自提醒闹钟，最多 3 个。',
+      'Add another schedule that also applies on the same day as your main schedule — a part-time job or classes, say. Each shows its own shifts and rings its own alarms. Up to 3.');
+  static String get overlayAdd => t('添加附加排班', 'Add additional schedule');
   static String get overlayLimitReached =>
-      t('最多叠加 3 套排班表', 'Up to 3 overlay schedules');
+      t('最多添加 3 个附加排班', 'Up to 3 additional schedules');
   static String get overlayDuplicate =>
-      t('这套排班表已经叠加上去了', 'That schedule is already overlaid');
+      t('这套排班表已经添加为附加排班了', 'That schedule is already an additional schedule');
   static String get overlayMoveUp => t('上移', 'Move up');
   static String get overlayMoveDown => t('下移', 'Move down');
   static String get overlayNoSchedules =>
       t('还没有排班表，先添加一套排班表', 'No schedules yet — add a schedule first');
   static String get overlayDisabled => t('已停用', 'Off');
   static String get overlayEditorAddTitle =>
-      t('添加叠加排班表', 'Add overlay schedule');
+      t('添加附加排班', 'Add additional schedule');
   static String get overlayEditorEditTitle =>
-      t('编辑叠加排班表', 'Edit overlay schedule');
+      t('编辑附加排班', 'Edit additional schedule');
   static String get overlayScheduleLabel => t('排班表', 'Schedule');
-  static String get overlayLabelField => t('展示名', 'Name');
-  static String get overlayLabelHint => t('留空用方案名', 'Blank uses schedule name');
-  static String get overlayColorLabel => t('标识色', 'Accent colour');
+  static String get overlayLabelField => t('显示名称', 'Display name');
+  static String get overlayLabelHint =>
+      t('留空用排班表名', 'Blank uses schedule name');
+  static String get overlayColorLabel => t('显示颜色', 'Display colour');
   static String get overlayColorFollowShift =>
       t('跟随班次颜色', 'Follow shift colours');
   static String get deleteOverlayTitle =>
-      t('删除叠加排班表？', 'Delete overlay schedule?');
+      t('删除附加排班？', 'Delete additional schedule?');
   static String get overlayRangeInvalid => t(
       '结束日期不能早于开始日期', 'End date cannot be earlier than start date');
   static String get overlayNotActiveRange => t(
-      '所选日期里这条叠加排班表并非每天生效，不能批量调整',
-      'This overlay is not active on every selected day');
+      '所选日期里，这条附加排班并非每天生效，不能批量调整',
+      'This additional schedule is not active on every selected day');
   static String get overlaySameAsPrimary => t(
-      '所选日期里叠加表与主方案是同一套，无需调整叠加层',
-      'The overlay is the same as the main schedule on these days');
+      '所选日期里，附加排班和主排班是同一套，无需调整',
+      'The additional schedule is the same as the main schedule on these days');
 
   // ── 手动临时加一班 ──
   static String get manualLaneLabel => t('临时', 'Extra');
@@ -589,8 +590,8 @@ class L10n {
   static String get deleteManualShiftTitle =>
       t('删除临时班次？', 'Remove one-off shift?');
   static String deleteManualShiftContent(String name) => t(
-      '「$name」会从这一天移除，主排班与叠加排班不受影响。',
-      '“$name” will be removed from this day. Main and overlay schedules are untouched.');
+      '「$name」会从这一天移除，主排班与附加排班不受影响。',
+      '“$name” will be removed from this day. Main and additional schedules are untouched.');
   static String get manualShiftDeleted =>
       t('已删除临时班次', 'One-off shift removed');
   static String get manualAlarmStart => t('开始提醒', 'Start reminder');
@@ -599,15 +600,15 @@ class L10n {
       '提醒开关可在闹钟页按天单独设置',
       'You can toggle this day on the alarm page');
 
-  // ── 日历层显示筛选 / 跨层批量调整 ──
-  static String get laneFilterTitle => t('显示哪一层', 'Show layer');
-  static String get laneFilterAll => t('全部层', 'All layers');
-  static String get laneFilterPrimary => t('主方案', 'Main');
-  static String get lanePickTitle => t('调整哪一层', 'Adjust which layer?');
-  static String get lanePickPrimary => t('主方案', 'Main schedule');
+  // ── 日历排班显示筛选 / 跨排班批量调整 ──
+  static String get laneFilterTitle => t('显示哪个排班', 'Show schedule');
+  static String get laneFilterAll => t('全部', 'All');
+  static String get laneFilterPrimary => t('主排班', 'Main');
+  static String get lanePickTitle => t('调整哪个排班？', 'Adjust which schedule?');
+  static String get lanePickPrimary => t('主排班', 'Main schedule');
   static String deleteOverlayContent(String name) => t(
-      '「$name」的叠加配置会删除，主排班表不受影响。',
-      'The overlay “$name” will be removed. The main schedule is untouched.');
+      '「$name」的附加排班会被删除，主排班不受影响。',
+      'The additional schedule “$name” will be removed. The main schedule is untouched.');
   static String get supporterChristmasTitle =>
       t('圣诞外观', 'Christmas look');
   static String get supporterChristmasHintOff => t(
@@ -676,13 +677,13 @@ class L10n {
       '小月没有的日期会落在当月最后一天；同一天只出现一次',
       'Days that do not exist in a month fall on its last day; never twice in a day');
 
-  /// 「按班次」一档的匹配口径（叠加二期：精确到方案 · 班次）。
+  /// 「按班次」一档的匹配口径（精确到排班 · 班次）。
   static String get shiftRuleHint => t(
-      '按「方案 · 班次」精确匹配；旧规则里的纯班次名仍按同名匹配全部轨道',
-      'Matched by schedule + shift; legacy name-only rules still match every layer with that name');
+      '按「排班 · 班次」精确匹配；旧规则里的纯班次名仍按同名匹配全部排班',
+      'Matched by schedule + shift; legacy name-only rules still match that shift in every schedule');
 
   static String shiftRuleLegacy(String name) =>
-      t('$name（全部方案）', '$name (any schedule)');
+      t('$name（全部排班）', '$name (any schedule)');
 
   static String get shiftAnchorHint => t(
       '提醒落在班次值班时间里时按那天的班次算（跨午夜的班次会落在次日）',
@@ -1302,17 +1303,19 @@ class L10n {
       '每月 $segments 段 · $teams 个班组',
       '$segments segments a month · $teams teams');
 
-  /// 组合模板卡片：在原有副标题后补上「含 N 套叠加」。
+  /// 组合模板卡片：在原有副标题后补上「含 N 个附加排班」。
   static String savedTemplateWithOverlays(String base, int count) => t(
-      '$base · 含 $count 套叠加',
-      count == 1 ? '$base · 1 overlay' : '$base · $count overlays');
+      '$base · 含 $count 个附加排班',
+      count == 1
+          ? '$base · 1 additional schedule'
+          : '$base · $count additional schedules');
 
-  /// 套用组合模板会把叠加排班表顶超上限时的提示。
+  /// 套用组合模板会把附加排班顶超上限时的提示。
   static String savedTemplateOverlayLimit(
           int max, int existing, int need) =>
       t(
-          '叠加排班表最多 $max 套：现有 $existing 套，这套模板还需 $need 套 —— 请先到「排班管理 → 叠加排班表」删掉不需要的再试',
-          'Up to $max overlay schedules: $existing already added and this template needs $need more — remove some under Schedule management → Overlay schedules and try again');
+          '附加排班最多 $max 个：现有 $existing 个，这套模板还需 $need 个 —— 请先到「排班管理 → 附加排班」删掉不需要的再试',
+          'Up to $max additional schedules: $existing already added and this template needs $need more — remove some under Schedule management → Additional schedules and try again');
 
   /// 排班管理页里按月方案那一行的尾巴。
   ///
@@ -1583,7 +1586,7 @@ class L10n {
 
   static String get exportFieldDate => t('日期', 'Date');
   static String get exportFieldWeekday => t('星期', 'Weekday');
-  static String get exportFieldSource => t('方案/来源', 'Source');
+  static String get exportFieldSource => t('排班/来源', 'Source');
   static String get exportFieldStatus => t('状态', 'Status');
   static String get exportFieldShift => t('班次', 'Shift');
   static String get exportFieldTimes => t('起止时间', 'Start–end');
@@ -1603,16 +1606,16 @@ class L10n {
   static String get exportYes => t('是', 'Yes');
   static String get exportNo => t('否', 'No');
 
-  /// 统计页的方案筛选条。
+  /// 统计页的排班筛选条。
   static String get statsScopeLabel => t('统计范围', 'Scope');
   static String get statsScopeAll => t('全部', 'All');
-  static String get statsScopePrimary => t('主方案', 'Main');
+  static String get statsScopePrimary => t('主排班', 'Main');
 
-  /// CSV「方案/来源」列：主方案 / 各叠加层。
+  /// CSV「排班/来源」列：主排班 / 各附加排班。
   static String statsSourcePrimary(String name) =>
-      t('主方案 · $name', 'Main · $name');
+      t('主排班 · $name', 'Main · $name');
   static String statsSourceOverlay(String name) =>
-      t('叠加 · $name', 'Overlay · $name');
+      t('附加 · $name', 'Additional · $name');
   /// CSV「方案/来源」列：手动临时加的一班。
   static String statsSourceManual() => t('临时班', 'One-off');
 
@@ -1690,8 +1693,8 @@ class L10n {
             'The toolbar button opens the schedule-timeline overview (which schedule is in force, which period today falls in); the arrows change month'),
         t('要单独改某几天的班（请假、跟同事换班）：点底栏信息卡上那行班次，或长按格子拖选一段',
             'To change just a few days (a day off, or swapping with a colleague): tap the shift row on the info card, or long-press a cell and drag to pick a range'),
-        t('改过的那天有小圆点、信息卡写「已调班」，选择层里可一键「恢复轮转」',
-            'An overridden day carries a small dot and reads "Shift changed", and the picker offers a one-tap "Restore rotation"'),
+        t('改过的那天有小圆点、信息卡写「已调班」，在「调整班次」面板里可一键「恢复轮转」',
+            'An overridden day carries a small dot and reads "Shift changed", and the Adjust shift sheet offers a one-tap "Restore rotation"'),
         t('写了备注的那天，格子左上角有个深蓝点；备注全文在选中那天的信息卡里',
             'A day with a note shows a small blue dot in its top-left corner; select that day to read the full note on the info card'),
       ];
@@ -1713,8 +1716,8 @@ class L10n {
             'Once it looks right, "Save as template" and pick it next time you create one'),
         t('要换哪套上场：在「排班时段」加一段，或改「其余时间」那一行；想只跟着法定节假日休班，开「跟随法定节假日（无班次）」',
             'To put another schedule in force, add a period under "Schedule timeline" or edit the "Other dates" row; turn on "Follow legal holidays (no shifts)" for a blank schedule that rests on legal holidays'),
-        t('叠加排班表（支持者专属）：在「我的 → 支持者 → 支持者功能」打开开关后，这里会多出「叠加排班表」，最多叠 3 张，可设名称、颜色、生效日期范围与停用；同一天多个班次都会显示并各自提醒',
-            'Overlay schedules (supporter feature): turn on the switch in Me → Supporter → Supporter features and this page gains "Overlay schedules" — up to 3 layers with a name, colour, active date range and enable toggle; every shift on a day shows and rings'),
+        t('附加排班（支持者专属）：在「我的 → 支持者 → 支持者功能」打开开关后，这里会多出「附加排班」，最多 3 个，可设显示名称、显示颜色、生效日期范围与启用开关；同一天主排班与附加排班的班次都会显示并各自提醒',
+            'Additional schedules (supporter feature): turn on the switch in Me → Supporter → Supporter features and this page gains "Additional schedules" — up to 3 alongside your main schedule, each with a display name, colour, active date range and enable switch; every shift on a day shows and rings'),
       ];
   static String get guideAlarmTitle => t('闹钟', 'Alarms');
   static List<String> get guideAlarmDesc => [

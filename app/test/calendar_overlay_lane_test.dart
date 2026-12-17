@@ -326,7 +326,7 @@ void main() {
     await longPressDragCell(tester, rangeFirstDay, 1);
 
     expect(find.text(L10n.lanePickTitle), findsOneWidget);
-    expect(find.widgetWithText(ListTile, '主方案'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, L10n.lanePickPrimary), findsOneWidget);
     final overlayOption = find.widgetWithText(ListTile, '兼职');
     expect(overlayOption, findsOneWidget);
     await tester.tap(overlayOption);
