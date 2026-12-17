@@ -168,6 +168,7 @@ class _ComboRepo extends AppRepository {
 Future<_ComboRepo> _pumpPicker(
   WidgetTester tester, {
   List<ScheduleTemplate>? templates,
+  List<ScheduleOverlayRow>? overlayRows,
   bool featureOn = true,
 }) async {
   tester.view.physicalSize = const Size(900, 3200);
@@ -178,17 +179,20 @@ Future<_ComboRepo> _pumpPicker(
   final raw = sqlite3.sqlite3.openInMemory();
   final db = AppDatabase.forTesting(NativeDatabase.opened(raw));
   addTearDown(db.close);
-  final repo = _ComboRepo(db,
-      templates: templates ?? [_comboTemplate()], overlayRows: [
-        ScheduleOverlayRow(
-          id: 1,
-          scheduleId: 8,
-          label: '兼职',
-          color: 0xFF00AA00,
-          sortOrder: 0,
-          enabled: false,
-        ),
-      ]);
+  final repo = _ComboRepo(
+      db,
+      templates: templates ?? [_comboTemplate()],
+      overlayRows: overlayRows ??
+          [
+            ScheduleOverlayRow(
+              id: 1,
+              scheduleId: 8,
+              label: '兼职',
+              color: 0xFF00AA00,
+              sortOrder: 0,
+              enabled: false,
+            ),
+          ]);
 
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -269,10 +273,38 @@ void main() {
     expect(added['label'], '兼职');
     expect(added['color'], 0xFF00AA00);
     expect(added['enabled'], isFalse);
-    expect(added['sortOrder'], 0);
+    expect(added['sortOrder'], 1,
+        reason: '已有叠排序 0，新恢复的叠加接在后面，不打乱现有顺序');
     expect(added['startDate'], isNull);
     expect(added['endDate'], isNull,
         reason: '叠加的日期范围不属于模板，套用后默认不限');
+  });
+
+  testWidgets('叠加表已达上限时套用组合模板：先拦下并提示，不建任何排班', (tester) async {
+    final repo = await _pumpPicker(tester, overlayRows: [
+      for (var i = 0; i < kMaxOverlaySchedules; i++)
+        ScheduleOverlayRow(
+          id: i + 1,
+          scheduleId: 8 + i,
+          label: '叠$i',
+          sortOrder: i,
+          enabled: true,
+        ),
+    ]);
+
+    await tester.tap(find.text('new'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('组合模板'));
+    await tester.pumpAndSettle();
+
+    expect(repo.saves, isEmpty,
+        reason: '名额不够时主方案与叠加方案一条都不该建，避免留下孤儿方案');
+    expect(repo.overlaysAdded, isEmpty);
+    expect(
+      find.text(L10n.savedTemplateOverlayLimit(
+          kMaxOverlaySchedules, kMaxOverlaySchedules, 1)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('功能开关关闭时：用组合模板只建主方案，不建也挂不上叠加', (tester) async {

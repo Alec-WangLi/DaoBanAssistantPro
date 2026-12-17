@@ -11,6 +11,7 @@ import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
+import '../../core/widgets/glass_snackbar.dart';
 import '../../data/app_repository.dart';
 import '../../domain/monthly_pattern.dart';
 import '../../domain/schedule_template.dart';
@@ -715,6 +716,33 @@ Future<int?> createScheduleFromTemplatePicker(
   final mine = choice.savedTemplate;
   final teamCount = picked?.teamCount ?? mine?.teamCount ?? d.teamCount;
   final repo = ref.read(appRepositoryProvider);
+
+  // 组合模板：在写库之前先确认叠加排班表还有足够名额。
+  //
+  // 这一步必须放在 `saveSchedule` 之前 —— 否则等主方案与几条叠加方案已经写进库、
+  // 再被 `addScheduleOverlay` 的上限拦下，就会留下几套没挂上任何叠加的孤儿方案，
+  // 界面还会因为异步异常没被接住而原地不动（2026-12-17 真机：已有 3 张叠加表时
+  // 套用带 3 套叠加的模板复现）。名额不够就整次放弃并明确告知，一条都不建。
+  final templateOverlays = mine?.overlays ?? const <TemplateOverlay>[];
+  final restoreOverlays =
+      templateOverlays.isNotEmpty && ref.read(overlayFeatureActiveProvider);
+  var existingOverlays = const <ScheduleOverlayRow>[];
+  if (restoreOverlays) {
+    existingOverlays = await repo.listScheduleOverlays();
+    if (existingOverlays.length + templateOverlays.length >
+        kMaxOverlaySchedules) {
+      if (context.mounted) {
+        showGlassSnack(
+          context,
+          L10n.savedTemplateOverlayLimit(kMaxOverlaySchedules,
+              existingOverlays.length, templateOverlays.length),
+          icon: Icons.info_outline,
+        );
+      }
+      return null;
+    }
+  }
+
   final mainId = await repo.saveSchedule(
         name: mine?.name ?? picked?.subtitle ?? L10n.newSchedule,
         anchorDate: dateOnly(appNow()),
@@ -745,11 +773,17 @@ Future<int?> createScheduleFromTemplatePicker(
   //
   // 功能开关关着时跳过（与叠加功能关闭时不装配一致）—— 否则会建出一批看不见
   // 的排班表，用户以为「模板没生效」。叠加日期不代用户收窄，套用后默认全程生效。
-  final overlays = mine?.overlays ?? const <TemplateOverlay>[];
-  if (overlays.isNotEmpty && ref.read(overlayFeatureActiveProvider)) {
+  // 排序接着现有叠加往后排，避免把已有行的顺序打乱（名额已在上面校验过）。
+  if (restoreOverlays) {
     final anchor = dateOnly(appNow());
-    for (var i = 0; i < overlays.length; i++) {
-      final o = overlays[i];
+    final baseOrder = existingOverlays.isEmpty
+        ? 0
+        : existingOverlays
+                .map((r) => r.sortOrder)
+                .reduce((a, b) => a > b ? a : b) +
+            1;
+    for (var i = 0; i < templateOverlays.length; i++) {
+      final o = templateOverlays[i];
       final fallbackName = (o.label?.trim().isNotEmpty ?? false)
           ? o.label!.trim()
           : L10n.newSchedule;
@@ -774,7 +808,7 @@ Future<int?> createScheduleFromTemplatePicker(
         label: o.label,
         color: o.color,
         enabled: o.enabled,
-        sortOrder: i,
+        sortOrder: baseOrder + i,
       );
     }
   }

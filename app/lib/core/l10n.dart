@@ -1307,6 +1307,13 @@ class L10n {
       '$base · 含 $count 套叠加',
       count == 1 ? '$base · 1 overlay' : '$base · $count overlays');
 
+  /// 套用组合模板会把叠加排班表顶超上限时的提示。
+  static String savedTemplateOverlayLimit(
+          int max, int existing, int need) =>
+      t(
+          '叠加排班表最多 $max 套：现有 $existing 套，这套模板还需 $need 套 —— 请先到「排班管理 → 叠加排班表」删掉不需要的再试',
+          'Up to $max overlay schedules: $existing already added and this template needs $need more — remove some under Schedule management → Overlay schedules and try again');
+
   /// 排班管理页里按月方案那一行的尾巴。
   ///
   /// **替掉基准日**：按月不用它（每月 1 号恒等于第一段），印出来就是个不生效的值。

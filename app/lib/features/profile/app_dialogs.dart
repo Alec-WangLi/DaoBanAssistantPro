@@ -49,6 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.26\n'
+    '· 修：已有 3 张叠加排班表时用组合模板新建排班，之前会悄悄留下一两套没挂上叠加的「未使用」排班且没有任何提示；现在会在建任何东西之前先拦下并说明现有几套、模板还需几套，腾出名额再试即可，原有排班一条不动\n'
+    '· 顺带：组合模板恢复的叠加排班表现在排在现有叠加表后面，不会打乱已有的先后顺序\n'
+    '\n'
         'v0.14.25\n'
     '· 叠加排班最后的收尾：新增「临时加一班」—— 在日历选中某一天，点班次行或单日改班入口就能临时加一班，不用归属任何排班方案或周期；可设名称、起止时间、颜色、是否夜班与上下班提醒，当天和主方案、叠加表一起生效，卡上点它可随时改或删\n'
     '· 「我的模板」现在可以把当前方案的叠加排班表一起存下来：用这套模板新建排班时，主方案与各张叠加表（名称、颜色、结构与启用状态）会一起恢复；叠加表的生效日期范围不随模板保存，建好后按需再设\n'
@@ -94,14 +98,13 @@ const String _changelogZh =
     '· 有备注的那天，日历信息卡先把农历收成一行短标签，把位置留给备注 —— 卡片被高度压住时也不用往卡里滑才看得到；没有备注的日子保持原样\n'
     '· 修：清空重置没有清掉日历备注 —— 重置后旧备注和格子上的深蓝点还留在新日历上\n'
     '\n'
-        'v0.14.16\n'
-    '· 支持者专属「圣诞外观」上线：极夜霜光 —— 午夜蓝的夜色、松林剪影、一扇暖窗，金色只落在底栏与顶栏胶囊的边上；日历里飘一点雪，玻璃轻染一层霜色\n'
-    '· 只换颜色，不换结构：班次色、卡片布局、字号与交互照旧；关掉开关后与原来逐像素相同\n'
-    '· 响铃页保持中性配色，夜里被叫醒时不换气氛；系统开了「移除动画」时，暖窗直接显示最终亮度\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.26\n'
+    '· Fix: creating a schedule from a combo template when 3 overlay schedules already exist could silently leave one or two unused schedule entries with no overlays attached and no message; now it stops before writing anything and explains how many overlays exist and how many the template needs, so free a slot and try again - existing schedules stay untouched\n'
+    '· Also: overlays restored by a combo template are now appended after existing overlays, keeping your current order intact\n'
+    '\n'
             'v0.14.25\n'
     '· Overlay schedules are now complete with a one-off shift: on a selected day, tap the shift row or the single-day adjust entry to add a shift just for that day, with no schedule or rotation needed; set its name, start and end times, colour, night flag and start/end reminders, and it takes effect alongside the main schedule and any overlays - tap it on the card to edit or delete it anytime\n'
     '· My templates can now save a schedule together with its overlay schedules: creating a schedule from that template restores the main schedule and each overlay (name, colour, structure and enabled state); overlay date ranges are not stored in the template and can be set after creation\n'
@@ -146,11 +149,6 @@ const String _changelogEn =
     '· About gains Coolapk and RedNote feedback entries: one tap opens the author profile or search page, where users can message or comment without needing a proxy for GitHub\n'
     '· On days with a note, the calendar info card now folds the lunar line into one short label to make room for the note - no need to scroll inside the card when height is tight; days without a note are unchanged\n'
     '· Fix: factory reset did not clear calendar notes - old notes and their blue dots stayed on the fresh calendar\n'
-    '\n'
-            'v0.14.16\n'
-    '· Supporter Christmas look is now live: Polar Frost - midnight-blue night, pine silhouettes and one warm window, with gold only on the nav bar and top pills; the calendar drifts a little snow and glass picks up a faint frost tint\n'
-    '· Colours only, no layout changes: shift colours, cards, type sizes and interactions stay as they are; turn it off and the app is pixel-identical to before\n'
-    '· The ringing screen stays neutral so a night alarm does not change the mood; with system animations removed, the warm window shows its final brightness at once\n'
     '\n'
     ;
 
