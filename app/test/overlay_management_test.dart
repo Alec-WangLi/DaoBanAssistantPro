@@ -14,6 +14,7 @@ import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_management_screen.dart';
+import 'package:shiftassistantpro/features/calendar/shift_color_picker.dart';
 import 'package:shiftassistantpro/features/profile/supporter_store.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
@@ -281,6 +282,33 @@ void main() {
     expect(rowA.label, '兼职A');
     expect(rows.firstWhere((r) => r.id == b).scheduleId, extraB);
     expect(calls['reconcileNativeAlarms'] ?? 0, greaterThan(0));
+    await dispose(tester);
+  });
+
+  testWidgets('叠加编辑弹窗点标识色：取色层标题用「标识色」而不是「班次颜色」',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kOverlaySchedulesKey: true,
+    });
+    final db = await _seedDb();
+    await pumpScreen(tester, db);
+
+    final addFinder = find.byKey(const Key('overlay-add-button'));
+    await tester.ensureVisible(addFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(addFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('overlay-color-row')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ShiftColorPickerBody), findsOneWidget);
+    expect(tester.widget<ShiftColorPickerBody>(find.byType(ShiftColorPickerBody)).title,
+        L10n.overlayColorLabel);
+    expect(find.text(L10n.shiftColor), findsNothing,
+        reason: '这是叠加的标识色，不是班次颜色');
+    await tester.tapAt(const Offset(4, 4)); // 点外面收起取色层
+    await tester.pumpAndSettle();
     await dispose(tester);
   });
 }

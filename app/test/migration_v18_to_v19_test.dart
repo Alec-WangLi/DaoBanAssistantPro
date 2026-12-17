@@ -46,7 +46,7 @@ void main() {
     final db = await _openV18();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 22);
+    expect(db.schemaVersion, 23);
     final repo = AppRepository(db);
     final rows = await repo.listCustomAlarms();
     expect(rows, hasLength(2));

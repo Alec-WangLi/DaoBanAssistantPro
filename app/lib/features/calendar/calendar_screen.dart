@@ -38,6 +38,9 @@ import 'calendar_range_band.dart';
 import 'range_band.dart';
 import 'shift_override_picker.dart';
 import 'day_extra_sheet.dart';
+import 'manual_shift_dialog.dart';
+import '../../core/widgets/glass_dialog.dart';
+import '../../core/widgets/glass_action_button.dart';
 import '../stats/stats_screen.dart';
 
 /// 月历主界面：简约灰白背景 + 磨砂卡片日期格 + 农历 + 可拖拽玻璃选择块 + 底部信息卡。
@@ -1320,6 +1323,61 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     );
   }
 
+  /// 弹「临时加一班」弹窗（没有则新建、已有则编辑 / 删除），写库后重排闹钟。
+  ///
+  /// 入口：信息卡点那一轨（临时班次直接进、普通班次的「调整班次」弹层里也有一行）。
+  /// 临时班次由支持者「叠加排班表」功能开关控制，关着时入口不出现。
+  Future<void> _editManualShift(DateTime day) async {
+    final chain = ref.read(activeScheduleProvider).valueOrNull?.chain;
+    final existing = chain?.manualShiftOn(day);
+    final result = await showManualShiftDialog(
+      context,
+      day: day,
+      existing: existing,
+    );
+    if (result == null || !mounted) return;
+    final repo = ref.read(appRepositoryProvider);
+    if (result.delete) {
+      final name = existing?.name ?? '';
+      final confirmed = await showGlassDialog<bool>(
+        context: context,
+        builder: (confirmContext) => GlassDialog(
+          title: L10n.deleteManualShiftTitle,
+          content: Text(L10n.deleteManualShiftContent(name)),
+          actions: [
+            GlassActionButton(
+              onPressed: dialogCloser(confirmContext),
+              label: L10n.cancel,
+            ),
+            const SizedBox(width: 8),
+            GlassActionButton(
+              key: const Key('manual-shift-delete-confirm'),
+              variant: GlassActionVariant.danger,
+              onPressed: () => Navigator.of(confirmContext).pop(true),
+              label: L10n.delete,
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await repo.deleteManualShift(dayNumber(day));
+      Haptics.commit();
+      await AlarmService.replanAfterScheduleChange(repo);
+      if (!mounted) return;
+      showGlassSnack(context, L10n.manualShiftDeleted,
+          icon: Icons.check_circle_outline);
+      return;
+    }
+    final shift = result.shift;
+    if (shift == null) return;
+    await repo.saveManualShift(shift);
+    Haptics.commit();
+    await AlarmService.replanAfterScheduleChange(repo);
+    if (!mounted) return;
+    showGlassSnack(context, L10n.manualShiftSaved(shift.name),
+        icon: Icons.check_circle_outline);
+  }
+
   /// 弹「调整班次」选择层，把 [from]..[to] 这段日子改掉（或恢复轮转）。
   ///
   /// 改完必须重排闹钟：这天可能从工作班变成休班（不该响），或从休班变成夜班
@@ -1457,8 +1515,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       currentClass: hasOverride ? current : null,
       canRestore: hasOverride,
       initialNote: initialNote,
+      showManualAction:
+          days.length == 1 && ref.read(overlayFeatureActiveProvider),
+      hasManualShift: days.length == 1 && chain.manualShiftOn(days.single) != null,
     );
     if (choice == null || !mounted) return;
+
+    // 「临时加一班」：只属于这一天，不是对某套方案的覆盖，另走自己的弹窗。
+    if (choice.intent == ShiftOverrideIntent.manual) {
+      await _editManualShift(days.single);
+      return;
+    }
 
     // 只改备注、不动班次（2026-12-09 issue #18）。备注只影响信息卡展示，不参与
     // 「今天归哪套」，所以**不重排闹钟**；多天区间写同一句（与改班时一致）。
@@ -2718,7 +2785,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: canAdjust
-            ? () => adjustDays(_selected, _selected, lane: entry)
+            ? () => entry.isManual
+                ? _editManualShift(_selected)
+                : adjustDays(_selected, _selected, lane: entry)
             : null,
         child: Row(
           children: [
@@ -2875,11 +2944,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         child: GlassPressable(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap:
-                (entries.isEmpty || entries.first.schedule.classes.isEmpty)
-                    ? null
-                    : () => adjustDays(_selected, _selected,
-                        lane: entries.first),
+            onTap: (entries.isEmpty || entries.first.schedule.classes.isEmpty)
+                ? null
+                : () => entries.first.isManual
+                    ? _editManualShift(_selected)
+                    : adjustDays(_selected, _selected, lane: entries.first),
             child: GlassTile(
               padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
                   AppTokens.spaceMd, AppTokens.spaceMd, AppTokens.spaceMd),
@@ -2971,7 +3040,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        entries.first.isOverlay
+                                        entries.first.isOverlay ||
+                                                entries.first.isManual
                                             ? '${entries.first.sourceLabel} · ${shift!.name}'
                                             : shift!.name,
                                         key: const Key('compact-shift-name'),
@@ -3234,7 +3304,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               entries[i],
               // 每轨显示它自己那套方案的请假 / 加班记录（按方案各自核算）。
               i < view.entryExtras.length ? view.entryExtras[i] : null,
-              showSource: entries.length > 1 || entries[i].isOverlay,
+              showSource: entries.length > 1 ||
+                  entries[i].isOverlay ||
+                  entries[i].isManual,
               isFirst: i == 0,
               primary: primary,
               muted: muted,

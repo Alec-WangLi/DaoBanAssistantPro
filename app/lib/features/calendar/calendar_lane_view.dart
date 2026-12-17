@@ -39,7 +39,7 @@ class LaneViewFilter {
   List<DayShift> apply(List<DayShift> entries) => switch (kind) {
         LaneViewKind.all => entries,
         LaneViewKind.primary =>
-          [for (final e in entries) if (!e.isOverlay) e],
+          [for (final e in entries) if (!e.isOverlay && !e.isManual) e],
         LaneViewKind.overlay => [
             for (final e in entries)
               if (e.isOverlay && e.overlayId == overlayId) e,
@@ -248,6 +248,8 @@ LaneDayView buildLaneDayView({
     if (overlayActive) addId(overlay.scheduleId);
   } else {
     for (final e in entries) {
+      // 手动临时班次没有方案行（哨兵 -1 不该混进按方案归属的 ids）。
+      if (e.isManual) continue;
       addId(e.scheduleId);
     }
     if (filter.isPrimary) {
@@ -264,10 +266,12 @@ LaneDayView buildLaneDayView({
   }
 
   final entryExtras = <DayExtra?>[
-    for (final e in entries) _entryExtra(extras, day, e.scheduleId),
+    for (final e in entries)
+      e.isManual ? null : _entryExtra(extras, day, e.scheduleId),
   ];
   final entryNotes = <String?>[
-    for (final e in entries) _noteForEntry(notes, day, e.scheduleId),
+    for (final e in entries)
+      e.isManual ? null : _noteForEntry(notes, day, e.scheduleId),
   ];
 
   final cellExtra = _extrasForIds(extras, day, ids);
@@ -280,7 +284,7 @@ LaneDayView buildLaneDayView({
   final multiEntries = entries.length > 1;
   for (var i = 0; i < entries.length; i++) {
     final e = entries[i];
-    seen.add(e.scheduleId ?? 0);
+    if (!e.isManual) seen.add(e.scheduleId ?? 0);
     final extra = entryExtras[i];
     final extraText =
         L10n.dayExtraNoteLine(extra?.leaveNote, extra?.overtimeNote);

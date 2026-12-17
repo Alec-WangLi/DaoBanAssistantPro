@@ -244,7 +244,7 @@ ShiftStats shiftStatsFor({
     } else if (scope.isPrimary) {
       entries = [
         for (final e in chain?.shiftsOn(date) ?? const <DayShift>[])
-          if (!e.isOverlay) e,
+          if (!e.isOverlay && !e.isManual) e,
       ];
       hasSchedule = primary != null;
     } else {
@@ -277,7 +277,7 @@ ShiftStats shiftStatsFor({
 
     final laneExtras = <DayExtra?>[
       for (final lane in entries)
-        _extraForLane(extras, n, lane.scheduleId),
+        lane.isManual ? null : _extraForLane(extras, n, lane.scheduleId),
     ];
     for (final e in laneExtras) {
       addExtraStats(e);

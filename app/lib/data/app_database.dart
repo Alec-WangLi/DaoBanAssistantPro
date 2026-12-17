@@ -336,7 +336,37 @@ class CustomTemplates extends Table {
   /// 班组的**段**偏移（逗号分隔）。与 [teamOffsets] 一样已归一化。
   TextColumn get teamSegOffsets => text().withDefault(const Constant(''))();
 
+  /// 组合模板：跟主方案一起保存的叠加排班配置（JSON，见 `encodeTemplateOverlays`）。
+  ///
+  /// v23 新增；老模板的行由默认空串兜底，读回来就是「没有叠加」的普通模板。
+  TextColumn get overlays => text().withDefault(const Constant(''))();
+
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// 手动「临时加一班」表：不挂任何周期，按天一条。
+///
+/// [day] 是自 epoch 的天数（UTC 纯日期口径，与 `dayNumber` 同），作主键；因此
+/// 同一天最多一条临时班次。整张表只在支持者「叠加排班表」功能打开时装配进
+/// 排班链（见 `assembleSchedules`），关掉开关数据保留、日历与闹钟不读。
+///
+/// 不放 `ShiftClassRows`：临时班次没有方案行也没有周期，单独一张小表让「删除
+/// 方案 / 清周期」这些操作完全不碰它；开始 / 结束提醒是两条布尔，合成单班次时
+/// 转成上下班锚点闹钟（见 `domain/schedule_chain.dart` 的 `ManualShift`）。
+class ShiftManualShiftRows extends Table {
+  IntColumn get day => integer()();
+  TextColumn get name => text()();
+  TextColumn get abbr => text().nullable()();
+  IntColumn get startMinute => integer()();
+  IntColumn get endMinute => integer()();
+  IntColumn get color => integer().withDefault(const Constant(0xFF5B7FFF))();
+  BoolColumn get isNight => boolean().withDefault(const Constant(false))();
+  BoolColumn get alarmStart => boolean().withDefault(const Constant(true))();
+  BoolColumn get alarmEnd => boolean().withDefault(const Constant(false))();
+  BoolColumn get alarmEnabled => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {day};
 }
 
 /// 重复待办表（「每周三开会」这类）。
@@ -429,6 +459,7 @@ class ScheduleOverlayRows extends Table {
   ShiftScheduleRows,
   ScheduleSpanRows,
   ScheduleOverlayRows,
+  ShiftManualShiftRows,
   ShiftClassRows,
   ShiftCycleRows,
   ScheduleMonthSegmentRows,
@@ -450,7 +481,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   /// 当前 schema 版本（备份导入时用来拒绝「来自更新版本」的库）。
-  static const int schemaVersionNumber = 22;
+  static const int schemaVersionNumber = 23;
 
   @override
   int get schemaVersion => schemaVersionNumber;
@@ -459,6 +490,18 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
+          if (from < 23) {
+            // 组合模板的叠加配置列（老模板由默认空串兜底）+ 手动临时班次表。
+            //
+            // ⚠️ `custom_templates` 只有 v9 及以后才有，而且这个仓库的极简
+            // 迁移夹具（v20→v21、v21→v22 等）有的只建了几张表 —— 所以既判
+            // 版本、也判表在不在（照 v22 那段 `_tableExists` 的先例）。从 v8 及
+            // 更早升上来时表由后面的 `from < 9` 按当前 schema 建，新列自带。
+            if (from >= 9 && await _tableExists('custom_templates')) {
+              await m.addColumn(customTemplates, customTemplates.overlays);
+            }
+            await m.createTable(shiftManualShiftRows);
+          }
           if (from < 21) {
             // 叠加排班轨的按天闹钟覆盖（纯新增一张表）：老库的主轨按天表不动。
             await m.createTable(shiftOverlayAlarmOverrides);

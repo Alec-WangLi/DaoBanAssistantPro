@@ -25,10 +25,12 @@ import 'package:shiftassistantpro/core/widgets/glass_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_delete_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_switch.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_service.dart'
     show nextOnceDate;
+import 'package:shiftassistantpro/features/profile/supporter_store.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
@@ -373,6 +375,68 @@ void main() {
     expect(tester.widget<GlassSwitch>(overlaySwitch).value, isTrue);
     expect(tester.widget<GlassSwitch>(primarySwitch).value, isFalse);
     expect(find.textContaining('今天 19:00'), findsOneWidget);
+
+    await _dispose(tester);
+  });
+
+  testWidgets('手动临时班次：slot 4 行有独立开关，关掉写回记录并让摘要跳过',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kOverlaySchedulesKey: true,
+    });
+    final db = await _pumpAlarmScreen(
+      tester,
+      name: '白班',
+      startMinute: 8 * 60,
+      endMinute: 20 * 60,
+      alarms: const [ShiftAlarm(minute: 7 * 60, label: '主闹钟')],
+    );
+    final repo = AppRepository(db);
+    final date = dateOnly(kAnchor);
+    final day = dayNumber(date);
+    await repo.saveManualShift(ManualShift(
+      day: day,
+      name: '临时支援',
+      abbr: '支',
+      startMinute: 9 * 60,
+      endMinute: 17 * 60,
+      alarmStart: true,
+      alarmEnd: true,
+    ));
+    await _settle(tester, frames: 30);
+
+    final manualRow = find.byKey(Key('alarm-day-row-$day-s4'));
+    expect(manualRow, findsOneWidget);
+    expect(find.textContaining(L10n.manualLaneLabel), findsWidgets);
+    expect(find.textContaining('临时支援'), findsWidgets);
+    expect(find.byKey(Key('alarm-block-$day-s4-0')), findsOneWidget);
+    expect(find.byKey(Key('alarm-block-$day-s4-1')), findsOneWidget);
+
+    final manualSwitch =
+        find.descendant(of: manualRow, matching: find.byType(GlassSwitch));
+    expect(tester.widget<GlassSwitch>(manualSwitch).value, isTrue);
+
+    // 关掉临时轨：写回该条记录的 alarmEnabled，不写主轨按天覆盖表；摘要仍是主轨 07:00。
+    await tester.tap(manualSwitch);
+    await _settle(tester, frames: 30);
+    expect((await repo.listManualShifts())[day]?.alarmEnabled, isFalse);
+    expect(await repo.listShiftAlarmOverrides(), isEmpty);
+    expect(tester.widget<GlassSwitch>(manualSwitch).value, isFalse);
+    expect(find.textContaining('今天 07:00'), findsOneWidget);
+
+    // 再开回来：摘要取更早的临时轨 09:00。主轨 07:00 仍更早 —— 关掉主轨看临时轨。
+    await tester.tap(manualSwitch);
+    await _settle(tester, frames: 30);
+    expect((await repo.listManualShifts())[day]?.alarmEnabled, isTrue);
+    final primaryRow = find.byKey(Key('alarm-day-row-$day'));
+    final primarySwitch =
+        find.descendant(of: primaryRow, matching: find.byType(GlassSwitch));
+    await tester.tap(primarySwitch);
+    await _settle(tester, frames: 30);
+    expect(await repo.listShiftAlarmOverrides(), {day: false});
+    expect(find.textContaining('今天 09:00'), findsOneWidget,
+        reason: '主轨关掉后，摘要应落到临时轨 09:00 而不是跳过临时轨');
 
     await _dispose(tester);
   });

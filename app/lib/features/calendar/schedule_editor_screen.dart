@@ -2278,10 +2278,38 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
     // 空名字当没存：模板名是选择页卡片上唯一的识别信息，留空比不存更糟。
     if (name == null || name.isEmpty || !mounted) return;
 
-    await ref
-        .read(appRepositoryProvider)
-        .saveTemplate(ScheduleTemplate.fromSchedule(_draftSchedule(),
-            name: name));
+    // 组合模板：当前这套方案若是叠加层的主方案，把叠加配置一起收进模板。
+    // 功能开关关着时叠加层本来就不生效，不收；叠加的日期范围不进模板（那属于
+    // 一次实例的生效区间，与基准日同性质 —— 套用后默认不限日期）。
+    //
+    // 叠加行是全局的（行上的 scheduleId 指**被叠上去的那套方案**，不指主方案），
+    // 所以「编辑的是哪套」要靠两件事判断：自己若正是别人的叠加目标，那这套是
+    // 副方案，存模板时不该把别的叠加拼进来；否则把除去自己的现有叠加都收下。
+    var overlays = const <TemplateOverlay>[];
+    final scheduleId = widget.scheduleId;
+    if (scheduleId != null && ref.read(overlayFeatureActiveProvider)) {
+      final repo = ref.read(appRepositoryProvider);
+      final rows = await repo.listScheduleOverlays();
+      final editingOverlayTarget = rows.any((r) => r.scheduleId == scheduleId);
+      final captured = <TemplateOverlay>[];
+      if (!editingOverlayTarget) {
+        for (final row in rows) {
+          if (row.scheduleId == scheduleId) continue;
+          final os = await repo.getScheduleDomain(row.scheduleId);
+          if (os == null || os.isBlank || os.classes.isEmpty) continue;
+          captured.add(TemplateOverlay.fromSchedule(
+            os,
+            label: row.label,
+            color: row.color,
+            enabled: row.enabled,
+          ));
+        }
+      }
+      overlays = captured;
+    }
+    await ref.read(appRepositoryProvider).saveTemplate(
+        ScheduleTemplate.fromSchedule(_draftSchedule(),
+            name: name, overlays: overlays));
     // 存完立刻作废选择页那份缓存：用户很可能在这一趟里先开过「新建排班」，
     // 不作废的话他回去看不到刚存的那条（见 savedTemplatesProvider 的说明）。
     ref.invalidate(savedTemplatesProvider);

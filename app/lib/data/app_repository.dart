@@ -72,6 +72,20 @@ List<int> parseTeamOffsets(String s) {
 
 String joinTeamOffsets(List<int> offsets) => offsets.join(',');
 
+/// `shift_manual_shift_rows` 行 → 领域模型（装配与仓库读共用）。
+ManualShift _manualShiftFromRow(ShiftManualShiftRow r) => ManualShift(
+      day: r.day,
+      name: r.name,
+      abbr: r.abbr,
+      startMinute: r.startMinute,
+      endMinute: r.endMinute,
+      color: r.color,
+      isNight: r.isNight,
+      alarmStart: r.alarmStart,
+      alarmEnd: r.alarmEnd,
+      alarmEnabled: r.alarmEnabled,
+    );
+
 /// 活跃排班方案（当前方案行 + 班次定义 + 周期序列 + 按月段表 + 按天改班覆盖）。
 class ActiveSchedule {
   const ActiveSchedule({
@@ -266,6 +280,7 @@ extension AppDatabaseQueries on AppDatabase {
       select(shiftScheduleRows).watch(),
       select(scheduleSpanRows).watch(),
       select(scheduleOverlayRows).watch(),
+      select(shiftManualShiftRows).watch(),
       select(shiftDayOverrides).watch(),
       select(shiftClassAlarms).watch(),
     ];
@@ -350,11 +365,21 @@ extension AppDatabaseQueries on AppDatabase {
             endDate: r.endDate,
           ),
     ];
+    // 手动临时班次：与叠加共用支持者功能开关；关闭时不装配（数据保留）。
+    // 旧库升级后表一定是空的，所以没开过这个功能的人所得链与从前逐字节相同。
+    final manualShifts = <int, ManualShift>{};
+    if (overlaysEnabled) {
+      final manualRows = await select(shiftManualShiftRows).get();
+      for (final r in manualRows) {
+        manualShifts[r.day] = _manualShiftFromRow(r);
+      }
+    }
     return ActiveSchedules(
       all: all,
       chain: ScheduleChain(
         spans: spans,
         overlays: overlays,
+        manualShifts: manualShifts,
         fallback: current?.toDomain(),
         // 兜底那套的**行 id** 要单独递进去：`ShiftSchedule` 是领域模型、不带 id，
         // 而「写按天覆盖该记在哪套名下」得靠它（见 `ScheduleChain.scheduleIdOn`）。
@@ -485,6 +510,8 @@ class AppRepository {
       await db.delete(db.scheduleSpanRows).go();
       // 叠加排班同样指着方案行。
       await db.delete(db.scheduleOverlayRows).go();
+      // 手动临时班次没有外键，但也属于排班数据，重置时一并清掉。
+      await db.delete(db.shiftManualShiftRows).go();
       await db.delete(db.shiftClassRows).go();
       await db.delete(db.shiftScheduleRows).go();
       // 重复待办的**系列定义**。它的「行」就是 `schedule_events`，上面已经删了 ——
@@ -662,6 +689,53 @@ class AppRepository {
       await (db.delete(db.scheduleOverlayRows)..where((t) => t.id.equals(id)))
           .go();
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 手动临时加一班
+  //
+  // 按天一条（主键 dayNumber），不挂方案 / 周期；与叠加共用支持者功能开关
+  // （装配层按 `overlaysEnabled` 决定装不装，数据层照常读写）。
+  // ---------------------------------------------------------------------------
+
+  /// 全部手动临时班次：`dayNumber → ManualShift`。
+  Future<Map<int, ManualShift>> listManualShifts() async {
+    final rows = await (db.select(db.shiftManualShiftRows)
+          ..orderBy([(t) => OrderingTerm.asc(t.day)]))
+        .get();
+    return {for (final r in rows) r.day: _manualShiftFromRow(r)};
+  }
+
+  /// 保存（新增或覆盖当天那一条）手动临时班次。
+  Future<void> saveManualShift(ManualShift shift) async {
+    await db.into(db.shiftManualShiftRows).insertOnConflictUpdate(
+          ShiftManualShiftRowsCompanion.insert(
+            day: Value(shift.day),
+            name: shift.name,
+            abbr: Value(shift.abbr),
+            startMinute: shift.startMinute,
+            endMinute: shift.endMinute,
+            color: Value(shift.color),
+            isNight: Value(shift.isNight),
+            alarmStart: Value(shift.alarmStart),
+            alarmEnd: Value(shift.alarmEnd),
+            alarmEnabled: Value(shift.alarmEnabled),
+          ),
+        );
+  }
+
+  /// 删除某一天的手动临时班次。
+  Future<void> deleteManualShift(int day) async {
+    await (db.delete(db.shiftManualShiftRows)
+          ..where((t) => t.day.equals(day)))
+        .go();
+  }
+
+  /// 手动临时班次的闹钟总开关（闹钟页那一轨的开关写这里）。
+  Future<void> setManualShiftAlarmEnabled(int day, bool enabled) async {
+    await (db.update(db.shiftManualShiftRows)
+          ..where((t) => t.day.equals(day)))
+        .write(ShiftManualShiftRowsCompanion(alarmEnabled: Value(enabled)));
   }
 
   // ---------------------------------------------------------------------------
@@ -856,6 +930,7 @@ class AppRepository {
             monthly: Value(t.monthly),
             monthSegments: Value(encodeTemplateMonthSegments(t.monthlySegments)),
             teamSegOffsets: Value(encodeTemplateOffsets(t.teamSegOffsets)),
+            overlays: Value(encodeTemplateOverlays(t.overlays)),
             createdAt: appNow(),
           ),
         );
@@ -889,6 +964,7 @@ class AppRepository {
         monthly: r.monthly,
         monthlySegments: decodeTemplateMonthSegments(r.monthSegments),
         teamSegOffsets: decodeTemplateOffsets(r.teamSegOffsets),
+        overlays: decodeTemplateOverlays(r.overlays),
       ));
     }
     return out;

@@ -30,6 +30,7 @@ bool _closed = false;
 Future<void> _openPicker(WidgetTester tester,
     {required int current,
     String? sampleLabel,
+    String? title,
     Size size = const Size(420, 900)}) async {
   _picked = null;
   _closed = false;
@@ -43,7 +44,7 @@ Future<void> _openPicker(WidgetTester tester,
         builder: (context) => TextButton(
           onPressed: () async {
             _picked = await showShiftColorPicker(context,
-                current: current, sampleLabel: sampleLabel);
+                current: current, sampleLabel: sampleLabel, title: title);
             _closed = true;
           },
           child: const Text('open'),
@@ -70,6 +71,18 @@ void main() {
   setUpAll(() async {
     await initializeDateFormatting('zh');
     L10n.locale = 'zh';
+  });
+
+  testWidgets('弹层标题默认是「班次颜色」，可传自定义标题（叠加 / 临时班次）',
+      (tester) async {
+    await _openPicker(tester, current: 0xFF4C8DFF);
+    expect(find.text(L10n.shiftColor), findsOneWidget);
+    await _dispose(tester);
+
+    await _openPicker(tester, current: 0xFF4C8DFF, title: '标识色');
+    expect(find.text('标识色'), findsOneWidget);
+    expect(find.text(L10n.shiftColor), findsNothing);
+    await _dispose(tester);
   });
 
   testWidgets('挂上就有 16 颗预设；当前色那颗带选中描边', (tester) async {

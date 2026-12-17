@@ -123,16 +123,25 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         final lanes = chain.shiftsOn(date);
         for (final lane in lanes) {
           final t = lane.shift;
-          if (t.isRest || !t.alarmEnabled || t.alarms.isEmpty) continue;
+          // 手动临时班次的总开关关着时那一行仍要保留（合成班次的 alarmEnabled
+          // 表示「配没配提醒」），由 enabled 值画成关；主轨 / 叠加沿用原判据。
+          if (t.isRest ||
+              t.alarms.isEmpty ||
+              (!t.alarmEnabled && !lane.isManual)) {
+            continue;
+          }
           // 这个班次当天**只要还有没响过的闹钟**就保留这一行（响过的自动隐藏）。
           // 判据不能只看第一条 —— 见 `hasPendingShiftAlarm`。
           if (!hasPendingShiftAlarm(t, date, now)) continue;
-          // 主轨与叠加轨各有各的按天开关，互不影响。
-          final enabled = lane.isOverlay
-              ? (lane.overlayId == null
-                  ? true
-                  : (overlayOverrides[lane.overlayId!]?[day] ?? true))
-              : (overrides[day] ?? true);
+          // 主轨与叠加轨各有各的按天开关，互不影响；手动临时班次的按天开关就是
+          // 它自己那条记录上的总开关（只有这一天）。
+          final enabled = lane.isManual
+              ? lane.manualAlarmEnabled
+              : lane.isOverlay
+                  ? (lane.overlayId == null
+                      ? true
+                      : (overlayOverrides[lane.overlayId!]?[day] ?? true))
+                  : (overrides[day] ?? true);
           shiftAlarms.add(_ShiftAlarmEntry(
             date,
             t,
@@ -140,6 +149,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             slot: lane.slot,
             sourceLabel: lane.sourceLabel,
             isOverlay: lane.isOverlay,
+            isManual: lane.isManual,
             overlayId: lane.overlayId,
             showSource: lanes.length > 1,
           ));
@@ -529,7 +539,9 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             value: e.enabled,
             onChanged: (v) async {
               final repo = ref.read(appRepositoryProvider);
-              if (e.isOverlay && e.overlayId != null) {
+              if (e.isManual) {
+                await repo.setManualShiftAlarmEnabled(day, v);
+              } else if (e.isOverlay && e.overlayId != null) {
                 await repo.setOverlayAlarmOverride(e.date, e.overlayId!, v);
               } else {
                 await repo.setShiftAlarmOverride(e.date, v);
@@ -760,6 +772,7 @@ class _ShiftAlarmEntry {
     this.slot = 0,
     this.sourceLabel = '',
     this.isOverlay = false,
+    this.isManual = false,
     this.overlayId,
     this.showSource = false,
   });
@@ -770,6 +783,9 @@ class _ShiftAlarmEntry {
   final int slot;
   final String sourceLabel;
   final bool isOverlay;
+
+  /// 手动临时加的一班（开关写它自己那条记录的 alarmEnabled）。
+  final bool isManual;
 
   /// 叠加排班行的行 id（主轨为 null）；叠加轨按天开关写覆盖表时要用。
   final int? overlayId;

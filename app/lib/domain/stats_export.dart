@@ -175,7 +175,10 @@ StatsCsvResult buildStatsCsv({
           if (e.isOverlay && e.overlayId == o.id) e,
       ];
     } else if (scope.isPrimary) {
-      lanes = [for (final e in allLanes) if (!e.isOverlay) e];
+      lanes = [
+        for (final e in allLanes)
+          if (!e.isOverlay && !e.isManual) e,
+      ];
     }
 
     if (lanes.isEmpty) {
@@ -211,9 +214,11 @@ StatsCsvResult buildStatsCsv({
     }
 
     for (final lane in lanes) {
-      final DayExtra? extra = lane.scheduleId != null
-          ? dayExtraOn(extras, day, lane.scheduleId)
-          : mergedAll(day);
+      final DayExtra? extra = lane.isManual
+          ? null
+          : lane.scheduleId != null
+              ? dayExtraOn(extras, day, lane.scheduleId)
+              : mergedAll(day);
       final c = lane.shift;
       String status;
       int? worked;
@@ -238,9 +243,11 @@ StatsCsvResult buildStatsCsv({
       writeRow(
         date: date,
         day: day,
-        source: lane.isOverlay
-            ? L10n.statsSourceOverlay(lane.sourceLabel)
-            : L10n.statsSourcePrimary(lane.sourceLabel),
+        source: lane.isManual
+            ? L10n.statsSourceManual()
+            : lane.isOverlay
+                ? L10n.statsSourceOverlay(lane.sourceLabel)
+                : L10n.statsSourcePrimary(lane.sourceLabel),
         status: status,
         shiftNames: c.name,
         times: _timeRange(c),

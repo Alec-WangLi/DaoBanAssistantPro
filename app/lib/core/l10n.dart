@@ -528,8 +528,8 @@ class L10n {
   static String get supporterOverlaySchedulesTitle =>
       t('叠加排班表', 'Overlay schedules');
   static String get supporterOverlaySchedulesHintOff => t(
-      '打开后可在「排班管理」里叠加其他排班表：同一天生效多套班次，各自展示并各自提醒闹钟。',
-      'Turn on to layer other schedules in Schedule management — multiple shifts on the same day, each shown and each with its own alarms.');
+      '打开后可在「排班管理」里叠加其他排班表，也可给某天临时加一班：同一天生效多套班次，各自展示并各自提醒闹钟。',
+      'Turn on to layer other schedules in Schedule management or add a one-off shift to a day — multiple shifts on the same day, each shown and each with its own alarms.');
   static String get supporterOverlaySchedulesHintOn => t(
       '已打开，可到「我的 → 排班管理 → 叠加排班表」添加。',
       'On — add overlays under Profile → Schedule management → Overlay schedules.');
@@ -569,6 +569,35 @@ class L10n {
   static String get overlaySameAsPrimary => t(
       '所选日期里叠加表与主方案是同一套，无需调整叠加层',
       'The overlay is the same as the main schedule on these days');
+
+  // ── 手动临时加一班 ──
+  static String get manualLaneLabel => t('临时', 'Extra');
+  static String get manualShiftAdd => t('临时加一班', 'Add one-off shift');
+  static String get manualShiftEdit =>
+      t('编辑临时班次', 'Edit one-off shift');
+  static String get manualShiftName => t('班次名称', 'Shift name');
+  static String get manualShiftNameHint =>
+      t('如：临时支援', 'e.g. Cover shift');
+  static String get manualShiftAbbr => t('格子简称', 'Cell label');
+  static String get manualShiftAbbrHint =>
+      t('留空自动取首字', 'Blank uses first character');
+  static String get manualShiftColor => t('临时班次颜色', 'One-off colour');
+  static String get manualShiftNeedsName =>
+      t('请先填写班次名称', 'Enter a shift name first');
+  static String manualShiftSaved(String name) => t(
+      '已保存临时班次「$name」', 'Saved one-off shift "$name"');
+  static String get deleteManualShiftTitle =>
+      t('删除临时班次？', 'Remove one-off shift?');
+  static String deleteManualShiftContent(String name) => t(
+      '「$name」会从这一天移除，主排班与叠加排班不受影响。',
+      '“$name” will be removed from this day. Main and overlay schedules are untouched.');
+  static String get manualShiftDeleted =>
+      t('已删除临时班次', 'One-off shift removed');
+  static String get manualAlarmStart => t('开始提醒', 'Start reminder');
+  static String get manualAlarmEnd => t('结束提醒', 'End reminder');
+  static String get manualAlarmHint => t(
+      '提醒开关可在闹钟页按天单独设置',
+      'You can toggle this day on the alarm page');
 
   // ── 日历层显示筛选 / 跨层批量调整 ──
   static String get laneFilterTitle => t('显示哪一层', 'Show layer');
@@ -1273,6 +1302,11 @@ class L10n {
       '每月 $segments 段 · $teams 个班组',
       '$segments segments a month · $teams teams');
 
+  /// 组合模板卡片：在原有副标题后补上「含 N 套叠加」。
+  static String savedTemplateWithOverlays(String base, int count) => t(
+      '$base · 含 $count 套叠加',
+      count == 1 ? '$base · 1 overlay' : '$base · $count overlays');
+
   /// 排班管理页里按月方案那一行的尾巴。
   ///
   /// **替掉基准日**：按月不用它（每月 1 号恒等于第一段），印出来就是个不生效的值。
@@ -1572,6 +1606,8 @@ class L10n {
       t('主方案 · $name', 'Main · $name');
   static String statsSourceOverlay(String name) =>
       t('叠加 · $name', 'Overlay · $name');
+  /// CSV「方案/来源」列：手动临时加的一班。
+  static String statsSourceManual() => t('临时班', 'One-off');
 
   /// 星期几的短名（CSV 一列用）。
   static String weekdayShort(DateTime d) {

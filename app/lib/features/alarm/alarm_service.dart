@@ -73,6 +73,7 @@ class ShiftAlarmPlan {
     this.slot = 0,
     this.sourceLabel = '',
     this.isOverlay = false,
+    this.isManual = false,
   });
 
   final int offset;
@@ -86,13 +87,17 @@ class ShiftAlarmPlan {
 
   final DateTime fireAt;
 
-  /// 原生 id 的「轨」号：0 = 主方案，1.. = 叠加（对应链里 overlays 的顺序）。
+  /// 原生 id 的「轨」号：0 = 主方案，1.. = 叠加（对应链里 overlays 的顺序），
+  /// 4 = 手动临时班次（[kManualLaneSlot]）。
   final int slot;
 
-  /// 叠加的展示名（主方案为空串）。
+  /// 来源展示名（主方案为空串；叠加 = 展示名；手动临时班次 = 临时）。
   final String sourceLabel;
 
   final bool isOverlay;
+
+  /// 手动临时加的一班（slot 4；标题与合并说明都带来源前缀）。
+  final bool isManual;
 }
 
 /// 一条**已经合并同刻**的班次闹钟请求。
@@ -117,9 +122,11 @@ class ShiftAlarmRequest {
   bool get merged => plans.length > 1;
 }
 
-String _shiftAlarmTitle(ShiftAlarmPlan p) => p.isOverlay
-    ? L10n.overlayShiftAlarmTitle(p.sourceLabel, p.shift.name, p.alarm.label)
-    : L10n.shiftAlarmTitle(p.shift.name, p.alarm.label);
+String _shiftAlarmTitle(ShiftAlarmPlan p) =>
+    (p.isOverlay || p.isManual)
+        ? L10n.overlayShiftAlarmTitle(
+            p.sourceLabel, p.shift.name, p.alarm.label)
+        : L10n.shiftAlarmTitle(p.shift.name, p.alarm.label);
 
 /// 把原始班次闹钟决策按**同一触发时刻**合并成原生请求。
 ///
@@ -166,7 +173,7 @@ List<ShiftAlarmRequest> mergeShiftAlarmPlans(List<ShiftAlarmPlan> plans) {
       for (final p in group) {
         final t = _shiftAlarmTitle(p);
         if (!titles.contains(t)) titles.add(t);
-        final s = p.isOverlay
+        final s = (p.isOverlay || p.isManual)
             ? '${p.sourceLabel} · ${p.shift.name}'
             : p.shift.name;
         if (!sources.contains(s)) sources.add(s);
@@ -268,11 +275,14 @@ List<ShiftAlarmPlan> planShiftAlarms(
     final lanes = _lanesOn(source, date);
     for (final lane in lanes) {
       // 按轨按天覆盖：主轨与叠加轨各自独立（同一天可以只关其中一条）。
+      // 手动临时班次的那一天只有它自己，按天总开关在 manualAlarmEnabled 上。
       if (lane.isOverlay) {
         final overlayId = lane.overlayId;
         if (overlayId != null && overlayOverrides[overlayId]?[day] == false) {
           continue;
         }
+      } else if (lane.isManual) {
+        if (!lane.manualAlarmEnabled) continue;
       } else if (overrides[day] == false) {
         continue;
       }
@@ -281,8 +291,9 @@ List<ShiftAlarmPlan> planShiftAlarms(
         continue;
       }
       final sid = lane.scheduleId;
+      // 手动临时班次不隶属任何方案：主方案的请假 / 覆盖都不该扣到它头上。
       final leave =
-          sid == null ? 0 : (leaveMinutes[day]?[sid] ?? 0);
+          (sid == null || lane.isManual) ? 0 : (leaveMinutes[day]?[sid] ?? 0);
       final duration = shiftDurationMinutes(t);
       if (leave > 0 && duration != null && leave >= duration) continue;
       for (var i = 0; i < t.alarms.length; i++) {
@@ -298,6 +309,7 @@ List<ShiftAlarmPlan> planShiftAlarms(
           slot: lane.slot,
           sourceLabel: lane.sourceLabel,
           isOverlay: lane.isOverlay,
+          isManual: lane.isManual,
         ));
       }
     }
@@ -305,14 +317,16 @@ List<ShiftAlarmPlan> planShiftAlarms(
   return plans;
 }
 
-/// 某天各轨的班次（主方案 slot 0 + 叠加）。[source] 若不是 [ScheduleChain]
-/// （用例里的单方案桩），退回只有主轨一条 —— 与加叠加之前逐条相同。
+/// 某天各轨的班次（主方案 slot 0 + 叠加 + 手动临时班次）。[source] 若不是
+/// [ScheduleChain]（用例里的单方案桩），退回只有主轨一条 —— 与加叠加之前逐条相同。
 List<({
   ShiftClass? shift,
   int? scheduleId,
   int slot,
   String sourceLabel,
   bool isOverlay,
+  bool isManual,
+  bool manualAlarmEnabled,
   int? overlayId,
 })> _lanesOn(ShiftSource source, DateTime date) {
   if (source is ScheduleChain) {
@@ -324,6 +338,8 @@ List<({
           slot: e.slot,
           sourceLabel: e.sourceLabel,
           isOverlay: e.isOverlay,
+          isManual: e.isManual,
+          manualAlarmEnabled: e.manualAlarmEnabled,
           overlayId: e.overlayId,
         ),
     ];
@@ -335,6 +351,8 @@ List<({
       slot: 0,
       sourceLabel: '',
       isOverlay: false,
+      isManual: false,
+      manualAlarmEnabled: true,
       overlayId: null,
     ),
   ];
@@ -1280,7 +1298,7 @@ class AlarmService {
                   'alarmIndex': r.plans.first.alarmIndex,
                   'offset': r.plans.first.offset,
                   'slot': r.plans.first.slot,
-                  if (r.plans.first.isOverlay)
+                  if (r.plans.first.isOverlay || r.plans.first.isManual)
                     'source': r.plans.first.sourceLabel,
                   if (r.merged)
                     'merged': [
@@ -1289,7 +1307,8 @@ class AlarmService {
                           'shift': p.shift.name,
                           'slot': p.slot,
                           'alarmIndex': p.alarmIndex,
-                          if (p.isOverlay) 'source': p.sourceLabel,
+                          if (p.isOverlay || p.isManual)
+                            'source': p.sourceLabel,
                         },
                     ],
                 },

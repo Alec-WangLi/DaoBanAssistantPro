@@ -430,6 +430,7 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
               final chosen = await showShiftColorPicker(
                 context,
                 current: _color ?? 0xFF5B7FFF,
+                title: L10n.overlayColorLabel,
               );
               if (chosen != null && mounted) setState(() => _color = chosen);
             },

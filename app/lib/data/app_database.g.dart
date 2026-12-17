@@ -1216,6 +1216,510 @@ class ScheduleOverlayRowsCompanion extends UpdateCompanion<ScheduleOverlayRow> {
   }
 }
 
+class $ShiftManualShiftRowsTable extends ShiftManualShiftRows
+    with TableInfo<$ShiftManualShiftRowsTable, ShiftManualShiftRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShiftManualShiftRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+      'day', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _abbrMeta = const VerificationMeta('abbr');
+  @override
+  late final GeneratedColumn<String> abbr = GeneratedColumn<String>(
+      'abbr', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _startMinuteMeta =
+      const VerificationMeta('startMinute');
+  @override
+  late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
+      'start_minute', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _endMinuteMeta =
+      const VerificationMeta('endMinute');
+  @override
+  late final GeneratedColumn<int> endMinute = GeneratedColumn<int>(
+      'end_minute', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+      'color', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0xFF5B7FFF));
+  static const VerificationMeta _isNightMeta =
+      const VerificationMeta('isNight');
+  @override
+  late final GeneratedColumn<bool> isNight = GeneratedColumn<bool>(
+      'is_night', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_night" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _alarmStartMeta =
+      const VerificationMeta('alarmStart');
+  @override
+  late final GeneratedColumn<bool> alarmStart = GeneratedColumn<bool>(
+      'alarm_start', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("alarm_start" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _alarmEndMeta =
+      const VerificationMeta('alarmEnd');
+  @override
+  late final GeneratedColumn<bool> alarmEnd = GeneratedColumn<bool>(
+      'alarm_end', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("alarm_end" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _alarmEnabledMeta =
+      const VerificationMeta('alarmEnabled');
+  @override
+  late final GeneratedColumn<bool> alarmEnabled = GeneratedColumn<bool>(
+      'alarm_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("alarm_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  @override
+  List<GeneratedColumn> get $columns => [
+        day,
+        name,
+        abbr,
+        startMinute,
+        endMinute,
+        color,
+        isNight,
+        alarmStart,
+        alarmEnd,
+        alarmEnabled
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shift_manual_shift_rows';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<ShiftManualShiftRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+          _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('abbr')) {
+      context.handle(
+          _abbrMeta, abbr.isAcceptableOrUnknown(data['abbr']!, _abbrMeta));
+    }
+    if (data.containsKey('start_minute')) {
+      context.handle(
+          _startMinuteMeta,
+          startMinute.isAcceptableOrUnknown(
+              data['start_minute']!, _startMinuteMeta));
+    } else if (isInserting) {
+      context.missing(_startMinuteMeta);
+    }
+    if (data.containsKey('end_minute')) {
+      context.handle(_endMinuteMeta,
+          endMinute.isAcceptableOrUnknown(data['end_minute']!, _endMinuteMeta));
+    } else if (isInserting) {
+      context.missing(_endMinuteMeta);
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+          _colorMeta, color.isAcceptableOrUnknown(data['color']!, _colorMeta));
+    }
+    if (data.containsKey('is_night')) {
+      context.handle(_isNightMeta,
+          isNight.isAcceptableOrUnknown(data['is_night']!, _isNightMeta));
+    }
+    if (data.containsKey('alarm_start')) {
+      context.handle(
+          _alarmStartMeta,
+          alarmStart.isAcceptableOrUnknown(
+              data['alarm_start']!, _alarmStartMeta));
+    }
+    if (data.containsKey('alarm_end')) {
+      context.handle(_alarmEndMeta,
+          alarmEnd.isAcceptableOrUnknown(data['alarm_end']!, _alarmEndMeta));
+    }
+    if (data.containsKey('alarm_enabled')) {
+      context.handle(
+          _alarmEnabledMeta,
+          alarmEnabled.isAcceptableOrUnknown(
+              data['alarm_enabled']!, _alarmEnabledMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  ShiftManualShiftRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ShiftManualShiftRow(
+      day: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}day'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      abbr: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}abbr']),
+      startMinute: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}start_minute'])!,
+      endMinute: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}end_minute'])!,
+      color: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}color'])!,
+      isNight: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_night'])!,
+      alarmStart: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}alarm_start'])!,
+      alarmEnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}alarm_end'])!,
+      alarmEnabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}alarm_enabled'])!,
+    );
+  }
+
+  @override
+  $ShiftManualShiftRowsTable createAlias(String alias) {
+    return $ShiftManualShiftRowsTable(attachedDatabase, alias);
+  }
+}
+
+class ShiftManualShiftRow extends DataClass
+    implements Insertable<ShiftManualShiftRow> {
+  final int day;
+  final String name;
+  final String? abbr;
+  final int startMinute;
+  final int endMinute;
+  final int color;
+  final bool isNight;
+  final bool alarmStart;
+  final bool alarmEnd;
+  final bool alarmEnabled;
+  const ShiftManualShiftRow(
+      {required this.day,
+      required this.name,
+      this.abbr,
+      required this.startMinute,
+      required this.endMinute,
+      required this.color,
+      required this.isNight,
+      required this.alarmStart,
+      required this.alarmEnd,
+      required this.alarmEnabled});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<int>(day);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || abbr != null) {
+      map['abbr'] = Variable<String>(abbr);
+    }
+    map['start_minute'] = Variable<int>(startMinute);
+    map['end_minute'] = Variable<int>(endMinute);
+    map['color'] = Variable<int>(color);
+    map['is_night'] = Variable<bool>(isNight);
+    map['alarm_start'] = Variable<bool>(alarmStart);
+    map['alarm_end'] = Variable<bool>(alarmEnd);
+    map['alarm_enabled'] = Variable<bool>(alarmEnabled);
+    return map;
+  }
+
+  ShiftManualShiftRowsCompanion toCompanion(bool nullToAbsent) {
+    return ShiftManualShiftRowsCompanion(
+      day: Value(day),
+      name: Value(name),
+      abbr: abbr == null && nullToAbsent ? const Value.absent() : Value(abbr),
+      startMinute: Value(startMinute),
+      endMinute: Value(endMinute),
+      color: Value(color),
+      isNight: Value(isNight),
+      alarmStart: Value(alarmStart),
+      alarmEnd: Value(alarmEnd),
+      alarmEnabled: Value(alarmEnabled),
+    );
+  }
+
+  factory ShiftManualShiftRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ShiftManualShiftRow(
+      day: serializer.fromJson<int>(json['day']),
+      name: serializer.fromJson<String>(json['name']),
+      abbr: serializer.fromJson<String?>(json['abbr']),
+      startMinute: serializer.fromJson<int>(json['startMinute']),
+      endMinute: serializer.fromJson<int>(json['endMinute']),
+      color: serializer.fromJson<int>(json['color']),
+      isNight: serializer.fromJson<bool>(json['isNight']),
+      alarmStart: serializer.fromJson<bool>(json['alarmStart']),
+      alarmEnd: serializer.fromJson<bool>(json['alarmEnd']),
+      alarmEnabled: serializer.fromJson<bool>(json['alarmEnabled']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<int>(day),
+      'name': serializer.toJson<String>(name),
+      'abbr': serializer.toJson<String?>(abbr),
+      'startMinute': serializer.toJson<int>(startMinute),
+      'endMinute': serializer.toJson<int>(endMinute),
+      'color': serializer.toJson<int>(color),
+      'isNight': serializer.toJson<bool>(isNight),
+      'alarmStart': serializer.toJson<bool>(alarmStart),
+      'alarmEnd': serializer.toJson<bool>(alarmEnd),
+      'alarmEnabled': serializer.toJson<bool>(alarmEnabled),
+    };
+  }
+
+  ShiftManualShiftRow copyWith(
+          {int? day,
+          String? name,
+          Value<String?> abbr = const Value.absent(),
+          int? startMinute,
+          int? endMinute,
+          int? color,
+          bool? isNight,
+          bool? alarmStart,
+          bool? alarmEnd,
+          bool? alarmEnabled}) =>
+      ShiftManualShiftRow(
+        day: day ?? this.day,
+        name: name ?? this.name,
+        abbr: abbr.present ? abbr.value : this.abbr,
+        startMinute: startMinute ?? this.startMinute,
+        endMinute: endMinute ?? this.endMinute,
+        color: color ?? this.color,
+        isNight: isNight ?? this.isNight,
+        alarmStart: alarmStart ?? this.alarmStart,
+        alarmEnd: alarmEnd ?? this.alarmEnd,
+        alarmEnabled: alarmEnabled ?? this.alarmEnabled,
+      );
+  ShiftManualShiftRow copyWithCompanion(ShiftManualShiftRowsCompanion data) {
+    return ShiftManualShiftRow(
+      day: data.day.present ? data.day.value : this.day,
+      name: data.name.present ? data.name.value : this.name,
+      abbr: data.abbr.present ? data.abbr.value : this.abbr,
+      startMinute:
+          data.startMinute.present ? data.startMinute.value : this.startMinute,
+      endMinute: data.endMinute.present ? data.endMinute.value : this.endMinute,
+      color: data.color.present ? data.color.value : this.color,
+      isNight: data.isNight.present ? data.isNight.value : this.isNight,
+      alarmStart:
+          data.alarmStart.present ? data.alarmStart.value : this.alarmStart,
+      alarmEnd: data.alarmEnd.present ? data.alarmEnd.value : this.alarmEnd,
+      alarmEnabled: data.alarmEnabled.present
+          ? data.alarmEnabled.value
+          : this.alarmEnabled,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShiftManualShiftRow(')
+          ..write('day: $day, ')
+          ..write('name: $name, ')
+          ..write('abbr: $abbr, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('color: $color, ')
+          ..write('isNight: $isNight, ')
+          ..write('alarmStart: $alarmStart, ')
+          ..write('alarmEnd: $alarmEnd, ')
+          ..write('alarmEnabled: $alarmEnabled')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, name, abbr, startMinute, endMinute,
+      color, isNight, alarmStart, alarmEnd, alarmEnabled);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ShiftManualShiftRow &&
+          other.day == this.day &&
+          other.name == this.name &&
+          other.abbr == this.abbr &&
+          other.startMinute == this.startMinute &&
+          other.endMinute == this.endMinute &&
+          other.color == this.color &&
+          other.isNight == this.isNight &&
+          other.alarmStart == this.alarmStart &&
+          other.alarmEnd == this.alarmEnd &&
+          other.alarmEnabled == this.alarmEnabled);
+}
+
+class ShiftManualShiftRowsCompanion
+    extends UpdateCompanion<ShiftManualShiftRow> {
+  final Value<int> day;
+  final Value<String> name;
+  final Value<String?> abbr;
+  final Value<int> startMinute;
+  final Value<int> endMinute;
+  final Value<int> color;
+  final Value<bool> isNight;
+  final Value<bool> alarmStart;
+  final Value<bool> alarmEnd;
+  final Value<bool> alarmEnabled;
+  const ShiftManualShiftRowsCompanion({
+    this.day = const Value.absent(),
+    this.name = const Value.absent(),
+    this.abbr = const Value.absent(),
+    this.startMinute = const Value.absent(),
+    this.endMinute = const Value.absent(),
+    this.color = const Value.absent(),
+    this.isNight = const Value.absent(),
+    this.alarmStart = const Value.absent(),
+    this.alarmEnd = const Value.absent(),
+    this.alarmEnabled = const Value.absent(),
+  });
+  ShiftManualShiftRowsCompanion.insert({
+    this.day = const Value.absent(),
+    required String name,
+    this.abbr = const Value.absent(),
+    required int startMinute,
+    required int endMinute,
+    this.color = const Value.absent(),
+    this.isNight = const Value.absent(),
+    this.alarmStart = const Value.absent(),
+    this.alarmEnd = const Value.absent(),
+    this.alarmEnabled = const Value.absent(),
+  })  : name = Value(name),
+        startMinute = Value(startMinute),
+        endMinute = Value(endMinute);
+  static Insertable<ShiftManualShiftRow> custom({
+    Expression<int>? day,
+    Expression<String>? name,
+    Expression<String>? abbr,
+    Expression<int>? startMinute,
+    Expression<int>? endMinute,
+    Expression<int>? color,
+    Expression<bool>? isNight,
+    Expression<bool>? alarmStart,
+    Expression<bool>? alarmEnd,
+    Expression<bool>? alarmEnabled,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (name != null) 'name': name,
+      if (abbr != null) 'abbr': abbr,
+      if (startMinute != null) 'start_minute': startMinute,
+      if (endMinute != null) 'end_minute': endMinute,
+      if (color != null) 'color': color,
+      if (isNight != null) 'is_night': isNight,
+      if (alarmStart != null) 'alarm_start': alarmStart,
+      if (alarmEnd != null) 'alarm_end': alarmEnd,
+      if (alarmEnabled != null) 'alarm_enabled': alarmEnabled,
+    });
+  }
+
+  ShiftManualShiftRowsCompanion copyWith(
+      {Value<int>? day,
+      Value<String>? name,
+      Value<String?>? abbr,
+      Value<int>? startMinute,
+      Value<int>? endMinute,
+      Value<int>? color,
+      Value<bool>? isNight,
+      Value<bool>? alarmStart,
+      Value<bool>? alarmEnd,
+      Value<bool>? alarmEnabled}) {
+    return ShiftManualShiftRowsCompanion(
+      day: day ?? this.day,
+      name: name ?? this.name,
+      abbr: abbr ?? this.abbr,
+      startMinute: startMinute ?? this.startMinute,
+      endMinute: endMinute ?? this.endMinute,
+      color: color ?? this.color,
+      isNight: isNight ?? this.isNight,
+      alarmStart: alarmStart ?? this.alarmStart,
+      alarmEnd: alarmEnd ?? this.alarmEnd,
+      alarmEnabled: alarmEnabled ?? this.alarmEnabled,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (abbr.present) {
+      map['abbr'] = Variable<String>(abbr.value);
+    }
+    if (startMinute.present) {
+      map['start_minute'] = Variable<int>(startMinute.value);
+    }
+    if (endMinute.present) {
+      map['end_minute'] = Variable<int>(endMinute.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    if (isNight.present) {
+      map['is_night'] = Variable<bool>(isNight.value);
+    }
+    if (alarmStart.present) {
+      map['alarm_start'] = Variable<bool>(alarmStart.value);
+    }
+    if (alarmEnd.present) {
+      map['alarm_end'] = Variable<bool>(alarmEnd.value);
+    }
+    if (alarmEnabled.present) {
+      map['alarm_enabled'] = Variable<bool>(alarmEnabled.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShiftManualShiftRowsCompanion(')
+          ..write('day: $day, ')
+          ..write('name: $name, ')
+          ..write('abbr: $abbr, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('color: $color, ')
+          ..write('isNight: $isNight, ')
+          ..write('alarmStart: $alarmStart, ')
+          ..write('alarmEnd: $alarmEnd, ')
+          ..write('alarmEnabled: $alarmEnabled')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ShiftClassRowsTable extends ShiftClassRows
     with TableInfo<$ShiftClassRowsTable, ShiftClassRow> {
   @override
@@ -4926,6 +5430,14 @@ class $CustomTemplatesTable extends CustomTemplates
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
+  static const VerificationMeta _overlaysMeta =
+      const VerificationMeta('overlays');
+  @override
+  late final GeneratedColumn<String> overlays = GeneratedColumn<String>(
+      'overlays', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -4943,6 +5455,7 @@ class $CustomTemplatesTable extends CustomTemplates
         monthly,
         monthSegments,
         teamSegOffsets,
+        overlays,
         createdAt
       ];
   @override
@@ -5006,6 +5519,10 @@ class $CustomTemplatesTable extends CustomTemplates
           teamSegOffsets.isAcceptableOrUnknown(
               data['team_seg_offsets']!, _teamSegOffsetsMeta));
     }
+    if (data.containsKey('overlays')) {
+      context.handle(_overlaysMeta,
+          overlays.isAcceptableOrUnknown(data['overlays']!, _overlaysMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -5039,6 +5556,8 @@ class $CustomTemplatesTable extends CustomTemplates
           .read(DriftSqlType.string, data['${effectivePrefix}month_segments'])!,
       teamSegOffsets: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}team_seg_offsets'])!,
+      overlays: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}overlays'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
     );
@@ -5073,6 +5592,11 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
 
   /// 班组的**段**偏移（逗号分隔）。与 [teamOffsets] 一样已归一化。
   final String teamSegOffsets;
+
+  /// 组合模板：跟主方案一起保存的叠加排班配置（JSON，见 `encodeTemplateOverlays`）。
+  ///
+  /// v23 新增；老模板的行由默认空串兜底，读回来就是「没有叠加」的普通模板。
+  final String overlays;
   final DateTime createdAt;
   const CustomTemplate(
       {required this.id,
@@ -5084,6 +5608,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
       required this.monthly,
       required this.monthSegments,
       required this.teamSegOffsets,
+      required this.overlays,
       required this.createdAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5097,6 +5622,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
     map['monthly'] = Variable<bool>(monthly);
     map['month_segments'] = Variable<String>(monthSegments);
     map['team_seg_offsets'] = Variable<String>(teamSegOffsets);
+    map['overlays'] = Variable<String>(overlays);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -5112,6 +5638,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
       monthly: Value(monthly),
       monthSegments: Value(monthSegments),
       teamSegOffsets: Value(teamSegOffsets),
+      overlays: Value(overlays),
       createdAt: Value(createdAt),
     );
   }
@@ -5129,6 +5656,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
       monthly: serializer.fromJson<bool>(json['monthly']),
       monthSegments: serializer.fromJson<String>(json['monthSegments']),
       teamSegOffsets: serializer.fromJson<String>(json['teamSegOffsets']),
+      overlays: serializer.fromJson<String>(json['overlays']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -5145,6 +5673,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
       'monthly': serializer.toJson<bool>(monthly),
       'monthSegments': serializer.toJson<String>(monthSegments),
       'teamSegOffsets': serializer.toJson<String>(teamSegOffsets),
+      'overlays': serializer.toJson<String>(overlays),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -5159,6 +5688,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
           bool? monthly,
           String? monthSegments,
           String? teamSegOffsets,
+          String? overlays,
           DateTime? createdAt}) =>
       CustomTemplate(
         id: id ?? this.id,
@@ -5170,6 +5700,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
         monthly: monthly ?? this.monthly,
         monthSegments: monthSegments ?? this.monthSegments,
         teamSegOffsets: teamSegOffsets ?? this.teamSegOffsets,
+        overlays: overlays ?? this.overlays,
         createdAt: createdAt ?? this.createdAt,
       );
   CustomTemplate copyWithCompanion(CustomTemplatesCompanion data) {
@@ -5188,6 +5719,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
       teamSegOffsets: data.teamSegOffsets.present
           ? data.teamSegOffsets.value
           : this.teamSegOffsets,
+      overlays: data.overlays.present ? data.overlays.value : this.overlays,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -5204,6 +5736,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
           ..write('monthly: $monthly, ')
           ..write('monthSegments: $monthSegments, ')
           ..write('teamSegOffsets: $teamSegOffsets, ')
+          ..write('overlays: $overlays, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -5211,7 +5744,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
 
   @override
   int get hashCode => Object.hash(id, name, classes, cycle, teamCount,
-      teamOffsets, monthly, monthSegments, teamSegOffsets, createdAt);
+      teamOffsets, monthly, monthSegments, teamSegOffsets, overlays, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5225,6 +5758,7 @@ class CustomTemplate extends DataClass implements Insertable<CustomTemplate> {
           other.monthly == this.monthly &&
           other.monthSegments == this.monthSegments &&
           other.teamSegOffsets == this.teamSegOffsets &&
+          other.overlays == this.overlays &&
           other.createdAt == this.createdAt);
 }
 
@@ -5238,6 +5772,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
   final Value<bool> monthly;
   final Value<String> monthSegments;
   final Value<String> teamSegOffsets;
+  final Value<String> overlays;
   final Value<DateTime> createdAt;
   const CustomTemplatesCompanion({
     this.id = const Value.absent(),
@@ -5249,6 +5784,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
     this.monthly = const Value.absent(),
     this.monthSegments = const Value.absent(),
     this.teamSegOffsets = const Value.absent(),
+    this.overlays = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   CustomTemplatesCompanion.insert({
@@ -5261,6 +5797,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
     this.monthly = const Value.absent(),
     this.monthSegments = const Value.absent(),
     this.teamSegOffsets = const Value.absent(),
+    this.overlays = const Value.absent(),
     required DateTime createdAt,
   })  : name = Value(name),
         classes = Value(classes),
@@ -5278,6 +5815,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
     Expression<bool>? monthly,
     Expression<String>? monthSegments,
     Expression<String>? teamSegOffsets,
+    Expression<String>? overlays,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -5290,6 +5828,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
       if (monthly != null) 'monthly': monthly,
       if (monthSegments != null) 'month_segments': monthSegments,
       if (teamSegOffsets != null) 'team_seg_offsets': teamSegOffsets,
+      if (overlays != null) 'overlays': overlays,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -5304,6 +5843,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
       Value<bool>? monthly,
       Value<String>? monthSegments,
       Value<String>? teamSegOffsets,
+      Value<String>? overlays,
       Value<DateTime>? createdAt}) {
     return CustomTemplatesCompanion(
       id: id ?? this.id,
@@ -5315,6 +5855,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
       monthly: monthly ?? this.monthly,
       monthSegments: monthSegments ?? this.monthSegments,
       teamSegOffsets: teamSegOffsets ?? this.teamSegOffsets,
+      overlays: overlays ?? this.overlays,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -5349,6 +5890,9 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
     if (teamSegOffsets.present) {
       map['team_seg_offsets'] = Variable<String>(teamSegOffsets.value);
     }
+    if (overlays.present) {
+      map['overlays'] = Variable<String>(overlays.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5367,6 +5911,7 @@ class CustomTemplatesCompanion extends UpdateCompanion<CustomTemplate> {
           ..write('monthly: $monthly, ')
           ..write('monthSegments: $monthSegments, ')
           ..write('teamSegOffsets: $teamSegOffsets, ')
+          ..write('overlays: $overlays, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -6057,6 +6602,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ScheduleSpanRowsTable(this);
   late final $ScheduleOverlayRowsTable scheduleOverlayRows =
       $ScheduleOverlayRowsTable(this);
+  late final $ShiftManualShiftRowsTable shiftManualShiftRows =
+      $ShiftManualShiftRowsTable(this);
   late final $ShiftClassRowsTable shiftClassRows = $ShiftClassRowsTable(this);
   late final $ShiftCycleRowsTable shiftCycleRows = $ShiftCycleRowsTable(this);
   late final $ScheduleMonthSegmentRowsTable scheduleMonthSegmentRows =
@@ -6085,6 +6632,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         shiftScheduleRows,
         scheduleSpanRows,
         scheduleOverlayRows,
+        shiftManualShiftRows,
         shiftClassRows,
         shiftCycleRows,
         scheduleMonthSegmentRows,
@@ -6732,6 +7280,260 @@ typedef $$ScheduleOverlayRowsTableProcessedTableManager = ProcessedTableManager<
     ),
     ScheduleOverlayRow,
     PrefetchHooks Function()>;
+typedef $$ShiftManualShiftRowsTableCreateCompanionBuilder
+    = ShiftManualShiftRowsCompanion Function({
+  Value<int> day,
+  required String name,
+  Value<String?> abbr,
+  required int startMinute,
+  required int endMinute,
+  Value<int> color,
+  Value<bool> isNight,
+  Value<bool> alarmStart,
+  Value<bool> alarmEnd,
+  Value<bool> alarmEnabled,
+});
+typedef $$ShiftManualShiftRowsTableUpdateCompanionBuilder
+    = ShiftManualShiftRowsCompanion Function({
+  Value<int> day,
+  Value<String> name,
+  Value<String?> abbr,
+  Value<int> startMinute,
+  Value<int> endMinute,
+  Value<int> color,
+  Value<bool> isNight,
+  Value<bool> alarmStart,
+  Value<bool> alarmEnd,
+  Value<bool> alarmEnabled,
+});
+
+class $$ShiftManualShiftRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $ShiftManualShiftRowsTable> {
+  $$ShiftManualShiftRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get abbr => $composableBuilder(
+      column: $table.abbr, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get startMinute => $composableBuilder(
+      column: $table.startMinute, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get endMinute => $composableBuilder(
+      column: $table.endMinute, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isNight => $composableBuilder(
+      column: $table.isNight, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get alarmStart => $composableBuilder(
+      column: $table.alarmStart, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get alarmEnd => $composableBuilder(
+      column: $table.alarmEnd, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get alarmEnabled => $composableBuilder(
+      column: $table.alarmEnabled, builder: (column) => ColumnFilters(column));
+}
+
+class $$ShiftManualShiftRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ShiftManualShiftRowsTable> {
+  $$ShiftManualShiftRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get abbr => $composableBuilder(
+      column: $table.abbr, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get startMinute => $composableBuilder(
+      column: $table.startMinute, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get endMinute => $composableBuilder(
+      column: $table.endMinute, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isNight => $composableBuilder(
+      column: $table.isNight, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get alarmStart => $composableBuilder(
+      column: $table.alarmStart, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get alarmEnd => $composableBuilder(
+      column: $table.alarmEnd, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get alarmEnabled => $composableBuilder(
+      column: $table.alarmEnabled,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$ShiftManualShiftRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ShiftManualShiftRowsTable> {
+  $$ShiftManualShiftRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get abbr =>
+      $composableBuilder(column: $table.abbr, builder: (column) => column);
+
+  GeneratedColumn<int> get startMinute => $composableBuilder(
+      column: $table.startMinute, builder: (column) => column);
+
+  GeneratedColumn<int> get endMinute =>
+      $composableBuilder(column: $table.endMinute, builder: (column) => column);
+
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<bool> get isNight =>
+      $composableBuilder(column: $table.isNight, builder: (column) => column);
+
+  GeneratedColumn<bool> get alarmStart => $composableBuilder(
+      column: $table.alarmStart, builder: (column) => column);
+
+  GeneratedColumn<bool> get alarmEnd =>
+      $composableBuilder(column: $table.alarmEnd, builder: (column) => column);
+
+  GeneratedColumn<bool> get alarmEnabled => $composableBuilder(
+      column: $table.alarmEnabled, builder: (column) => column);
+}
+
+class $$ShiftManualShiftRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ShiftManualShiftRowsTable,
+    ShiftManualShiftRow,
+    $$ShiftManualShiftRowsTableFilterComposer,
+    $$ShiftManualShiftRowsTableOrderingComposer,
+    $$ShiftManualShiftRowsTableAnnotationComposer,
+    $$ShiftManualShiftRowsTableCreateCompanionBuilder,
+    $$ShiftManualShiftRowsTableUpdateCompanionBuilder,
+    (
+      ShiftManualShiftRow,
+      BaseReferences<_$AppDatabase, $ShiftManualShiftRowsTable,
+          ShiftManualShiftRow>
+    ),
+    ShiftManualShiftRow,
+    PrefetchHooks Function()> {
+  $$ShiftManualShiftRowsTableTableManager(
+      _$AppDatabase db, $ShiftManualShiftRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShiftManualShiftRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ShiftManualShiftRowsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ShiftManualShiftRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> day = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String?> abbr = const Value.absent(),
+            Value<int> startMinute = const Value.absent(),
+            Value<int> endMinute = const Value.absent(),
+            Value<int> color = const Value.absent(),
+            Value<bool> isNight = const Value.absent(),
+            Value<bool> alarmStart = const Value.absent(),
+            Value<bool> alarmEnd = const Value.absent(),
+            Value<bool> alarmEnabled = const Value.absent(),
+          }) =>
+              ShiftManualShiftRowsCompanion(
+            day: day,
+            name: name,
+            abbr: abbr,
+            startMinute: startMinute,
+            endMinute: endMinute,
+            color: color,
+            isNight: isNight,
+            alarmStart: alarmStart,
+            alarmEnd: alarmEnd,
+            alarmEnabled: alarmEnabled,
+          ),
+          createCompanionCallback: ({
+            Value<int> day = const Value.absent(),
+            required String name,
+            Value<String?> abbr = const Value.absent(),
+            required int startMinute,
+            required int endMinute,
+            Value<int> color = const Value.absent(),
+            Value<bool> isNight = const Value.absent(),
+            Value<bool> alarmStart = const Value.absent(),
+            Value<bool> alarmEnd = const Value.absent(),
+            Value<bool> alarmEnabled = const Value.absent(),
+          }) =>
+              ShiftManualShiftRowsCompanion.insert(
+            day: day,
+            name: name,
+            abbr: abbr,
+            startMinute: startMinute,
+            endMinute: endMinute,
+            color: color,
+            isNight: isNight,
+            alarmStart: alarmStart,
+            alarmEnd: alarmEnd,
+            alarmEnabled: alarmEnabled,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ShiftManualShiftRowsTable,
+                        ShiftManualShiftRow>(table),
+                    BaseReferences<_$AppDatabase, $ShiftManualShiftRowsTable,
+                        ShiftManualShiftRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ShiftManualShiftRowsTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $ShiftManualShiftRowsTable,
+        ShiftManualShiftRow,
+        $$ShiftManualShiftRowsTableFilterComposer,
+        $$ShiftManualShiftRowsTableOrderingComposer,
+        $$ShiftManualShiftRowsTableAnnotationComposer,
+        $$ShiftManualShiftRowsTableCreateCompanionBuilder,
+        $$ShiftManualShiftRowsTableUpdateCompanionBuilder,
+        (
+          ShiftManualShiftRow,
+          BaseReferences<_$AppDatabase, $ShiftManualShiftRowsTable,
+              ShiftManualShiftRow>
+        ),
+        ShiftManualShiftRow,
+        PrefetchHooks Function()>;
 typedef $$ShiftClassRowsTableCreateCompanionBuilder = ShiftClassRowsCompanion
     Function({
   Value<int> id,
@@ -8767,6 +9569,7 @@ typedef $$CustomTemplatesTableCreateCompanionBuilder = CustomTemplatesCompanion
   Value<bool> monthly,
   Value<String> monthSegments,
   Value<String> teamSegOffsets,
+  Value<String> overlays,
   required DateTime createdAt,
 });
 typedef $$CustomTemplatesTableUpdateCompanionBuilder = CustomTemplatesCompanion
@@ -8780,6 +9583,7 @@ typedef $$CustomTemplatesTableUpdateCompanionBuilder = CustomTemplatesCompanion
   Value<bool> monthly,
   Value<String> monthSegments,
   Value<String> teamSegOffsets,
+  Value<String> overlays,
   Value<DateTime> createdAt,
 });
 
@@ -8819,6 +9623,9 @@ class $$CustomTemplatesTableFilterComposer
   ColumnFilters<String> get teamSegOffsets => $composableBuilder(
       column: $table.teamSegOffsets,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get overlays => $composableBuilder(
+      column: $table.overlays, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -8862,6 +9669,9 @@ class $$CustomTemplatesTableOrderingComposer
       column: $table.teamSegOffsets,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get overlays => $composableBuilder(
+      column: $table.overlays, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 }
@@ -8901,6 +9711,9 @@ class $$CustomTemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get teamSegOffsets => $composableBuilder(
       column: $table.teamSegOffsets, builder: (column) => column);
+
+  GeneratedColumn<String> get overlays =>
+      $composableBuilder(column: $table.overlays, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -8942,6 +9755,7 @@ class $$CustomTemplatesTableTableManager extends RootTableManager<
             Value<bool> monthly = const Value.absent(),
             Value<String> monthSegments = const Value.absent(),
             Value<String> teamSegOffsets = const Value.absent(),
+            Value<String> overlays = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
           }) =>
               CustomTemplatesCompanion(
@@ -8954,6 +9768,7 @@ class $$CustomTemplatesTableTableManager extends RootTableManager<
             monthly: monthly,
             monthSegments: monthSegments,
             teamSegOffsets: teamSegOffsets,
+            overlays: overlays,
             createdAt: createdAt,
           ),
           createCompanionCallback: ({
@@ -8966,6 +9781,7 @@ class $$CustomTemplatesTableTableManager extends RootTableManager<
             Value<bool> monthly = const Value.absent(),
             Value<String> monthSegments = const Value.absent(),
             Value<String> teamSegOffsets = const Value.absent(),
+            Value<String> overlays = const Value.absent(),
             required DateTime createdAt,
           }) =>
               CustomTemplatesCompanion.insert(
@@ -8978,6 +9794,7 @@ class $$CustomTemplatesTableTableManager extends RootTableManager<
             monthly: monthly,
             monthSegments: monthSegments,
             teamSegOffsets: teamSegOffsets,
+            overlays: overlays,
             createdAt: createdAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -9316,6 +10133,8 @@ class $AppDatabaseManager {
       $$ScheduleSpanRowsTableTableManager(_db, _db.scheduleSpanRows);
   $$ScheduleOverlayRowsTableTableManager get scheduleOverlayRows =>
       $$ScheduleOverlayRowsTableTableManager(_db, _db.scheduleOverlayRows);
+  $$ShiftManualShiftRowsTableTableManager get shiftManualShiftRows =>
+      $$ShiftManualShiftRowsTableTableManager(_db, _db.shiftManualShiftRows);
   $$ShiftClassRowsTableTableManager get shiftClassRows =>
       $$ShiftClassRowsTableTableManager(_db, _db.shiftClassRows);
   $$ShiftCycleRowsTableTableManager get shiftCycleRows =>

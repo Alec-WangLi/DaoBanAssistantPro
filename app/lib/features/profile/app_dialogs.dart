@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.25\n'
+    '· 叠加排班最后的收尾：新增「临时加一班」—— 在日历选中某一天，点班次行或单日改班入口就能临时加一班，不用归属任何排班方案或周期；可设名称、起止时间、颜色、是否夜班与上下班提醒，当天和主方案、叠加表一起生效，卡上点它可随时改或删\n'
+    '· 「我的模板」现在可以把当前方案的叠加排班表一起存下来：用这套模板新建排班时，主方案与各张叠加表（名称、颜色、结构与启用状态）会一起恢复；叠加表的生效日期范围不随模板保存，建好后按需再设\n'
+    '· 顺手修的：叠加排班表编辑页里「标识色」的取色弹窗标题现在正确显示「标识色」，不再写通用的「班次颜色」\n'
+    '\n'
         'v0.14.24\n'
     '· 叠加排班二期补齐：请假、加班与调班备注现在按方案各自记录 —— 有叠加表时，信息卡里每一轨显示各自那一套，点哪一轨就只改那套方案；整天请假也只压那一轨的班次闹钟\n'
     '· 「未来 30 天」里叠加轨的每一条闹钟都有独立开关，同一天可以只关其中一轨；叠加排班表可改绑方案、上下移动调整先后顺序\n'
@@ -94,14 +99,14 @@ const String _changelogZh =
     '· 只换颜色，不换结构：班次色、卡片布局、字号与交互照旧；关掉开关后与原来逐像素相同\n'
     '· 响铃页保持中性配色，夜里被叫醒时不换气氛；系统开了「移除动画」时，暖窗直接显示最终亮度\n'
     '\n'
-        'v0.14.15\n'
-    '· 待办标题框随文字一直长高：不再停在 3 行，写多长显示多长，超出部分在弹窗里滚动 —— 改长标题时更好定位光标\n'
-    '· 支持者专属页新增「专属外观」：第一件是圣诞外观开关，现在打开会记住，下个版本更新后自动生效\n'
-    '· 文案：把「支持不会解锁更多功能」改成「不会解锁必需的功能 —— 排班、闹钟、待办永远对所有人开放」，给专属装饰留出位置\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.25\n'
+    '· Overlay schedules are now complete with a one-off shift: on a selected day, tap the shift row or the single-day adjust entry to add a shift just for that day, with no schedule or rotation needed; set its name, start and end times, colour, night flag and start/end reminders, and it takes effect alongside the main schedule and any overlays - tap it on the card to edit or delete it anytime\n'
+    '· My templates can now save a schedule together with its overlay schedules: creating a schedule from that template restores the main schedule and each overlay (name, colour, structure and enabled state); overlay date ranges are not stored in the template and can be set after creation\n'
+    '· Fixed: the colour picker title opened from the overlay schedule editor now reads Accent colour instead of the generic Shift colour\n'
+    '\n'
             'v0.14.24\n'
     '· Overlay schedules, part two: leave, overtime and schedule notes are now stored per schedule - with overlays active, each lane on the info card shows its own record and tapping a lane edits only that schedule; a full-day leave suppresses only that lane\'s shift alarms\n'
     '· In the 30-day preview, each overlay lane alarm has its own switch, so you can turn off one lane without affecting the other; overlays can be rebound to another schedule and reordered up or down\n'
@@ -146,11 +151,6 @@ const String _changelogEn =
     '· Supporter Christmas look is now live: Polar Frost - midnight-blue night, pine silhouettes and one warm window, with gold only on the nav bar and top pills; the calendar drifts a little snow and glass picks up a faint frost tint\n'
     '· Colours only, no layout changes: shift colours, cards, type sizes and interactions stay as they are; turn it off and the app is pixel-identical to before\n'
     '· The ringing screen stays neutral so a night alarm does not change the mood; with system animations removed, the warm window shows its final brightness at once\n'
-    '\n'
-            'v0.14.15\n'
-    '· The todo title field now grows with the text instead of stopping at 3 lines - write as much as you need and scroll inside the dialog, so long titles are easier to edit\n'
-    '· The supporter page gains Supporter looks: the first item is a Christmas look switch. Turn it on now and it is remembered; it applies after the next update\n'
-    '· Wording: "support does not unlock more features" becomes "does not unlock essential features - scheduling, alarms and todos stay open to everyone", making room for supporter decorations\n'
     '\n'
     ;
 

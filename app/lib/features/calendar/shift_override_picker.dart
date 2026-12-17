@@ -22,7 +22,7 @@ import '../../domain/shift_rotation.dart';
 ///
 /// `noteOnly` 是 2026-12-09（issue #18）补的第五条：用户只想改备注、不动班次。
 /// 在这之前备注只有「点某个班次」一条提交路径，改完直接退出弹层就丢了。
-enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly }
+enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly, manual }
 
 class ShiftOverrideChoice {
   const ShiftOverrideChoice.change(ShiftClass this.shift,
@@ -54,6 +54,14 @@ class ShiftOverrideChoice {
         restore = false,
         noteChanged = true,
         intent = ShiftOverrideIntent.noteOnly;
+
+  /// 打开「临时加一班」弹窗（只影响这一天；已有临时班次时打开编辑）。
+  const ShiftOverrideChoice.manual()
+      : shift = null,
+        restore = false,
+        note = null,
+        noteChanged = false,
+        intent = ShiftOverrideIntent.manual;
 
   final ShiftClass? shift;
   final bool restore;
@@ -124,6 +132,8 @@ Future<ShiftOverrideChoice?> showShiftOverridePicker(
   bool canRestore = false,
   String? initialNote,
   String Function(ShiftClass) timeRangeOf = _defaultTimeRange,
+  bool showManualAction = false,
+  bool hasManualShift = false,
 }) {
   final days = daysBetween(from, to) + 1;
   return showGlassSheet<ShiftOverrideChoice>(
@@ -143,6 +153,8 @@ Future<ShiftOverrideChoice?> showShiftOverridePicker(
       canRestore: canRestore,
       initialNote: initialNote,
       timeRangeOf: timeRangeOf,
+      showManualAction: showManualAction,
+      hasManualShift: hasManualShift,
     ),
   );
 }
@@ -159,6 +171,8 @@ class _ShiftOverrideSheet extends StatefulWidget {
     required this.canRestore,
     required this.initialNote,
     required this.timeRangeOf,
+    required this.showManualAction,
+    required this.hasManualShift,
   });
 
   final ShiftSchedule schedule;
@@ -167,6 +181,8 @@ class _ShiftOverrideSheet extends StatefulWidget {
   final bool canRestore;
   final String? initialNote;
   final String Function(ShiftClass) timeRangeOf;
+  final bool showManualAction;
+  final bool hasManualShift;
 
   @override
   State<_ShiftOverrideSheet> createState() => _ShiftOverrideSheetState();
@@ -365,6 +381,16 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                 label: L10n.overtime,
                 choice: const ShiftOverrideChoice.overtime(),
               ),
+              if (widget.showManualAction)
+                _extraAction(
+                  context,
+                  key: 'shift-override-manual',
+                  icon: Icons.add_business_outlined,
+                  label: widget.hasManualShift
+                      ? L10n.manualShiftEdit
+                      : L10n.manualShiftAdd,
+                  choice: const ShiftOverrideChoice.manual(),
+                ),
               if (widget.canRestore)
                 GlassPressable(
                   child: ListTile(

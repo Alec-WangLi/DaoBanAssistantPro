@@ -13,9 +13,99 @@
 //    只有 `from` = 一直持续。
 library;
 
+import '../core/l10n.dart';
 import 'monthly_pattern.dart';
 import 'shift_ref.dart';
 import 'shift_rotation.dart';
+
+/// 手动临时班次在 `DayShift.scheduleId` 上的哨兵值。
+///
+/// 它不是任何一套排班方案的行 id（自增 id 恒为正），于是按方案存取请假 / 覆盖
+/// 的记录天然查不到它、也不该查到它。单独抽成常量，免得某处拿 `scheduleId ==
+/// null` 当「没有方案」时把临时班次误判成老数据的「全局按天」口径。
+const int kManualLaneScheduleId = -1;
+
+/// 手动临时班次占用的原生闹钟轨号。
+///
+/// 主方案槽 0、叠加槽 1..3（上限 3 条），临时班次固定在槽 4；原生 id 空间
+/// 每槽 600 个号（`alarm_service.dart` 的 `slot × 600 + …`），Kotlin 侧扫描
+/// 0..9600，余量充足。
+const int kManualLaneSlot = 4;
+
+/// 手动临时加的一班：不挂任何周期，只属于某一天。
+///
+/// 「某天临时替班 / 临时支援」用。一天最多一条（主键是 [day]），时段、颜色、
+/// 是否算夜班与开始 / 结束提醒都在这一条上；[alarmEnabled] 是闹钟页那颗按天
+/// 总开关（关掉不清 [alarmStart] / [alarmEnd]，与班次的 alarmEnabled 同语义）。
+class ManualShift {
+  const ManualShift({
+    required this.day,
+    required this.name,
+    this.abbr,
+    required this.startMinute,
+    required this.endMinute,
+    this.color = 0xFF5B7FFF,
+    this.isNight = false,
+    this.alarmStart = true,
+    this.alarmEnd = false,
+    this.alarmEnabled = true,
+  });
+
+  /// 自 epoch 的天数（与 `dayNumber` 同口径）。
+  final int day;
+
+  final String name;
+  final String? abbr;
+
+  /// 分钟自当天午夜；结束早于开始按跨午夜班次解释（与 [ShiftClass] 同口径）。
+  final int startMinute;
+  final int endMinute;
+  final int color;
+  final bool isNight;
+  final bool alarmStart;
+  final bool alarmEnd;
+
+  /// 闹钟总开关（闹钟页那一轨的开关写这里）。
+  final bool alarmEnabled;
+
+  /// 合成一条 [ShiftClass]：开始 / 结束提醒各对应一条上下班锚点闹钟。
+  ///
+  /// 总开关关着时这里仍把 `alarmEnabled` 定为「有没有配置提醒」——否则闹钟页
+  /// 会连那一行都跳过，用户就再也找不到把开关拨回来的入口（与主轨班次的
+  /// `alarmEnabled` 保留配置、由按天覆盖控制是否响是同一条思路；临时班次只有
+  /// 一天，总开关就是它自己的按天开关）。
+  ShiftClass toShiftClass() => ShiftClass(
+        name: name,
+        abbr: abbr,
+        startMinute: startMinute,
+        endMinute: endMinute,
+        isNight: isNight,
+        color: color,
+        alarmEnabled: alarmStart || alarmEnd,
+        alarms: [
+          if (alarmStart)
+            const ShiftAlarm(minute: 0, anchor: ShiftAlarmAnchor.shiftStart),
+          if (alarmEnd)
+            const ShiftAlarm(minute: 0, anchor: ShiftAlarmAnchor.shiftEnd),
+        ],
+      );
+
+  /// 给 [DayShift.schedule] 用的单班次方案外壳（恒为这一天这一班）。
+  ShiftSchedule toSchedule() => ShiftSchedule(
+        name: name,
+        anchorDate: DateTime.utc(2000, 1, 1),
+        classes: [toShiftClass()],
+        cycle: const [0],
+        teamCount: 1,
+        teamNames: [name],
+        ourTeamIndex: 0,
+        teamOffsets: const [0],
+      );
+
+  /// 信息卡定高 / 小组件重推指纹里代表这一条的那段。
+  String get cacheToken => '$day|$name|${abbr ?? ''}|$startMinute|$endMinute|'
+      '$color|$isNight|$alarmStart|$alarmEnd|$alarmEnabled';
+}
 
 /// 一条「叠加排班表」：在主链之外额外生效的一套路子。
 ///
@@ -71,9 +161,11 @@ class ScheduleOverlay {
       schedule.dayOverrides.containsKey(dayNumber(day));
 }
 
-/// 某天列表里的一条班次：主方案（slot 0）或某条叠加（slot 1..）。
+/// 某天列表里的一条班次：主方案（slot 0）、某条叠加（slot 1..3）或手动临时班次
+/// （slot 4，[isManual]）。
 ///
-/// [scheduleId] 是**方案行 id**（写按天改班覆盖 / 闹钟槽位都要它），
+/// [scheduleId] 是**方案行 id**（写按天改班覆盖 / 闹钟槽位都要它），手动临时
+/// 班次没有方案行，用哨兵 [kManualLaneScheduleId]；
 /// [schedule] 是所属方案的领域模型（信息卡点开调班时列它的班次定义）。
 class DayShift {
   const DayShift({
@@ -83,29 +175,40 @@ class DayShift {
     required this.sourceLabel,
     this.sourceColor,
     this.isOverlay = false,
+    this.isManual = false,
     this.overlayId,
     this.slot = 0,
     this.adjusted = false,
+    this.manualAlarmEnabled = true,
   });
 
   final ShiftClass shift;
   final ShiftSchedule schedule;
   final int? scheduleId;
 
-  /// 展示名：主方案 = 方案名；叠加 = 叠加的展示名（未填则方案名）。
+  /// 展示名：主方案 = 方案名；叠加 = 叠加的展示名（未填则方案名）；
+  /// 手动临时班次 = [L10n.manualLaneLabel]。
   final String sourceLabel;
 
   /// 叠加自己配的颜色；null = 用班次颜色。
   final int? sourceColor;
 
   final bool isOverlay;
+
+  /// 手动临时加的一班（不挂方案 / 周期，只属于某一天）。
+  final bool isManual;
+
   final int? overlayId;
 
-  /// 原生 id 的「轨」号：0 = 主方案，1.. = 叠加（与链里 overlays 的顺序对应）。
+  /// 原生 id 的「轨」号：0 = 主方案，1.. = 叠加（与链里 overlays 的顺序对应），
+  /// 4 = 手动临时班次（[kManualLaneSlot]）。
   final int slot;
 
   /// 这一天有没有被按天改班调过（属于这一轨所属的方案）。
   final bool adjusted;
+
+  /// 手动临时班次自己的闹钟总开关（其余轨恒 true，按天覆盖在闹钟服务那边查）。
+  final bool manualAlarmEnabled;
 
   /// 实际展示色：叠加指定了就用它，否则用班次色。
   int get displayColor => sourceColor ?? shift.color;
@@ -173,6 +276,7 @@ class ScheduleChain implements ShiftSource {
   const ScheduleChain({
     this.spans = const [],
     this.overlays = const [],
+    this.manualShifts = const {},
     this.fallback,
     this.fallbackId,
   });
@@ -186,6 +290,12 @@ class ScheduleChain implements ShiftSource {
   /// 生效区间在每条 [ScheduleOverlay] 自己身上；主链的 [scheduleOn] 一个字
   /// 都不受影响。
   final List<ScheduleOverlay> overlays;
+
+  /// 手动临时班次：`dayNumber → ManualShift`。功能开关关闭时装配方给空表。
+  final Map<int, ManualShift> manualShifts;
+
+  /// 那天的手动临时班次（没有则 null）。
+  ManualShift? manualShiftOn(DateTime day) => manualShifts[dayNumber(day)];
 
   /// 当前方案（`isCurrent`）。**老库全靠它**：两列都是 null 时 [spans] 为空，
   /// 每天都落到这里，行为与从前一字不差。
@@ -232,6 +342,7 @@ class ScheduleChain implements ShiftSource {
   /// **别退回 `shiftOn(day) != null`**：那个判据把空白表当空库，于是只有一套法定
   /// 班次的人整张日历被那句指路盖住（v0.9.14 真机反馈，也正是这一对判据分家的原因）。
   bool hasScheduleOn(DateTime day) {
+    if (manualShiftOn(day) != null) return true;
     if (scheduleOn(day) != null) return true;
     final primaryId = scheduleIdOn(day);
     for (final o in overlays) {
@@ -285,6 +396,19 @@ class ScheduleChain implements ShiftSource {
         overlayId: o.id,
         slot: i + 1,
         adjusted: o.adjustedOn(day),
+      ));
+    }
+    // 手动临时班次永远排在最后、固定槽 4：它不依附任何方案 / 周期。
+    final manual = manualShiftOn(day);
+    if (manual != null) {
+      out.add(DayShift(
+        shift: manual.toShiftClass(),
+        schedule: manual.toSchedule(),
+        scheduleId: kManualLaneScheduleId,
+        sourceLabel: L10n.manualLaneLabel,
+        isManual: true,
+        slot: kManualLaneSlot,
+        manualAlarmEnabled: manual.alarmEnabled,
       ));
     }
     return out;
@@ -359,7 +483,8 @@ class ScheduleChain implements ShiftSource {
   bool get hasCycle =>
       spans.any((s) => !s.schedule.isBlank) ||
       (fallback != null && !fallback!.isBlank) ||
-      overlays.any((o) => o.enabled && !o.schedule.isBlank);
+      overlays.any((o) => o.enabled && !o.schedule.isBlank) ||
+      manualShifts.isNotEmpty;
 
   /// 链上有没有**任何一套在用**的方案 —— 空白表也算。
   ///
@@ -370,7 +495,10 @@ class ScheduleChain implements ShiftSource {
   ///     小组件原先写「还没有排班，点一下去设置」，可用户明明排了（2026-09-30
   ///     真机反馈那一类错的同源处）。
   bool get hasAnySchedule =>
-      spans.isNotEmpty || fallback != null || overlays.any((o) => o.enabled);
+      spans.isNotEmpty ||
+      fallback != null ||
+      overlays.any((o) => o.enabled) ||
+      manualShifts.isNotEmpty;
 
   /// 这个月里有没有被**按天改班**调过的日子。
   ///
@@ -411,6 +539,8 @@ class ScheduleChain implements ShiftSource {
               '${o.startDate?.millisecondsSinceEpoch ?? '-'}|'
               '${o.endDate?.millisecondsSinceEpoch ?? '-'}|'
               '${_sourceKey(o.schedule)}',
+      if (manualShifts.isNotEmpty)
+        'm:${(manualShifts.keys.toList()..sort()).map((k) => manualShifts[k]!.cacheToken).join(',')}',
     ];
     return parts.join(';');
   }

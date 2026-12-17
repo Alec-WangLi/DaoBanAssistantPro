@@ -363,9 +363,14 @@ class _ShiftTemplatePickerScreenState
 
   /// 「我的模板」的副标题：按月那份要说「每月几段」而不是「几天一轮」
   /// （它周期本来就是空的，照搬会写出「0 天一轮」）。
-  String _savedSubtitle(ScheduleTemplate t) => t.monthly
-      ? L10n.savedTemplateSubtitleMonthly(t.monthlySegments.length, t.teamCount)
-      : L10n.savedTemplateSubtitle(t.cycleLength, t.teamCount);
+  String _savedSubtitle(ScheduleTemplate t) {
+    final base = t.monthly
+        ? L10n.savedTemplateSubtitleMonthly(t.monthlySegments.length, t.teamCount)
+        : L10n.savedTemplateSubtitle(t.cycleLength, t.teamCount);
+    return t.overlays.isEmpty
+        ? base
+        : L10n.savedTemplateWithOverlays(base, t.overlays.length);
+  }
 
   /// 「按月排班」：与「我自己排」并排，同属「从零开始」那一类。
   ///
@@ -709,7 +714,8 @@ Future<int?> createScheduleFromTemplatePicker(
   final picked = choice.template;
   final mine = choice.savedTemplate;
   final teamCount = picked?.teamCount ?? mine?.teamCount ?? d.teamCount;
-  return ref.read(appRepositoryProvider).saveSchedule(
+  final repo = ref.read(appRepositoryProvider);
+  final mainId = await repo.saveSchedule(
         name: mine?.name ?? picked?.subtitle ?? L10n.newSchedule,
         anchorDate: dateOnly(appNow()),
         classes: picked?.classes ?? mine?.classes ?? d.classes,
@@ -734,4 +740,43 @@ Future<int?> createScheduleFromTemplatePicker(
         monthSegments: mine?.monthlySegments ?? const [],
         teamSegOffsets: mine?.teamSegOffsets ?? const [],
       );
+
+  // 组合模板：把随模板存下的叠加排班也建出来并挂到新主方案上。
+  //
+  // 功能开关关着时跳过（与叠加功能关闭时不装配一致）—— 否则会建出一批看不见
+  // 的排班表，用户以为「模板没生效」。叠加日期不代用户收窄，套用后默认全程生效。
+  final overlays = mine?.overlays ?? const <TemplateOverlay>[];
+  if (overlays.isNotEmpty && ref.read(overlayFeatureActiveProvider)) {
+    final anchor = dateOnly(appNow());
+    for (var i = 0; i < overlays.length; i++) {
+      final o = overlays[i];
+      final fallbackName = (o.label?.trim().isNotEmpty ?? false)
+          ? o.label!.trim()
+          : L10n.newSchedule;
+      final overlayScheduleId = await repo.saveSchedule(
+        name: o.scheduleName.trim().isEmpty
+            ? fallbackName
+            : o.scheduleName.trim(),
+        anchorDate: anchor,
+        classes: o.classes,
+        cycle: o.cycle,
+        makeCurrent: false,
+        teamCount: o.teamCount,
+        teamNames: L10n.defaultTeamNames(o.teamCount),
+        ourTeamIndex: 0,
+        teamOffsets: o.teamOffsets,
+        monthly: o.monthly,
+        monthSegments: o.monthlySegments,
+        teamSegOffsets: o.teamSegOffsets,
+      );
+      await repo.addScheduleOverlay(
+        scheduleId: overlayScheduleId,
+        label: o.label,
+        color: o.color,
+        enabled: o.enabled,
+        sortOrder: i,
+      );
+    }
+  }
+  return mainId;
 }

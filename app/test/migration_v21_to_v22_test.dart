@@ -87,7 +87,7 @@ void main() {
     final db = await _openV21(withSchedules: true);
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 22);
+    expect(db.schemaVersion, 23);
     final repo = AppRepository(db);
     final d1 = dayNumber(DateTime.utc(2026, 11, 1));
     final d2 = dayNumber(DateTime.utc(2026, 11, 10));

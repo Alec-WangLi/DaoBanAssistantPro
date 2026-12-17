@@ -23,6 +23,7 @@ class ScheduleTemplate {
     this.monthly = false,
     this.monthlySegments = const [],
     this.teamSegOffsets = const [],
+    this.overlays = const [],
   });
 
   /// 库里的行 id；null = 还没落库。
@@ -45,6 +46,15 @@ class ScheduleTemplate {
 
   /// 班组的**段**偏移（按月模式用）。与 [teamOffsets] 分开，单位不同。
   final List<int> teamSegOffsets;
+
+  /// 组合模板：跟主方案一起存下来的叠加排班配置（有序，最多 3 条）。
+  ///
+  /// 老模板没有这一列（默认空串），读回来是空表 —— 行为与从前一致。
+  /// 叠加的**日期范围**不进模板（那是一次实例的生效区间，与基准日同性质），
+  /// 新套用出来的叠加默认不限日期，用户在排班管理里再按需收窄。
+  final List<TemplateOverlay> overlays;
+
+  bool get hasOverlays => overlays.isNotEmpty;
 
   int get cycleLength => cycle.length;
 
@@ -96,7 +106,7 @@ class ScheduleTemplate {
   /// 取模的单位是**段数**（段偏移的单位是段，不是天）。不归一化的话，用模板建
   /// 出来的方案里「我们班组」会指到别人身上（周期那条是同一个坑）。
   static ScheduleTemplate fromSchedule(ShiftSchedule s,
-      {required String name}) {
+      {required String name, List<TemplateOverlay> overlays = const []}) {
     final n = s.teamCount;
     final ours = (s.ourTeamIndex >= 0 && s.ourTeamIndex < n) ? s.ourTeamIndex : 0;
     final offsets = <int>[
@@ -133,6 +143,69 @@ class ScheduleTemplate {
       monthly: s.monthly,
       monthlySegments: s.monthlySegments,
       teamSegOffsets: normalizedSegOffsets,
+      overlays: overlays,
+    );
+  }
+}
+
+/// 组合模板里的一条叠加排班配置：一套方案的结构 + 叠加自己的展示设置。
+///
+/// 结构字段与 [ScheduleTemplate] 同形（同样把「我们班组」归一到第 0 位）；
+/// [scheduleName] 是那套方案的名字，[label] / [color] / [enabled] 来自叠加行。
+/// [label] 为空时展示回落方案名，与叠加行同一条约定。
+class TemplateOverlay {
+  const TemplateOverlay({
+    required this.scheduleName,
+    this.label,
+    this.color,
+    this.enabled = true,
+    required this.classes,
+    required this.cycle,
+    required this.teamCount,
+    required this.teamOffsets,
+    this.monthly = false,
+    this.monthlySegments = const [],
+    this.teamSegOffsets = const [],
+  });
+
+  /// 叠加方案自己的名字（新套用后作为排班表名）。
+  final String scheduleName;
+
+  /// 叠加展示名；空 = 用方案名。
+  final String? label;
+
+  /// 叠加展示色（ARGB）；null = 跟随班次颜色。
+  final int? color;
+
+  final bool enabled;
+  final List<ShiftClass> classes;
+  final List<int> cycle;
+  final int teamCount;
+  final List<int> teamOffsets;
+  final bool monthly;
+  final List<MonthlySegment> monthlySegments;
+  final List<int> teamSegOffsets;
+
+  factory TemplateOverlay.fromSchedule(
+    ShiftSchedule s, {
+    String? label,
+    int? color,
+    bool enabled = true,
+  }) {
+    final t = ScheduleTemplate.fromSchedule(s, name: s.name);
+    final l = label?.trim();
+    return TemplateOverlay(
+      scheduleName: s.name,
+      label: (l == null || l.isEmpty) ? null : l,
+      color: color,
+      enabled: enabled,
+      classes: t.classes,
+      cycle: t.cycle,
+      teamCount: t.teamCount,
+      teamOffsets: t.teamOffsets,
+      monthly: t.monthly,
+      monthlySegments: t.monthlySegments,
+      teamSegOffsets: t.teamSegOffsets,
     );
   }
 }
@@ -264,4 +337,61 @@ List<ShiftAlarm> _decodeAlarms(Map e) {
   final legacy = e['alarmMinute'];
   if (legacy is num) return [ShiftAlarm(minute: legacy.toInt())];
   return const [];
+}
+
+/// 组合模板的叠加配置列表 → JSON 数组。
+///
+/// 每条里的结构字段复用上面同一套编码（classes 存字符串 JSON，其余存紧凑
+/// 数字串），所以结构与旧模板字段一一对应、解码也能走同一批函数。
+String encodeTemplateOverlays(List<TemplateOverlay> overlays) => jsonEncode([
+      for (final o in overlays)
+        {
+          'name': o.scheduleName,
+          'label': o.label,
+          'color': o.color,
+          'enabled': o.enabled,
+          'classes': encodeTemplateClasses(o.classes),
+          'cycle': encodeTemplateCycle(o.cycle),
+          'teamCount': o.teamCount,
+          'teamOffsets': encodeTemplateOffsets(o.teamOffsets),
+          'monthly': o.monthly,
+          'monthSegments': encodeTemplateMonthSegments(o.monthlySegments),
+          'teamSegOffsets': encodeTemplateOffsets(o.teamSegOffsets),
+        }
+    ]);
+
+/// JSON 数组 → 叠加配置。**容错**：坏条目（没班次定义 / 班组数非法）跳过那一条，
+/// 整个列表坏掉返回空表，不让一格坏 JSON 把整套模板读挂。
+List<TemplateOverlay> decodeTemplateOverlays(String raw) {
+  if (raw.trim().isEmpty) return const [];
+  try {
+    final list = jsonDecode(raw);
+    if (list is! List) return const [];
+    final out = <TemplateOverlay>[];
+    for (final e in list) {
+      if (e is! Map) continue;
+      final classes = decodeTemplateClasses('${e['classes'] ?? ''}');
+      if (classes.isEmpty) continue;
+      final teamCount = (e['teamCount'] as num?)?.toInt() ?? 1;
+      if (teamCount <= 0) continue;
+      final label = e['label'];
+      out.add(TemplateOverlay(
+        scheduleName: '${e['name'] ?? ''}',
+        label: label is String ? label : null,
+        color: (e['color'] as num?)?.toInt(),
+        enabled: e['enabled'] != false,
+        classes: classes,
+        cycle: decodeTemplateCycle('${e['cycle'] ?? ''}'),
+        teamCount: teamCount,
+        teamOffsets: decodeTemplateOffsets('${e['teamOffsets'] ?? ''}'),
+        monthly: e['monthly'] == true,
+        monthlySegments:
+            decodeTemplateMonthSegments('${e['monthSegments'] ?? ''}'),
+        teamSegOffsets: decodeTemplateOffsets('${e['teamSegOffsets'] ?? ''}'),
+      ));
+    }
+    return out;
+  } catch (_) {
+    return const [];
+  }
 }
