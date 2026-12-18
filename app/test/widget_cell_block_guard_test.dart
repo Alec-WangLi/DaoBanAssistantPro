@@ -32,6 +32,52 @@ String _stripXmlComments(String s) => s.replaceAllMapped(
       (m) => m.group(0)!.replaceAll(RegExp(r'[^\n]'), ' '),
     );
 
+/// 只把 Kotlin 的 `//` 与 `/* */` 注释**剥成等长空格**（保留字符串字面量）。
+///
+/// 为什么不用 `support/source_scan.dart` 的 `blankNonCode`：它会把字符串内容也
+/// 一起剥掉，而下面这条护栏要核对 `setFloat(..., "setAlpha", ...)` 的**方法名
+/// 字面量** —— 剥掉就什么都匹配不到了。
+///
+/// ⚠️ `WidgetRenderer.kt` 的代码里没有含 `//` 或 `/*` 的字符串（字面量只有资源名、
+/// 文案键名与方法名）—— 若将来有人在字符串里写 URL，这里需要按词法跳过字符串。
+String _stripKtComments(String s) {
+  final out = s.split('');
+  void blank(int from, int to) {
+    for (var k = from; k < to && k < out.length; k++) {
+      if (out[k] != '\n') out[k] = ' ';
+    }
+  }
+
+  var i = 0;
+  while (i < s.length) {
+    if (s.startsWith('//', i)) {
+      final nl = s.indexOf('\n', i);
+      final stop = nl < 0 ? s.length : nl;
+      blank(i, stop);
+      i = stop;
+    } else if (s.startsWith('/*', i)) {
+      var depth = 1;
+      var j = i + 2;
+      while (j < s.length && depth > 0) {
+        if (s.startsWith('/*', j)) {
+          depth++;
+          j += 2;
+        } else if (s.startsWith('*/', j)) {
+          depth--;
+          j += 2;
+        } else {
+          j++;
+        }
+      }
+      blank(i, j);
+      i = j;
+    } else {
+      i++;
+    }
+  }
+  return out.join();
+}
+
 void main() {
   test('四张资源成对存在：格子卡底与页面底，浅深各一', () {
     for (final base in ['widget_cell', 'widget_page']) {
@@ -361,5 +407,47 @@ void main() {
     expect(hPad == 2 * 8 + 2 * 2, false,
         reason: '纵向那两个数又变回「内边距 8 + 外边距 2」了？那是块贴住字的旧配置'
             '（真机上块里的字离上下沿只剩 3.7 / 5.3dp）');
+  });
+
+  test('相邻月的格整体再淡一档：胶囊走视图 alpha、简称走 muted，两个方向都设满', () {
+    // 2026-12-18 用户反馈：相邻月的日数字已经变灰，但胶囊颜色跟本月一样鲜，
+    // 分不出上月 / 当月 / 下月。整格最抢眼的就是那颗胶囊 —— 相邻月压视图 alpha、
+    // 简称走 muted；本月保持 1f / ink。
+    final kt = _stripKtComments(_read(
+        'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
+    final monthCard = kt.substring(
+      kt.indexOf('private fun monthCard('),
+      kt.indexOf('private fun stripCellPx('),
+    );
+    expect(monthCard.length, greaterThan(500),
+        reason: '没截出 monthCard —— 护栏自己跟源码对不上了');
+
+    // ① 胶囊位图的强度：本月 1f、相邻月压到 ADJACENT_PILL_ALPHA —— 写在同一个
+    //    `if (inMonth)` 里。必须**两个方向都设**：宿主 reapply 只重放新动作，
+    //    漏写某一支会把上一次的淡度留在需求翻转的格子上（与可见性同一条纪律）。
+    expect(
+      RegExp(r'setFloat\(\s*R\.id\.wg_mc_pill,\s*"setAlpha",\s*'
+              r'if \(inMonth\) 1f else ADJACENT_PILL_ALPHA,?\s*\)')
+          .hasMatch(monthCard),
+      true,
+      reason: '相邻月胶囊没有压 alpha（或只压了一个方向）—— 它跟本月一样鲜，'
+          '用户分不出上月 / 当月 / 下月（2026-12-18 反馈）',
+    );
+    final m = RegExp(r'ADJACENT_PILL_ALPHA\s*=\s*([0-9.]+)f').firstMatch(kt);
+    expect(m, isNotNull, reason: '找不到 ADJACENT_PILL_ALPHA 常量');
+    final v = double.parse(m!.group(1)!);
+    expect(v, inInclusiveRange(0.35, 0.6),
+        reason: '相邻月胶囊 alpha=$v —— >0.6 看不太出变淡，<0.35 几乎看不见'
+            '（用户说的是「变淡的效果不够」，不是「藏起来」）');
+
+    // ② 简称字色：本月 ink、相邻月 muted（两者压在白卡上都过 AA）。
+    expect(
+      RegExp(r'themedColor\(\s*c,\s*R\.id\.wg_mc_abbr,\s*system,\s*dark,\s*'
+              r'if \(inMonth\) inkLight else mutedLight,\s*'
+              r'if \(inMonth\) inkNight else mutedNight,?\s*\)')
+          .hasMatch(monthCard),
+      true,
+      reason: '相邻月的简称还走 ink —— 胶囊淡了字还亮着，整格退不到后景',
+    );
   });
 }

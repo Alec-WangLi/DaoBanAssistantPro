@@ -162,6 +162,17 @@ object WidgetRenderer {
     private const val TODAY_CARD_DESIGN_H = 148f
 
     /**
+     * 相邻月的格子里，班次胶囊位图压到的视觉强度（视图 alpha）。
+     *
+     * 用户 2026-12-18 反馈：相邻月的日数字已经变灰，但胶囊颜色跟本月一样鲜，
+     * 看不出上月 / 当月 / 下月的分界。整格内容里最抢眼的就是这颗胶囊，所以
+     * 相邻月把它压到 0.45：描边 45% × 0.45 ≈ 20%，淡染 14% × 0.45 ≈ 6%，
+     * 本月仍是 1f —— 两个方向都显式设（见 [monthCard] 循环里那处调用）。
+     * 不新烤位图：同一张 `tintedChip` 位图照旧按 (颜色, 尺寸) 复用。
+     */
+    private const val ADJACENT_PILL_ALPHA = 0.45f
+
+    /**
      * 月历格的缩放系数。[slotDp] 是**行槽**的高度（含格子卡两侧各 2dp 的外边距）——
      * 与 App 那个 `cellH` 同一个口径。
      */
@@ -701,8 +712,9 @@ object WidgetRenderer {
      * 不由快照的生成月定，也不需要 App 活着：数据早就在窗口里。
      *
      * **42 格是连续 42 天**（v0.9.17 起）：起点是「该月 1 日所在周的周一」，于是月头
-     * 月尾那几格画的是**相邻月份**的日子（日数字走 muted、胶囊照画）——整张卡读起来
-     * 是一段连续的日子。窗口外的格仍然 GONE：**「相邻月」与「没数据」是两回事**。
+     * 月尾那几格画的是**相邻月份**的日子（整格退到后景：日数字走 muted、胶囊位图走
+     * [ADJACENT_PILL_ALPHA]、简称也走 muted）——整张卡读起来是一段连续的日子。
+     * 窗口外的格仍然 GONE：**「相邻月」与「没数据」是两回事**。
      *
      * 月份标题从 `snap.months` 里按「年-月」查；**查不到就隐藏标题行**，
      * 绝不借相邻月份的标题顶上。
@@ -913,7 +925,16 @@ object WidgetRenderer {
             )
 
             // 没班次就不画胶囊 —— 与 App 日历格一致（`shift == null` 时那块根本不画）。
-            // **相邻月的格照样画**（用户 2026-09-30 选的「日数变灰、胶囊照画」）。
+            // **相邻月的格照样画**（2026-09-30 定的「日数变灰、胶囊照画」），但整格
+            // 再淡一档（2026-12-18 用户反馈「胶囊颜色跟本月一样，区分不出上月/当月/下月」）：
+            // 胶囊位图压视图 alpha、简称走 muted。**两个方向都要显式设满**：
+            // 宿主 reapply 只重放新动作，漏设的一边会保留上一次的淡度。
+            // 点 alpha 而不是另烤一张淡位图：位图缓存照旧只按 (颜色, 尺寸) 复用。
+            c.setFloat(
+                R.id.wg_mc_pill,
+                "setAlpha",
+                if (inMonth) 1f else ADJACENT_PILL_ALPHA,
+            )
             // **不能**拿 `wg_empty_*` 顶上：`tintedChip` 里 `Paint.setAlpha` 会**覆盖**颜色
             // 字节自带的 alpha（fill 写死 36、stroke 写死 115），`#14000000` 会变成一条 45%
             // 的黑描边环，比 App 的长相响得多。正常排班里「休班」是一个**有颜色的班次定义**
@@ -934,8 +955,13 @@ object WidgetRenderer {
                     ),
                 )
                 c.setTextViewText(R.id.wg_mc_abbr, d.shiftAbbr)
-                // 字色走中性 `ink`（淡染底 + 近不透明的卡底，两者都够对比度）
-                themedColor(c, R.id.wg_mc_abbr, system, dark, inkLight, inkNight)
+                // 字色走中性：本月 `ink`；相邻月跟日数字一样走 `muted`（都压在白卡上、
+                // 对比度过 AA），与胶囊的视图 alpha 一起把相邻月整格退到后景。
+                themedColor(
+                    c, R.id.wg_mc_abbr, system, dark,
+                    if (inMonth) inkLight else mutedLight,
+                    if (inMonth) inkNight else mutedNight,
+                )
             } else {
                 c.setViewVisibility(R.id.wg_mc_pill, android.view.View.GONE)
                 c.setViewVisibility(R.id.wg_mc_abbr, android.view.View.GONE)

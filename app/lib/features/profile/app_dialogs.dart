@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.28\n'
+    '· 桌面小组件月历分清月份：上个月、下个月那几格整体再淡一档 —— 日期变灰之外，班次胶囊也一起变淡、简称字改灰，本月保持原样，一眼就能看出哪几格属于本月\n'
+    '\n'
         'v0.14.27\n'
     '· 排班名称更好懂了：原来的「主方案 / 叠加排班表」统一改称「主排班 / 附加排班」，临时加的班叫「临时班次」；排班管理里的「显示名称」「显示颜色」一眼就明白，日历筛选与批量调班也跟着改名\n'
     '· 附加排班管理行重新排版：窄屏下日期范围与上下移按钮自动换到第二行，字号放大或小窗里不再挤成一团\n'
@@ -95,12 +98,12 @@ const String _changelogZh =
     '· 法定节假日数据更新到 2027 年：按国务院通知补入元旦、春节、清明、劳动、端午、中秋、国庆，以及 1/31、2/14、5/8、9/26、10/9 五个调休上班日；离线也能看到\n'
     '· 已安装的旧版本会在联网后自动收到同一份数据，不需要更新到这一版\n'
     '\n'
-        'v0.14.18\n'
-    '· 小红书反馈入口从「搜索小红书号」改成直达作者主页：点一下就能进主页，再点私信或评论；酷安入口不变\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.28\n'
+    '· Home widget month view: days from the previous and next months now fade as a whole - the shift pills fade and their labels turn grey along with the grey date numbers, while the current month stays crisp, so the month boundaries are clear at a glance\n'
+    '\n'
             'v0.14.27\n'
     '· Clearer schedule names: Main / overlay schedules are now Main schedule / Additional schedules, and a one-off shift is a Manual shift; the overlay editor labels are Display name and Display colour, and the calendar filters and batch-adjust picker follow the same wording\n'
     '· Overlay schedule rows have a new responsive layout: on narrow screens the date range and reorder arrows move to a second line, so they no longer crowd together with large fonts or in small windows\n'
@@ -146,9 +149,6 @@ const String _changelogEn =
             'v0.14.19\n'
     '· Statutory holidays now cover 2027: New Year, Spring Festival, Qingming, Labour Day, Dragon Boat, Mid-Autumn and National Day, plus the five makeup workdays 31 Jan, 14 Feb, 8 May, 26 Sep and 9 Oct; available offline too\n'
     '· Older installed versions receive the same data automatically once online - they do not need this update\n'
-    '\n'
-            'v0.14.18\n'
-    '· The RedNote feedback entry now opens the author profile directly instead of searching for the RedNote ID - one tap to the profile, then message or comment; Coolapk is unchanged\n'
     '\n'
     ;
 
