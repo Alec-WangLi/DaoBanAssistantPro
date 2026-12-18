@@ -141,3 +141,14 @@ ChristmasPalette? christmasPaletteFor(ChristmasLook look) => switch (look) {
       ChristmasLook.festive => kChristmasFestive,
       ChristmasLook.playful => kChristmasPlayful,
     };
+
+/// 圣诞季（12 月 1 日 – 次年 1 月 6 日）之外为真。
+///
+/// 只用于外观页那一行「圣诞季已过，可随时关闭」的提示（v0.14.29）——
+/// **不自动关**用户开着的主题：开不开由用户决定。时刻从 `appNow()` 传进来，
+/// 测试用固定时钟钉得住。
+bool christmasSeasonOver(DateTime now) {
+  if (now.month == 12) return false;
+  if (now.month == 1) return now.day > 6;
+  return true;
+}

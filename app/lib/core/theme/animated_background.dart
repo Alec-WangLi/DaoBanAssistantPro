@@ -8,6 +8,7 @@ import '../design_tokens.dart';
 import '../glass/glass.dart';
 import '../lifecycle.dart';
 import 'app_colors.dart';
+import 'christmas_snow.dart';
 
 /// 缓慢流动的中性渐变光晕背景（液态玻璃氛围感）。
 ///
@@ -156,11 +157,12 @@ class _FlowingBackgroundState extends State<FlowingBackground>
     // 注意它省的是 **UI 线程**那份重绘录制；压在光晕上面的 `BackdropFilter` 仍然会
     // 被合成器重算（那是 GPU 的事）—— 要连那份一起省，只能让光晕别动。
     // 圣诞档：光晕换色，另叠一层很淡的雪（雪在 child 下面，不挡内容）。
+    //
+    // ⚠️ **雪不再吃 `_t`**（v0.14.29）：那条 340ms 定时器只推光晕。雪在
+    // `ChristmasSnow` 里自己按屏幕刷新率逐帧走 —— 共用 `_t` 时雪是 3fps 的
+    // 步进，而且在 26s 回绕点会整批跳一下。见 `christmas_snow.dart` 文件头。
     final palette = widget.seasonal ? AppTokens.christmasPalette : null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final showSnow = widget.snow &&
-        palette != null &&
-        palette.snowAlpha > 0;
     return Stack(
       children: <Widget>[
         Positioned.fill(
@@ -171,15 +173,12 @@ class _FlowingBackgroundState extends State<FlowingBackground>
             ),
           ),
         ),
-        if (showSnow)
+        if (widget.snow && palette != null && palette.snowAlpha > 0)
           Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  key: const Key('christmas-snow'),
-                  painter: _SnowPainter(_t, palette, isDark),
-                ),
-              ),
+            child: ChristmasSnow(
+              palette: palette,
+              isDark: isDark,
+              freezeWhenBlurDisabled: widget.freezeWhenBlurDisabled,
             ),
           ),
         widget.child,
@@ -254,49 +253,4 @@ class _WavePainter extends CustomPainter {
       old.intensity != intensity ||
       old.palette != palette ||
       old.isDark != isDark;
-}
-
-/// 很淡的一层雪：18 颗，按 340ms 的采样步长缓慢下落（与光晕同一笔预算）。
-///
-/// 不逐帧画：这个 App 是天天开着的，雪只要「在动」就够，没必要每 16ms 重绘
-/// 一层半透明粒子。静态出图看到的是某一拍的位置，动起来是缓慢漂移。
-class _SnowPainter extends CustomPainter {
-  _SnowPainter(this.t, this.palette, this.isDark);
-
-  final double t;
-  final ChristmasPalette palette;
-  final bool isDark;
-
-  static const int _count = 14;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (palette.snowAlpha <= 0) return;
-    final color = isDark ? palette.snowDark : palette.snowLight;
-    final paint = Paint();
-    for (var i = 0; i < _count; i++) {
-      // 黄金比例铺开，避免规则网格；每颗的相位、速度、半径都由 i 决定。
-      final baseX = (i * 0.61803398875) % 1.0;
-      final speed = 0.18 + (i % 5) * 0.035;
-      final y = ((i * 0.371 + t * speed) % 1.0) * size.height;
-      final drift = math.sin((t * 2 + i * 0.7) * math.pi) * (6 + i % 4 * 2);
-      final x = baseX * size.width + drift;
-      final radius = 1.6 + (i % 4) * 0.55;
-      final twinkle = 0.6 + 0.4 * math.sin((t * 3 + i) * 2 * math.pi).abs();
-      final alpha = palette.snowAlpha * twinkle;
-      // 一圈很淡的外晕 + 一颗柔芯：小硬点会被读成“灰尘”，柔开才像雪。
-      paint
-        ..color = color.withValues(alpha: alpha * 0.20)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.2);
-      canvas.drawCircle(Offset(x, y), radius * 2.4, paint);
-      paint
-        ..color = color.withValues(alpha: alpha)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 0.9);
-      canvas.drawCircle(Offset(x, y), radius, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SnowPainter old) =>
-      old.t != t || old.palette != palette || old.isDark != isDark;
 }

@@ -302,6 +302,14 @@ const List<HelpFaqGroup> helpFaqGroups = [
             ),
           ),
           (
+            question: L10nText('圣诞外观在哪里打开、怎么关',
+                'Where is the Christmas look, and how do I turn it off'),
+            answer: L10nText(
+              '解锁支持者后，在「我的 → 支持者 → 专属外观」或「我的 → 外观设置 → 圣诞外观」里打开或关闭，开关就在那一页。1 月 6 日之后开着时，外观设置里会提示圣诞季已过、可随时关闭，不会替您自动关掉。',
+              'After unlocking Supporter, turn it on or off in Me → Supporter → Supporter looks, or via Me → Appearance settings → Christmas look; the switch is on that page. After January 6, Appearance settings notes that Christmas is over and you can turn it off anytime — it is never switched off for you.',
+            ),
+          ),
+          (
             question: L10nText('想从头来一遍', 'I want to start over'),
             answer: L10nText(
               '「我的 → 数据 → 清空重置」，会回到刚装好的样子。',

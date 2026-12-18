@@ -20,6 +20,7 @@ import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 import '../../data/app_repository.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/day_summary.dart';
@@ -1175,6 +1176,28 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       ),
     );
 
+    // 圣诞档（v0.14.29）：单行顶栏的年月胶囊左上角挂一枚小松枝金铃 —— 叠在
+    // 胶囊上角（越过上沿 8dp，落在顶栏上留白 ≥8dp 里；左沿 4dp，旁边还有
+    // gapIconText），不压居中的年月文字、不占布局、不碰胶囊点击（IgnorePointer）。
+    // 两行档不加（那一档年月胶囊已塞满整行）。
+    // 关档时不套 Stack（树与像素同中性档）。
+    final Widget monthPillWithCharm = AppTokens.christmasPalette == null
+        ? monthPill
+        : Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              monthPill,
+              const Positioned(
+                top: -8,
+                left: -4,
+                child: SeasonalOrnament(
+                  kind: SeasonalOrnamentKind.pineBell,
+                  scale: 0.7,
+                ),
+              ),
+            ],
+          );
+
     // 宽横屏下**不套 `Expanded`**：套着它就会拿到多宽撑多宽，1280 的屏上那是
     // 一条 1600px 的长条（用户 2026-10-13 报的「顶栏太长」）。整行也一起收缩到
     // 内容宽度 → 靠左。其余档位照旧撑满整行（`Expanded` 保证年月完整显示）。
@@ -1190,7 +1213,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           _circleIcon(
               context, Icons.chevron_left_outlined, L10n.prevMonth, _prev),
           const SizedBox(width: AppTokens.gapIconText),
-          if (wide) monthPill else Expanded(child: monthPill),
+          if (wide) monthPillWithCharm else Expanded(child: monthPillWithCharm),
           const SizedBox(width: AppTokens.gapIconText),
           _circleIcon(
               context, Icons.chevron_right_outlined, L10n.nextMonth, _next),

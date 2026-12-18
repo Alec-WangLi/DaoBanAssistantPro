@@ -617,6 +617,9 @@ class L10n {
   static String get supporterChristmasHintOn => t(
       '已打开，整个应用都是节日外观。',
       'On — the whole app is in the Christmas look.');
+  static String get supporterChristmasAfterSeason => t(
+      '圣诞季已过，可随时关闭。',
+      'Christmas is over — you can turn it off anytime.');
 
   // 待办（日程）
   static String get noEvents => t('还没有待办事项，点右下角添加', 'No todos yet, tap + to add');

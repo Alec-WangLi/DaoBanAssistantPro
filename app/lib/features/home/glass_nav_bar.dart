@@ -23,6 +23,7 @@ import '../../core/motion.dart';
 import '../../core/widgets/lens_warped_cell.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/liquid_track.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 
 /// 悬浮液态玻璃胶囊导航：点击切整数 tab，拖拽跟手、松手停在手指位置。
 class GlassNavBar extends StatefulWidget {
@@ -270,6 +271,37 @@ class _GlassNavBarState extends State<GlassNavBar>
     );
   }
 
+  /// 圣诞档的两枚小挂件（v0.14.29）：雪帽压在胶囊上沿、松枝金铃挂在右上角。
+  ///
+  /// **两档共用这一处**（包在 `Padding` 里、胶囊的同一块矩形上），标准档与液态档
+  /// 挂件位置一致。关档时**原样返回**（不套 Stack、不插节点）—— 中性档的树与
+  /// 像素一个都不变。挂件自带 `IgnorePointer`，不碰胶囊的手势与命中区。
+  Widget _withSeasonalOrnaments(Widget capsule) {
+    if (AppTokens.christmasPalette == null) return capsule;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        capsule,
+        const Positioned(
+          top: -1,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: SeasonalOrnament(kind: SeasonalOrnamentKind.snowCap),
+          ),
+        ),
+        const Positioned(
+          top: -6,
+          right: 8,
+          child: SeasonalOrnament(
+            kind: SeasonalOrnamentKind.pineBell,
+            scale: 0.85,
+          ),
+        ),
+      ],
+    );
+  }
+
   /// **标准档**：今天那棵树。
   ///
   /// 别在这里顺手改东西 —— 它的「不变」就是这一版对用户那条硬性要求的回答。
@@ -295,7 +327,7 @@ class _GlassNavBarState extends State<GlassNavBar>
         right: false,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: outerPad),
-          child: TweenAnimationBuilder<double>(
+          child: _withSeasonalOrnaments(TweenAnimationBuilder<double>(
             // 位置：拖动中零时长跟手。
             tween: Tween<double>(begin: 0, end: _lens.page),
             duration: _lens.dragging ? Duration.zero : AppTokens.durFast,
@@ -396,6 +428,7 @@ class _GlassNavBarState extends State<GlassNavBar>
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -424,7 +457,7 @@ class _GlassNavBarState extends State<GlassNavBar>
         right: false,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: outerPad),
-          child: LiquidTrack(
+          child: _withSeasonalOrnaments(LiquidTrack(
             // 与标准档那棵树同一个 key：两档的胶囊尺寸必须一致，用例也是同一条。
             key: const Key('nav-capsule'),
             slots: items.length,
@@ -464,6 +497,7 @@ class _GlassNavBarState extends State<GlassNavBar>
               child: _iconsRow(isShort, fg, inactiveColor, selectedIndex,
                   lensItemW: itemW, lensPad: _innerPad),
             ),
+          ),
           ),
         ),
       ),

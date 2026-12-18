@@ -108,6 +108,9 @@ void main() {
       '03_management',
       '07_profile',
       '88_supporter_christmas_on',
+      // 外观页 Christmas 入口这一节紧跟在材质卡下面（v0.14.29）；窄屏 + 特大档
+      // 下副标题折行后会不会把这一行撑破，只有这一档看得见。
+      '98_appearance_christmas_entry',
       // 备注角标这一屏在 420×900 上放得下；补进窄屏 + 特大档，是为了让
       // 「信息卡被压住时备注还在不在」也有图可看（v0.14.17）。
       '86_calendar_note_mark',

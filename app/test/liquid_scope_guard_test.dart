@@ -64,7 +64,8 @@ const Map<String, List<String>> _flagScopes = <String, List<String>>{
   ],
   'glassBlurDisabled': <String>[
     'lib/core/glass/', // 定义 + GlassPanel / GlassBlur
-    'lib/core/theme/animated_background.dart', // 省电档停背景
+    'lib/core/theme/animated_background.dart', // 省电档停背景（光晕）
+    'lib/core/theme/christmas_snow.dart', // 省电档停落雪（v0.14.29）
   ],
   'liquidRefractionEnabled': <String>[
     'lib/core/glass/', // 定义 + 判据出口
@@ -163,6 +164,7 @@ void main() {
       expect(_readersOf('glassBlurDisabled'), <String>[
         'lib/core/glass/glass.dart',
         'lib/core/theme/animated_background.dart',
+        'lib/core/theme/christmas_snow.dart',
       ]);
       expect(_readersOf('liquidRefractionEnabled'), <String>[
         'lib/core/glass/glass.dart',

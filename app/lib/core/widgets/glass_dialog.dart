@@ -6,6 +6,7 @@ import '../design_tokens.dart';
 import '../nav_tokens.dart';
 import 'app_icon.dart';
 import 'glass_title_row.dart';
+import 'seasonal_ornament.dart';
 
 /// 抓一个「关掉本弹窗」的回调，给弹窗里的动作在 `await` 之后用。
 ///
@@ -72,6 +73,52 @@ class _GlassDialogState extends State<GlassDialog> {
     final surface = Theme.of(context).colorScheme.surface;
     final hasActions = widget.actions.isNotEmpty;
     if (hasActions) _scheduleMeasure();
+    final Widget body = Material(
+      color: Colors.transparent,
+      child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GlassTitleRow(
+          title: widget.title,
+          titleStyle: AppTokens.dialogTitle,
+          trailing: widget.showClose ? const _GlassCloseButton() : null,
+        ),
+        const SizedBox(height: _gap),
+        // 内容过长时**卡内滚动**，而不是把弹窗撑到屏幕外。
+        //
+        // 这里曾经是 `LayoutBuilder` + `ConstrainedBox(maxHeight - 100)`：
+        // 想给内容留个上限，但 Column 给子组件的是**无界高度** ——
+        // `constraints.maxHeight` 是无穷，那个上限根本不生效。于是键盘弹起、
+        // 可用高度变小时，内容把底部的操作按钮**挤出面板**：按钮还画在屏幕上，
+        // 却已经不在弹窗的可点区域内，手指点下去穿到遮罩上 ——
+        // **弹窗关闭、什么都没存**。v0.7.2 真机实测到的「待办填好了点添加 /
+        // 点保存没反应、待办也没出现」就是这个（像素采样：面板底边 y≈1486，
+        // 而按钮画在 1458~1595）。
+        //
+        // `Flexible` 让内容只吃「标题行之外剩下多少」，不够就在卡内滚动，
+        // 底部按钮因此**永远在面板里、永远点得到**。
+        Flexible(child: _body(hasActions)),
+      ],
+    ),
+    );
+    // 圣诞档挂件（v0.14.29）：面板右上角叠一枚静态冬青霜果 —— 内收在 20dp
+    // 内边距里（距面板上 / 右各 2dp），不参与布局、不改 padding、不挡标题与
+    // 关闭钮（标题行从 y=20 起）；挂件中心在面板矩形内，点到它不会被遮罩
+    // 当「点外面」关掉弹窗。关档时**不套 Stack**，树与像素同中性档。
+    final Widget panelChild = AppTokens.christmasPalette == null
+        ? body
+        : Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              body,
+              const Positioned(
+                top: -18,
+                right: -18,
+                child: SeasonalOrnament(kind: SeasonalOrnamentKind.hollyBerry),
+              ),
+            ],
+          );
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
@@ -93,35 +140,7 @@ class _GlassDialogState extends State<GlassDialog> {
             ),
           ],
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GlassTitleRow(
-              title: widget.title,
-              titleStyle: AppTokens.dialogTitle,
-              trailing: widget.showClose ? const _GlassCloseButton() : null,
-            ),
-            const SizedBox(height: _gap),
-            // 内容过长时**卡内滚动**，而不是把弹窗撑到屏幕外。
-            //
-            // 这里曾经是 `LayoutBuilder` + `ConstrainedBox(maxHeight - 100)`：
-            // 想给内容留个上限，但 Column 给子组件的是**无界高度** ——
-            // `constraints.maxHeight` 是无穷，那个上限根本不生效。于是键盘弹起、
-            // 可用高度变小时，内容把底部的操作按钮**挤出面板**：按钮还画在屏幕上，
-            // 却已经不在弹窗的可点区域内，手指点下去穿到遮罩上 ——
-            // **弹窗关闭、什么都没存**。v0.7.2 真机实测到的「待办填好了点添加 /
-            // 点保存没反应、待办也没出现」就是这个（像素采样：面板底边 y≈1486，
-            // 而按钮画在 1458~1595）。
-            //
-            // `Flexible` 让内容只吃「标题行之外剩下多少」，不够就在卡内滚动，
-            // 底部按钮因此**永远在面板里、永远点得到**。
-            Flexible(child: _body(hasActions)),
-          ],
-        ),
-        ),
+        child: panelChild,
       ),
     );
   }

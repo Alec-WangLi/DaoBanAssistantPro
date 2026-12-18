@@ -13,12 +13,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
+import '../../core/clock.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
+import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../state/app_settings.dart';
+import 'supporter_screen.dart';
 
 class AppearanceScreen extends ConsumerWidget {
   const AppearanceScreen({super.key});
@@ -31,8 +34,18 @@ class AppearanceScreen extends ConsumerWidget {
           fontSize: s.fontSize,
           liquidGlass: s.liquidGlass,
           hapticsEnabled: s.hapticsEnabled,
+          christmasTheme: s.christmasTheme,
+          supporterUnlocked: s.supporterUnlocked,
         )));
     final notifier = ref.read(appSettingsProvider.notifier);
+    // 圣诞外观入口（v0.14.29）只对已解锁支持者露出：用户说「反正用户也可以
+    // 关掉」—— 那就得先找得到。1 月 6 日后开着时提示可以关，**不替用户自动关**。
+    final String christmasHint = settings.christmasTheme &&
+            christmasSeasonOver(appNow())
+        ? L10n.supporterChristmasAfterSeason
+        : settings.christmasTheme
+            ? L10n.supporterChristmasHintOn
+            : L10n.supporterChristmasHintOff;
 
     return Scaffold(
       appBar: AppBar(
@@ -165,6 +178,27 @@ class AppearanceScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (settings.supporterUnlocked) ...[
+              const SizedBox(height: 16),
+              SectionHeading(L10n.supporterLooksTitle),
+              // 与「我的」页的入口行同一个配方（GlassTile + ListTile + 右箭头）。
+              GlassTile(
+                translucentFill: false,
+                padding: EdgeInsets.zero,
+                child: GlassPressable(
+                  child: ListTile(
+                    leading: const Icon(Icons.park_outlined),
+                    title: Text(L10n.supporterChristmasTitle),
+                    subtitle: Text(christmasHint),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const SupporterScreen()),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

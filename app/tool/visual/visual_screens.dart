@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/widgets/section_heading.dart';
+import 'package:shiftassistantpro/core/widgets/glass_action_button.dart';
+import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pickers.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
@@ -90,8 +92,14 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       // 圣诞档的两屏「全页观感」：日历（雪 + 金边胶囊 + 霜底）与主壳
       // （底栏金边、玻璃卡片只轻染）。场景卡本身在 88 页折线下方，靠
       // `visualScrollDown` 拍。
-      '89_calendar_frost' || '90_home_frost' =>
+      '89_calendar_frost' || '90_home_frost' ||
+      '96_dialog_frost' || '97_sheet_frost' =>
         const <String, Object>{'christmasTheme': true},
+      // 外观页的圣诞外观入口（v0.14.29）：只有已解锁支持者才看得到这一节。
+      '98_appearance_christmas_entry' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+        },
       _ => const <String, Object>{},
     };
 
@@ -789,6 +797,30 @@ final List<VisualScreen> visualScreens = [
     title: '主壳 · 圣诞外观',
     build: (db) async => const HomeShell(),
     needsOnboardingPrefs: true,
+  ),
+  (
+    // 圣诞档弹窗（v0.14.29）：GlassDialog 右上角的冬青霜果挂件。走真正的
+    // `showGlassDialog` 入口，关闭钮一起入镜 —— 挂件压不压得到它看一眼就知道。
+    slug: '96_dialog_frost',
+    title: '弹窗 · 圣诞外观',
+    build: (db) async => const _FrostDialogHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档底部弹层（v0.14.29）：GlassSheetPanel 把手行右侧的小松枝金铃。
+    // 复用贪睡时长选择器（它就走 GlassSheetPanel），挂件与把手的距离一并入镜。
+    slug: '97_sheet_frost',
+    title: '底部弹层 · 圣诞外观',
+    build: (db) async => const _OptionPickerHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 外观页的圣诞外观入口（v0.14.29）：已解锁支持者才看得到这一节，开着时
+    // 副标题是「已打开…」。工装日期在 12 月 → 拍到的是季内文案。
+    slug: '98_appearance_christmas_entry',
+    title: '外观 · 圣诞外观入口',
+    build: (db) async => const AppearanceScreen(),
+    needsOnboardingPrefs: false,
   ),
   (
     // 「我的 → 支持」的已解锁态（默认那张 70 是锁定态）。
@@ -1537,6 +1569,43 @@ class _DonateQrHost extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// 圣诞档弹窗的宿主 —— **只为工装存在，不进 `lib/`**。
+///
+/// `GlassDialog` 右上角的冬青霜果挂在弹窗件自己身上，随便哪个走
+/// `showGlassDialog` 的弹窗都看得到；这里用最常见的「删除确认」弹窗当样本。
+class _FrostDialogHost extends StatelessWidget {
+  const _FrostDialogHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return _DialogHost((BuildContext ctx) {
+      showGlassDialog<void>(
+        context: ctx,
+        builder: (BuildContext dialogContext) => GlassDialog(
+          title: L10n.deleteScheduleTitle,
+          showClose: true,
+          content: Text(
+            L10n.deleteScheduleContent('四班两倒'),
+            style: AppTokens.rowSecondary.copyWith(height: 1.55),
+          ),
+          actions: [
+            GlassActionButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              label: L10n.cancel,
+            ),
+            const SizedBox(width: 8),
+            GlassActionButton(
+              variant: GlassActionVariant.danger,
+              onPressed: () => Navigator.pop(dialogContext),
+              label: L10n.delete,
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 

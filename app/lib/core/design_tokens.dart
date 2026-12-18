@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'seasonal_tokens.dart';
 
-export 'seasonal_tokens.dart' show ChristmasLook, ChristmasPalette;
+export 'seasonal_tokens.dart'
+    show ChristmasLook, ChristmasPalette, christmasSeasonOver;
 
 /// 设计令牌单一事实来源。所有组件的颜色/圆角/间距/动效/玻璃配方/排版一律引用这里，
 /// 禁止在 feature 层内联 magic number。

@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import '../glass/glass.dart';
+import 'seasonal_ornament.dart';
 
 /// 把手的 Key —— 行为用例靠它找「恰好一只」。
 const Key kGlassSheetHandleKey = ValueKey('glass-sheet-handle');
@@ -36,34 +37,54 @@ class GlassSheetPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+              top: AppTokens.spaceSm, bottom: AppTokens.gapHair),
+          child: Center(
+            child: Container(
+              key: kGlassSheetHandleKey,
+              width: 36,
+              height: AppTokens.spaceXs,
+              decoration: BoxDecoration(
+                // 两档主题下都从 `onSurface` 派生 —— 写死一个灰会在某一档
+                // 读不出来（与 `GlassSheetHeader` 原来那条同一个理由）。
+                color: AppTokens.inkMuted(context).withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(AppTokens.gapHair),
+              ),
+            ),
+          ),
+        ),
+        Flexible(child: child),
+      ],
+    );
+    // 圣诞档挂件（v0.14.29）：把手行右侧贴角挂一颗小松枝金铃 —— 叠在
+    // `GlassPanel` 的 20dp 内边距里（距面板上 2dp、右 8dp），不改面板高度、
+    // 不碰把手与标题；关档时不套 Stack，树与像素同中性档。
+    final Widget panelChild = AppTokens.christmasPalette == null
+        ? body
+        : Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              body,
+              const Positioned(
+                top: -18,
+                right: -12,
+                child: SeasonalOrnament(
+                  kind: SeasonalOrnamentKind.pineBell,
+                  scale: 0.85,
+                ),
+              ),
+            ],
+          );
     return GlassPanel(
       solid: true,
       margin: const EdgeInsets.all(AppTokens.spaceMd),
       borderRadius: const BorderRadius.all(Radius.circular(AppTokens.radiusXL)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-                top: AppTokens.spaceSm, bottom: AppTokens.gapHair),
-            child: Center(
-              child: Container(
-                key: kGlassSheetHandleKey,
-                width: 36,
-                height: AppTokens.spaceXs,
-                decoration: BoxDecoration(
-                  // 两档主题下都从 `onSurface` 派生 —— 写死一个灰会在某一档
-                  // 读不出来（与 `GlassSheetHeader` 原来那条同一个理由）。
-                  color: AppTokens.inkMuted(context).withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(AppTokens.gapHair),
-                ),
-              ),
-            ),
-          ),
-          Flexible(child: child),
-        ],
-      ),
+      child: panelChild,
     );
   }
 }

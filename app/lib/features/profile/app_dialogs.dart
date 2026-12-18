@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.29\n'
+    '· 圣诞外观的雪花更流畅了：改为逐帧驱动、与背景呼吸光效分开，三层远近景深加轻微摇曳，不再一帧一帧地跳\n'
+    '· 圣诞外观多了几处小挂件：底栏胶囊上沿一顶雪帽、右上角一枝松枝金铃；弹窗右上角一颗冬青霜果；底部弹层与日历年月胶囊旁也各添了点缀；关闭圣诞外观时，界面与原来完全一样\n'
+    '· 圣诞外观更好找了：在「我的 → 外观设置」里就有「圣诞外观」入口；1 月 6 日之后开着时，那一行会提示「圣诞季已过，可随时关闭」，不会替您自动关掉\n'
+    '· 省电模式、系统关闭动画或应用退到后台时，雪花会自动停下，回来再接着飘；拖动底部导航时只暂停光晕，雪花照常落\n'
+    '\n'
         'v0.14.28\n'
     '· 桌面小组件月历分清月份：上个月、下个月那几格整体再淡一档 —— 日期变灰之外，班次胶囊也一起变淡、简称字改灰，本月保持原样，一眼就能看出哪几格属于本月\n'
     '\n'
@@ -94,13 +100,15 @@ const String _changelogZh =
     '· 自家数据照旧优先；只有缺新年份时才会请求上游，数据不合法会整份丢弃，不会覆盖已有数据\n'
     '· 「关于」页的已覆盖年份会直接显示补到了哪一年\n'
     '\n'
-        'v0.14.19\n'
-    '· 法定节假日数据更新到 2027 年：按国务院通知补入元旦、春节、清明、劳动、端午、中秋、国庆，以及 1/31、2/14、5/8、9/26、10/9 五个调休上班日；离线也能看到\n'
-    '· 已安装的旧版本会在联网后自动收到同一份数据，不需要更新到这一版\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.29\n'
+    '· Falling snow in the Christmas look is now smooth: it runs every frame, separate from the background glow timer, with three depth layers and a gentle sway instead of stepping in jumps\n'
+    '· The Christmas look gains small ornaments: a snow cap and a pine sprig with a bell on the bottom nav capsule, holly berries in the top-right corner of dialogs, and small sprigs on bottom sheets and beside the calendar month pill; with the Christmas look off, the app is exactly as before\n'
+    '· Easier to find the Christmas look: it now has its own entry in Me > Appearance settings; after January 6, while it is on, that row notes that Christmas is over and you can turn it off anytime - it is never switched off for you\n'
+    '· Snow pauses automatically in battery saver, when system animations are disabled, or while the app is in the background, and resumes when you come back; dragging the bottom navigation only pauses the glow, not the snow\n'
+    '\n'
             'v0.14.28\n'
     '· Home widget month view: days from the previous and next months now fade as a whole - the shift pills fade and their labels turn grey along with the grey date numbers, while the current month stays crisp, so the month boundaries are clear at a glance\n'
     '\n'
@@ -145,10 +153,6 @@ const String _changelogEn =
     '· Holiday data gains two automatic open-source upstreams: when the built-in source does not cover a coming year, the app fills it from holiday-cn (a daily gov.cn crawler) and chinese-days - so old installs keep getting the next year schedule even if the app is not updated again\n'
     '· Your own data still wins; upstreams are only asked for missing years, and invalid data is discarded instead of overwriting good data\n'
     '· The covered year in About updates automatically\n'
-    '\n'
-            'v0.14.19\n'
-    '· Statutory holidays now cover 2027: New Year, Spring Festival, Qingming, Labour Day, Dragon Boat, Mid-Autumn and National Day, plus the five makeup workdays 31 Jan, 14 Feb, 8 May, 26 Sep and 9 Oct; available offline too\n'
-    '· Older installed versions receive the same data automatically once online - they do not need this update\n'
     '\n'
     ;
 
