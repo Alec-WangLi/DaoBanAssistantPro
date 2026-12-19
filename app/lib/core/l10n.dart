@@ -1620,7 +1620,7 @@ class L10n {
   static String statsSourceOverlay(String name) =>
       t('附加 · $name', 'Additional · $name');
   /// CSV「方案/来源」列：手动临时加的一班。
-  static String statsSourceManual() => t('临时班', 'One-off');
+  static String statsSourceManual() => t('临时班次', 'One-off shift');
 
   /// 星期几的短名（CSV 一列用）。
   static String weekdayShort(DateTime d) {
@@ -1738,6 +1738,8 @@ class L10n {
             'Each shift alarm can also anchor to Fixed, Start or End: Fixed keeps the set clock time, while Start or End follows that day\'s actual shift start or end time'),
         t('铃声可用内置、系统铃声、从手机里自选，或选「仅震动」只震不响',
             'Pick a built-in, system or your own ringtone — or "Vibrate only" to ring silently'),
+        t('「我的 → 闹钟 → 渐响」打开后，响铃音量会在 20 秒内从无声升到设定音量',
+            'Turn on Me → Alarm → Fade in to rise from silence to your set volume over 20 seconds'),
       ];
   static String get guideTodoTitle => t('待办', 'Todo');
   static List<String> get guideTodoDesc => [
@@ -1773,14 +1775,16 @@ class L10n {
       ];
   static String get guideAppearanceTitle => t('外观', 'Appearance');
   static List<String> get guideAppearanceDesc => [
-        t('「我的 → 外观」可切跟随系统 / 浅色 / 深色，选 5 种主色调，中英文切换',
-            'Me → Appearance: follow the system / light / dark, pick one of 5 accent colours, switch between Chinese and English'),
+        t('「我的 → 外观」可切跟随系统 / 浅色 / 深色，选 5 种主色调；进「外观设置」可切中英文、调字号、开关液态玻璃与触觉反馈',
+            'Me → Appearance switches follow system / light / dark and picks one of 5 accent colours; Appearance settings holds language, text size, liquid glass and haptic feedback'),
         t('「液态玻璃」给玻璃边缘加光、滑块与开关按下时鼓起成透镜；关掉更省电',
             '"Liquid glass" lights up the glass rim, and the slider and switch swell into a lens while you press them — turn it off to save battery'),
         t('「触觉反馈」控制开关、选中、拖选与改班时的轻微震动，默认开',
             'Haptic feedback (a light buzz when you flip a switch, pick an option, drag-select or apply a day change) is on by default and lives here too'),
         t('「字体大小」四档，App 自己管，不跟系统字号走',
             '"Text size" has four steps, managed by the app rather than by the system font setting'),
+        t('解锁支持者后，「外观设置」里还有「圣诞外观」入口（1 月 6 日后会提示圣诞季已过，不会替您自动关闭）',
+            'After unlocking Supporter, Appearance settings also offers the Christmas look (after January 6 it notes Christmas is over, but never turns it off for you)'),
       ];
   static String get guideLayoutTitle =>
       t('横屏 · 宽屏 · 小窗', 'Landscape · wide screens · small windows');
@@ -1822,8 +1826,8 @@ class L10n {
   static List<String> get guideUpdateDesc => [
         t('「我的 → 检查更新」查看最新正式版 / 测试版',
             'Me → Check for updates shows the latest stable / beta builds'),
-        t('国内可直连官网下载；官网连不上时自动回退 GitHub',
-            'Downloads work directly from the official site in mainland China, with GitHub as a fallback'),
+        t('国内可直连官网下载；官网连不上时依次回退仓库清单与 GitHub',
+            'Downloads work directly from the official site in mainland China, falling back to the repository manifest and then GitHub'),
         t('应用内下载并自动拉起安装', 'Download and install in-app'),
       ];
 

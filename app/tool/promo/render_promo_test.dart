@@ -20,7 +20,9 @@ import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_ringing_screen.dart';
+import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_editor_screen.dart';
+import 'package:shiftassistantpro/features/calendar/schedule_management_screen.dart';
 import 'package:shiftassistantpro/features/calendar/shift_template_picker_screen.dart';
 import 'package:shiftassistantpro/features/home/home_shell.dart';
 import 'package:shiftassistantpro/features/stats/stats_screen.dart';
@@ -244,7 +246,54 @@ final List<_Shot> _shots = [
     size: const Size(420, 1000),
     beforeCapture: null,
   ),
+  (
+    // v0.15.0：圣诞外观（支持者）。雪与挂件只在圣诞档出现，宣传图必须有一张。
+    slug: '12_christmas',
+    title: '圣诞外观',
+    build: (db) async => const HomeShell(),
+    brightness: Brightness.light,
+    size: kVisualSize,
+    beforeCapture: null,
+  ),
+  (
+    // v0.15.0：附加排班管理页（支持者功能），展示显示名称 / 方案名 / 有效期。
+    slug: '13_additional_management',
+    title: '排班管理 · 附加排班',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const ScheduleManagementScreen();
+    },
+    brightness: Brightness.light,
+    size: kVisualSize,
+    beforeCapture: null,
+  ),
+  (
+    // v0.15.0：日历多轨（主排班 + 附加排班 + 临时班次）。
+    slug: '14_calendar_additional',
+    title: '日历 · 附加排班与临时班次',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const CalendarScreen();
+    },
+    brightness: Brightness.light,
+    size: kVisualSize,
+    beforeCapture: null,
+  ),
 ];
+
+/// 个别宣传图要额外开关（圣诞外观 / 支持者功能）；其余只用引导偏好。
+Map<String, Object> _shotExtraPrefs(String slug) => switch (slug) {
+      '12_christmas' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+        },
+      '13_additional_management' || '14_calendar_additional' =>
+        const <String, Object>{
+          'supporterUnlocked': true,
+          'overlaySchedules': true,
+        },
+      _ => const <String, Object>{},
+    };
 
 void main() {
   // 产物挪到 build/promo：kVisualOutDir 现在是变量，回归工装不受影响。
@@ -270,7 +319,7 @@ void main() {
         overrides: <Override>[databaseProvider.overrideWithValue(db)],
         brightness: shot.brightness,
         size: shot.size,
-        extraPrefs: onboardingPrefs,
+        extraPrefs: {...onboardingPrefs, ..._shotExtraPrefs(shot.slug)},
         beforeCapture: shot.beforeCapture,
       );
     });

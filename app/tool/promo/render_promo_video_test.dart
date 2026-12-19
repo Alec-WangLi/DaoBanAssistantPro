@@ -330,19 +330,80 @@ void main() {
       home: const HomeShell(),
       overrides: overrides(db),
       extraPrefs: onboardingPrefs,
-      frames: 165,
+      frames: 180,
       onFrame: (t, i) async {
         if (i == 8) {
           await tapTab(t, Icons.person_outlined);
         } else if (i == 22) {
           await settleVisual(t);
-          await t.scrollUntilVisible(find.text(L10n.fontSize), 200,
+          await t.scrollUntilVisible(find.text(L10n.moreAppearance), 200,
               scrollable: find.byType(Scrollable).first);
           await settleVisual(t);
+        } else if (i == 34) {
+          await t.tap(find.text(L10n.moreAppearance).first);
+          await settleVisual(t);
         } else if (i == 46) {
+          await t.scrollUntilVisible(find.text(L10n.fontSize), 160,
+              scrollable: find.byType(Scrollable).first);
+          await settleVisual(t);
+        } else if (i == 58) {
           await t.tap(find.text(L10n.fontExtraLarge).first);
-        } else if (i == 96) {
+        } else if (i == 100) {
+          await t.tap(find.byType(BackButton));
+          await settleVisual(t);
+        } else if (i == 112) {
           await tapTab(t, Icons.calendar_month_outlined);
+        }
+      },
+    );
+  });
+
+  testWidgets('附加排班', (tester) async {
+    final db = await promoDatabase();
+    addTearDown(db.close);
+    await seedAdditionalSchedulesShowcase(db);
+    await recordScene(
+      tester,
+      scene: 's10_additional',
+      home: const HomeShell(),
+      overrides: overrides(db),
+      extraPrefs: <String, Object>{
+        ...onboardingPrefs,
+        'supporterUnlocked': true,
+        'overlaySchedules': true,
+      },
+      frames: 130,
+      onFrame: (t, i) async {
+        if (i == 20) {
+          await t.tap(find.byKey(const ValueKey('day-card-18')));
+        } else if (i == 62) {
+          await t.tap(find.byKey(const ValueKey('day-card-26')));
+        } else if (i == 92) {
+          await t.tap(find.byKey(const ValueKey('day-card-18')));
+        }
+      },
+    );
+  });
+
+  testWidgets('圣诞外观', (tester) async {
+    final db = await promoDatabase();
+    addTearDown(db.close);
+    await recordScene(
+      tester,
+      scene: 's11_christmas',
+      home: const HomeShell(),
+      overrides: overrides(db),
+      extraPrefs: <String, Object>{
+        ...onboardingPrefs,
+        'supporterUnlocked': true,
+        'christmasTheme': true,
+      },
+      frames: 120,
+      onFrame: (t, i) async {
+        if (i == 20) {
+          await t.tap(find.byKey(const ValueKey('day-card-18')));
+        } else if (i == 70) {
+          await t.tap(find.byKey(const ValueKey('day-card-26')));
         }
       },
     );

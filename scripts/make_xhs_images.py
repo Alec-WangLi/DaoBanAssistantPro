@@ -5,7 +5,7 @@
 # 小红书的信息流是 3:4 竖图，酷安那套是 1:2.38 的长截图 —— 直接发上去两边留白、
 # 字小得看不见。这里把同一批 promo 截图重新排成 3:4：渐变底 + 一句标题 + 一台机器。
 #
-# 产物 dist/xhs/v0140/01-cover.png … 09-dark.png（dist/ 已 gitignore）。
+# 产物 dist/xhs/v0150/01-cover.png … 11-dark.png（dist/ 已 gitignore）。
 # 截图源在 app/build/promo/，必须先跑：
 #   toolchain/flutter/bin/flutter test tool/promo/render_promo_test.dart
 import sys
@@ -22,18 +22,20 @@ from make_promo_images import _font, _gradient, framed  # noqa: E402
 SOFT = (216, 221, 255)
 
 W, H = 1080, 1440
-OUT = ROOT / 'dist' / 'xhs' / 'v0140'
+OUT = ROOT / 'dist' / 'xhs' / 'v0150'
 
 # (源截图 slug, 输出名, 标题)  —— 标题一行，超过 12 字会自己缩字号
 CARDS = [
     ('01_calendar_light', '02-calendar', '这个月怎么倒，一眼看完'),
-    ('11_stats', '03-stats', '上了多少小时，它自己算'),
-    ('02_alarm', '04-alarm', '闹钟跟着排班自己走'),
-    ('05_ringing', '05-ringing', '锁屏、后台都会顶上来'),
+    ('14_calendar_additional', '03-additional', '附加排班：主业之外再加一套'),
+    ('13_additional_management', '04-additional-manage', '附加排班最多 3 个，随时开关'),
+    ('02_alarm', '05-alarm', '闹钟跟着排班自己走'),
     ('06_templates', '06-templates', '20 种倒班方式，挑一个最像的'),
     ('04_todos', '07-todos', '交班开会，按班次自动出现'),
-    ('10_profile_permissions', '08-permissions', '不开会怎样，每一项都写清'),
-    ('08_calendar_dark', '09-dark', '深色模式，字号四档'),
+    ('12_christmas', '08-christmas', '圣诞外观：雪檐、挂件与落雪'),
+    ('11_stats', '09-stats', '上了多少小时，它自己算'),
+    ('10_profile_permissions', '10-permissions', '不开会怎样，每一项都写清'),
+    ('08_calendar_dark', '11-dark', '深色模式，字号四档'),
 ]
 
 
@@ -57,7 +59,7 @@ def cover():
     d = ImageDraw.Draw(img)
     _center(d, '倒班助手 Pro', _font('msyhbd.ttc', 116), 88, (255, 255, 255))
     _center(d, '排班日历 · 班次闹钟 · 待办日程', _font('msyh.ttc', 46), 240, SOFT)
-    _center(d, '无广告 · 无账号 · 纯本地 · 开源', _font('msyh.ttc', 40), 310, (196, 204, 255))
+    _center(d, 'v0.15.0 正式版 · 新增附加排班与圣诞外观', _font('msyh.ttc', 40), 310, (196, 204, 255))
 
     # 两台机器而不是三台：3:4 比酷安首图窄，三台挤进来每台只有 1/3 宽，
     # 上面那行小字就看不见了。两台底对齐 —— 顶对齐时高的统计屏会顶到副标题。
@@ -93,10 +95,10 @@ def card(slug, headline):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     cover().save(OUT / '01-cover.png', optimize=True)
-    print(f'dist/xhs/v0140/01-cover.png  {W}×{H}')
+    print(f'dist/xhs/v0150/01-cover.png  {W}×{H}')
     for slug, name, headline in CARDS:
         card(slug, headline).save(OUT / f'{name}.png', optimize=True)
-        print(f'dist/xhs/v0140/{name}.png  {W}×{H}  {headline}')
+        print(f'dist/xhs/v0150/{name}.png  {W}×{H}  {headline}')
     total = sum(p.stat().st_size for p in OUT.glob('*.png')) / 1024 / 1024
     print(f'\n{len(CARDS) + 1} 张，合计 {total:.1f} MB')
 

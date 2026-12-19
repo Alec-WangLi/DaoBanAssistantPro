@@ -49,6 +49,17 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.0\n'
+    '· 「附加排班」上线（支持者专属）：在「我的 → 支持者 → 支持者功能」打开后，可在「排班管理」给主排班最多添加 3 个附加排班（可设显示名称、显示颜色、生效日期、单独停用）；同一天多个班次一起显示、各自响闹钟，还能临时加一班，存模板时一并带走\n'
+    '· 班次闹钟可设「固定 / 上班 / 下班」时刻锚点：上班或下班会跟着当天班次的实际时间走，改班次、改时间后自动跟着变\n'
+    '· 自定义闹钟可以起标题，重复方式新增「按班次」（休班也能选）—— 到这些班次那天按与班次闹钟同一套落点规则响\n'
+    '· 「我的」页收短了：权限卡收成摘要并列出当前关着的项，点进去是整页明细；语言 / 字号 / 液态玻璃 / 触觉收进「外观设置」子页，主题与主色调仍在外观卡上\n'
+    '· 支持者圣诞外观「极夜霜光」：整套节日配色与逐帧落雪，日历信息卡、弹窗、底部弹层、底栏与闹钟 / 待办 / 我的三页都加上雪檐、松枝、铃铛、红果和小圣诞树挂件；支持者页有 264 高夜景贺卡，打开外观时放一场 2.6 秒圣诞夜景烟花过场。可随时关闭，关掉逐像素还原\n'
+    '· 闹钟更顺手：响铃可开启「渐响」（20 秒由无声升到设定音量）；横屏下闹钟页分左右两栏、日历改成左右分栏；自定义闹钟空态不再白占半屏\n'
+    '· 日历与桌面：360×780 的六行月份能整屏看全，特大字号不再裁掉最后一行；写了备注的日子格子左上角有深蓝点；桌面月历小组件相邻月整格变淡\n'
+    '· 法定节假日数据补到 2027，并接入 holiday-cn、chinese-days 两个开源上游 —— 自家数据缺年份时自动补齐\n'
+    '· 「关于」页新增酷安 / 小红书反馈入口；只改备注不选班次也能保存了；换月转场更顺、后台响铃更省电\n'
+    '\n'
         'v0.14.32\n'
     '· 日历顶部「2026年12月」的雪顶挂件重画：雪檐顺着胶囊轮廓收进圆角里、不再溢出边缘，雪滴自然垂落带着接触阴影，冬青红果与双铃缩进胶囊顶带；弹窗、底部弹层、信息卡与三页页顶的雪檐也换成同样的雪唇与两端收薄\n'
     '· 「我的」与闹钟页右上角的角簇换成了一棵完整的小圣诞树：三层松枝覆霜、四颗红果、金树干、雪堆、小礼盒与顶星；闹钟页的那棵挪到雪檐下方右侧\n'
@@ -98,15 +109,20 @@ const String _changelogZh =
     '· 统计页有叠加表时可切换统计范围（全部 / 主方案 / 某条叠加）；导出的 CSV 每条轨一行，多一列「方案/来源」\n'
     '· 「按班次」的闹钟与重复待办现在能精确选「方案 · 班次」；旧规则里只写了班次名的仍按同名匹配全部方案\n'
     '\n'
-        'v0.14.23\n'
-    '· 支持者专属「叠加排班表」上线：在「我的 → 支持者」里打开开关，再到「排班管理」添加最多 3 张叠加排班表（可设名称、颜色、生效日期范围、单独停用）—— 主业之外兼职、学车、临时支援都能挂进同一张日历\n'
-    '· 同一天多个班次都生效：日历格子、信息卡、闹钟页、统计与导出、桌面小组件都按多班次显示；同一天的多个闹钟会分别提醒，时间撞到同一刻就合并成一条，通知标题写明各自来源\n'
-    '· 班次闹钟可设「固定 / 上班 / 下班」：选固定照旧按设定时刻；选上班或下班则跟随当天的班次时间，换班次、改时间后自动跟着走（跨午夜的班次落在正确的日子）\n'
-    '· 开关默认关闭：支持者开关关着时，叠加排班表不会生效也不出现在排班管理里，既有日历、闹钟与数据保持原样\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.0\n'
+    '· Additional schedules arrive (supporter feature): turn the switch on under Me > Supporter > Supporter features, then add up to 3 additional schedules to your main schedule under Schedule management (display name, colour, active dates, enable/disable each). Every shift on a day shows and rings its own alarms; you can also add a one-off shift, and templates now carry additional schedules along\n'
+    '· Shift alarms can anchor to Fixed, Start or End: Start and End follow that day\'s actual shift times and update automatically when the shift or its time changes\n'
+    '· Custom alarms can have a title and a new By shift repeat (rest shifts included) - they ring on those shifts using the same day-placement rules as shift alarms\n'
+    '· The Me page is shorter: permissions collapse into a summary that still lists anything switched off, with a full detail page behind it; language, text size, liquid glass and haptics move into an Appearance settings sub-page while theme and accent colour stay on the Appearance card\n'
+    '· Supporter Christmas look "Polar Night": a full festive palette with frame-by-frame snow, snow eaves, pine sprigs, bells, berries and little Christmas trees on the calendar info card, dialogs, bottom sheets, navigation bar and the Alarm / To-do / Me pages; a 264-tall night-scene card on the Supporter page, and a 2.6-second Christmas night fireworks celebration when you switch it on. Turn it off anytime to restore the normal look pixel for pixel\n'
+    '· Nicer alarms: an optional Fade in rises from silence to your set volume over 20 seconds; in landscape the alarm page splits into two columns and the calendar becomes a two-pane layout; empty custom alarms no longer leave half the screen blank\n'
+    '· Calendar and widgets: a six-row month fits on a 360x780 screen and extra-large text no longer clips the last row; days with a note show a blue dot in the top-left corner; home widget month view fades days from adjacent months as a whole\n'
+    '· Public holiday data now covers 2027 and pulls missing years from the open-source holiday-cn and chinese-days feeds\n'
+    '· Feedback entries for Coolapk and Xiaohongshu on the About page; notes can now be saved without picking a shift first; smoother month transitions and lower background alarm power use\n'
+    '\n'
             'v0.14.32\n'
     '· The snow trim on the calendar month pill is redrawn: the snow eave follows the pill outline and stays inside its rounded corners, with soft drips, a contact shadow, holly berries and twin bells tucked into the top band; dialog, sheet, info card and page-top eaves get the same tapered snow lip\n'
     '· The corner ornament on the Me and Alarm pages is now a proper little Christmas tree - three frosted pine tiers, four red berries, a golden trunk, a snow drift, a tiny gift and a topper star; on the Alarm page it moves under the snow eave on the right\n'
@@ -155,12 +171,6 @@ const String _changelogEn =
     '· Long-press drag to batch-adjust days now asks which layer to edit (main or an overlay) and explains when the selected dates are outside that overlay\'s range or point at the same schedule as the main one\n'
     '· With overlays active, stats can be scoped to All, Main or a single overlay; CSV export writes one row per lane and adds a Source column\n'
     '· By-shift custom alarms and recurring todos can now pick an exact schedule and shift; old rules that only name a shift still match that shift on every schedule\n'
-    '\n'
-            'v0.14.23\n'
-    '· Supporter-exclusive Overlay schedules are here: turn on the switch in Me > Supporter, then add up to 3 overlay schedules in Schedule management (name, colour, active date range, enable/disable each) - a side job, classes or temporary cover can live on the same calendar\n'
-    '· Multiple shifts on one day all take effect: calendar cells, the info card, alarm list, stats and export, and the home widget all show every shift; alarms for the same day ring separately, and alarms at the same instant merge into one notification whose title names each source\n'
-    '· Shift alarms can use Fixed, Start or End timing: Fixed keeps the set clock time; Start or End follows the day shift time, updating when the shift or its time changes (cross-midnight shifts land on the correct day)\n'
-    '· The switch is off by default: while it is off, overlay schedules neither take effect nor appear in Schedule management, and existing calendars, alarms and data stay unchanged\n'
     '\n'
     ;
 

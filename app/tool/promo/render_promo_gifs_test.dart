@@ -137,7 +137,9 @@ void main() {
     );
   });
 
-  // ④ 字号四档：我的 → 滚到字体大小 → 点「特大」→ 回日历看效果。
+  // ④ 字号四档：我的 → 外观设置 → 点「特大」→ 返回日历看效果。
+  // v0.14.11 起语言 / 字号 / 液态玻璃 / 触觉搬进了「外观设置」子页，
+  // 字号不再直接长在「我的」页上。
   testWidgets('字号四档', (tester) async {
     final db = await promoDatabase();
     addTearDown(db.close);
@@ -147,21 +149,78 @@ void main() {
       home: const HomeShell(),
       overrides: overrides(db),
       extraPrefs: onboardingPrefs,
-      count: 96,
+      count: 108,
       step: const Duration(milliseconds: 40),
       onFrame: (t, i) async {
         if (i == 6) {
           await _tapTab(t, Icons.person_outlined);
         } else if (i == 16) {
           await settleVisual(t);
-          // 滚到「字体大小」那一行（懒构建列表：不滚到它就找不到四档）。
-          await t.scrollUntilVisible(find.text(L10n.fontSize), 200,
+          await t.scrollUntilVisible(find.text(L10n.moreAppearance), 200,
               scrollable: find.byType(Scrollable).first);
           await settleVisual(t);
-        } else if (i == 34) {
+        } else if (i == 26) {
+          await t.tap(find.text(L10n.moreAppearance).first);
+          await settleVisual(t);
+        } else if (i == 38) {
+          await t.scrollUntilVisible(find.text(L10n.fontSize), 160,
+              scrollable: find.byType(Scrollable).first);
+          await settleVisual(t);
+        } else if (i == 48) {
           await t.tap(find.text(L10n.fontExtraLarge).first);
-        } else if (i == 52) {
+        } else if (i == 68) {
+          await t.tap(find.byType(BackButton));
+          await settleVisual(t);
+        } else if (i == 76) {
           await _tapTab(t, Icons.calendar_month_outlined);
+        }
+      },
+    );
+  });
+
+  // ⑤ 圣诞外观：逐帧落雪 + 雪檐挂件（支持者专属；默认关，不影响普通档）。
+  testWidgets('圣诞外观', (tester) async {
+    final db = await promoDatabase();
+    addTearDown(db.close);
+    await renderFrames(
+      tester,
+      prefix: 'gif_xmas_',
+      home: const HomeShell(),
+      overrides: overrides(db),
+      extraPrefs: <String, Object>{
+        ...onboardingPrefs,
+        'supporterUnlocked': true,
+        'christmasTheme': true,
+      },
+      count: 72,
+      step: const Duration(milliseconds: 40),
+    );
+  });
+
+  // ⑥ 附加排班：同一天多个班次，信息卡逐轨显示（支持者功能开关）。
+  testWidgets('附加排班', (tester) async {
+    final db = await promoDatabase();
+    addTearDown(db.close);
+    await seedAdditionalSchedulesShowcase(db);
+    await renderFrames(
+      tester,
+      prefix: 'gif_overlay_',
+      home: const HomeShell(),
+      overrides: overrides(db),
+      extraPrefs: <String, Object>{
+        ...onboardingPrefs,
+        'supporterUnlocked': true,
+        'overlaySchedules': true,
+      },
+      count: 100,
+      step: const Duration(milliseconds: 40),
+      onFrame: (t, i) async {
+        if (i == 16) {
+          await t.tap(find.byKey(const ValueKey('day-card-18')));
+        } else if (i == 50) {
+          await t.tap(find.byKey(const ValueKey('day-card-26')));
+        } else if (i == 72) {
+          await t.tap(find.byKey(const ValueKey('day-card-18')));
         }
       },
     );
