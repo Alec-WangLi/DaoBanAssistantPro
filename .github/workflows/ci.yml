@@ -67,7 +67,9 @@ env:
   #             底栏三簇 / 透镜联动等；透镜挂件 5 条）新增 16 条 → 1686。
   # 2026-12-19：v0.14.31 圣诞限定 2.0（三页与信息卡挂件 pages 6 + 贺卡重做 scene 7 +
   #             烟花过场 celebration 11 + 挂件新 kind 等 4）新增 28 条 → 1714。
-  EXPECTED_TESTS: '1714'
+  # 2026-12-19：v0.14.32 圣诞限定 2.1（删 liquid_lens_test 旧透镜挂件 5 条；新增 ornament 2 +
+  #             liquid_track 3（underlay）+ celebration 3（舞台）共 8 条）净增 3 → 1717。
+  EXPECTED_TESTS: '1717'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

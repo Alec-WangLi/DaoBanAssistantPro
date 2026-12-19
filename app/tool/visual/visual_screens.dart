@@ -862,11 +862,12 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
-    // 切圣诞外观那一刻的过场（v0.14.31）：烟花 + 弹性入场「圣诞快乐」贺卡 + 彩纸。
-    // 取 0.34 这一帧：前三发正爆开、贺卡完全显形、右上日期胶囊已落位。
+    // 切圣诞外观那一刻的过场（v0.14.31；v0.14.32 加圣诞夜景舞台与金胶囊上挂）。
+    // 取 0.46 这一帧：两棵圣诞树 / 小松树 / 礼盒 / 雪人都已到位，前三发正爆开，
+    // 贺卡与正上方的「12·25」胶囊完全显形，整幅舞台尚未开始淡出（0.84 起）。
     slug: '102_christmas_celebration',
-    title: '圣诞过场 · 烟花与圣诞快乐',
-    build: (db) async => const _CelebrationHost(progress: 0.34),
+    title: '圣诞过场 · 夜景舞台、烟花与圣诞快乐',
+    build: (db) async => const _CelebrationHost(progress: 0.46),
     needsOnboardingPrefs: true,
   ),
   (

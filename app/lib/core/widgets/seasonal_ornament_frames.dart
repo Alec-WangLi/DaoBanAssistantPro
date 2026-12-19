@@ -42,19 +42,21 @@ void paintDialogTrim(Canvas canvas, Size size, OrnamentColors c,
   canvas.clipRRect(RRect.fromRectAndRadius(
       Offset.zero & size, const Radius.circular(AppTokens.radiusXL)));
 
-  // 1. 顶边雪檐：平顶，底缘垂到 y≈9.5（环厚 20）。
+  // 1. 顶边雪檐：平顶，底缘垂到 y≈9（环厚 20）。v0.14.32 起带雪脊渐变 + 两端收薄。
   drawSnowEave(
     canvas,
     main: c.frost.withValues(alpha: 0.94),
     shade: c.snowShade.withValues(alpha: 0.45),
+    topColor: c.snowHi.withValues(alpha: 0.98),
     left: 0,
     right: w,
     top: 0,
-    base: 3.3,
+    base: 2.6,
     segs: (w / 26).round().clamp(5, 16),
     dripMin: 2.6,
     dripMax: 5.2,
     phase: 0.6,
+    endTaper: 16,
     ink: ink,
   );
 
@@ -66,6 +68,7 @@ void paintDialogTrim(Canvas canvas, Size size, OrnamentColors c,
     canvas,
     main: c.frost.withValues(alpha: 0.90),
     shade: c.snowShade.withValues(alpha: 0.40),
+    topColor: c.snowHi.withValues(alpha: 0.96),
     left: 0,
     right: w,
     top: 0,
@@ -74,6 +77,7 @@ void paintDialogTrim(Canvas canvas, Size size, OrnamentColors c,
     dripMin: 1.6,
     dripMax: 3.8,
     phase: 2.1,
+    endTaper: 14,
     ink: _flipYInk(ink, h),
   );
   canvas.restore();
@@ -149,19 +153,21 @@ void paintSheetTrim(Canvas canvas, Size size, OrnamentColors c,
   canvas.clipRRect(RRect.fromRectAndRadius(
       Offset.zero & size, const Radius.circular(AppTokens.radiusXL)));
 
-  // 1. 顶沿雪檐（滴得比弹窗深一点）。
+  // 1. 顶沿雪檐（滴得比弹窗深一点；v0.14.32 起带雪脊渐变 + 两端收薄）。
   drawSnowEave(
     canvas,
     main: c.frost.withValues(alpha: 0.94),
     shade: c.snowShade.withValues(alpha: 0.45),
+    topColor: c.snowHi.withValues(alpha: 0.98),
     left: 0,
     right: w,
     top: 0,
-    base: 3.2,
+    base: 2.6,
     segs: (w / 24).round().clamp(5, 18),
     dripMin: 3.2,
     dripMax: 6.8,
     phase: 1.7,
+    endTaper: 18,
     ink: ink,
   );
 
@@ -173,6 +179,7 @@ void paintSheetTrim(Canvas canvas, Size size, OrnamentColors c,
     canvas,
     main: c.frost.withValues(alpha: 0.88),
     shade: c.snowShade.withValues(alpha: 0.38),
+    topColor: c.snowHi.withValues(alpha: 0.96),
     left: 0,
     right: w,
     top: 0,
@@ -181,6 +188,7 @@ void paintSheetTrim(Canvas canvas, Size size, OrnamentColors c,
     dripMin: 1.2,
     dripMax: 3.0,
     phase: 0.4,
+    endTaper: 14,
     ink: _flipYInk(ink, h),
   );
   canvas.restore();
@@ -232,78 +240,165 @@ void paintSheetTrim(Canvas canvas, Size size, OrnamentColors c,
   canvas.restore();
 }
 
-/// 日历年月胶囊（单行档）：雪顶横跨胶囊上沿（压进 3dp）+ 左端冬青红果 + 顶中央小星
-/// + 右端双铃 + 暖光点。
+/// 日历年月胶囊（单行档）：雪顶跟着胶囊上沿走（同轮廓最多上移 2.6dp 的薄雪唇）
+/// + 垂落雪舌底缘 + 接触阴影 + 竖向渐变；饰件全部收进胶囊顶带内侧：
+/// 中央金星与暖光点、左上弧内一枝冬青红果、右侧直段内两颗小铃。
 ///
 /// 盒子坐标：胶囊左边 = x 6、右边 = x (W-6)、上沿 = y [overhang]（盒子向上多出
-/// [overhang] 那一截）；墨迹限制在 y ∈ [0, overhang+8]：不越过胶囊两侧 6dp，
-/// 往胶囊里最多压 5~7dp（文字字顶在胶囊上沿下 ≥8dp）。
+/// [overhang] 那一截）。**墨迹一律裁在「胶囊圆角矩形 ∪ 同半径上移 rise 的圆角矩形」
+/// 里**（v0.14.32）—— 雪与饰件都长在胶囊轮廓上，不再按外接矩形宽画一块悬在圆角
+/// 外的平底白板；往胶囊里最深 7.1dp（文字字顶在胶囊上沿下 ≥8dp 之外还有余量）。
 void paintMonthTrim(Canvas canvas, Size size, OrnamentColors c,
     {required double overhang, InkSink? ink}) {
   final double w = size.width;
   final double h = size.height;
   if (w <= 0 || overhang <= 0 || h <= overhang) return;
-  final double over = overhang;
-  final bool compact = w < 110;
-  final double x0 = 6.0;
-  final double x1 = w - 6.0;
-  if (x1 - x0 < 30) return;
-  final double base = over + 3.0;
+  const double left = 6.0;
+  final double right = w - 6.0;
+  final double top = overhang;
+  final double bottom = h;
+  if (right - left < 30) return;
+  final double pillH = bottom - top;
+  final double r = math.min(AppTokens.radiusL, pillH / 2);
+  final double rise = math.min(2.6, overhang * 0.24);
+  final bool compact = w < 128;
 
-  // 1. 雪顶：一排高矮错落的雪包（底部压进胶囊上沿 3dp）。
-  final int bumps = ((x1 - x0) / 22).round().clamp(3, 12);
-  final double step = (x1 - x0) / bumps;
-  final Path cap = Path()..moveTo(x0, base);
-  double minPeak = base;
-  for (var i = 0; i < bumps; i++) {
-    final double peak =
-        over - 4.6 + 1.3 * (0.5 + 0.5 * math.sin(i * 2.3 + 0.8));
-    if (peak < minPeak) minPeak = peak;
-    final double bx = x0 + i * step;
-    cap.quadraticBezierTo(bx + step * 0.5, 2 * peak - base, bx + step, base);
+  final RRect pill =
+      RRect.fromLTRBR(left, top, right, bottom, Radius.circular(r));
+  final RRect lip =
+      RRect.fromLTRBR(left, top - rise, right, bottom, Radius.circular(r));
+  // 同向子路径的非零填充 = 并集：雪唇最多比胶囊上沿高 rise，其余一切在胶囊内。
+  final Path clipPath = Path()
+    ..addRRect(pill)
+    ..addRRect(lip);
+  canvas.save();
+  canvas.clipPath(clipPath);
+
+  // 1. 雪带：顶边 y = top - rise（被 clip 塑成胶囊圆弧 / 雪唇），底边是起伏雪舌。
+  final int segs = ((right - left) / 26).round().clamp(5, 8);
+  final double span = right - left;
+  double rawDrip(int i) => 2.2 + 3.4 * (0.5 + 0.5 * math.sin(1.9 * i + 0.7));
+  double taperAt(double x) {
+    final double d = math.min(x - left, right - x);
+    return 0.35 + 0.65 * ((d - 4) / 12).clamp(0.0, 1.0);
   }
-  cap
-    ..lineTo(x1, base)
+
+  double bottomAt(int i, double x) => top + rawDrip(i) * taperAt(x);
+
+  final Path band = Path()
+    ..moveTo(left, top - rise)
+    ..lineTo(right, top - rise);
+  final double firstEnd = bottomAt(0, right);
+  band.lineTo(right, firstEnd);
+  double prevY = firstEnd;
+  for (var i = 0; i < segs; i++) {
+    final double x1 = right - span * (i + 1) / segs;
+    final double x0 = right - span * i / segs;
+    final double xm = (x0 + x1) / 2;
+    final double peakY = bottomAt(i, xm);
+    final double endY = i + 1 < segs ? bottomAt(i + 1, x1) : bottomAt(i, x1);
+    // 让 quadratic 的中点正好落在 peakY：ctrlY = 2·peak − (prevY+endY)/2。
+    band.quadraticBezierTo(xm, 2 * peakY - (prevY + endY) / 2, x1, endY);
+    prevY = endY;
+  }
+  band
+    ..lineTo(left, top - rise)
     ..close();
-  final Path capShade = cap.shift(const Offset(0, 1.3));
-  canvas.drawPath(capShade, fillPaint(c.snowShade.withValues(alpha: 0.42)));
-  canvas.drawPath(cap, fillPaint(c.frost.withValues(alpha: 0.95)));
-  // 二次贝塞尔的实际最高点 = 各段 peak（Path.getBounds 会把控制点算进去，
-  // 比实际墨迹高出一截）—— 这里直接报精确外框。
-  ink?.call(Rect.fromLTRB(x0, minPeak, x1, base + 1.3));
 
-  // 2. 左端冬青 + 红果。
-  drawHollyLeaf(canvas, Offset(17, over + 1.0), Offset(4, over - 4.6), 3.0, c,
+  // 接触阴影（下移 1.2dp）+ 雪体竖向渐变（雪脊高光 → 霜白 → 冷下沿）。
+  canvas.save();
+  canvas.translate(0, 1.2);
+  canvas.drawPath(
+      band, fillPaint(c.snowShade.withValues(alpha: c.isDark ? 0.42 : 0.52)));
+  canvas.restore();
+  canvas.drawPath(
+    band,
+    Paint()
+      ..isAntiAlias = true
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          c.snowHi.withValues(alpha: 0.98),
+          c.frost.withValues(alpha: 0.96),
+          Color.lerp(c.frost, c.snowShade, 0.45)!.withValues(alpha: 0.94),
+        ],
+        stops: const <double>[0.0, 0.55, 1.0],
+      ).createShader(Rect.fromLTRB(left, top - rise, right, top + 6.8)),
+  );
+  // 唇顶轮廓：深色画雪脊亮线，浅色画冷蓝灰细边（近白对白底也要有形）。
+  if (c.isDark) {
+    canvas.drawLine(
+      Offset(left + r, top - rise + 0.45),
+      Offset(right - r, top - rise + 0.45),
+      strokePaint(c.snowHi.withValues(alpha: 0.85), 0.9),
+    );
+  } else {
+    final Path lipTop = Path()
+      ..moveTo(left, top - rise + r)
+      ..arcToPoint(Offset(left + r, top - rise), radius: Radius.circular(r))
+      ..lineTo(right - r, top - rise)
+      ..arcToPoint(Offset(right, top - rise + r), radius: Radius.circular(r));
+    canvas.drawPath(lipTop,
+        strokePaint(c.snowShade.withValues(alpha: 0.50), 0.9));
+  }
+  ink?.call(Rect.fromLTRB(left + 3, top - rise, right - 3, top + 6.9));
+
+  // 2. 顶中央金星 + 两粒暖光点（都压在雪面上）。
+  drawStar(canvas, Offset(w / 2, top + 2.8), compact ? 2.8 : 3.2, c, ink: ink);
+  if (!compact) {
+    drawWarmDot(canvas, Offset(w / 2 - 16, top + 4.0), 1.9, c, ink: ink);
+    drawWarmDot(canvas, Offset(w / 2 + 16, top + 4.0), 1.9, c, ink: ink);
+  }
+
+  // 3. 左端冬青：贴左上弧内侧的一枝平卧小叶 + 红果（不再伸到胶囊圆角外的空气里）。
+  drawHollyLeaf(canvas, Offset(left + 19, top + 5.4), Offset(left + 34, top + 2.0),
+      2.2, c,
       ink: ink);
-  drawHollyLeaf(
-      canvas, Offset(18.5, over + 0.8), Offset(30, over - 4.4), 2.9, c,
-      dark: true, ink: ink);
-  drawBerry(canvas, Offset(14.2, over + 0.6), 2.6, c, ink: ink);
-  drawBerry(canvas, Offset(20.2, over - 1.2), 2.4, c, ink: ink);
-
-  // 3. 顶中央小星 + 暖光点。
-  drawStar(canvas, Offset(w / 2, over - 1.2), 4.2, c, ink: ink);
   if (!compact) {
-    drawWarmDot(canvas, Offset(w / 2 - 22, over + 0.4), 2.6, c, ink: ink);
-    drawWarmDot(canvas, Offset(w / 2 + 22, over + 0.4), 2.6, c, ink: ink);
+    drawHollyLeaf(
+        canvas, Offset(left + 20, top + 5.2), Offset(left + 34, top + 4.2), 1.9, c,
+        dark: true, ink: ink);
+  }
+  drawBerry(canvas, Offset(left + 19.5, top + 5.0), 2.0, c, ink: ink);
+  if (!compact) {
+    drawBerry(canvas, Offset(left + 23.8, top + 5.4), 1.7, c, ink: ink);
   }
 
-  // 4. 右端双铃（坐在雪顶上）。
-  drawBell(canvas, Offset(w - 15, over + 0.6), 9.0, 11.0, c, ink: ink);
+  // 4. 右端双铃：缩进右侧直段内，挂在雪檐下（不压胶囊金边）。
+  drawBell(canvas, Offset(right - 19.0, top + 3.8), 6.0, 5.8, c, ink: ink);
   if (!compact) {
-    drawBell(canvas, Offset(w - 26, over - 0.2), 7.4, 9.0, c, ink: ink);
+    drawBell(canvas, Offset(right - 28.0, top + 3.7), 5.0, 5.0, c, ink: ink);
   }
+  canvas.restore();
 }
 
 /// 底栏雪帽：两层雪包（后层压暗做底影、前层雪白）+ 顶中央小星 + 两粒暖光点。
 /// 盒子 = width × (10 正常 / 8 矮屏)，贴在胶囊上沿（y=0 起、不出盒子）。
+///
+/// [cornerRadius] > 0（v0.14.32 底栏全宽雪檐）时按胶囊圆角收薄两端：雪包越靠近
+/// 端点越矮，在 `0.12R..0.62R` 之间平滑沉入底边——配上宿主对胶囊圆角的裁切，
+/// 雪檐顺着圆角自然收薄而不是被齐头切掉。默认 0 走旧算式（待办「重复待办」的
+/// 伸缩雪帽一个像素都不变）。
 void paintSnowCap(Canvas canvas, Size size, OrnamentColors c,
-    {InkSink? ink}) {
+    {double cornerRadius = 0, InkSink? ink}) {
   final double w = size.width;
   final double h = size.height;
   if (w <= 0 || h <= 0) return;
-  final int bumps = (w / 24).round().clamp(4, 10);
+  final bool fullWidth = cornerRadius > 0;
+  final int bumps = fullWidth
+      ? (w / 24).round().clamp(6, 24)
+      : (w / 24).round().clamp(4, 10);
   final double step = w / bumps;
+  final double taperNear = 0.12 * cornerRadius;
+  final double taperFar = 0.62 * cornerRadius;
+  double taperAt(double x) {
+    if (!fullWidth) return 1.0;
+    final double d = math.min(x, w - x);
+    final double t = ((d - taperNear) / (taperFar - taperNear)).clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
   (Path, double) bumpsPath({
     required double base,
     required double peakMin,
@@ -314,10 +409,14 @@ void paintSnowCap(Canvas canvas, Size size, OrnamentColors c,
     double top = base;
     for (var i = 0; i < bumps; i++) {
       final double bx = i * step;
+      final double cx = bx + step / 2;
       final double t = 0.5 + 0.5 * math.sin(i * 2.1 + phase);
-      final double peak = peakMin + (peakMax - peakMin) * t;
+      final double rawPeak = peakMin + (peakMax - peakMin) * t;
+      // 端部收薄：peak 往 base 靠（f=0 时完全贴底）。
+      final double f = taperAt(cx);
+      final double peak = base - (base - rawPeak) * f;
       if (peak < top) top = peak;
-      p.quadraticBezierTo(bx + step * 0.5, 2 * peak - base, bx + step, base);
+      p.quadraticBezierTo(cx, 2 * peak - base, bx + step, base);
     }
     p
       ..lineTo(w, base)
@@ -330,7 +429,23 @@ void paintSnowCap(Canvas canvas, Size size, OrnamentColors c,
   final (Path front, double frontTop) = bumpsPath(
       base: h - 1.0, peakMin: h * 0.30, peakMax: h * 0.56, phase: 0.9);
   canvas.drawPath(back, fillPaint(c.snowShade.withValues(alpha: 0.55)));
-  canvas.drawPath(front, fillPaint(c.frost.withValues(alpha: 0.96)));
+  canvas.drawPath(
+    front,
+    fullWidth
+        ? (Paint()
+          ..isAntiAlias = true
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              c.snowHi.withValues(alpha: 0.98),
+              c.frost.withValues(alpha: 0.96),
+              Color.lerp(c.frost, c.snowShade, 0.35)!.withValues(alpha: 0.94),
+            ],
+            stops: const <double>[0.0, 0.55, 1.0],
+          ).createShader(Offset.zero & size))
+        : fillPaint(c.frost.withValues(alpha: 0.96)),
+  );
   // 精确外框（见 `paintMonthTrim` 的同一条说明）：顶 = 最低的峰，底 = 后层底。
   ink?.call(Rect.fromLTRB(0, math.min(frontTop, backTop), w, h - 0.2));
 
@@ -338,6 +453,10 @@ void paintSnowCap(Canvas canvas, Size size, OrnamentColors c,
   if (w >= 80) {
     drawWarmDot(canvas, Offset(w / 2 - 24, h * 0.55), 2.5, c, ink: ink);
     drawWarmDot(canvas, Offset(w / 2 + 24, h * 0.55), 2.5, c, ink: ink);
+  }
+  if (fullWidth && w >= 220) {
+    drawWarmDot(canvas, Offset(w / 2 - 64, h * 0.55), 2.2, c, ink: ink);
+    drawWarmDot(canvas, Offset(w / 2 + 64, h * 0.55), 2.2, c, ink: ink);
   }
 }
 
@@ -446,13 +565,15 @@ void paintCardTrim(Canvas canvas, Size size, OrnamentColors c,
   canvas.clipRRect(RRect.fromRectAndRadius(
       Offset.zero & size, const Radius.circular(AppTokens.radiusL)));
 
-  // 1. 顶沿雪檐（贴卡片上沿；最低下探 base+dripMax，恒小于 t）。
+  // 1. 顶沿雪檐（贴卡片上沿；最低下探 base+dripMax，恒小于 t）。v0.14.32 加雪脊
+  // 渐变 + 两端收薄。
   final double eaveBase = math.min(3.0, t * 0.30);
   final double eaveDripMax = math.max(1.8, math.min(4.6, t - eaveBase - 0.6));
   drawSnowEave(
     canvas,
     main: c.frost.withValues(alpha: 0.94),
     shade: c.snowShade.withValues(alpha: 0.45),
+    topColor: c.snowHi.withValues(alpha: 0.98),
     left: 0,
     right: w,
     top: 0,
@@ -461,6 +582,7 @@ void paintCardTrim(Canvas canvas, Size size, OrnamentColors c,
     dripMin: eaveDripMax * 0.52,
     dripMax: eaveDripMax,
     phase: 0.7,
+    endTaper: 12,
     ink: null,
   );
   // 雪檐的 `Path.getBounds` 会把二次贝塞尔的控制点算进去（偏深）：直接报精确外框。
@@ -476,6 +598,7 @@ void paintCardTrim(Canvas canvas, Size size, OrnamentColors c,
     canvas,
     main: c.frost.withValues(alpha: 0.90),
     shade: c.snowShade.withValues(alpha: 0.40),
+    topColor: c.snowHi.withValues(alpha: 0.96),
     left: 0,
     right: w,
     top: 0,
@@ -484,6 +607,7 @@ void paintCardTrim(Canvas canvas, Size size, OrnamentColors c,
     dripMin: lineDripMax * 0.50,
     dripMax: lineDripMax,
     phase: 2.2,
+    endTaper: 12,
     ink: null,
   );
   canvas.restore();
@@ -589,49 +713,8 @@ void paintCardTrim(Canvas canvas, Size size, OrnamentColors c,
   canvas.restore();
 }
 
-/// 页面标题行右上角的松枝金铃角簇（48×48 基准盒，按 size 等比缩放）：
-/// 松枝 + 大小金铃 + 冬青红果 + 小星 + 暖光点 + 垂挂彩球。墨迹全在基准盒内。
-void paintTitleCluster(Canvas canvas, Size size, OrnamentColors c,
-    {InkSink? ink}) {
-  final double w = size.width;
-  final double h = size.height;
-  if (w <= 0 || h <= 0) return;
-  const double base = 48.0;
-  final double k = math.min(w / base, h / base);
-  canvas.save();
-  canvas.scale(k, k);
-  final InkSink? bi = _xformInk(ink, k, k, 0, 0);
-
-  // 松枝：左下 → 右上。
-  drawPineBough(canvas, const Offset(8, 44), const Offset(30, 12), c,
-      needleLen: 6.2,
-      needleWidth: 1.25,
-      pairs: 6,
-      stemWidth: 1.5,
-      curvature: -0.06,
-      ink: bi);
-  // 挂线与两只金铃。
-  canvas.drawLine(
-      const Offset(14, 2.4), const Offset(14, 7.6), strokePaint(c.gold, 1.15));
-  drawBell(canvas, const Offset(14, 14.6), 11.6, 13.8, c, ink: bi);
-  canvas.drawLine(
-      const Offset(26, 3.2), const Offset(26, 12.4), strokePaint(c.gold, 1.15));
-  drawBell(canvas, const Offset(26, 22.6), 15.2, 18.6, c, ink: bi);
-  // 冬青两叶 + 两粒红果。
-  drawHollyLeaf(canvas, const Offset(20, 40.5), const Offset(41.0, 31.5), 3.8,
-      c,
-      ink: bi);
-  drawHollyLeaf(canvas, const Offset(21.5, 41.5), const Offset(36.0, 46.4), 3.4,
-      c,
-      dark: true, ink: bi);
-  drawBerry(canvas, const Offset(22.0, 41.2), 3.2, c, ink: bi);
-  drawBerry(canvas, const Offset(29.0, 42.6), 2.8, c, ink: bi);
-  // 小星 + 暖光点 + 彩球。
-  drawStar(canvas, const Offset(41.0, 12.0), 4.8, c, ink: bi);
-  drawWarmDot(canvas, const Offset(43.0, 25.0), 3.2, c, ink: bi);
-  drawBauble(canvas, const Offset(43.2, 35.8), 7.2, c, ink: bi);
-  canvas.restore();
-}
+// `paintTitleCluster`（标题右上角）v0.14.32 搬去 `seasonal_ornament_title.dart`：
+// 改成单棵小圣诞树，并让本文件降回 E14 的 800 行以内。
 
 /// 空态上方的圣诞花环（88×88 基准盒，按 size 等比缩放）：松枝环 + 四组冬青红果
 /// + 底端红蝴蝶结 + 顶星 + 暖光点。墨迹全在基准盒内。
@@ -743,7 +826,10 @@ void paintSantaHat(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
   final Path fold = Path()
     ..moveTo(30.5, 7.4)
     ..cubicTo(28.6, 13.0, 29.2, 18.6, 31.6, 24.6);
-  canvas.drawPath(fold, strokePaint(c.berryDeep.withValues(alpha: 0.55), 1.4));
+  canvas.drawPath(
+      fold,
+      strokePaint(
+          c.berryDeep.withValues(alpha: 0.55 * c.berryDeep.a), 1.4));
   final Path trim = Path()
     ..moveTo(10.2, 22.6)
     ..quadraticBezierTo(22.5, 20.6, 35.0, 22.6);
@@ -758,13 +844,13 @@ void paintSantaHat(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
   }
   canvas.drawRRect(
     RRect.fromLTRBR(5.0, 32.6, 37.0, 34.6, const Radius.circular(AppTokens.radiusHair)),
-    fillPaint(c.snowShade.withValues(alpha: 0.55)),
+    fillPaint(c.snowShade.withValues(alpha: 0.55 * c.snowShade.a)),
   );
   // 帽尖白绒球。
   canvas.drawCircle(const Offset(35.6, 6.2), 5.4, fillPaint(c.snowShade));
   canvas.drawCircle(const Offset(35.2, 5.6), 4.9, fillPaint(c.frost));
   canvas.drawCircle(const Offset(33.8, 4.4), 1.6,
-      fillPaint(c.snowHi.withValues(alpha: 0.9)));
+      fillPaint(c.snowHi.withValues(alpha: 0.9 * c.snowHi.a)));
   // 分件回报（帽身 / 帽檐 / 绒球），让宿主能精确断言不压到 ＋ 号。
   bi?.call(const Rect.fromLTRB(8.0, 4.6, 36.0, 26.0));
   bi?.call(const Rect.fromLTRB(3.4, 23.6, 38.6, 34.6));
@@ -784,6 +870,7 @@ void paintPageEave(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
     canvas,
     main: c.frost.withValues(alpha: 0.92),
     shade: c.snowShade.withValues(alpha: 0.42),
+    topColor: c.snowHi.withValues(alpha: 0.98),
     left: 0,
     right: w,
     top: 0,
@@ -792,6 +879,7 @@ void paintPageEave(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
     dripMin: dripMax * 0.50,
     dripMax: dripMax,
     phase: 1.1,
+    endTaper: 24,
     ink: null,
   );
   ink?.call(Rect.fromLTRB(0, 0, w, base + dripMax));

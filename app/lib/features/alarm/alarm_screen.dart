@@ -375,8 +375,11 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             )
           : Align(alignment: Alignment.centerLeft, child: title),
     );
-    // 圣诞档（v0.14.31）：单列档标题行右侧本来是空的 —— 右上角挂一簇松枝金铃；
-    // 双排横屏档右侧那两颗胶囊要留着，不挂。关档直接返回 base（不套 Stack）。
+    // 圣诞档（v0.14.31 起；v0.14.32 改小圣诞树并修正落位）：单列档标题行右侧本来是
+    // 空的 —— 右上角挂一棵迷你圣诞树；双排横屏档右侧那两颗胶囊要留着，不挂。
+    // Stack 是整屏宽：`right: 16 + 4` 与「我的」页同一内容右缘内缩（那边 ListView
+    // 自带 16 左右内边距，这边得补回 16）；`top: 6` 让 48 盒整棵落在 8dp 页顶雪檐
+    // 下方（原 `top: -2` 会把树顶埋进雪檐里）。关档直接返回 base（不套 Stack）。
     if (withActions || AppTokens.christmasPalette == null) return base;
     return Stack(
       fit: StackFit.passthrough,
@@ -384,8 +387,8 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       children: <Widget>[
         base,
         const Positioned(
-          right: 6,
-          top: -2,
+          right: 20,
+          top: 6,
           child: SeasonalOrnament(kind: SeasonalOrnamentKind.titleCluster),
         ),
       ],

@@ -715,13 +715,12 @@ void main() {
     });
   }
 
-  // 底栏 · 液态 · 圣诞档 · 拖动中（v0.14.30）。
+  // 底栏 · 液态 · 圣诞档 · 拖动中（v0.14.30 建；v0.14.32 改为全宽雪檐在透镜之下）。
   //
-  // 圣诞三簇挂件（雪帽 + 两端帽簇）在液态档下各自包着 `LensWarpedOrnament`：
-  // 拖动中透镜边缘扫到雪帽时挂件被挤 / 顶起 / 叠冷暖色散鬼影。静止帧拍不到它
-  // （权重恒等、一层 Transform 都不套），必须 `settleAfterCapture: false` 拍
-  // 「手指正在走、透镜正压在雪帽边缘」的那一帧 —— 时序同 41，只把每步提到 8px
-  // 让透镜（约 147px）正好落到雪帽中心（186px）左缘一个半宽内。
+  // 圣诞三簇挂件（全宽雪檐 + 两端帽簇）在液态档走 `LiquidTrack.underlay`：画在
+  // 胶囊玻璃之上、透镜之下、不再随透镜挤压或色散。这一屏拍「手指正在走、透镜
+  // 正压过雪檐」的那一帧，核雪檐仍铺满全宽、被透镜盖住而不是盖住滑块。
+  // 时序同 41（`settleAfterCapture: false`，每步 8px）。
   for (final ({String suffix, String label, Brightness brightness}) v
       in const <({String suffix, String label, Brightness brightness})>[
     (suffix: 'dark', label: '深色', brightness: Brightness.dark),

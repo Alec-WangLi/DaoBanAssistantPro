@@ -18,6 +18,7 @@ import '../glass/liquid_lens_metrics.dart';
 /// ```
 /// ①  胶囊          ClipRRect + GlassBlur + navFill / navBorder
 /// ①b 边光           CapsuleRimPainter（静止的，不跟 controller 重建）
+/// ①d 可选装饰层      underlay（v0.14.32；默认 null 不插节点），裁在胶囊圆角里
 /// ②  玻璃滴         LiquidLens（内部还有浮起阴影与外溢光晕两层）
 /// ③  内容 + 手势    裁在胶囊里、按 pad 内缩
 /// ```
@@ -43,6 +44,7 @@ class LiquidTrack extends StatelessWidget {
     this.trackTint,
     this.spectral = true,
     this.refract = false,
+    this.underlay,
     double? contentPad,
   }) : _contentPad = contentPad;
 
@@ -101,6 +103,12 @@ class LiquidTrack extends StatelessWidget {
   ///
   /// 返回 `null`（或全透明）表示这一帧不画。
   final Color? Function(double progress)? trackTint;
+
+  /// 可选装饰层（v0.14.32）：插在胶囊玻璃 / 边光之后、透镜与内容之前，并裁进胶囊
+  /// 圆角里。底栏圣诞档用它把雪檐与两端挂件放在滑块 / 透镜**下面**；`null`（默认）
+  /// 不插任何节点 ⇒ 分段器 / 开关 / 底栏关档的树与像素不变。共享件不认识装饰类型、
+  /// 也不读档位。
+  final Widget? underlay;
 
   /// 内容层的内缩。不给 = 与几何用同一个 [pad]。
   ///
@@ -208,6 +216,17 @@ class LiquidTrack extends StatelessWidget {
                         isDark: isDark,
                         compact: true,
                       ),
+                    ),
+                  ),
+                ),
+              // ①d 可选装饰层（v0.14.32）：胶囊玻璃与边光之上、透镜之下，裁进胶囊圆角。
+              // null（默认）不插节点。
+              if (underlay != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(capsuleH / 2),
+                      child: underlay,
                     ),
                   ),
                 ),

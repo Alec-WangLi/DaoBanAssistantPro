@@ -1,14 +1,17 @@
 // app/test/christmas_celebration_test.dart
 //
-// v0.14.31 圣诞过场（烟花 + 弹性入场「圣诞快乐」贺卡 + 雪花金尘 + 彩纸）。
-// 护栏：
+// v0.14.31 圣诞过场（烟花 + 弹性入场「圣诞快乐」贺卡 + 雪花金尘 + 彩纸）；
+// v0.14.32 加圣诞夜景舞台（极光星点 / 雪地 / 两棵主树 + 小松树 + 礼盒 + 雪人 /
+// 落雪），「12·25」金胶囊改挂贺卡正上方。护栏：
 //   1. 时间轴是纯函数：六发烟花错峰、总时长内熄灭；爆点颗粒确定性、内外两环、带下坠；
-//   2. 纯画面 `ChristmasCelebrationView`：三档在多个进度帧不抛异常、窄窗 + 1.6 倍字号
-//      不溢出、标题升 pageTitle、右上「12·25」金胶囊、淡入淡出；
-//   3. 根部薄层 `ChristmasCelebrationLayer`：idle 零节点零帧回调；tick 递增播一遍、
+//   2. 夜景舞台是纯函数：各元素阶段淡入 / 上浮 / 弹入、整幅舞台末尾淡出；布局各尺寸
+//      两棵树不出屏、小窗不挂雪人、横屏不挂小松树；
+//   3. 纯画面 `ChristmasCelebrationView`：三档在多个进度帧不抛异常、窄窗 + 1.6 倍字号
+//      不溢出、标题升 pageTitle、贺卡正上方「12·25」金胶囊、淡入淡出；
+//   4. 根部薄层 `ChristmasCelebrationLayer`：idle 零节点零帧回调；tick 递增播一遍、
 //      播完自动卸载；只震一次 `commit`；`IgnorePointer` 不挡下层点击；
 //      `disableAnimations` 与关档（palette == null）不播不震；
-//   4. 真接线：`SupporterScreen` 的圣诞开关 关→开触发、开→关不触发、再关→开再触发。
+//   5. 真接线：`SupporterScreen` 的圣诞开关 关→开触发、开→关不触发、再关→开再触发。
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,6 +212,101 @@ void main() {
     });
   });
 
+  group('圣诞夜景舞台（v0.14.32）', () {
+    test('舞台时间轴：各元素按阶段淡入 / 上浮 / 弹入，整幅舞台末尾淡出', () {
+      expect(celebrationSceneFade(0.0), 1.0);
+      expect(celebrationSceneFade(0.84), closeTo(1.0, 1e-9));
+      expect(celebrationSceneFade(0.92), closeTo(0.5, 1e-9));
+      expect(celebrationSceneFade(1.0), 0.0);
+      expect(celebrationSkyFade(0.02), 0.0);
+      expect(celebrationSkyFade(0.16), 1.0);
+      expect(celebrationGroundLift(0.02), 0.0);
+      expect(celebrationGroundLift(0.20), 1.0);
+      expect(celebrationGroundLift(0.11), closeTo(0.875, 1e-6),
+          reason: 'easeOutCubic(0.5) = 1 − 0.5³');
+      expect(celebrationGroundLift(0.15),
+          greaterThan(celebrationGroundLift(0.10)));
+      expect(celebrationSnowfallFade(0.04), 0.0);
+      expect(celebrationSnowfallFade(0.14), 1.0);
+      expect(celebrationTreeCount, 2);
+      for (int i = 0; i < celebrationTreeCount; i++) {
+        expect(celebrationTreeEnter(0.11 + i * 0.03, i), 0.0);
+        expect(celebrationTreeEnter(0.30 + i * 0.03, i), 1.0);
+      }
+      expect(celebrationTreeEnter(0.2, 0),
+          greaterThan(celebrationTreeEnter(0.2, 1)),
+          reason: '左树先起');
+      expect(celebrationPineEnter(0.18), 0.0);
+      expect(celebrationPineEnter(0.36), 1.0);
+      expect(celebrationGiftEnter(0.21, 0), 0.0);
+      expect(celebrationGiftEnter(0.36, 0), 1.0);
+      expect(celebrationGiftEnter(0.3, 0),
+          greaterThan(celebrationGiftEnter(0.3, 3)),
+          reason: '礼盒错峰');
+      expect(celebrationSnowmanEnter(0.24), 0.0);
+      expect(celebrationSnowmanEnter(0.40), 1.0);
+    });
+
+    test('舞台布局：竖屏 / 横屏 / 小窗都不出屏，两棵主树分居两侧', () {
+      for (final Size s in const <Size>[
+        Size(420, 900),
+        Size(360, 800),
+        Size(320, 640),
+        Size(200, 400),
+        Size(900, 420),
+      ]) {
+        final lay = celebrationStageLayout(s);
+        expect(lay.gy, closeTo(s.height * 0.78, 1e-9));
+        expect(lay.baseY, closeTo(s.height * 0.90, 1e-9));
+        expect(lay.treeH, inInclusiveRange(48, 176));
+        expect(lay.rightTreeH, closeTo(lay.treeH * 0.86, 1e-9));
+        final double halfL = 0.43 * lay.treeH;
+        final double halfR = 0.43 * lay.rightTreeH;
+        expect(lay.treeLeftX - halfL, greaterThanOrEqualTo(-1e-9),
+            reason: '$s 左树出屏');
+        expect(lay.treeRightX + halfR, lessThanOrEqualTo(s.width + 1e-9),
+            reason: '$s 右树出屏');
+        expect(lay.treeLeftX, lessThan(lay.treeRightX));
+        expect(lay.treeLeftX, closeTo(s.width - lay.treeRightX, 1e-9));
+        expect(lay.pineH, closeTo(lay.treeH * 0.56, 1e-9));
+        expect(lay.baseY - lay.treeH, greaterThan(0), reason: '$s 树顶在屏内');
+      }
+      final portrait = celebrationStageLayout(const Size(420, 900));
+      expect(portrait.smallPine, isTrue, reason: '竖屏且够宽：中间挂小松树');
+      expect(portrait.snowman, isTrue);
+      expect(portrait.snowmanBase.dx, closeTo(210, 1e-9));
+      expect(portrait.snowmanBase.dy, closeTo(900 * 0.975, 1e-9));
+      expect(portrait.snowmanScale, inInclusiveRange(0.36, 0.62));
+
+      final landscape = celebrationStageLayout(const Size(900, 420));
+      expect(landscape.smallPine, isFalse, reason: '横屏中间不塞小松树');
+      expect(landscape.snowman, isTrue);
+      expect(landscape.snowmanBase.dx, 40);
+      expect(landscape.snowmanScale, 0.60);
+
+      final tiny = celebrationStageLayout(const Size(200, 400));
+      expect(tiny.smallPine, isFalse);
+      expect(tiny.snowman, isFalse, reason: '小窗不挂雪人（会压字形）');
+    });
+
+    testWidgets('舞台各阶段帧：0.16 / 0.24 / 0.46 / 0.90 三档都画出东西且不抛异常',
+        (tester) async {
+      for (final ChristmasLook look in const <ChristmasLook>[
+        ChristmasLook.frost,
+        ChristmasLook.festive,
+        ChristmasLook.playful,
+      ]) {
+        AppTokens.christmasLook = look;
+        for (final double p in const <double>[0.16, 0.24, 0.46, 0.90]) {
+          await _pumpView(tester, p);
+          expect(tester.takeException(), isNull, reason: '$look @ $p 抛异常');
+          expect(find.byKey(const Key('christmas-celebration-paint')),
+              findsOneWidget);
+        }
+      }
+    });
+  });
+
   group('纯画面 ChristmasCelebrationView', () {
     testWidgets('三档 × 九个进度帧：不抛异常、贺卡淡入 → 停留 → 淡出', (tester) async {
       for (final ChristmasLook look in const <ChristmasLook>[
@@ -268,14 +366,17 @@ void main() {
       expect(find.text('圣诞限定外观'), findsOneWidget);
       expect(find.text('12·25'), findsOneWidget);
       expect(find.text('愿这个冬天，班表都顺'), findsOneWidget);
-      // 贺卡水平居中、日期胶囊在右上角。
+      // 贺卡与日期胶囊水平居中；「12·25」金胶囊挂在贺卡正上方（v0.14.32）。
       final Rect viewRect =
           tester.getRect(find.byType(ChristmasCelebrationView));
       final Rect cardRect = tester.getRect(find.byKey(_card));
       expect(cardRect.center.dx, closeTo(viewRect.center.dx, 1.0));
       final Rect dateRect = tester.getRect(find.byKey(_date));
+      expect(dateRect.center.dx, closeTo(viewRect.center.dx, 1.0));
       expect(dateRect.right, lessThan(viewRect.right));
       expect(dateRect.top, greaterThanOrEqualTo(viewRect.top));
+      expect(dateRect.bottom, lessThanOrEqualTo(cardRect.top + 0.01),
+          reason: '日期胶囊在贺卡正上方，不压贺卡');
       expect(cardRect.overlaps(dateRect), isFalse, reason: '日期胶囊不压贺卡');
       expect(find.byType(CustomPaint), findsWidgets);
     });

@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.32\n'
+    '· 日历顶部「2026年12月」的雪顶挂件重画：雪檐顺着胶囊轮廓收进圆角里、不再溢出边缘，雪滴自然垂落带着接触阴影，冬青红果与双铃缩进胶囊顶带；弹窗、底部弹层、信息卡与三页页顶的雪檐也换成同样的雪唇与两端收薄\n'
+    '· 「我的」与闹钟页右上角的角簇换成了一棵完整的小圣诞树：三层松枝覆霜、四颗红果、金树干、雪堆、小礼盒与顶星；闹钟页的那棵挪到雪檐下方右侧\n'
+    '· 打开圣诞外观的过场多了整幅圣诞夜景：极光星点、雪坡、两棵挂满彩灯的圣诞树、小松树、礼盒与雪人从雪地弹入，雪花落满全屏；「12·25」金胶囊改挂在贺卡正上方\n'
+    '· 底部导航的雪檐改成铺满胶囊全宽、顺着圆角收薄，并放到滑块与液态透镜的下面 —— 滑块永远在最上层；原先拖动时挂件被透镜挤压与色散的联动去掉了\n'
+    '\n'
         'v0.14.31\n'
     '· 日历「今日」信息卡围上一圈圣诞边饰：顶雪檐、底雪线、四角冬青红果、两侧松枝彩球金铃与礼盒、顶星暖光点 —— 只画在留白边框里，卡片高度与内容一点不变（小窗紧凑卡也同款）\n'
     '· 闹钟、待办、我的三页也有了节日装饰：页顶一道雪檐，标题右上松枝金铃角簇；闹钟页「下一次响铃」行首换上小金铃，空列表上方挂一只蝴蝶结花环（极小窗让位）；待办「重复待办」胶囊戴雪帽、新建按钮右上斜搭一顶圣诞帽、空页也挂花环；我的「外观」卡套上雪檐冬青环带\n'
@@ -98,14 +104,15 @@ const String _changelogZh =
     '· 班次闹钟可设「固定 / 上班 / 下班」：选固定照旧按设定时刻；选上班或下班则跟随当天的班次时间，换班次、改时间后自动跟着走（跨午夜的班次落在正确的日子）\n'
     '· 开关默认关闭：支持者开关关着时，叠加排班表不会生效也不出现在排班管理里，既有日历、闹钟与数据保持原样\n'
     '\n'
-        'v0.14.22\n'
-    '· 自定义闹钟多了「标题」：新建或编辑时可以起个名字（如「起床」「大休出门」），留空仍显示「自定义闹钟」；列表、响铃界面、通知和「下一次响铃」摘要都会带上它\n'
-    '· 自定义闹钟多了「按班次」重复：选一个或几个班次（含休班），到这些班次那天按统一的三档落点规则响（跨午夜班次落在次日）—— 想「每次大休 07:00 出门提醒」直接建一条即可\n'
-    '· 顺手修的：切「每周」默认选中今天；规则不完整时保存会在弹窗里写明原因，不再没反应；删除前先确认；列表与响铃的规则文案统一；英文界面通知不再冒出中文\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.32\n'
+    '· The snow trim on the calendar month pill is redrawn: the snow eave follows the pill outline and stays inside its rounded corners, with soft drips, a contact shadow, holly berries and twin bells tucked into the top band; dialog, sheet, info card and page-top eaves get the same tapered snow lip\n'
+    '· The corner ornament on the Me and Alarm pages is now a proper little Christmas tree - three frosted pine tiers, four red berries, a golden trunk, a snow drift, a tiny gift and a topper star; on the Alarm page it moves under the snow eave on the right\n'
+    '· Turning on the Christmas look now plays a full winter-night stage: aurora and stars, snowy hills, two decorated Christmas trees, a small pine, gifts and a snowman rising out of the snow, plus falling snow across the screen; the 12·25 gold pill now sits right above the card\n'
+    '· The bottom nav snow now spans the whole capsule, tapers into its rounded ends and sits beneath the slider and liquid lens - the slider is always on top; the old lens squeeze and dispersion on ornaments is removed\n'
+    '\n'
             'v0.14.31\n'
     '· The calendar info card gets a Christmas border: a snow eave on top, a snow line below, holly berries in the corners, pine sprigs with baubles, bells and gift boxes along the sides, a star and warm lights - drawn only in the padding, so the card height and content stay exactly the same (the compact card in small windows too)\n'
     '· The Alarm, To-do and Me pages join in: a snow eave at the top of each page and a pine-and-bells cluster beside the title; the next-alarm line on Alarm opens with a little golden bell, empty lists sit under a ribboned wreath (hidden in very small windows); the Recurring to-dos pill wears a snow cap, the new-item button gets a Santa hat resting on its corner, the empty to-do page shows a wreath, and the Appearance card on Me gets a snow-eave and holly trim\n'
@@ -154,11 +161,6 @@ const String _changelogEn =
     '· Multiple shifts on one day all take effect: calendar cells, the info card, alarm list, stats and export, and the home widget all show every shift; alarms for the same day ring separately, and alarms at the same instant merge into one notification whose title names each source\n'
     '· Shift alarms can use Fixed, Start or End timing: Fixed keeps the set clock time; Start or End follows the day shift time, updating when the shift or its time changes (cross-midnight shifts land on the correct day)\n'
     '· The switch is off by default: while it is off, overlay schedules neither take effect nor appear in Schedule management, and existing calendars, alarms and data stay unchanged\n'
-    '\n'
-            'v0.14.22\n'
-    '· Custom alarms now take a title: name one when creating or editing (e.g. "Wake up") and leave it empty to keep "Custom alarm"; the alarm list, ringing screen, notifications and the next-alarm line all show it\n'
-    '· Custom alarms gain a By shift repeat: pick one or more shifts (rest shifts included) and it rings on those days with the same three-tier timing rule as shift alarms (cross-midnight shifts land on the next day)\n'
-    '· Also fixed: switching to Weekly preselects today; an incomplete rule shows a reason in the dialog instead of doing nothing; deleting asks first; rule wording is shared between list and ringing screen; the English notification fallback is no longer Chinese\n'
     '\n'
     ;
 

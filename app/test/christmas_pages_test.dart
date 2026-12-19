@@ -9,6 +9,7 @@
 //   3. 墨迹不变量：全部是 `IgnorePointer`；墨迹不压标题 / 摘要 / 胶囊文字 /
 //      空态文字 / ＋ 图标；帽子不扩命中区（圆钮仍 56×56）；「外观」卡尺寸与
 //      关档一致、环带墨迹只在 17dp 留白环里、不压卡内任何文字。
+//   4. v0.14.32：闹钟页角簇挪到 right:20 / top:6（在 8dp 雪檐下方，不压雪檐）。
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -64,6 +65,7 @@ List<Rect> _inkOf(WidgetTester tester, Finder finder) {
     look: AppTokens.christmasLook,
     contentInset: o.contentInset,
     barWidth: o.barWidth,
+    cornerRadius: o.cornerRadius,
   );
   return local.map((Rect r) => r.shift(box.topLeft)).toList();
 }
@@ -270,6 +272,15 @@ void main() {
     final List<Rect> clusterInk = _inkOf(tester, cluster);
     _noOverlap(clusterInk, offTitle, '闹钟页角簇');
     _noOverlap(clusterInk, offSummary, '闹钟页角簇');
+    // v0.14.32：角簇挪到内容右沿（16 边距 + 4 → right: 20）、top 6，整棵小树在 8dp
+    // 雪檐下方，墨迹不压雪檐。
+    final Rect clusterBox = tester.getRect(cluster);
+    expect(clusterBox.right, closeTo(420 - 20, 0.01));
+    expect(clusterBox.top, closeTo(6, 0.01));
+    for (final Rect r in clusterInk) {
+      expect(r.top, greaterThanOrEqualTo(eaveBox.bottom - 0.01),
+          reason: '角簇墨迹 $r 压进雪檐 $eaveBox');
+    }
     // 金铃不压摘要文字（摘要是 16dp 高的一行，金铃与行首图标同尺寸）。
     final List<Rect> bellInk = _inkOf(tester, bell);
     expect(bellInk, isNotEmpty);
@@ -418,7 +429,12 @@ void main() {
 
     _noOverlap(_inkOf(tester, eave), onTitle, '我的页雪檐');
     // 角簇比的是开档后标题的实际字框（intrinsic 宽）；关档的标题字框是满宽 Row 约束下的。
-    _noOverlap(_inkOf(tester, cluster), onTitle, '我的页角簇');
+    final List<Rect> profileClusterInk = _inkOf(tester, cluster);
+    _noOverlap(profileClusterInk, onTitle, '我的页角簇');
+    final Rect profileClusterBox = tester.getRect(cluster);
+    expect(profileClusterBox.right, lessThanOrEqualTo(420),
+        reason: '我的页角簇仍在屏内');
+    expect(profileClusterBox.left, greaterThanOrEqualTo(0));
 
     final List<Rect> ink = _inkOf(tester, card);
     expect(ink, isNotEmpty);

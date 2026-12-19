@@ -1,16 +1,20 @@
 // app/test/christmas_ornament_test.dart
 //
-// 圣诞档挂件（v0.14.29 起；v0.14.30 改饱满档整圈框边 + 底栏透镜联动）的护栏：
+// 圣诞档挂件（v0.14.29 起；v0.14.30 改饱满档整圈框边；v0.14.32 底栏全宽雪檐下沉到滑块之下）的护栏：
 //   1. 关档：宿主里一颗挂件都没有（widget 树与中性档一致，宿主不插节点）。
 //   2. 开档：弹窗 / 底部弹层 / 底栏 / 单行日历各挂对应框边；全是 IgnorePointer、
 //      不跑自己的动画；挂件不改变宿主尺寸。
 //   3. **墨迹不变量**：用 `SeasonalOrnament.debugInkRects`（同一组绘制路径回报的
 //      外接矩形）逐条与标题 / 关闭钮 / 正文 / 按钮 / 把手 / 图标文字求交，断言全空；
 //      弹窗 / 弹层的墨迹只在面板内边距环里，底栏墨迹不出胶囊圆角矩形。
-//   4. 底栏液态档：静止恒等（一层 Transform 都不套）；拖动中透镜边缘扫过时挂件被
-//      挤压、拿到色散权重；松手停稳后恢复恒等。标准档拖动时没有这些变换。
+//   4. 底栏两档：雪檐全宽贴胶囊顶、帽簇在雪檐下沿，全部画在胶囊玻璃之上、滑块
+//      （标准档高亮块 / 液态档透镜）之下；两档都不再套透镜挤压变换。标准档经
+//      `nav-capsule` 内层 Stack 的最底 child 插入；液态档走 `LiquidTrack.underlay`。
 //   5. 日历：单行档挂 monthTrim 且不压年月；两行档零挂件。
 //   6. 角色色：圣诞红 / 松绿三档都有，不是金 / 主色换个说法。
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -29,8 +33,10 @@ import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pill.dart';
 import 'package:shiftassistantpro/core/widgets/glass_sheet_header.dart';
 import 'package:shiftassistantpro/core/widgets/glass_sheet_panel.dart';
-import 'package:shiftassistantpro/core/widgets/lens_warped_cell.dart';
+import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
+import 'package:shiftassistantpro/core/widgets/liquid_track.dart';
 import 'package:shiftassistantpro/core/widgets/seasonal_ornament.dart';
+import 'package:shiftassistantpro/core/widgets/seasonal_ornament_art.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/domain/shift_templates.dart';
@@ -158,8 +164,21 @@ List<Rect> _inkOf(WidgetTester tester, Finder finder) {
     look: AppTokens.christmasLook,
     contentInset: o.contentInset,
     barWidth: o.barWidth,
+    cornerRadius: o.cornerRadius,
   );
   return local.map((Rect r) => r.shift(box.topLeft)).toList();
+}
+
+/// 深度优先先序遍历（= Stack 里的绘制顺序）下 [target] 相对 [scope] 的序号。
+int _paintOrder(WidgetTester tester, Finder scope, Finder target) {
+  final List<Element> order = <Element>[];
+  void walk(Element e) {
+    order.add(e);
+    e.visitChildren(walk);
+  }
+
+  walk(tester.element(scope));
+  return order.indexOf(tester.element(target));
 }
 
 void _expectNoOverlap(List<Rect> ink, Rect target, String what) {
@@ -524,12 +543,26 @@ void main() {
         SeasonalOrnamentKind.navRightCluster,
       },
     );
-    expect(find.byType(LensWarpedOrnament), findsNothing,
-        reason: '标准档不套透镜变换');
     expect(tester.getSize(find.byKey(const Key('nav-capsule'))), offCapsule,
         reason: '挂件是叠上去的，胶囊布局不变');
 
     final Rect capsule = tester.getRect(find.byKey(const Key('nav-capsule')));
+    final Finder snow = _ornamentOfKind(SeasonalOrnamentKind.snowCap);
+    expect(tester.getSize(snow), Size(capsule.width, 10),
+        reason: 'v0.14.32：雪檐铺满胶囊全宽（不再只盖中间一段）');
+    expect(
+      find.descendant(
+          of: find.byKey(const Key('nav-capsule')), matching: snow),
+      findsOneWidget,
+      reason: '雪檐插在胶囊自己的 child 里（玻璃之上）',
+    );
+    expect(
+      _paintOrder(tester, find.byKey(const Key('nav-capsule')), snow) <
+          _paintOrder(tester, find.byKey(const Key('nav-capsule')),
+              find.byKey(const Key('nav-highlight'))),
+      isTrue,
+      reason: '雪檐与帽簇画在滑块之下（先画雪、后画高亮块）',
+    );
     for (final (IconData icon, String label) in _navItems) {
       final Rect iconRect = tester.getRect(find.byIcon(icon));
       final Rect labelRect = tester.getRect(find.text(label));
@@ -591,6 +624,8 @@ void main() {
         tester.getSize(_ornamentOfKind(SeasonalOrnamentKind.snowCap));
     expect(snowSize.height, closeTo(8, 0.01),
         reason: '矮屏雪帽高 8');
+    expect(snowSize.width, closeTo(capsule.width, 0.01),
+        reason: '矮屏雪檐同样铺满全宽');
     final Size clusterSize =
         tester.getSize(_ornamentOfKind(SeasonalOrnamentKind.navLeftCluster));
     expect(clusterSize, const Size(26 * 0.8, 34 * 0.8));
@@ -604,92 +639,112 @@ void main() {
     }
   });
 
-  testWidgets('底栏液态档：静止恒等 → 拖动中挂件被挤并拿到色散权重 → 松手复原',
+  testWidgets('底栏液态档：雪檐全宽在透镜之下、帽簇在雪下，不再随透镜挤压变形',
       (tester) async {
     liquidGlassActive.value = true;
     AppTokens.christmasLook = ChristmasLook.frost;
     await _pumpNav(tester);
 
-    expect(find.byType(LensWarpedOrnament), findsNWidgets(3),
-        reason: '液态档三簇各接一层透镜挤压');
+    final Finder track = find.byKey(const Key('nav-capsule'));
+    final Finder snow = _ornamentOfKind(SeasonalOrnamentKind.snowCap);
+    expect(find.byType(SeasonalOrnament), findsNWidgets(3));
+    final LiquidTrack t = tester.widget<LiquidTrack>(track);
+    expect(t.underlay, isNotNull,
+        reason: '液态档挂件走 LiquidTrack.underlay（边光之后、透镜之前）');
+    final Rect capsule = tester.getRect(track);
+    expect(tester.getSize(snow), Size(capsule.width, 10),
+        reason: '雪檐铺满胶囊全宽');
+    expect(find.descendant(of: track, matching: snow), findsOneWidget);
     expect(
-      find.descendant(
-          of: find.byType(LensWarpedOrnament), matching: find.byType(Transform)),
-      findsNothing,
-      reason: '静止恒等：一层 Transform 都不套',
+      find
+          .ancestor(of: snow, matching: find.byType(ClipRRect))
+          .evaluate()
+          .any((Element e) =>
+              (e.widget as ClipRRect).borderRadius ==
+              BorderRadius.circular(capsule.height / 2)),
+      isTrue,
+      reason: '雪檐裁在胶囊圆角内',
+    );
+    expect(
+      _paintOrder(tester, track, snow) <
+          _paintOrder(tester, track,
+              find.descendant(of: track, matching: find.byType(LiquidLens))),
+      isTrue,
+      reason: '雪檐画在透镜之下（先画雪、后画透镜）',
     );
     for (final SeasonalOrnament o
         in tester.widgetList<SeasonalOrnament>(find.byType(SeasonalOrnament))) {
-      expect(o.lens?.weight ?? 0, 0, reason: '静止不画色散鬼影');
+      expect(
+          find.descendant(
+              of: _ornamentOfKind(o.kind),
+              matching: find.byType(Transform)),
+          findsNothing);
     }
 
-    final Rect capsule = tester.getRect(find.byKey(const Key('nav-capsule')));
-    final TestGesture g = await tester
-        .startGesture(Offset(capsule.left + capsule.width * 0.2, capsule.center.dy));
-    // 往右拖 ~96px：透镜边缘正好扫到雪帽中心附近（420 宽时 x≈147 vs 186）。
+    // 拖动中透镜滑过雪檐：挂件不套任何变换（v0.14.32 移除了挤压 / 色散联动）。
+    final TestGesture g = await tester.startGesture(
+        Offset(capsule.left + capsule.width * 0.2, capsule.center.dy));
     for (var i = 0; i < 12; i++) {
       await g.moveBy(const Offset(8, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(
-      find.descendant(
-          of: find.byType(LensWarpedOrnament), matching: find.byType(Transform)),
-      findsOneWidget,
-      reason: '拖动中透镜边缘扫过雪帽 → 挂件套上挤压 Transform',
+        find.descendant(
+            of: find.byType(SeasonalOrnament),
+            matching: find.byType(Transform)),
+        findsNothing,
+        reason: '拖动中挂件也不变形');
+    expect(
+      _paintOrder(tester, track, snow) <
+          _paintOrder(tester, track,
+              find.descendant(of: track, matching: find.byType(LiquidLens))),
+      isTrue,
+      reason: '拖动中层级不变',
     );
-    final SeasonalOrnament snow =
-        tester.widget<SeasonalOrnament>(_ornamentOfKind(SeasonalOrnamentKind.snowCap));
-    expect(snow.lens, isNotNull);
-    expect(snow.lens!.weight, greaterThan(0.3),
-        reason: '雪帽应拿到明显的透镜权重（色散鬼影才会画出来）');
-    expect(snow.lens!.dir, 1, reason: '雪帽在透镜右侧 → 朝右外推');
-    final Transform t = tester.widget<Transform>(find.descendant(
-        of: find.byType(LensWarpedOrnament), matching: find.byType(Transform)));
-    expect(t.transform, isNot(Matrix4.identity()),
-        reason: 'Transform 不能是恒等矩阵');
-
     await g.up();
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-          of: find.byType(LensWarpedOrnament), matching: find.byType(Transform)),
-      findsNothing,
-      reason: '松手停稳后恢复恒等（不再套 Transform）',
-    );
-    for (final SeasonalOrnament o
-        in tester.widgetList<SeasonalOrnament>(find.byType(SeasonalOrnament))) {
-      expect(o.lens?.weight ?? 0, 0, reason: '停稳后不再画色散鬼影');
-    }
   });
 
-  testWidgets('底栏液态档窄屏 320：只有一条雪帽接透镜挤压', (tester) async {
+  testWidgets('底栏液态档窄屏 320：只有一条全宽雪帽走 underlay', (tester) async {
     liquidGlassActive.value = true;
     AppTokens.christmasLook = ChristmasLook.frost;
     await _pumpNav(tester, width: 320, height: 900);
+    final Finder track = find.byKey(const Key('nav-capsule'));
     expect(find.byType(SeasonalOrnament), findsOneWidget);
-    expect(find.byType(LensWarpedOrnament), findsOneWidget);
+    expect(tester.widget<LiquidTrack>(track).underlay, isNotNull);
+    expect(tester.getSize(find.byType(SeasonalOrnament)).width,
+        tester.getRect(track).width);
+    expect(
+      _paintOrder(tester, track, find.byType(SeasonalOrnament)) <
+          _paintOrder(tester, track,
+              find.descendant(of: track, matching: find.byType(LiquidLens))),
+      isTrue,
+    );
   });
 
-  testWidgets('底栏标准档：拖动中没有透镜变换 / 色散权重', (tester) async {
+  testWidgets('底栏标准档：拖动中挂件不变形、始终在滑块之下', (tester) async {
     AppTokens.christmasLook = ChristmasLook.frost;
     await _pumpNav(tester);
-    final Rect capsule = tester.getRect(find.byKey(const Key('nav-capsule')));
-    final TestGesture g = await tester
-        .startGesture(Offset(capsule.left + capsule.width * 0.2, capsule.center.dy));
+    final Finder track = find.byKey(const Key('nav-capsule'));
+    final Rect capsule = tester.getRect(track);
+    final TestGesture g = await tester.startGesture(
+        Offset(capsule.left + capsule.width * 0.2, capsule.center.dy));
     for (var i = 0; i < 12; i++) {
       await g.moveBy(const Offset(8, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(find.byType(LensWarpedOrnament), findsNothing);
     expect(
-      find.descendant(
-          of: find.byType(SeasonalOrnament), matching: find.byType(Transform)),
-      findsNothing,
+        find.descendant(
+            of: find.byType(SeasonalOrnament),
+            matching: find.byType(Transform)),
+        findsNothing);
+    expect(
+      _paintOrder(tester, track,
+              _ornamentOfKind(SeasonalOrnamentKind.snowCap)) <
+          _paintOrder(tester, track, find.byKey(const Key('nav-highlight'))),
+      isTrue,
+      reason: '拖动中雪檐仍在滑块之下',
     );
-    for (final SeasonalOrnament o
-        in tester.widgetList<SeasonalOrnament>(find.byType(SeasonalOrnament))) {
-      expect(o.lens, isNull);
-    }
     await g.up();
     await tester.pumpAndSettle();
   });
@@ -738,6 +793,67 @@ void main() {
       expect(r.right, lessThanOrEqualTo(box.right + 0.01));
     }
     await _disposeCalendar(tester);
+  });
+
+  test('雪檐（v0.14.32）：cornerRadius > 0 时墨迹铺满 0..w 且不出盒', () {
+    for (final bool isDark in <bool>[true, false]) {
+      for (final Size s in const <Size>[Size(372, 10), Size(320, 8)]) {
+        final List<Rect> full = SeasonalOrnament.debugInkRects(
+            SeasonalOrnamentKind.snowCap, s,
+            isDark: isDark, cornerRadius: 16);
+        final Rect union = full.reduce((Rect a, Rect b) => a.expandToInclude(b));
+        expect(union.left, closeTo(0, 0.01));
+        expect(union.right, closeTo(s.width, 0.01),
+            reason: '全宽雪檐墨迹应贴满 0..w');
+        expect(union.top, greaterThanOrEqualTo(-0.01));
+        expect(union.bottom, lessThanOrEqualTo(s.height + 0.01));
+      }
+    }
+  });
+
+  testWidgets('月胶囊（v0.14.32）：光栅化后墨迹全在「胶囊 ∪ 上移雪唇」里，不越出胶囊轮廓',
+      (tester) async {
+    const int wi = 192;
+    const int hi = 52;
+    const Size size = Size(192, 52);
+    const double overhang = 12;
+    const double r = 20;
+    final RRect pill =
+        RRect.fromLTRBR(6, overhang, 186, 52, const Radius.circular(r));
+    final RRect lip = RRect.fromLTRBR(
+        6, overhang - 2.6, 186, 52, const Radius.circular(r));
+    for (final bool isDark in <bool>[true, false]) {
+      await tester.runAsync(() async {
+        final ui.PictureRecorder rec = ui.PictureRecorder();
+        final Canvas canvas = Canvas(rec, Offset.zero & size);
+        paintOrnament(
+          canvas,
+          SeasonalOrnamentKind.monthTrim,
+          size,
+          OrnamentColors(christmasPaletteFor(ChristmasLook.frost)!,
+              isDark: isDark),
+          overhang: overhang,
+        );
+        final ui.Image img = await rec.endRecording().toImage(wi, hi);
+        final ByteData data =
+            (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        img.dispose();
+        var painted = 0;
+        for (var y = 0; y < hi; y++) {
+          for (var x = 0; x < wi; x++) {
+            final int alpha = data.getUint8((y * wi + x) * 4 + 3);
+            if (alpha <= 4) continue;
+            painted++;
+            final Offset center = Offset(x + 0.5, y + 0.5);
+            final bool inside = pill.inflate(1.2).contains(center) ||
+                lip.inflate(1.2).contains(center);
+            expect(inside, isTrue,
+                reason: '${isDark ? '深' : '浅'}色：($x,$y) α=$alpha 落在胶囊轮廓之外');
+          }
+        }
+        expect(painted, greaterThan(300), reason: '月胶囊几乎没画出东西');
+      });
+    }
   });
 
   testWidgets('日历两行档（320×640）：不挂任何挂件', (tester) async {

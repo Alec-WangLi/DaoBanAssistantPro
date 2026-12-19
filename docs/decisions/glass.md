@@ -34,8 +34,12 @@
 - **别再退回去**：D4 的「边框走 glassBorder」是给**半透明玻璃 / 页面底**写的；凡是坐在不透明
   纯白面上的描边，一律用 `navBorder`。
 
-## 底栏圣诞挂件与透镜挤压（v0.14.30）
+## 底栏圣诞雪檐下沉与 `LiquidTrack.underlay`（v0.14.32；取代 v0.14.30 的透镜挤压联动）
 
-- **为什么挂件不搬进 `LiquidTrack`**：底栏液态档的「折射」是胶囊背后 backdrop 的 20dp 边缘弯曲（`GlassRefract`），「扭曲」是内容层纯 Dart 仿射 `lensIconWarp`（`LensWarpedCell`）。挂件画在整棵树之上的一层 `Stack` 里：塞到 `GlassRefract` 之前会被 σ=12 的模糊糊掉再被透镜本体盖住；塞进内容层仍不折射、还会被 `ClipRRect` 裁掉上沿。所以**位置不动**，只把 `_lens` 接进挂件层。
-- **做法**：`_withSeasonalOrnaments(..., lens: _lens)` 给三簇（雪帽 / 左右帽簇）各包一层 `LensWarpedOrnament`（`core/widgets/lens_warped_cell.dart`）。纯函数 `ornamentLensWarp`（`core/glass/liquid_lens.dart`）与图标共用 `lensRimWeight` 同一条钟形，但：① **门控 `max(motion, dragging)`** —— 图标立在格中心、t≈0 本来就见底，挂件挂在格与格之间（420 屏雪帽中心 186，中间两格透镜中心 141 / 231，静止也落在半宽里），不门控会被永久压扁；静止 / 长按不动为 0（一层 `Transform` 都不套），拖动与换页滑行才有值。② 强度 0.85（`ornamentLensStrength`，接近图标的 20%）、顶起 1.5dp（`ornamentLensLift`）、冷暖色散错位 2.4dp（`ornamentLensDispersion`）。③ 色散是纯 Canvas 的冷暖两道鬼影 + 朝透镜一侧的径向高光，权重 < 0.01 当恒等（弹簧渐近回落不残留 `Transform`）。
-- **不动的东西**：`LiquidTrack` / `GlassRefract` / `LiquidLens` / `LensWarpedCell` 的既有路径一个字不改；`lensIconWarp` 抽出 `lensRimWeight` 后输出逐位不变（`liquid_lens_test` 原有用例不动仍绿）。标准档不传 `lens`，挂件层不套任何变换。`LensWarpedOrnament` 不读 `liquidGlassActive`、不出现挂件类型名（守门名单不变）。护栏：`christmas_ornament_test`（静止恒等 / 拖动中有 Transform 且权重 > 0.3 / 松手复原 / 标准档无）与 `liquid_lens_test` 的 `ornamentLensWarp` 纯函数组。
+- **用户反馈（2026-12-19 真机）**：「底部导航栏的雪把滑块遮住了，应该让滑块在最上边，然后雪的宽度也没全覆盖」。v0.14.30 把三簇挂件画在整棵树之上（胶囊外上层）并随透镜挤压 / 色散，结果雪盖住滑块、雪帽只占中间 `min(0.56W, 220)` 一段。
+- **新层序**（两档一致）：胶囊玻璃（含边光）→ **装饰层** → 滑块 / 液态透镜 → 图标文字。挂件永远不挡滑块，关档 `palette == null` 时标准档不套 `Stack`、液态档 `underlay == null` 不插节点（中性像素逐字节不变）。
+- **标准档**：`_withNavUnderlay(capsuleH, child)` 把 `_navUnderlay` 包成 `Stack(fit: StackFit.passthrough)` 的第一层（`Positioned.fill(IgnorePointer(...))`），插进 `Container(key: nav-capsule)` 的 child 最底层。胶囊 1dp 描边会让 child 内缩 1dp，所以 `bleed: 1.0`：雪檐 `width = c.maxWidth + 2`、`left/top = -1`，由外层 `ClipRRect(capsuleH/2)` 裁到胶囊圆角，视觉上铺满外轮廓。
+- **液态档**：`LiquidTrack` 新增可选 `Widget? underlay`（默认 `null` 不插节点，共享件不认识装饰类型、不读档位），插在边光（①b）之后、`LiquidLens`（②）之前，并 `ClipRRect(capsuleH/2)` + `IgnorePointer`。`glass_nav_bar` 给 `LiquidTrack(underlay: _navUnderlay(capsuleH))`。
+- **几何**：`SeasonalOrnament(kind: snowCap, width: w, cornerRadius: capsuleH/2)` 铺满全宽；`paintSnowCap` 在 `cornerRadius > 0` 时 bumps `(w/24).round().clamp(6,24)`、两端 `smoothstep(0.12R,0.62R,d)` 收薄沉底、前层竖向渐变、宽 ≥220 加 ±64 暖点；`cornerRadius = 0` 走旧算式。帽簇 26×34 贴雪檐下沿 `clusterTop = snowH + 1`、左右内缩 6（`bleed` 一并偏移）；矮屏（52 高）整组 ×0.8、雪檐高 8；格宽 <80 窄屏不挂帽簇。
+- **移除的东西**：`ornamentLensStrength / ornamentLensLift / ornamentLensDispersion`（`design_tokens.dart`）、`OrnamentLensOptics` / `ornamentLensWarp`（`core/glass/liquid_lens.dart`）、`LensWarpedOrnament`（`core/widgets/lens_warped_cell.dart`）、`SeasonalOrnament.lens` 与色散鬼影绘制。`LensWarpedCell` / `LensWarpedVertical` / `lensIconWarp` 等图标扭曲路径一个字不改。
+- **护栏**：`christmas_ornament_test`（两档三簇、雪檐全宽尺寸 `capsule.width × 10`（矮屏 8）、DFS 绘制顺序：雪檐先于 `nav-highlight` / `LiquidLens`、`LiquidTrack.underlay` 非空且被圆角 `ClipRRect` 裁切、拖动中挂件下无 `Transform`）；`liquid_track_test`（`underlay` 默认 `null` 逐字节不变；传入时圆角外不染色、胶囊内染色；层序在 `LiquidLens` 之前）。

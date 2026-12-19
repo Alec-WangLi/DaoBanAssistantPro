@@ -1336,62 +1336,6 @@ double lensRimWeight({
   );
 }
 
-/// 挂件那一层要的「透镜光学」参数：色散强度 [weight]（0..1）与方向 [dir]（±1，
-/// 远离透镜中心的那一侧）。
-typedef OrnamentLensOptics = ({double weight, double dir});
-
-/// 底栏挂件版的透镜边缘挤压（v0.14.30）：与 [lensIconWarp] 同一条钟形
-/// （[lensRimWeight]），但多两件事：
-///
-/// 1. **门控 [gate]**：图标天生立在格中心，t≈0 权重本来就见底；挂件却挂在格与格
-///    之间甚至格中心上方（420 屏：雪帽中心离中间两格的透镜中心只有半格），不门控
-///    的话静止时就被永久压扁。调用点传 `max(motion, dragging)` —— 静止 / 长按不动
-///    为 0（恒等），拖动与换页滑行时为 1；
-/// 2. **弱化 + 顶起 + 色散**：力度乘 [AppTokens.ornamentLensStrength]、往上顶
-///    [AppTokens.ornamentLensLift]，并把 [weight] / [dir] 回传给调用点画冷暖色散鬼影。
-///
-/// 纯函数，好单测。[gate] ≤ 0、权重为 0 或半宽非正时返回恒等。
-({
-  double scaleX,
-  double scaleY,
-  double dx,
-  double dy,
-  double weight,
-  double dir,
-}) ornamentLensWarp({
-  required double centerX,
-  required double lensCenterX,
-  required double lensHalfWidth,
-  required double gate,
-}) {
-  const ({double scaleX, double scaleY, double dx, double dy, double weight, double dir})
-      identity = (
-    scaleX: 1.0,
-    scaleY: 1.0,
-    dx: 0.0,
-    dy: 0.0,
-    weight: 0.0,
-    dir: 1.0,
-  );
-  final double g = gate.clamp(0.0, 1.0);
-  if (g <= 0) return identity;
-  final double w = lensRimWeight(
-      centerX: centerX, lensCenterX: lensCenterX, lensHalfWidth: lensHalfWidth);
-  if (w <= 0) return identity;
-  final double weight = (w * g).clamp(0.0, 1.0);
-  final double pinch =
-      AppTokens.lensIconPinch * AppTokens.ornamentLensStrength * weight;
-  final double dir = centerX >= lensCenterX ? 1.0 : -1.0;
-  return (
-    scaleX: 1 - pinch,
-    scaleY: 1 + pinch,
-    dx: dir * AppTokens.lensIconPush * weight,
-    dy: -AppTokens.ornamentLensLift * weight,
-    weight: weight,
-    dir: dir,
-  );
-}
-
 /// [lensIconWarp] 的**二维版** —— 给**四面八方都相邻**的格子用（日历的月历网格）。
 ///
 /// 一维版只认 x（底栏与分段器那种「一排」的控件），日历里透镜是**二维**走的：

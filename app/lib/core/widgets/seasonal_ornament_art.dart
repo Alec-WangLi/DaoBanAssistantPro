@@ -51,9 +51,12 @@ class OrnamentColors {
     final Color gold = isDark ? palette.rimDark : palette.rimLight;
     final Color berry = isDark ? palette.berryDark : palette.berryLight;
     final Color pine = isDark ? palette.pineDark : palette.pineLight;
+    // 浅色档的雪要「近白」：v0.14.31 之前用玻璃底色与主色混出 #AEC4CF 一类的
+    // 灰蓝，比浅色胶囊底还暗，读成灰金属条（v0.14.32 真机反馈）。改成纯白雪与
+    // 玻璃底色只混 30%，既近白又带一点页面色调；深色分支保持原值不变。
     final Color frost = isDark
         ? palette.snowDark
-        : Color.lerp(palette.glassTintLight, palette.accentLight, 0.32)!;
+        : Color.lerp(palette.snowDark, palette.glassTintLight, 0.30)!;
     final Color leaf = isDark
         ? Color.lerp(pine, palette.accentDark, 0.22)!
         : Color.lerp(pine, palette.accentLight, 0.18)!;
@@ -74,7 +77,7 @@ class OrnamentColors {
       frost: frost,
       snowShade: Color.lerp(
           frost, isDark ? palette.accentDark : palette.accentLight, 0.38)!,
-      snowHi: isDark ? palette.snowDark : palette.glassTintLight,
+      snowHi: palette.snowDark,
       bauble: bauble,
       baubleHi: Color.lerp(bauble, frost, 0.45)!,
       baubleDeep: Color.lerp(bauble, palette.blobDark, 0.45)!,
@@ -269,7 +272,7 @@ void drawBauble(Canvas canvas, Offset center, double d, OrnamentColors c,
         center: center + Offset(-r * 0.34, -r * 0.38),
         width: r * 0.52,
         height: r * 0.34),
-    fillPaint(c.frost.withValues(alpha: 0.58)),
+    fillPaint(c.frost.withValues(alpha: 0.58 * c.frost.a)),
   );
   // 金盖。
   final Rect cap = Rect.fromCenter(
@@ -415,22 +418,25 @@ void drawWarmDot(Canvas canvas, Offset center, double r, OrnamentColors c,
     Paint()
       ..shader = RadialGradient(
         colors: <Color>[
-          c.goldHi.withValues(alpha: 0.95),
-          c.gold.withValues(alpha: 0.55),
+          c.goldHi.withValues(alpha: 0.95 * c.goldHi.a),
+          c.gold.withValues(alpha: 0.55 * c.gold.a),
           c.gold.withValues(alpha: 0.0),
         ],
         stops: const <double>[0.0, 0.38, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: r)),
   );
   canvas.drawCircle(
-      center, r * 0.26, fillPaint(c.frost.withValues(alpha: 0.85)));
+      center,
+      r * 0.26,
+      fillPaint(c.frost.withValues(alpha: 0.85 * c.frost.a)));
   _mark(ink, Rect.fromCircle(center: center, radius: r));
 }
 
 /// 雪檐：从 [left] 到 [right]、顶边平在 [top]、底缘是起伏雪舌的一条。
 ///
 /// 雪舌沿底边（[base]）向下滴 0..[dripMax]，再垫一层偏移的 [OrnamentColors.snowShade]
-/// 阴影让雪「坐」在玻璃沿上。
+/// 阴影让雪「坐」在玻璃沿上。[endTaper] > 0 时两端雪舌按到最近一端的距离渐薄
+/// （约 4dp 起收、到 [endTaper] 处恢复满高），雪檐不再以齐头断面收尾（v0.14.32）。
 Path snowEavePath({
   required double left,
   required double right,
@@ -440,6 +446,7 @@ Path snowEavePath({
   double dripMin = 3.0,
   double dripMax = 6.0,
   double phase = 0.0,
+  double endTaper = 0.0,
 }) {
   final Path p = Path()
     ..moveTo(left, top)
@@ -449,8 +456,13 @@ Path snowEavePath({
   for (var i = 0; i < segs; i++) {
     final double x1 = right - seg * (i + 1);
     final double xm = x1 + seg / 2;
-    final double drip = dripMin +
+    double drip = dripMin +
         (dripMax - dripMin) * (0.5 + 0.5 * math.sin(i * 2.17 + phase));
+    if (endTaper > 0) {
+      final double d = math.min(xm - left, right - xm);
+      final double taper = 0.35 + 0.65 * ((d - 4) / endTaper).clamp(0.0, 1.0);
+      drip *= taper;
+    }
     final double endY = base + 0.9 * math.sin(i * 1.31 + phase);
     // 二次曲线中点 = (起点 + 2×控制点 + 终点) ÷ 4 ⇒ 控制点 = 2×峰 − 底。
     p.quadraticBezierTo(xm, base + 2 * drip - endY, x1, endY);
@@ -462,6 +474,10 @@ Path snowEavePath({
 }
 
 /// 画一条雪檐（含底影），并回报墨迹。[main] / [shade] 是雪体色与底影色。
+///
+/// [topColor] 给值时雪体改用竖向渐变（[topColor] → [main] → main 与 shade 的
+/// 混色），雪脊有高光、下沿有体积，不再是一块平涂白板（v0.14.32）。[endTaper]
+/// 透传给 [snowEavePath]。
 void drawSnowEave(
   Canvas canvas, {
   required Color main,
@@ -474,6 +490,8 @@ void drawSnowEave(
   double dripMin = 3.0,
   double dripMax = 6.0,
   double phase = 0.0,
+  double endTaper = 0.0,
+  Color? topColor,
   InkSink? ink,
 }) {
   final Path body = snowEavePath(
@@ -485,11 +503,93 @@ void drawSnowEave(
     dripMin: dripMin,
     dripMax: dripMax,
     phase: phase,
+    endTaper: endTaper,
   );
   final Path back = body.shift(const Offset(0, 1.1));
   canvas.drawPath(back, fillPaint(shade));
-  canvas.drawPath(body, fillPaint(main));
+  if (topColor == null) {
+    canvas.drawPath(body, fillPaint(main));
+  } else {
+    canvas.drawPath(
+      body,
+      Paint()
+        ..isAntiAlias = true
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            topColor,
+            main,
+            Color.lerp(main, shade, 0.35)!,
+          ],
+          stops: const <double>[0.0, 0.55, 1.0],
+        ).createShader(body.getBounds()),
+    );
+  }
   if (ink != null) {
     ink(body.getBounds().expandToInclude(back.getBounds()));
   }
+}
+
+// ── 圣诞树原语（v0.14.32 标题角树；过场舞台复用） ──────────────────────────
+
+/// 一层松枝（圣诞树用）：顶点 [apex]、底边半宽 [halfW]、底边 [baseY]，底中下垂
+/// [droop]。填松绿纵向渐变 + 左上斜肩一道霜线（裁在本层路径里）。回报本层外框
+/// 与霜线外框（两段墨迹）。
+void drawPineTier(
+  Canvas canvas,
+  Offset apex,
+  double halfW,
+  double baseY,
+  OrnamentColors c, {
+  double droop = 1.0,
+  InkSink? ink,
+}) {
+  final double cx = apex.dx;
+  final double top = apex.dy;
+  final double h = baseY - top;
+  final Path p = Path()
+    ..moveTo(cx, top)
+    ..quadraticBezierTo(cx + 0.44 * halfW, top + 0.58 * h, cx + halfW, baseY)
+    ..quadraticBezierTo(cx, baseY + 2 * droop, cx - halfW, baseY)
+    ..quadraticBezierTo(cx - 0.44 * halfW, top + 0.58 * h, cx, top)
+    ..close();
+  final Rect bounds = p.getBounds();
+  canvas.drawPath(
+    p,
+    Paint()
+      ..isAntiAlias = true
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[c.pineTip, c.pine],
+        stops: const <double>[0.0, 0.62],
+      ).createShader(bounds),
+  );
+  canvas.drawPath(p, strokePaint(c.pineDeep.withValues(alpha: 0.50), 0.8));
+  ink?.call(bounds);
+
+  // 左上斜边霜线：沿左侧二次曲线的 t=0.18..0.58 一小段，裁在本层内。
+  final Offset cl = Offset(cx - 0.44 * halfW, top + 0.58 * h);
+  final Offset b0 = Offset(cx - halfW, baseY);
+  final Offset a = quadPoint(apex, cl, b0, 0.18);
+  final Offset b = quadPoint(apex, cl, b0, 0.58);
+  canvas.save();
+  canvas.clipPath(p);
+  canvas.drawLine(a, b, strokePaint(c.frost.withValues(alpha: 0.95), 1.6));
+  canvas.restore();
+  ink?.call(Rect.fromPoints(a, b).inflate(0.8).intersect(bounds));
+}
+
+/// 树根雪堆：[center] 是雪堆中心、[halfW] 是半宽；后影椭圆 + 前雪椭圆，
+/// 回报合并外框。
+void drawSnowDrift(Canvas canvas, Offset center, double halfW, OrnamentColors c,
+    {InkSink? ink}) {
+  final Rect back =
+      Rect.fromLTRB(center.dx - halfW, center.dy + 0.4, center.dx + halfW, center.dy + 2.4);
+  final Rect front = Rect.fromLTRB(
+      center.dx - halfW + 0.4, center.dy, center.dx + halfW - 0.4, center.dy + 2.0);
+  canvas.drawOval(back, fillPaint(c.snowShade.withValues(alpha: 0.55)));
+  canvas.drawOval(front, fillPaint(c.frost.withValues(alpha: 0.96)));
+  ink?.call(back.expandToInclude(front));
 }

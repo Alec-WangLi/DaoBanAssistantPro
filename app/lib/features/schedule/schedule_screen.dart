@@ -176,7 +176,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                       top: -5,
                       height: 8,
                       child: SeasonalOrnament(
-                          kind: SeasonalOrnamentKind.snowCap, stretch: true),
+                          kind: SeasonalOrnamentKind.snowCap,
+                          stretch: true,
+                          // 36dp 高胶囊的圆角半径：两端雪包顺着圆角收薄，不再悬在
+                          // 圆角外约 6dp（v0.14.32）。
+                          cornerRadius: 18),
                     ),
                     ],
                   ),
