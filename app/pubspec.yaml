@@ -13,7 +13,7 @@ dependencies:
     sdk: flutter
 
   # 状态管理
-  flutter_riverpod: ^2.6.1
+  flutter_riverpod: ^3.5.0
 
   # 本地数据库（类型安全 SQLite）
   drift: ^2.35.4
