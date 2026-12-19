@@ -104,7 +104,7 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 - `glass_pickers.dart` `showGlassTimePicker` / `showGlassDatePicker` / `showGlassMonthPicker`（底部玻璃弹层，已用 `solid:true`）
 - `glass_snackbar.dart` `showGlassSnack(context, msg, {icon, iconColor})`（提示条玻璃化）
 - `glass_input.dart` `glassInputDecoration(context, label)`
-- `seasonal_ornament.dart` `SeasonalOrnament`（**圣诞档静态挂件** v0.14.29：`pineBell` 松枝金铃 / `hollyBerry` 冬青霜果 / `snowCap` 雪帽；调色板为 null 时零节点；宿主白名单只 5 文件，由 `christmas_ornament_scope_guard_test` 守）。落雪在 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`（独立 Ticker）。边界见 `docs/decisions/ui-rules.md` 圣诞条。
+- `seasonal_ornament.dart` `SeasonalOrnament`（**圣诞档静态挂件** v0.14.30 六款：整圈框边 `dialogTrim` / `sheetTrim` / `monthTrim`，雪帽 `snowCap`，底栏两簇 `navLeftCluster` / `navRightCluster`；造型在 `seasonal_ornament_art.dart`（motif 原语 + `OrnamentColors`）与 `seasonal_ornament_frames.dart`（框边排版）；调色板为 null 时零节点；宿主白名单只 5 文件，由 `christmas_ornament_scope_guard_test` 守；墨迹不变量 `SeasonalOrnament.debugInkRects` 供测试查「不压字不越界」）。底栏三件走 `lens_warped_cell.dart` 的 `LensWarpedOrnament`（`ornamentLensWarp`：挤压 / 顶起 / 冷暖色散，强度 `ornamentLensStrength` 0.85、`ornamentLensLift` 1.5、`ornamentLensDispersion` 2.4，只在液态档且透镜边缘扫过时生效）。落雪在 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`（独立 Ticker + 144×64 三格图集：圆点 / 六角星 / 六臂晶体，中近景缓慢自转）。边界与调色板（berry 圣诞红 / pine 松绿只上挂件）见 `docs/decisions/ui-rules.md` 圣诞条、`docs/decisions/glass.md`。
 
 ## 关键决策与坑（索引）
 
@@ -155,6 +155,7 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 | 「更新完最近任务里出现两个倒班助手」 | `docs/decisions/release.md`（`singleTask`，v0.14.10） |
 | 「我的界面太长」/ 页面要滚好几屏 | `docs/decisions/ui-rules.md`（先量占比；折叠低频块的底线，v0.14.11） |
 | 「圣诞外观的雪花一卡一卡」/ 想加节日小挂件 / 「圣诞外观怎么关、过季还开着」 | `docs/decisions/ui-rules.md`（圣诞条：独立 Ticker 落雪 + 静态挂件宿主白名单 + 外观页入口与节后提示，v0.14.29） |
+| 「雪花不像雪花、好模糊」/「小挂件太小、不够喜庆」/「底栏挂件没有扭曲折射」 | `docs/decisions/ui-rules.md`（圣诞条 v0.14.30：三格图集自转雪花 + 整圈框边饱满满挂件 + 圣诞红松绿）+ `docs/decisions/glass.md`（底栏挂件透镜挤压 `ornamentLensWarp`） |
 
 ## 构建 / 测试 / 发布
 
@@ -198,9 +199,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.30(+245) 测试版**：**圣诞外观二改**（用户 2026-12-19 真机反馈：雪花不像雪花、好模糊 / 小挂件太小 / 底栏挂件没有扭曲折射 / 该用红色就用，不能因简约啥都不用）。① 落雪换 144×64 三格图集（圆点 / 六角星 / 六臂晶体，硬芯无宽晕），三层对应贴图、中近景 `RSTransform` 缓慢自转，`snowAlpha` 0.55、浅色 `snowLight #6F5124`。② 挂件六 kind：`dialogTrim` / `sheetTrim` 整圈框边、`monthTrim` 月胶囊雪顶冬青双铃、`snowCap` + `navLeftCluster` / `navRightCluster` 底栏三簇；造型拆 `seasonal_ornament_art.dart` + `seasonal_ornament_frames.dart`；palette 新增 `berry / pine`（圣诞红 / 松绿只上挂件）；墨迹不变量 `debugInkRects`。③ 底栏三件走 `LensWarpedOrnament`（`ornamentLensWarp`：挤压 / 顶起 / 色散，`ornamentLensStrength` 0.85、`ornamentLensLift` 1.5、`ornamentLensDispersion` 2.4，仅液态档）。新用例 16 条（snow +1 / ornament 5→15 / liquid_lens +5），全量 1670 → **1686**；视觉工装 +2740 全过、新写入 557 张（新增 99 拖动两档、100 长正文弹窗、101 带副标题弹层，另进 xl320/xl360）；决策修订见 `docs/decisions/ui-rules.md` 圣诞条与 `glass.md`。
 - **v0.14.29(+244) 测试版**：**圣诞外观优化**（用户 2026-12-18：雪花一帧一帧卡顿 / 主界面与弹窗想加小挂件 / 还有好建议）。① 落雪拆成 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`：独立原始 `Ticker` 逐帧、`_SnowClock` 单调累计、18 颗三层景深预烘雪片一次 `drawRawAtlas`、独立 `RepaintBoundary`；`disableAnimations` 画静止雪、退后台 / `TickerMode` 关 / 省电档 `glassBlurDisabled` 停表，拖动只停光晕。② 静态挂件 `core/widgets/seasonal_ornament.dart`（`pineBell` / `hollyBerry` / `snowCap`，`IgnorePointer` 无 Ticker，palette null 零节点）落底栏胶囊、`GlassDialog` 右上角、`GlassSheetPanel` 右上角、日历年月胶囊单行档；宿主白名单由 `christmas_ornament_scope_guard_test` 守。③ 外观页对已解锁支持者加「圣诞外观」入口行；`christmasSeasonOver(now)`（12 月与 1/1–1/6 之外）且开着时提示「圣诞季已过，可随时关闭」（不自动关）。新用例 18 条（snow 6 / ornament 5 / scope 2 / entry 5），全量 1652 → **1670**；视觉工装加 96/97/98 三屏（558 → 575）；决策修订见 `docs/decisions/ui-rules.md` 圣诞条。
 - **v0.14.28(+243) 测试版**：**桌面月历小组件相邻月整格变淡**（用户 2026-12-18 反馈「胶囊颜色跟本月一样，分不出上月/当月/下月」）。`WidgetRenderer.monthCard`：相邻月格胶囊位图走视图 alpha `ADJACENT_PILL_ALPHA = 0.45f`（描边 45%×0.45≈20%、淡染 14%×0.45≈6%，不另烤位图）、简称字色走 `muted`；本月保持 `1f` / `ink`；两个方向都显式 `setFloat(..., "setAlpha", ...)`（防 reapply 残留）。`widget_cell_block_guard_test` 新增护栏；全量 1651 → **1652**。
-- **v0.14.27(+242) 测试版**：**排班命名统一 + 附加排班行与日历多排班排版优化 + 闹钟页自适应** —— 界面统一为「主排班 / 附加排班 / 临时班次」，字段「显示名称 / 显示颜色」；`_OverlayRow` 窄屏换行；闹钟页无班次闹钟时「未来 30 天」收成空态高度；视觉工装加 93/94/95 三屏；全量 1650 → **1651**。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.30\n'
+    '· 雪花不再糊成一团：换成六臂晶体、六角星与小圆点三套清晰贴图，中近景的雪花缓缓自转，雪也比以前更亮更清楚\n'
+    '· 圣诞外观的挂件更大、更满了：弹窗与底部弹层换成一整圈框边 —— 顶边松枝雪檐、垂挂的金铃、冬青红果、彩球、星星、暖光点与左下角小礼盒，底边一道雪线；底栏是一顶加宽的雪帽加左右两簇铃铛松枝；日历年月胶囊也换上雪顶、冬青与双铃\n'
+    '· 挂件用上了圣诞红与松绿：红果、礼盒、蝴蝶结和松枝把节日气氛拉满，同时仍只画在边框留白里，压不到标题、按钮、把手和图标文字\n'
+    '· 底部导航的挂件接上了液态玻璃：拖动或切换页面时，透镜边缘扫过雪帽与两端挂件，它们会像图标一样被挤一下、被顶起，并带出冷暖色散与高光；停下就恢复原样\n'
+    '\n'
         'v0.14.29\n'
     '· 圣诞外观的雪花更流畅了：改为逐帧驱动、与背景呼吸光效分开，三层远近景深加轻微摇曳，不再一帧一帧地跳\n'
     '· 圣诞外观多了几处小挂件：底栏胶囊上沿一顶雪帽、右上角一枝松枝金铃；弹窗右上角一颗冬青霜果；底部弹层与日历年月胶囊旁也各添了点缀；关闭圣诞外观时，界面与原来完全一样\n'
@@ -95,14 +101,15 @@ const String _changelogZh =
     '· 开源上游的探测收紧了频率：下一年的放假通知通常 10 月后才发布，之前不再去问上游；上游一次没拿到也会隔 7 天再试 —— 以前停更年份每天都会把整条镜像链试一遍\n'
     '· 自家放假数据照旧每天查一次，体积很小、不耗流量\n'
     '\n'
-        'v0.14.20\n'
-    '· 节假日数据多了两个自动更新的开源上游：自家数据没覆盖的新年份，会自动从 holiday-cn（每日抓国务院通知）和 chinese-days 补上 —— 就算以后不再更新软件，旧版本也能自己拿到下一年的放假安排\n'
-    '· 自家数据照旧优先；只有缺新年份时才会请求上游，数据不合法会整份丢弃，不会覆盖已有数据\n'
-    '· 「关于」页的已覆盖年份会直接显示补到了哪一年\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.30\n'
+    '· Snowflakes no longer blur into blobs: they now use crisp three-tile sprites - six-armed crystals, six-point stars and small dots - the mid and near flakes slowly rotate, and the snow is brighter and clearer\n'
+    '· Christmas ornaments are bigger and fuller: dialogs and bottom sheets get a full decorative frame - pine boughs and a snow eave along the top, hanging golden bells, holly with red berries, baubles, stars, warm lights and a small gift box at the bottom left, plus a snow line along the bottom; the bottom nav wears a wider snow cap with a cluster of bells and pine at each end; the calendar month pill gets a snow crest, holly and twin bells\n'
+    '· Ornaments now use Christmas red and pine green: red berries, gift boxes, bows and pine sprigs bring the festive feel, while still drawing only in the border padding so they never cover titles, buttons, handles or icon labels\n'
+    '· Bottom navigation ornaments join the liquid glass: as you drag or switch pages, the lens edge squeezes and lifts the snow cap and end clusters just like the icons, with warm and cool dispersion plus a highlight, then settles back when you stop\n'
+    '\n'
             'v0.14.29\n'
     '· Falling snow in the Christmas look is now smooth: it runs every frame, separate from the background glow timer, with three depth layers and a gentle sway instead of stepping in jumps\n'
     '· The Christmas look gains small ornaments: a snow cap and a pine sprig with a bell on the bottom nav capsule, holly berries in the top-right corner of dialogs, and small sprigs on bottom sheets and beside the calendar month pill; with the Christmas look off, the app is exactly as before\n'
@@ -149,11 +156,7 @@ const String _changelogEn =
     '· Upstream probes are less frequent: next year schedule notices usually arrive after October, so upstreams are not asked before then, and after a miss the app waits 7 days before trying again - previously an unmaintained year hit the whole mirror chain every day\n'
     '· The app own holiday data is still checked once a day; it is tiny and costs almost no traffic\n'
     '\n'
-            'v0.14.20\n'
-    '· Holiday data gains two automatic open-source upstreams: when the built-in source does not cover a coming year, the app fills it from holiday-cn (a daily gov.cn crawler) and chinese-days - so old installs keep getting the next year schedule even if the app is not updated again\n'
-    '· Your own data still wins; upstreams are only asked for missing years, and invalid data is discarded instead of overwriting good data\n'
-    '· The covered year in About updates automatically\n'
-    '\n'
+
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

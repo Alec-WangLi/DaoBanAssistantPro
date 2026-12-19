@@ -10,12 +10,14 @@
 
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/nav_tokens.dart';
 import '../../core/glass/glass.dart';
+import '../../core/glass/liquid_lens.dart' show OrnamentLensOptics;
 import '../../core/glass/liquid_lens_controller.dart';
 import '../../core/glass/liquid_lens_metrics.dart';
 import '../../core/layout.dart';
@@ -271,34 +273,105 @@ class _GlassNavBarState extends State<GlassNavBar>
     );
   }
 
-  /// 圣诞档的两枚小挂件（v0.14.29）：雪帽压在胶囊上沿、松枝金铃挂在右上角。
+  /// 圣诞档的饱满档挂件（v0.14.29 起；v0.14.30 改雪帽 + 两端帽簇 + 透镜联动）：
+  /// 胶囊上沿一条多层雪帽（居中，铺 56% 宽、上限 220）+ 左右两端帽簇
+  /// （松枝 / 大小两只金铃 / 冬青两叶两莓 / 小星 / 暖光点，贴在胶囊圆角内侧）。
   ///
   /// **两档共用这一处**（包在 `Padding` 里、胶囊的同一块矩形上），标准档与液态档
-  /// 挂件位置一致。关档时**原样返回**（不套 Stack、不插节点）—— 中性档的树与
-  /// 像素一个都不变。挂件自带 `IgnorePointer`，不碰胶囊的手势与命中区。
-  Widget _withSeasonalOrnaments(Widget capsule) {
+  /// 挂件造型 / 位置一致。关档时**原样返回**（不套 Stack / LayoutBuilder、不插节点）
+  /// —— 中性档的树与像素一个都不变。挂件自带 `IgnorePointer`，不碰胶囊的手势与命中区。
+  ///
+  /// 窄屏降级：格宽（`(胶囊宽 − 12) ÷ 格数`）< 80 时两端帽簇不挂（图标 / 文字前留不出
+  /// 位置），只留雪帽；矮屏（52 高）整组按 0.8 缩、雪帽高 8。
+  ///
+  /// [lens] 只有液态档传：三簇各自包一层 [LensWarpedOrnament] —— 透镜边缘扫过时
+  /// 与图标同源地被挤一下、朝外推、被顶起，并叠冷暖色散鬼影与镜面高光；静止恒等
+  /// （一层 `Transform` 都不套）。标准档传 null，不套任何变换。
+  Widget _withSeasonalOrnaments(
+    Widget capsule, {
+    required double capsuleH,
+    LiquidLensController? lens,
+  }) {
     if (AppTokens.christmasPalette == null) return capsule;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        capsule,
-        const Positioned(
-          top: -1,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: SeasonalOrnament(kind: SeasonalOrnamentKind.snowCap),
-          ),
-        ),
-        const Positioned(
-          top: -6,
-          right: 8,
-          child: SeasonalOrnament(
-            kind: SeasonalOrnamentKind.pineBell,
-            scale: 0.85,
-          ),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        final double w = c.maxWidth;
+        final bool short = capsuleH < _capsuleHeight;
+        // 与 `LiquidTrack` / `_iconsRow` 同一套：透镜坐标从胶囊左缘量起、格宽内缩。
+        final double itemW = (w - 2 * _innerPad) / items.length;
+        final double halfW = (itemW + AppTokens.lensLiftWidth) / 2;
+        final double capScale = short ? 0.8 : 1.0;
+        final double capW = math.min(w * 0.56, 220.0);
+        // 两端帽簇只在格够宽、首个 / 末个图标（连同文字）前留得出位置时才挂。
+        final bool showClusters = itemW >= 80;
+        final double clusterScale = short ? 0.8 : 1.0;
+        final Size clusterSize = SeasonalOrnament.sizeOf(
+          SeasonalOrnamentKind.navLeftCluster,
+          scale: clusterScale,
+        )!;
+        // design-tokens-ignore: 两端帽簇贴胶囊圆角内沿的几何内缩，不是间距节奏
+        const double clusterInset = 6;
+        final double clusterTop = (capsuleH - clusterSize.height) / 2;
+
+        Widget ornament(
+          SeasonalOrnamentKind kind, {
+          double? width,
+          double centerX = 0,
+        }) {
+          final double scale = kind == SeasonalOrnamentKind.snowCap
+              ? capScale
+              : clusterScale;
+          if (lens == null) {
+            return SeasonalOrnament(kind: kind, scale: scale, width: width);
+          }
+          return LensWarpedOrnament(
+            controller: lens,
+            centerX: centerX,
+            lensPad: _innerPad,
+            itemW: itemW,
+            halfWidth: halfW,
+            builder: (BuildContext context, OrnamentLensOptics optics) =>
+                SeasonalOrnament(
+              kind: kind,
+              scale: scale,
+              width: width,
+              lens: optics,
+            ),
+          );
+        }
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            capsule,
+            // 雪帽：居中，盒子贴胶囊上沿（墨迹不出盒子、不碰图标文字）。
+            Positioned(
+              top: 0,
+              left: (w - capW) / 2,
+              child: ornament(SeasonalOrnamentKind.snowCap,
+                  width: capW, centerX: w / 2),
+            ),
+            if (showClusters) ...<Widget>[
+              Positioned(
+                left: clusterInset,
+                top: clusterTop,
+                child: ornament(
+                  SeasonalOrnamentKind.navLeftCluster,
+                  centerX: clusterInset + clusterSize.width / 2,
+                ),
+              ),
+              Positioned(
+                right: clusterInset,
+                top: clusterTop,
+                child: ornament(
+                  SeasonalOrnamentKind.navRightCluster,
+                  centerX: w - clusterInset - clusterSize.width / 2,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -327,7 +400,9 @@ class _GlassNavBarState extends State<GlassNavBar>
         right: false,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: outerPad),
-          child: _withSeasonalOrnaments(TweenAnimationBuilder<double>(
+          child: _withSeasonalOrnaments(
+            capsuleH: capsuleH,
+            TweenAnimationBuilder<double>(
             // 位置：拖动中零时长跟手。
             tween: Tween<double>(begin: 0, end: _lens.page),
             duration: _lens.dragging ? Duration.zero : AppTokens.durFast,
@@ -457,7 +532,10 @@ class _GlassNavBarState extends State<GlassNavBar>
         right: false,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: outerPad),
-          child: _withSeasonalOrnaments(LiquidTrack(
+          child: _withSeasonalOrnaments(
+            capsuleH: capsuleH,
+            lens: _lens,
+            LiquidTrack(
             // 与标准档那棵树同一个 key：两档的胶囊尺寸必须一致，用例也是同一条。
             key: const Key('nav-capsule'),
             slots: items.length,

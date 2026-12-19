@@ -208,6 +208,54 @@ void main() {
     expect(painted.length, lessThanOrEqualTo(8),
         reason: '一帧只该重画雪层（实测 ${painted.length} 个绘制节点）');
   });
+
+  testWidgets('三层用对应图集贴图（圆点 9 / 六臂星 6 / 六臂晶体 3），中近景缓慢自转且六重对称',
+      (tester) async {
+    // v0.14.30：贴图从「径向光斑」换成 144×64 三格图集，否则几何上读不出雪花。
+    // tile：0 = 六臂晶体（近景）、1 = 六臂星（中景）、2 = 圆点（远景）。
+    await _pump(tester);
+    await _warmUp(tester);
+    final int n = _flakeCount(tester);
+    expect(n, 18, reason: '三层景深保持 9 远 / 6 中 / 3 近');
+
+    final dynamic painter = _snowPainter(tester);
+    final List<int> tiles = List<int>.generate(
+        n, (i) => painter.debugFlakeTile(i) as int);
+    expect(tiles.sublist(0, 9).every((t) => t == 2), isTrue,
+        reason: '远景 9 颗用圆点（7dp 以下的六臂读不出来）');
+    expect(tiles.sublist(9, 15).every((t) => t == 1), isTrue,
+        reason: '中景 6 颗用六臂星');
+    expect(tiles.sublist(15).every((t) => t == 0), isTrue,
+        reason: '近景 3 颗用带分叉的六臂晶体');
+
+    const double sixth = 3.141592653589793 / 3;
+    final List<double> r0 = List<double>.generate(
+        n, (i) => painter.debugFlakeRotation(i) as double);
+    for (var i = 0; i < 9; i++) {
+      expect(r0[i], 0, reason: '远景圆点不自转');
+      expect(painter.debugFlakeSpinSpeed(i) as double, 0);
+    }
+    for (var i = 9; i < n; i++) {
+      expect(painter.debugFlakeSpinSpeed(i) as double, isNot(0),
+          reason: '第 $i 颗（中/近景）应有自转角速度');
+      expect(r0[i], greaterThanOrEqualTo(0));
+      expect(r0[i], lessThan(sixth), reason: '旋转角按 60° 六重对称归一');
+    }
+
+    await tester.pump(const Duration(milliseconds: 500));
+    for (var i = 9; i < n; i++) {
+      final double r1 = painter.debugFlakeRotation(i) as double;
+      final double spin = painter.debugFlakeSpinSpeed(i) as double;
+      expect(r1, greaterThanOrEqualTo(0));
+      expect(r1, lessThan(sixth));
+      // 0.5s 后角度走了 spin×0.5（对 π/3 取模），必须真的变了。
+      final double expected = (r0[i] + spin * 0.5) % sixth;
+      double diff = (r1 - expected).abs();
+      if (diff > sixth / 2) diff = sixth - diff;
+      expect(diff, lessThan(0.02),
+          reason: '第 $i 颗 0.5s 后转角应为 ${expected.toStringAsFixed(3)}，实为 $r1');
+    }
+  });
 }
 
 class _CountingPainter extends CustomPainter {

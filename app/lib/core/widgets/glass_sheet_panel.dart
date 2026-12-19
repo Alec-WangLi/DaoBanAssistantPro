@@ -61,22 +61,23 @@ class GlassSheetPanel extends StatelessWidget {
         Flexible(child: child),
       ],
     );
-    // 圣诞档挂件（v0.14.29）：把手行右侧贴角挂一颗小松枝金铃 —— 叠在
-    // `GlassPanel` 的 20dp 内边距里（距面板上 2dp、右 8dp），不改面板高度、
-    // 不碰把手与标题；关档时不套 Stack，树与像素同中性档。
+    // 圣诞档挂件（v0.14.29 起；v0.14.30 改整圈框边）：面板整矩形上叠一枚静态挂饰
+    // （顶沿滴落雪檐 + 顶带松枝星点 + 两侧垂铃彩球簇 + 底雪线 + 左下礼盒）。只画在
+    // 面板四周 20dp 内边距环里（`sheetTrim` 的墨迹不变量），不碰把手与标题、不改
+    // 面板高度；关档时不套 Stack，树与像素同中性档。
     final Widget panelChild = AppTokens.christmasPalette == null
         ? body
         : Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
               body,
+              // 负偏移 = 把 `GlassPanel` 的 20dp 内边距还原回面板整矩形。
               const Positioned(
-                top: -18,
-                right: -12,
-                child: SeasonalOrnament(
-                  kind: SeasonalOrnamentKind.pineBell,
-                  scale: 0.85,
-                ),
+                left: -20,
+                right: -20,
+                top: -20,
+                bottom: -20,
+                child: SeasonalOrnament(kind: SeasonalOrnamentKind.sheetTrim),
               ),
             ],
           );

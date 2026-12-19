@@ -1291,6 +1291,24 @@ class CapsuleRimPainter extends CustomPainter {
       old.compact != compact;
 }
 
+/// 「这一点离透镜边缘有多近」的钟形权重（峰值在 t = 1，也就是透镜轮廓上）。
+///
+/// 从 [lensIconWarp] 里抽出来给挂件共用：两处必须同一条钟形，否则图标和挂在
+/// 同一处的铃会出现「一个被挤、一个不挤」的错位。权重 < 0.01 一律当 0（看不见的
+/// 值不配造一个矩阵）。半宽非正返回 0 —— 调用点不用判。
+double lensRimWeight({
+  required double centerX,
+  required double lensCenterX,
+  required double lensHalfWidth,
+}) {
+  if (lensHalfWidth <= 0) return 0.0;
+  // t = 到透镜中心的距离 ÷ 半宽。**t = 1 就是透镜的边缘。**
+  final double t = (centerX - lensCenterX).abs() / lensHalfWidth;
+  final double u = (t - 1) / AppTokens.lensIconRingSigma;
+  final double w = math.exp(-u * u);
+  return w < 0.01 ? 0.0 : w;
+}
+
 /// 一枚图标（连同它下面那行文字）被**透镜边缘**影响的那一帧。
 ///
 /// **峰值在边缘、不在中心**（用户 2026-10-01 指出的）：厚透镜**中间是平的**、
@@ -1306,19 +1324,71 @@ class CapsuleRimPainter extends CustomPainter {
   required double lensCenterX,
   required double lensHalfWidth,
 }) {
-  // 半宽非正（还没布局 / 退化档）就什么都不做 —— 别让调用点去判。
-  if (lensHalfWidth <= 0) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
-  // t = 到透镜中心的距离 ÷ 半宽。**t = 1 就是透镜的边缘。**
-  final double t = (iconCenterX - lensCenterX).abs() / lensHalfWidth;
-  final double u = (t - 1) / AppTokens.lensIconRingSigma;
-  final double w = math.exp(-u * u);
+  final double w =
+      lensRimWeight(centerX: iconCenterX, lensCenterX: lensCenterX, lensHalfWidth: lensHalfWidth);
   // 权重小到看不见就别造一个几乎恒等的矩阵 —— 那会让这个图标每帧都重绘。
-  if (w < 0.01) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
+  if (w <= 0) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
   final double pinch = AppTokens.lensIconPinch * w;
   return (
     scaleX: 1 - pinch,
     scaleY: 1 + pinch,
     dx: (iconCenterX >= lensCenterX ? 1 : -1) * AppTokens.lensIconPush * w,
+  );
+}
+
+/// 挂件那一层要的「透镜光学」参数：色散强度 [weight]（0..1）与方向 [dir]（±1，
+/// 远离透镜中心的那一侧）。
+typedef OrnamentLensOptics = ({double weight, double dir});
+
+/// 底栏挂件版的透镜边缘挤压（v0.14.30）：与 [lensIconWarp] 同一条钟形
+/// （[lensRimWeight]），但多两件事：
+///
+/// 1. **门控 [gate]**：图标天生立在格中心，t≈0 权重本来就见底；挂件却挂在格与格
+///    之间甚至格中心上方（420 屏：雪帽中心离中间两格的透镜中心只有半格），不门控
+///    的话静止时就被永久压扁。调用点传 `max(motion, dragging)` —— 静止 / 长按不动
+///    为 0（恒等），拖动与换页滑行时为 1；
+/// 2. **弱化 + 顶起 + 色散**：力度乘 [AppTokens.ornamentLensStrength]、往上顶
+///    [AppTokens.ornamentLensLift]，并把 [weight] / [dir] 回传给调用点画冷暖色散鬼影。
+///
+/// 纯函数，好单测。[gate] ≤ 0、权重为 0 或半宽非正时返回恒等。
+({
+  double scaleX,
+  double scaleY,
+  double dx,
+  double dy,
+  double weight,
+  double dir,
+}) ornamentLensWarp({
+  required double centerX,
+  required double lensCenterX,
+  required double lensHalfWidth,
+  required double gate,
+}) {
+  const ({double scaleX, double scaleY, double dx, double dy, double weight, double dir})
+      identity = (
+    scaleX: 1.0,
+    scaleY: 1.0,
+    dx: 0.0,
+    dy: 0.0,
+    weight: 0.0,
+    dir: 1.0,
+  );
+  final double g = gate.clamp(0.0, 1.0);
+  if (g <= 0) return identity;
+  final double w = lensRimWeight(
+      centerX: centerX, lensCenterX: lensCenterX, lensHalfWidth: lensHalfWidth);
+  if (w <= 0) return identity;
+  final double weight = (w * g).clamp(0.0, 1.0);
+  final double pinch =
+      AppTokens.lensIconPinch * AppTokens.ornamentLensStrength * weight;
+  final double dir = centerX >= lensCenterX ? 1.0 : -1.0;
+  return (
+    scaleX: 1 - pinch,
+    scaleY: 1 + pinch,
+    dx: dir * AppTokens.lensIconPush * weight,
+    dy: -AppTokens.ornamentLensLift * weight,
+    weight: weight,
+    dir: dir,
   );
 }
 

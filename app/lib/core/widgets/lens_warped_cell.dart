@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../glass/liquid_lens.dart';
@@ -69,6 +71,90 @@ class LensWarpedCell extends StatelessWidget {
             ..translateByDouble(warp.dx, 0, 0, 1)
             ..scaleByDouble(warp.scaleX, warp.scaleY, 1, 1),
           child: child,
+        );
+      },
+    );
+  }
+}
+
+/// 与 [LensWarpedCell] 同一套透镜边缘挤压，给**底栏挂件**用（v0.14.30）。
+///
+/// 底栏那三簇（雪帽 + 两端帽簇）画在胶囊玻璃外面一层，天然进不了
+/// `LensWarpedCell`（它只包图标格）也进不了 `GlassRefract`（它采样的是背后已画
+/// 好的内容）。这里把 `LiquidLensController` 接进来：透镜边缘扫过挂件时，挂件与
+/// 图标一样被挤一下、朝外推、被顶起，并把 [OrnamentLensOptics]（权重 + 方向）
+/// 交给调用点画冷暖色散鬼影。
+///
+/// 与 [LensWarpedCell] 的两处不同：
+///   · **门控** `max(controller.motion, controller.dragging ? 1 : 0)` —— 挂件挂在
+///     格与格之间而不是格中心，不门控的话静止时也在透镜边缘权重里、会被永久压扁；
+///     静止 / 长按不动为 0（一层 `Transform` 都不套），拖动与换页滑行才有值；
+///   · **不传 `child:`**：`builder` 每帧拿到新的光学参数重建挂件（挂件本身很小，
+///     `CustomPainter` 只在权重 / 方向变了时重绘）。
+///
+/// 文件里不出现挂件的类型名、也不读档位 —— 名单与纪律同 [LensWarpedCell]。
+class LensWarpedOrnament extends StatelessWidget {
+  const LensWarpedOrnament({
+    super.key,
+    required this.controller,
+    required this.centerX,
+    required this.lensPad,
+    required this.itemW,
+    required this.halfWidth,
+    required this.builder,
+  });
+
+  final LiquidLensController controller;
+
+  /// 挂件中心在**胶囊局部坐标**里的 x（与 [LensWarpedCell.iconCenterX] 同一套）。
+  final double centerX;
+
+  /// 透镜位置换算成 px 用的内边距（底栏 = `innerPad`）。
+  final double lensPad;
+
+  /// 透镜那一套的每格宽度。
+  final double itemW;
+
+  /// 透镜满升程的半宽（`(itemW + lensLiftWidth) / 2`）。
+  final double halfWidth;
+
+  /// 每帧算完光学参数后重建挂件；权重为 0 时也要返回内容（恒等态）。
+  final Widget Function(BuildContext context, OrnamentLensOptics optics) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (BuildContext context, Widget? _) {
+        final double gate = math.max(
+            controller.motion, controller.dragging ? 1.0 : 0.0);
+        final ({
+          double scaleX,
+          double scaleY,
+          double dx,
+          double dy,
+          double weight,
+          double dir,
+        }) warp = ornamentLensWarp(
+          centerX: centerX,
+          lensCenterX: lensPad + controller.position * itemW,
+          lensHalfWidth: halfWidth,
+          gate: gate,
+        );
+        // 权重小到看不见（< 0.01）与「恒等」等价：弹簧落回 0 是渐近的，残余
+        // 0.001 不该继续套一层 Transform / 画色散。
+        final bool active = warp.weight >= 0.01;
+        final Widget content = builder(
+          context,
+          (weight: active ? warp.weight : 0.0, dir: warp.dir),
+        );
+        if (!active) return content;
+        return Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..translateByDouble(warp.dx, warp.dy, 0, 1)
+            ..scaleByDouble(warp.scaleX, warp.scaleY, 1, 1),
+          child: content,
         );
       },
     );

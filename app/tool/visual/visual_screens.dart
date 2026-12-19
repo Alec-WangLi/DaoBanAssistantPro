@@ -10,6 +10,8 @@ import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/widgets/section_heading.dart';
 import 'package:shiftassistantpro/core/widgets/glass_action_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
+import 'package:shiftassistantpro/core/widgets/glass_sheet_header.dart';
+import 'package:shiftassistantpro/core/widgets/glass_sheet_panel.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pickers.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
@@ -93,7 +95,8 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       // （底栏金边、玻璃卡片只轻染）。场景卡本身在 88 页折线下方，靠
       // `visualScrollDown` 拍。
       '89_calendar_frost' || '90_home_frost' ||
-      '96_dialog_frost' || '97_sheet_frost' =>
+      '96_dialog_frost' || '97_sheet_frost' ||
+      '100_dialog_frost_long' || '101_sheet_frost_header' =>
         const <String, Object>{'christmasTheme': true},
       // 外观页的圣诞外观入口（v0.14.29）：只有已解锁支持者才看得到这一节。
       '98_appearance_christmas_entry' => const <String, Object>{
@@ -815,6 +818,22 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 圣诞档长正文弹窗（v0.14.30）：整圈 dialogTrim 在「正文撑满、动作行浮在
+    // 底部」时，顶雪檐 / 底雪线 / 左下礼盒与滚动正文之间的距离。
+    slug: '100_dialog_frost_long',
+    title: '弹窗 · 圣诞外观 · 长正文',
+    build: (db) async => const _DialogHost(showChangelogDialog),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档带副标题的底部弹层（v0.14.30）：整圈 sheetTrim 与 GlassSheetHeader
+    // 标题 + 副标题、把手、底部留白的距离。
+    slug: '101_sheet_frost_header',
+    title: '底部弹层 · 圣诞外观 · 标题头',
+    build: (db) async => const _HeaderSheetHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 外观页的圣诞外观入口（v0.14.29）：已解锁支持者才看得到这一节，开着时
     // 副标题是「已打开…」。工装日期在 12 月 → 拍到的是季内文案。
     slug: '98_appearance_christmas_entry',
@@ -1241,6 +1260,58 @@ class _OptionPickerHostState extends State<_OptionPickerHost> {
         options: L10n.snoozeOptions,
         labelOf: L10n.snoozeOptionLabel,
         selected: L10n.snoozeOptions[1],
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
+/// 带标题头 + 副标题的弹层宿主（v0.14.30）—— **只为工装存在，不进 `lib/`**。
+///
+/// 与 `_OptionPickerHost` 同一套路（首帧后调命令式的 `showGlassSheet`），面板是
+/// `GlassSheetPanel` + `GlassSheetHeader(title, subtitle)`：让整圈 `sheetTrim`
+/// 与把手 / 标题 / 副标题 / 内容的距离一起入镜。
+class _HeaderSheetHost extends StatefulWidget {
+  const _HeaderSheetHost();
+
+  @override
+  State<_HeaderSheetHost> createState() => _HeaderSheetHostState();
+}
+
+class _HeaderSheetHostState extends State<_HeaderSheetHost> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showGlassSheet<void>(
+        context: context,
+        builder: (BuildContext sheetContext) => GlassSheetPanel(
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlassSheetHeader(
+                  title: L10n.snoozeDuration,
+                  subtitle: L10n.deleteScheduleContent('四班两倒'),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
+                        AppTokens.spaceSm, AppTokens.spaceLg, AppTokens.spaceLg),
+                    child: Text(
+                      L10n.deleteScheduleContent('四班两倒'),
+                      style: AppTokens.rowSecondary.copyWith(height: 1.55),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     });
   }

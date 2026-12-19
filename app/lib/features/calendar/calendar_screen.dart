@@ -1176,23 +1176,27 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       ),
     );
 
-    // 圣诞档（v0.14.29）：单行顶栏的年月胶囊左上角挂一枚小松枝金铃 —— 叠在
-    // 胶囊上角（越过上沿 8dp，落在顶栏上留白 ≥8dp 里；左沿 4dp，旁边还有
-    // gapIconText），不压居中的年月文字、不占布局、不碰胶囊点击（IgnorePointer）。
-    // 两行档不加（那一档年月胶囊已塞满整行）。
+    // 圣诞档（v0.14.29 起；v0.14.30 改饱满档）：单行顶栏的年月胶囊叠一条静态挂饰
+    // —— 雪顶横跨胶囊上沿（压进 3dp）+ 左端冬青红果 + 小星 + 右端双铃。盒子向
+    // 胶囊上沿之上多出 `overhang`（= 顶栏上留白：普通 12 / 矮屏 8，正好落在留白里），
+    // 往胶囊里最多压 7dp（文字字顶在胶囊上沿下 ≥ 8dp），横向不越胶囊两侧 6dp；
+    // 不占布局、不碰胶囊点击（IgnorePointer）。两行档不加（那一档年月胶囊已塞满整行）。
     // 关档时不套 Stack（树与像素同中性档）。
+    final double monthOverhang = short ? AppTokens.spaceSm : AppTokens.spaceMd;
     final Widget monthPillWithCharm = AppTokens.christmasPalette == null
         ? monthPill
         : Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
               monthPill,
-              const Positioned(
-                top: -8,
-                left: -4,
+              Positioned(
+                left: -6,
+                right: -6,
+                top: -monthOverhang,
+                bottom: 0,
                 child: SeasonalOrnament(
-                  kind: SeasonalOrnamentKind.pineBell,
-                  scale: 0.7,
+                  kind: SeasonalOrnamentKind.monthTrim,
+                  overhang: monthOverhang,
                 ),
               ),
             ],

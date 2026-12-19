@@ -102,20 +102,25 @@ class _GlassDialogState extends State<GlassDialog> {
       ],
     ),
     );
-    // 圣诞档挂件（v0.14.29）：面板右上角叠一枚静态冬青霜果 —— 内收在 20dp
-    // 内边距里（距面板上 / 右各 2dp），不参与布局、不改 padding、不挡标题与
-    // 关闭钮（标题行从 y=20 起）；挂件中心在面板矩形内，点到它不会被遮罩
-    // 当「点外面」关掉弹窗。关档时**不套 Stack**，树与像素同中性档。
+    // 圣诞档挂件（v0.14.29 起；v0.14.30 改整圈框边）：面板整矩形上叠一枚静态挂饰
+    // （顶边松枝雪檐 + 双上角冬青红果金铃 + 底雪线 + 左下礼盒）。它只画在面板
+    // 20dp 内边距环里（`dialogTrim` 的墨迹不变量），不参与布局、不改 padding、
+    // 压不到标题 / 关闭钮 / 正文 / 按钮；墨迹全在面板矩形内，点到它命中的是面板
+    // 而不是遮罩，不会误关弹窗。关档时**不套 Stack**，树与像素同中性档。
     final Widget panelChild = AppTokens.christmasPalette == null
         ? body
         : Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
               body,
+              // 负偏移 = 把面板内边距（左 20 / 上 20 / 右 20 / 下 16，与 Container 的
+              // padding 同一个数）还原回「面板整矩形」，挂件的坐标系就是面板坐标。
               const Positioned(
-                top: -18,
-                right: -18,
-                child: SeasonalOrnament(kind: SeasonalOrnamentKind.hollyBerry),
+                left: -20,
+                right: -20,
+                top: -20,
+                bottom: -16,
+                child: SeasonalOrnament(kind: SeasonalOrnamentKind.dialogTrim),
               ),
             ],
           );

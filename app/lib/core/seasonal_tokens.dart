@@ -32,6 +32,10 @@ class ChristmasPalette {
     required this.accentLight,
     required this.accentDark,
     required this.sceneText,
+    required this.berryLight,
+    required this.berryDark,
+    required this.pineLight,
+    required this.pineDark,
   });
 
   /// 页面底色（Scaffold）。浅色档偏冷，深色档偏午夜蓝，玻璃才有东西可透。
@@ -69,6 +73,16 @@ class ChristmasPalette {
   /// 场景卡上的文字色。A 的霜窗卡深浅模式都用深色底，文字必须按**卡片自己的底**
   /// 取色，不能再用 `inkMuted(context)`（浅色主题下会掉到 3.24:1）。
   final Color sceneText;
+
+  /// 圣诞红（莓果 / 礼盒 / 蝴蝶结）与松绿（松枝 / 花环）—— v0.14.30 起挂件的
+  /// 节日色角色。**只上挂件**：不进边框 / 底色 / 正文（D11 / ui-rules 圣诞条 ②），
+  /// 所以不替代 `accent`（那是会覆盖用户主色的强调色）。
+  ///
+  /// 亮暗分开取：深色午夜底上要红得起来又不荧光，浅色纸白上要压得住不发灰。
+  final Color berryLight;
+  final Color berryDark;
+  final Color pineLight;
+  final Color pineDark;
 }
 
 /// A · 极夜霜光：冷调午夜蓝 + 香槟金，雪极少，节日感靠光和边缘。
@@ -87,12 +101,16 @@ const ChristmasPalette kChristmasFrost = ChristmasPalette(
   glassTintDark: Color(0xFFBFD9E8),
   rimLight: Color(0xFFA98545),
   rimDark: Color(0xFFE7C98B),
-  snowLight: Color(0xFF8A6A34),
+  snowLight: Color(0xFF6F5124),
   snowDark: Color(0xFFFFFFFF),
-  snowAlpha: 0.24,
+  snowAlpha: 0.55,
   accentLight: Color(0xFF35657F),
   accentDark: Color(0xFF6FA9C4),
   sceneText: Color(0xFFF2EDE4),
+  berryLight: Color(0xFF9C3340),
+  berryDark: Color(0xFFD96A74),
+  pineLight: Color(0xFF2F6B4F),
+  pineDark: Color(0xFF4FA57A),
 );
 
 /// B · 玻璃圣诞：深绿 + 暖金 + 一点莓红，玻璃边缘是金线，雪从容地落。
@@ -113,6 +131,10 @@ const ChristmasPalette kChristmasFestive = ChristmasPalette(
   accentLight: Color(0xFF1F6B4A),
   accentDark: Color(0xFF7FCBA8),
   sceneText: Color(0xFFF2EDE4),
+  berryLight: Color(0xFFB02A23),
+  berryDark: Color(0xFFE2685A),
+  pineLight: Color(0xFF2A6444),
+  pineDark: Color(0xFF6FBF8E),
 );
 
 /// C · 圣诞小物：莓红 + 奶油白 + 松绿，更俏皮，颜色也更暖。
@@ -133,6 +155,10 @@ const ChristmasPalette kChristmasPlayful = ChristmasPalette(
   accentLight: Color(0xFFB02A3C),
   accentDark: Color(0xFFF08080),
   sceneText: Color(0xFFF2EDE4),
+  berryLight: Color(0xFFC23B4A),
+  berryDark: Color(0xFFF08080),
+  pineLight: Color(0xFF327050),
+  pineDark: Color(0xFF7CC79A),
 );
 
 ChristmasPalette? christmasPaletteFor(ChristmasLook look) => switch (look) {

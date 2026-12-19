@@ -111,6 +111,12 @@ void main() {
       // 外观页 Christmas 入口这一节紧跟在材质卡下面（v0.14.29）；窄屏 + 特大档
       // 下副标题折行后会不会把这一行撑破，只有这一档看得见。
       '98_appearance_christmas_entry',
+      // 整圈圣诞挂件在窄屏 + 特大档下的墨迹环（v0.14.30）：弹窗 / 弹层的
+      // 标题、按钮、把手都变宽变高，挂件还压不压得到它们只有这一档看得见。
+      '96_dialog_frost',
+      '97_sheet_frost',
+      '100_dialog_frost_long',
+      '101_sheet_frost_header',
       // 备注角标这一屏在 420×900 上放得下；补进窄屏 + 特大档，是为了让
       // 「信息卡被压住时备注还在不在」也有图可看（v0.14.17）。
       '86_calendar_note_mark',
@@ -696,6 +702,53 @@ void main() {
           }
           for (int i = 0; i < 12; i++) {
             await g.moveBy(const Offset(5, 0));
+            await t.pump(const Duration(milliseconds: 16));
+          }
+        },
+      );
+    });
+  }
+
+  // 底栏 · 液态 · 圣诞档 · 拖动中（v0.14.30）。
+  //
+  // 圣诞三簇挂件（雪帽 + 两端帽簇）在液态档下各自包着 `LensWarpedOrnament`：
+  // 拖动中透镜边缘扫到雪帽时挂件被挤 / 顶起 / 叠冷暖色散鬼影。静止帧拍不到它
+  // （权重恒等、一层 Transform 都不套），必须 `settleAfterCapture: false` 拍
+  // 「手指正在走、透镜正压在雪帽边缘」的那一帧 —— 时序同 41，只把每步提到 8px
+  // 让透镜（约 147px）正好落到雪帽中心（186px）左缘一个半宽内。
+  for (final ({String suffix, String label, Brightness brightness}) v
+      in const <({String suffix, String label, Brightness brightness})>[
+    (suffix: 'dark', label: '深色', brightness: Brightness.dark),
+    (suffix: 'light', label: '浅色', brightness: Brightness.light),
+  ]) {
+    visualTest('底栏 · 液态 · 圣诞 · 拖动中 · ${v.label}', (tester) async {
+      failOnOverflow(tester);
+      final db = await freshDb();
+      final extraPrefs = <String, Object>{
+        ...onboardingPrefs,
+        'liquidGlass': true,
+        'christmasTheme': true,
+      };
+      useLiquidGlassTier();
+      await renderScreen(
+        tester,
+        name: '99_nav_lens_frost_dragging_${v.suffix}',
+        home: const HomeShell(),
+        overrides: <Override>[databaseProvider.overrideWithValue(db)],
+        brightness: v.brightness,
+        size: const Size(420, 900),
+        extraPrefs: extraPrefs,
+        settleAfterCapture: false,
+        beforeCapture: (t) async {
+          final Rect nav = t.getRect(find.byKey(const Key('glass-nav-bar')));
+          final TestGesture g = await t.startGesture(
+              Offset(nav.left + nav.width * 0.2, nav.center.dy));
+          addTearDown(g.up);
+          for (int i = 0; i < 12; i++) {
+            await t.pump(const Duration(milliseconds: 30)); // 过长按闸门
+          }
+          for (int i = 0; i < 12; i++) {
+            await g.moveBy(const Offset(8, 0));
             await t.pump(const Duration(milliseconds: 16));
           }
         },
