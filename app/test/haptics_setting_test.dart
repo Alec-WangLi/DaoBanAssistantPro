@@ -19,7 +19,7 @@ import 'package:shiftassistantpro/core/haptics.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_switch.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
-import 'package:shiftassistantpro/features/profile/profile_screen.dart';
+import 'package:shiftassistantpro/features/profile/appearance_screen.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
 
 /// 有界推进若干帧。
@@ -149,9 +149,8 @@ void main() {
     n.dispose();
   });
 
-  testWidgets('设置页上真有这一行；拨一下，模块标志跟着翻', (tester) async {
-    // 页面会读排班（数据区 / 权限卡），所以照 `calendar_screen_test.dart` 的
-    // 夹具换掉数据库本身。
+  testWidgets('外观页上真有这一行；拨一下，模块标志跟着翻', (tester) async {
+    // 「触觉反馈」2026-12-03 搬进了外观子页（「我的」页只留主题与主色调）。
     tester.view.physicalSize = const Size(420, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -163,7 +162,7 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
-      child: const MaterialApp(home: ProfileScreen()),
+      child: const MaterialApp(home: AppearanceScreen()),
     ));
     await _pumpFrames(tester);
 

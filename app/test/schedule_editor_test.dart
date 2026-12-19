@@ -29,6 +29,7 @@ import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_editor_screen.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
+import 'package:shiftassistantpro/core/clock.dart';
 
 /// 记录一次 saveSchedule 调用，便于断言「落库的到底是什么形状」。
 class _Saved {
@@ -308,7 +309,7 @@ List<String> _cellDates(WidgetTester tester) => _stripTexts(tester)
 /// 用真引擎算出的「未来 14 天简称」，作为预览条断言的参照（而不是在测试里
 /// 重算一遍 mod 周期）。
 List<String> _expectedLabels(ShiftSchedule d) {
-  final today = dateOnly(DateTime.now());
+  final today = dateOnly(appNow());
   return [
     for (var i = 0; i < 14; i++)
       d.shiftOn(today.add(Duration(days: i)))?.shortLabel ?? '—',
@@ -779,7 +780,7 @@ void main() {
 
     expect(find.text(L10n.previewNext14), findsOneWidget);
 
-    final today = dateOnly(DateTime.now());
+    final today = dateOnly(appNow());
     final expectedDates = List.generate(14, (i) {
       final d = today.add(Duration(days: i));
       return '${d.month}/${d.day}';
@@ -1336,7 +1337,7 @@ void main() {
   });
 
   testWidgets('预览不叠按天覆盖，并在有覆盖时给出提示', (tester) async {
-    final today = dateOnly(DateTime.now());
+    final today = dateOnly(appNow());
     final domain = _domain(
       classes: const [
         ShiftClass(name: '甲班', abbr: '甲', color: 0xFF4C8DFF),
@@ -1959,5 +1960,43 @@ void main() {
     await _pumpEditor(tester, _domain(teamNames: ['', '二班', '三班', '四班']));
 
     expect(find.text(L10n.teamSettingsHint('二班 · 三班 · 四班')), findsOneWidget);
+  });
+
+  testWidgets('联动闹钟锚点：选上下班时刻时时间块显示实际钟点，保存保留锚点', (tester) async {
+    final repo = await _pumpEditor(
+      tester,
+      _oneShift(const ShiftClass(
+        name: '白班',
+        abbr: '白',
+        startMinute: 8 * 60 + 30,
+        endMinute: 20 * 60 + 30,
+        color: 0xFF4C8DFF,
+        alarmEnabled: true,
+        alarms: [ShiftAlarm(minute: 23 * 60, label: '点名')],
+      )),
+    );
+    expect(find.byKey(const Key('shift-alarm-anchor-0-0')), findsOneWidget);
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('shift-alarm-anchor-0-0')),
+      matching: find.text(L10n.alarmAnchorStart),
+    ));
+    await tester.pumpAndSettle();
+    expect(_chipValueOf(tester, L10n.alarmTime), '08:30',
+        reason: '上班锚点显示实际上班时刻，而不是占位的 23:00');
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('shift-alarm-anchor-0-0')),
+      matching: find.text(L10n.alarmAnchorEnd),
+    ));
+    await tester.pumpAndSettle();
+    expect(_chipValueOf(tester, L10n.alarmTime), '20:30');
+
+    await tester.tap(find.text(L10n.saveAndReschedule));
+    await tester.pumpAndSettle();
+    final alarm = repo.saved!.classes.first.alarms.single;
+    expect(alarm.anchor, ShiftAlarmAnchor.shiftEnd);
+    expect(alarm.minute, 23 * 60, reason: '切回固定钟点时不丢原来的占位钟点');
+    expect(alarm.label, '点名');
   });
 }

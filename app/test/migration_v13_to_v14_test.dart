@@ -21,6 +21,8 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 /// v13 形态的建表 DDL（与 v13 的生成代码逐列一致）。
 ///
 /// 与 v11 那份的差别只有一样：v13 已经把 `effective_from` / `effective_to` 两列
@@ -188,6 +190,7 @@ Future<AppDatabase> _openV13() async {
     ['我的四班两倒', '[]', '0,1,2,3', '0,1,2,3', _sec(DateTime.utc(2026, 2, 1))],
   );
 
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 13');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }

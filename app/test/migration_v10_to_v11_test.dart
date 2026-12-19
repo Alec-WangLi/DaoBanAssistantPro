@@ -20,6 +20,7 @@ import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import 'support/migration_fixtures.dart';
+import 'package:shiftassistantpro/core/clock.dart';
 
 /// v10 形态的 `schedule_events`（DDL 与 v10 生成代码逐列一致）。
 /// drift 默认把 `DateTime` 存成 **unix 秒**，所以时间列都是整数。
@@ -99,6 +100,8 @@ void main() {
         DateTime.utc(2026, 8, 30).millisecondsSinceEpoch ~/ 1000,
       ],
     );
+    raw.execute(v10ShiftClassAlarmsDdl);
+    raw.execute(v3CustomAlarmsDdl);
     raw.execute('PRAGMA user_version = 10');
 
     // `NativeDatabase.opened` 把「已经建好 v10 表、user_version 也是 10」的句柄
@@ -107,7 +110,7 @@ void main() {
     addTearDown(db.close);
     // 从 v10 升上来会一路跑到**最新**的 schema（迁移分支按倒序全部执行），
     // 所以这里跟的是当前的 `schemaVersion`，不是 11 —— 每加一版 schema 都要回来改。
-    expect(db.schemaVersion, 18);
+    expect(db.schemaVersion, 23);
 
     // ① 老待办原样保留，且新列取到的是 null
     final events = await db.select(db.scheduleEvents).get();
@@ -132,7 +135,7 @@ void main() {
             weekdays: const Value(1 << 2),
             timeMinute: const Value(9 * 60),
             advanceRemindMinutes: const Value(0),
-            createdAt: DateTime.now(),
+            createdAt: appNow(),
           ),
         );
     final series = await db.select(db.recurringSeriesRows).getSingle();

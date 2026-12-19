@@ -14,6 +14,8 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 /// v9 的表（DDL 与 v9 生成代码逐列一致）。
 const _v9Tables = [
   '''
@@ -141,10 +143,11 @@ void main() {
       'VALUES (1, ?, 13)',
       [_day(2026, 9, 22)],
     );
+    raw.execute(v3CustomAlarmsDdl);
     raw.execute('PRAGMA user_version = 9');
   });
 
-  tearDown(() => raw.dispose());
+  tearDown(() => raw.close());
 
   test('v9 → v10：闹钟搬进新表、老排班的周期与按天覆盖仍指得对', () async {
     final db = AppDatabase.forTesting(NativeDatabase.opened(raw));

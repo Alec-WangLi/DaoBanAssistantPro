@@ -14,8 +14,24 @@
 //      典型是 `ListTile`：副标题写 `maxLines: 2` 而不加 `isThreeLine`，Tile 会把
 //      第二行直接裁掉，而段落自己认为「我没被截」。
 //
-// 档位矩阵见下面的 `_configs`：**我们提供的每一档 × 两个保证宽度 × 中英双语**。
+// **第三条判据（2026-12-01 加）：一行铺得太开。** `overlongLines` 量的是每行
+// **实际画出来的宽度**（`LineMetrics.width`），上限定在 `AppLayout.maxContentWidth`
+// = 720 —— 也就是 `CenteredContent` 那条线。它盯的不是字被吃，而是「字铺满整屏、
+// 眼睛要在长线上来回找」；宽画布（≥720）才会有，窄屏物理上到不了。
+//
+// **触控目标那条试过了，没采用**（2026-12-01）。`undersizedTapTargets` 去重、并把
+// 阈值对齐到项目自己的 40dp 之后，仍然量到 **1731 条**；而且 **420×900 这种正常手机
+// 尺寸上就有 66 条**（集中在编辑排班那几屏，24/32/36dp 的色点、行尾钮）。也就是说
+// 32~36dp 是这套设计语言本身，不是「被窄窗压小」。一条常年报 1731 条的断言只会把
+// 真信号淹掉。要真做，得先有一份具名豁免表（照 `kDeliberateEllipsis` 的路子），
+// 而不是一条全局阈值 —— 那是一件独立的事。
+//
+// 档位矩阵见下面的 `configs`：**我们提供的每一档 × 两个保证宽度 × 中英双语**。
 // 深色档不改变文字排版，不单独跑。
+//
+// 另有一组**宽屏 / 折叠 / 平板**七格（2026-11-30 新增）。首轮冒烟结果：宽屏、折叠展开、
+// 折叠外屏、平板竖持这**六格在 67 屏上零发现**，已转 `strict: true`；只有横屏 900×420
+// 仍是冒烟，原因见下面那一格自己的注释。
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +124,33 @@ void main() {
     (label: '420·特大·中', size: Size(420, 900), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
     (label: '小窗·标准·中', size: Size(200, 400), font: AppFontSize.standard, lang: 'zh', strict: false),
     (label: '小窗·特大·中', size: Size(200, 400), font: AppFontSize.extraLarge, lang: 'zh', strict: false),
+
+    // ── 宽屏 / 折叠 / 平板（2026-11-30 新增，**先冒烟**）──
+    //
+    // 起因：上面 16 格只有 320 / 360 / 420 / 200 四个宽度，**宽屏从来没进过文字护栏** ——
+    // 39 屏在 900×420 / 1280×800 下会不会把字吃掉，此前只有 `render_screens` 那 12 张
+    // 要人眼看的图，一条断言都没有。v0.14.7 的教训正是「某一档没进工装 = 结构性地看不见」。
+    //
+    // **全部 strict:false 是有意的**：宽屏下的版式问题可能是一大批（v0.14.7 那种量级），
+    // 一上来就判失败会红成一片，分不清「真有问题」还是「判据不合适」。跑一轮把发现列出来，
+    // 再逐条决定转不转正 —— 与小窗那两格同一条路。
+    //
+    // ⚠️ 折叠屏尺寸**不许估**（v0.6.4 把小窗估成 360×360、实际 200×400 的教训）。
+    // 三个尺寸常量在 `visual_harness.dart`（`kFoldOpenSize` / `kFoldCoverSize` /
+    // `kTabletSize`），与出图工装共用同一份；换口径之前先用真机 `dumpsys` 或
+    // `avdmanager list device` 核一遍。
+    (label: '宽屏·标准·中', size: Size(1280, 800), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '宽屏·特大·中', size: Size(1280, 800), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    // ⚠️ **横屏这一格仍是冒烟**（2026-11-30 首轮量到 10 条，全是同一处）：
+    // 闹钟页空态那句「还没有自定义闹钟…」在 900×420 下被压成 0 高 ——
+    // `alarm_screen.dart:167` 的 `Flexible(fit: loose)` 与上面的 `Expanded` 抢空间，
+    // `Expanded` 先吃干剩余，`Flexible` 分到 0。根因已定位、修法未定；
+    // **修好之后把这一格改成 `strict: true`**，别让它一直是冒烟。
+    (label: '横屏·标准·中', size: Size(900, 420), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '折叠展开·标准·中', size: kFoldOpenSize, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '折叠展开·特大·中', size: kFoldOpenSize, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '折叠外屏·标准·中', size: kFoldCoverSize, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '平板竖持·标准·中', size: kTabletSize, font: AppFontSize.standard, lang: 'zh', strict: true),
   ];
 
   // 收进列表、**最后一次性报**（见文件末尾那条汇总用例）—— 在循环里当场 fail
@@ -144,6 +187,18 @@ void main() {
             debugPrint('[text-fit-guard 冒烟] $line');
           }
         }
+        // 「一行铺得太开」：窄屏物理上到不了 720，只在宽画布上真会发生。
+        // 与截断合进同一份 `findings` —— 两者都是「这一屏在这一档下版式不对」。
+        for (final hit in overlongLines(tester)) {
+          final line =
+              '${screen.slug}（${screen.title}）· ${cfg.label} ▸ $hit';
+          if (cfg.strict) {
+            findings.add(line);
+          } else {
+            debugPrint('[text-fit-guard 冒烟] $line');
+          }
+        }
+        // 触控目标那条不在这一轮里 —— 试过，见文件头。
         await teardownVisual(tester);
         await db.close();
       });
@@ -177,6 +232,46 @@ void main() {
       );
       for (final hit in truncatedParagraphs(tester)) {
         findings.add('67_editor_crew_expanded · ${cfg.label} ▸ $hit');
+      }
+      for (final hit in overlongLines(tester)) {
+        findings.add('67_editor_crew_expanded · ${cfg.label} ▸ $hit');
+      }
+      await teardownVisual(tester);
+      await db.close();
+    });
+  }
+
+  // ── 工作机横屏（780×360，系统栏 24/48，v0.14.10 新增）──────────────
+  //
+  // 常设表里最矮的横屏是 900×420，而且**不带系统栏** —— 用户 2026-12-02 报的
+  // 两条横屏问题（闹钟两段列表各分到 71dp、日历今日卡被裁）这一档此前完全不在
+  // 护栏里。先钉**这一轮改过的两屏**，其余屏等真在横屏上用出问题再逐屏转正
+  // （与 900×420 那格当年先冒烟、后转 strict 是同一条路）。
+  for (final slug in const <String>['01_calendar', '06_alarm']) {
+    final screen = visualScreens.firstWhere((s) => s.slug == slug,
+        orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+    testWidgets('${screen.title} · 工作机横屏', (tester) async {
+      failOnOverflow(tester);
+      useStandardGlassTier();
+      final db = await makeVisualDatabase();
+      final extraPrefs = <String, Object>{
+        ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+        ...screenExtraPrefs(screen.slug),
+      };
+      if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+      await pumpScreen(
+        tester,
+        home: await screen.build(db),
+        overrides: <Override>[databaseProvider.overrideWithValue(db)],
+        size: const Size(780, 360),
+        padding: const FakeViewPadding(top: 24, bottom: 48),
+        extraPrefs: extraPrefs,
+      );
+      for (final hit in truncatedParagraphs(tester)) {
+        findings.add('${screen.slug}（${screen.title}）· 工作机横屏 ▸ $hit');
+      }
+      for (final hit in overlongLines(tester)) {
+        findings.add('${screen.slug}（${screen.title}）· 工作机横屏 ▸ $hit');
       }
       await teardownVisual(tester);
       await db.close();

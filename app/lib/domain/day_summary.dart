@@ -26,12 +26,7 @@ String alarmNote(ShiftClass t) {
   if (t.isRest) return L10n.restNoAlarm;
   if (!shiftHasAlarms(t)) return L10n.alarmOff;
   final alarm = t.alarms.first;
-  final clock = formatClock(alarm.minute);
-  final shown = switch (alarmDayAnchor(t, alarm)) {
-    AlarmDayAnchor.prev => L10n.clockPrevDay(clock),
-    AlarmDayAnchor.next => L10n.clockNextDay(clock),
-    AlarmDayAnchor.same => clock,
-  };
+  final shown = _alarmClockText(t, alarm);
   // 多条的只写首条 + 「等 N 个」：这一行本来就是 `maxLines: 1` + 省略号，把每条
   // 时刻都铺开会把后面的内容挤掉 —— 而卡片是**定高**的，多一行就顶高卡片、
   // 连带把日历网格挤矮（`info_card_metrics.dart` 那边的前提）。
@@ -49,14 +44,37 @@ String alarmNote(ShiftClass t) {
 ///
 /// 没有排班、或整月都没有班次（空白表跟随法定节假日）时返回 `null` —— 调用点
 /// 据此**不画那一行**，而不是画一句空话。
+/// 这条闹钟在信息卡 / 小组件那一行里怎么写成钟点。
+///
+/// 固定钟点沿用前后日前缀；锚点档显示实际落点（上班时刻 / 下班时刻，落到
+/// 次日时带「次日」前缀）；起止时间无效时退回固定钟点。
+String _alarmClockText(ShiftClass t, ShiftAlarm alarm) {
+  final win = shiftActualWindow(t);
+  if (alarm.anchor != ShiftAlarmAnchor.absolute && win != null) {
+    final mins = alarm.anchor == ShiftAlarmAnchor.shiftStart
+        ? win.start
+        : win.end;
+    final clock = formatClock(mins % 1440);
+    return mins >= 1440 ? L10n.clockNextDay(clock) : clock;
+  }
+  final clock = formatClock(alarm.minute);
+  return switch (alarmDayAnchor(t, alarm)) {
+    AlarmDayAnchor.prev => L10n.clockPrevDay(clock),
+    AlarmDayAnchor.next => L10n.clockNextDay(clock),
+    AlarmDayAnchor.same => clock,
+  };
+}
+
 String? monthTallyFor(ScheduleChain? chain, DateTime month) {
   if (chain == null) return null;
   final counts = <String, int>{};
   final days = DateTime(month.year, month.month + 1, 0).day;
   for (var d = 1; d <= days; d++) {
-    final shift = chain.shiftOn(DateTime(month.year, month.month, d));
-    if (shift == null) continue;
-    counts.update(shift.shortLabel, (n) => n + 1, ifAbsent: () => 1);
+    final date = DateTime(month.year, month.month, d);
+    for (final lane in chain.shiftsOn(date)) {
+      final shift = lane.shift;
+      counts.update(shift.shortLabel, (n) => n + 1, ifAbsent: () => 1);
+    }
   }
   if (counts.isEmpty) return null;
   final parts = [for (final e in counts.entries) '${e.key}${e.value}'];

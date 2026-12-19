@@ -1,10 +1,35 @@
 // app/lib/core/design_tokens.dart
 import 'package:flutter/material.dart';
 
+import 'seasonal_tokens.dart';
+
+export 'seasonal_tokens.dart'
+    show ChristmasLook, ChristmasPalette, christmasSeasonOver;
+
 /// 设计令牌单一事实来源。所有组件的颜色/圆角/间距/动效/玻璃配方/排版一律引用这里，
 /// 禁止在 feature 层内联 magic number。
 class AppTokens {
   AppTokens._();
+
+  // ── 圣诞外观（支持者专属，v0.14.16） ──
+  //
+  // 当前生效的档位。**唯一的写入点**是 `AppSettingsNotifier`（开/关设置时）
+  // 与视觉工装（横向对比三档时）；其余地方只读。`app.dart` 订阅
+  // `christmasTheme` 让整棵树在切换时重建，所以静态值改了也会立刻反映到画面。
+  static ChristmasLook christmasLook = ChristmasLook.off;
+
+  /// 正式版启用哪一档。A · 极夜霜光（用户 2026-12-13 拍板）。
+  static const ChristmasLook christmasDefaultLook = ChristmasLook.frost;
+
+  static ChristmasPalette? get christmasPalette =>
+      christmasPaletteFor(christmasLook);
+
+  /// 把一档轻染混进玻璃色：只动 RGB，**保留原来的 alpha**。
+  ///
+  /// 玻璃的两档结构（blurOn 时更透 / 省电档更实）由 alpha 表达，混色时
+  /// 一旦把 alpha 也插值了，省电档的「更实」就悄悄变淡 —— 那是 D4 的红线。
+  static Color _seasonalTint(Color base, Color tint, double amount) =>
+      Color.lerp(base, tint.withValues(alpha: base.a), amount)!;
 
   // ── 颜色：中性背景 + 文字（明/暗各一套） ──
   static const Color bgLight = Color(0xFFF5F6FA);
@@ -20,6 +45,14 @@ class AppTokens {
   static const Color danger = Color(0xFFE53935);
   static const Color success = Color(0xFF4ADE80);
   static const Color holiday = Color(0xFFE53935);
+
+  /// 「这天有备注」的格子角标（v0.14.14）。
+  ///
+  /// 用户 2026-12-11 拍板：**深蓝**，不要红色（「红色感觉太显眼了」）。
+  /// 写成固定角色色、不用 `colorScheme.primary`：主色调是用户可换的
+  /// （橙 / 青 / 玫红都在盘里），而这个标记该在任何主题下都是同一个蓝。
+  /// 取值与默认主色 `AppColors.primary` 相同。
+  static const Color noteMark = Color(0xFF4F5BE8);
 
   // ── 统计图表（v0.13.17，v0.13.19 精修） ──
   //
@@ -48,6 +81,8 @@ class AppTokens {
   static const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
 
   // ── 圆角 ──
+  /// 2dp 的「发丝圆角」：窗框、极小色块这类不该被当成卡片的东西。
+  static const double radiusHair = 2;
   static const double radiusS = 12;
   static const double radiusM = 16;
   static const double radiusL = 22;
@@ -109,6 +144,18 @@ class AppTokens {
   /// 退场快一点免得挡路。
   static const Duration durGlassIn = Duration(milliseconds: 300);
   static const Duration durGlassOut = Duration(milliseconds: 200);
+
+  /// 支持者圣诞卡上那扇暖窗的**一次性点亮**时长：进页面时从暗到亮，只跑一遍，
+  /// 不循环、不呼吸。落在 600–800ms 这个区间是研究结论 —— 短了像闪一下，
+  /// 长了会把「一眼看完」的静态卡片变成等待。`disableAnimations` 时直接到亮，
+  /// 由 `christmas_scene.dart` 自己判，不在这里分叉。
+  static const Duration durSceneLight = Duration(milliseconds: 720);
+
+  /// 打开「圣诞外观」那一刻的**一次性过场**（烟花 + 「圣诞快乐」，v0.14.31）：
+  /// 全屏 `IgnorePointer` 叠层，总时长一条令牌。`disableAnimations` 时整层不播
+  /// （不是压成静止帧 —— 过场没有信息量，直接切主题）。`christmas_celebration.dart`
+  /// 按 0..1 的进度画，不在这里分叉。
+  static const Duration durCelebration = Duration(milliseconds: 2600);
 
   // ── Q 弹弹簧 + 缩放 ──
   static const SpringDescription qSpring =
@@ -466,18 +513,32 @@ class AppTokens {
           Colors.white.withValues(alpha: blurOn ? 0.45 : 0.72),
         ];
 
-  static List<Color> glassSurface(bool isDark, bool blurOn) => isDark
-      ? [
-          Colors.white.withValues(alpha: blurOn ? 0.11 : 0.16),
-          Colors.white.withValues(alpha: blurOn ? 0.04 : 0.08),
-        ]
-      : [
-          Colors.white.withValues(alpha: blurOn ? 0.70 : 0.82),
-          Colors.white.withValues(alpha: blurOn ? 0.34 : 0.60),
-        ];
+  static List<Color> glassSurface(bool isDark, bool blurOn) {
+    final base = isDark
+        ? [
+            Colors.white.withValues(alpha: blurOn ? 0.11 : 0.16),
+            Colors.white.withValues(alpha: blurOn ? 0.04 : 0.08),
+          ]
+        : [
+            Colors.white.withValues(alpha: blurOn ? 0.70 : 0.82),
+            Colors.white.withValues(alpha: blurOn ? 0.34 : 0.60),
+          ];
+    final palette = christmasPalette;
+    if (palette == null) return base;
+    final tint = isDark ? palette.glassTintDark : palette.glassTintLight;
+    // 只混 10%：够让白卡在圣诞档里透出一点暖/绿，又不把班次色条压住的底改掉。
+    return [for (final c in base) _seasonalTint(c, tint, 0.10)];
+  }
 
-  static Color glassBorder(bool isDark) =>
-      Colors.white.withValues(alpha: isDark ? 0.16 : 0.90);
+  static Color glassBorder(bool isDark) {
+    final base = Colors.white.withValues(alpha: isDark ? 0.16 : 0.90);
+    final palette = christmasPalette;
+    if (palette == null) return base;
+    // 卡片边只混 5% 霜色，**不改色相、不上金**。金边只给底栏、顶栏胶囊、
+    // 支持者场景卡三处具名面（评审：给所有卡片加金边 = 「金色边框主题」）。
+    final tint = isDark ? palette.glassTintDark : palette.glassTintLight;
+    return _seasonalTint(base, tint, 0.05);
+  }
 
   /// `GlassPill` 的**强调档**（`emphasis: true`）：期间条上那三颗可点的玻璃钮。
   ///
@@ -495,6 +556,43 @@ class AppTokens {
 
   static Color glassBorderEmphasis(bool isDark) =>
       Colors.white.withValues(alpha: isDark ? 0.34 : 0.95);
+
+  /// **紧凑芯片**档：顶部栏胶囊（`GlassPill` 默认档）与日历页那颗圆形图标钮
+  /// （`calendar_screen.dart` 的 `_circleIcon`）。
+  ///
+  /// 与 `glassTint` 是**两套**，不是笔误：这两处面积小（40dp 级），白度要更高
+  /// 才读得出「玻璃」；`glassTint` 那套是给整条胶囊 / 主按钮的。
+  ///
+  /// 此前这两个调用点各自手抄了一遍**完全相同**的数值（D4 记的「第四套配方」），
+  /// 抄两遍的代价是一处改了另一处不动 —— 现在收敛到这里，改配方只改这一处。
+  static List<Color> glassChipTint(bool isDark) => isDark
+      ? [
+          Colors.white.withValues(alpha: 0.22),
+          Colors.white.withValues(alpha: 0.06),
+        ]
+      : [
+          Colors.white.withValues(alpha: 0.95),
+          Colors.white.withValues(alpha: 0.55),
+        ];
+
+  static Color glassChipBorder(bool isDark) {
+    final palette = christmasPalette;
+    if (palette != null) {
+      return (isDark ? palette.rimDark : palette.rimLight)
+          .withValues(alpha: isDark ? 0.40 : 0.92);
+    }
+    return Colors.white.withValues(alpha: isDark ? 0.28 : 0.95);
+  }
+
+  static Color glassChipShadow(bool isDark) =>
+      Colors.black.withValues(alpha: isDark ? 0.35 : 0.10);
+
+  /// 压在**实心主色**芯片上的前景色（文字 / 图标）。
+  ///
+  /// 不是 `onSolid`：那个按底色自动选黑 / 白，用于「什么底都可能」的场合；
+  /// 这里底永远是 `solidAccent`，前景永远是白（D3 的配方）。0.98 是这一档
+  /// 一直在用的值，收进来只是为了让两处调用点不再各写一遍。
+  static Color get glassChipInk => Colors.white.withValues(alpha: 0.98);
 
   /// **探针专用**：方向性边缘光的配色（顶部高光 → 底部收边）。
   ///
@@ -604,111 +702,6 @@ class AppTokens {
         offset: const Offset(0, 10),
       );
 
-  // ── 底部悬浮导航胶囊（半透明磨砂玻璃：真实模糊 + 通透白 tint，内容滑过若隐若现） ──
-  static List<Color> navFill(bool isDark) => isDark
-      ? [
-          Colors.white.withValues(alpha: 0.09),
-          Colors.white.withValues(alpha: 0.035),
-        ]
-      : [
-          Colors.white.withValues(alpha: 0.56),
-          Colors.white.withValues(alpha: 0.24),
-        ];
-
-  /// 胶囊描边：亮色转深色细线勾勒轮廓（白底上白描边会隐身），暗色保持白描边。
-  static Color navBorder(bool isDark) => isDark
-      ? Colors.white.withValues(alpha: 0.16)
-      : inkLight.withValues(alpha: 0.14);
-
-  // ── 胶囊那一圈「厚玻璃」的边光配方（底栏那一档专用，见 `_CapsuleEdgePainter`） ──
-  //
-  // 这一组是**画出来的厚度**：不碰背景、只用控件自己的尺寸，于是与渲染后端无关、
-  // 逐像素可测。层序由外到内：厚度暗边 → 主边光 + 它的光晕 → 冷暖两道色散细边。
-  //
-  // ⚠️ **渐变轴必须是竖直的（上亮下暗），不许用对角轴。** 胶囊是 6:1 的长条，
-  // 对角轴在它上面会退化成「左端纯白、右端 10% 黑」—— 那条教训写在
-  // `glass_tier_test.dart` 的「浅色档：胶囊左右两条边必须是同一个值」里
-  // （用户 2026-10-01 真机报的「左边很浅，几乎看不清胶囊」）。
-  static const double capsuleEdgeShadowDepth = 1.6;
-  static const double capsuleEdgeShadowWidth = 2.4;
-  static const double capsuleEdgeShadowBlur = 2.2;
-  static const double capsuleEdgeRimDepth = 0.8;
-  static const double capsuleEdgeRimWidth = 1.6;
-  static const double capsuleEdgeGlowWidth = 3.0;
-  static const double capsuleEdgeGlowBlur = 3.5;
-  static const double capsuleEdgeWarmDepth = 1.5;
-  static const double capsuleEdgeCoolDepth = 0.2;
-  static const double capsuleEdgeFringeWidth = 0.9;
-
-  /// 主边光在竖直轴两端的白：上端（受光面）几乎纯白、下端收掉。
-  ///
-  /// 亮档下端收成**深墨**而不是更淡的白 —— 白底上白线等于没画，浅色里玻璃的边
-  /// 读作「一圈接触阴影 + 上面一点高光」。
-  ///
-  /// ⚠️ **这是底栏唯一的一层边光**（`LiquidTrack` 在 `refract` 开着时不再叠
-  /// `CapsuleRimPainter` 那一圈，见那里的注释）。别再往底栏上叠第二圈 ——
-  /// v0.12.9 之前两圈是叠着的：这一道白 0.92 压在那圈白 0.62 上，
-  /// `1 − (1 − 0.62)(1 − 0.92) ≈ 0.97` 的白，真机实测上沿 249 压在 47 的底色上
-  /// （差 202 级），用户报的就是「深色底栏边缘太亮、刺眼」。
-  ///
-  /// 深色上端从 0.92 收到 **0.42**。上沿与底色的落差：**202 级 → 122 级**
-  /// （渲染工装 169 对 47；真机 166 对 45，差 121 —— 同一件事，差 1 级是屏幕
-  /// 那边的取整，报告里统一按 **122** 说）。
-  ///
-  /// 浅色那端**不能用白**：0.95 的白压在本就 239 的近白底上读不出来，还把
-  /// 14% 的深色轮廓线盖掉（用户：「浅色尤其上边看不清」，实测改前只有 5~11 级）。
-  /// 改成 ink 0.18 的**暗线**：压暗 **85 级**（渲染工装 239−154，真机 245−158）。
-  /// 浅色玻璃的边靠「接触阴影」读，不靠高光。
-  ///
-  /// 这两个数各有一条护栏：原料在 `test/design_tokens_test.dart`（0.42 / 0.18、
-  /// 浅色必须暗于底色），合成后的像素在 `test/glass_refraction_test.dart`
-  /// （122±4 / 85±4，按真组件渲出来量）。
-  static List<Color> capsuleEdgeRim(bool isDark) => isDark
-      ? [
-          Colors.white.withValues(alpha: 0.42),
-          Colors.white.withValues(alpha: 0.10),
-        ]
-      : [
-          inkLight.withValues(alpha: 0.18),
-          inkLight.withValues(alpha: 0.04),
-        ];
-
-  /// 厚度暗边（内圈那一道很淡的黑，压出「玻璃有厚度」）。
-  static Color capsuleEdgeShadow(bool isDark) =>
-      Colors.black.withValues(alpha: isDark ? 0.22 : 0.08);
-
-  /// 色散：暖端偏琥珀、冷端偏青 —— 玻璃边缘把不同波长折到不同位置。
-  static Color capsuleEdgeWarm(bool isDark) =>
-      const Color(0xFFFFB27A).withValues(alpha: isDark ? 0.20 : 0.26);
-
-  static Color capsuleEdgeCool(bool isDark) =>
-      const Color(0xFF7AD3FF).withValues(alpha: isDark ? 0.20 : 0.22);
-
-  /// 胶囊滑块**选中项**的前景（图标与文字）—— 由**它压着的那块底**决定。
-  ///
-  /// ⚠️ **判据是「压在哪块底上」，不是「现在是浅色档还是深色档」。** 老实现写的是
-  /// `if (!isDark) return inkLight;`（浅色档恒近黑字），那在滑块还是**半透明**的
-  /// 年代是对的：浅色下透出来是一片亮蓝，深字正好读。
-  ///
-  /// v0.11.21 把滑块换成不透明 + 压深之后没人动这一处 ⇒ 浅色档下变成
-  /// **`#111118` 压在 `#1925AC` 上 = 1.66:1**，基本不可读。用户 2026-10-15 真机
-  /// 一眼看出来（「浅色模式下黑色字怎么感觉看不清了呀」，例子就是底部导航栏）。
-  /// 现在跟 `AppTokens.onSolid` 同一族：**按真正的底取**，五种主色两档主题都恒为白。
-  ///
-  /// 同类的地方还有一处：分段器选中项的字（`GlassSegment` 里统一给白，见那件）。
-  static Color navForeground(Color accent) => onSolid(solidAccent(accent));
-
-  /// 导航胶囊上**未选中**项的前景（图标与文字）。
-  ///
-  /// 与 [navForeground] 同一族的「前景色已定」情形：胶囊是磨砂玻璃、压在任意
-  /// 内容之上，对比度要求与页面正文不同，所以不并入 inkMuted / inkFaint 那两档
-  /// （规格 §3.3 已为这类情形留了口子）。暗色下底更透，故取值比亮色更实。
-  static Color navInactiveForeground(BuildContext context,
-          {required bool isDark}) =>
-      Theme.of(context)
-          .colorScheme
-          .onSurface
-          .withValues(alpha: isDark ? 0.72 : 0.55);
 
   // ── 文字明度：两档 ──
   //

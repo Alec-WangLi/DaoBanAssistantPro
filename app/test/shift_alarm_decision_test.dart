@@ -351,7 +351,7 @@ void main() {
               'shiftassistantpro/MainActivity.kt')
           .readAsStringSync();
       final scans =
-          RegExp(r'for \(id in 0\.\.(\d+)\)').allMatches(src).toList();
+          RegExp(r'for \(id in 0\s*(?:\.\.|until)\s*(\d+)\)').allMatches(src).toList();
       expect(scans.length, greaterThanOrEqualTo(2),
           reason: 'cancelAllNativeAlarms 与 cancelAllNotificationAlarms 两处都要扫');
       final maxId =

@@ -7,15 +7,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
+import 'package:shiftassistantpro/core/widgets/christmas_celebration.dart';
 import 'package:shiftassistantpro/core/widgets/section_heading.dart';
+import 'package:shiftassistantpro/core/widgets/glass_action_button.dart';
+import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
+import 'package:shiftassistantpro/core/widgets/glass_sheet_header.dart';
+import 'package:shiftassistantpro/core/widgets/glass_sheet_panel.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pickers.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/custom_alarm_rule.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
+import 'package:shiftassistantpro/domain/shift_ref.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_ringing_screen.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
+import 'package:shiftassistantpro/features/alarm/custom_alarm_dialog.dart';
+import 'package:shiftassistantpro/features/backup/backup_screen.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/features/calendar/day_extra_sheet.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_editor_screen.dart';
@@ -27,11 +36,15 @@ import 'package:shiftassistantpro/features/home/home_shell.dart';
 import 'package:shiftassistantpro/features/profile/about_screen.dart';
 import 'package:shiftassistantpro/features/profile/about_section.dart';
 import 'package:shiftassistantpro/features/profile/app_dialogs.dart';
+import 'package:shiftassistantpro/features/profile/appearance_screen.dart';
 import 'package:shiftassistantpro/features/profile/donate_sheet.dart';
 import 'package:shiftassistantpro/features/profile/help_center_screen.dart';
 import 'package:shiftassistantpro/features/profile/help_faq_screen.dart';
+import 'package:shiftassistantpro/features/profile/log_screen.dart';
+import 'package:shiftassistantpro/features/profile/permission_screen.dart';
 import 'package:shiftassistantpro/features/profile/profile_screen.dart';
 import 'package:shiftassistantpro/features/profile/supporter_screen.dart';
+import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_panel.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_series_editor.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
@@ -39,6 +52,7 @@ import 'package:shiftassistantpro/features/stats/export_sheet.dart';
 import 'package:shiftassistantpro/features/stats/stats_screen.dart';
 
 import 'visual_harness.dart';
+import 'package:shiftassistantpro/core/clock.dart';
 
 /// 一屏的渲染参数。`build` 是异步的，因为编辑器要先把 id 从库里查出来。
 typedef VisualScreen = ({
@@ -67,6 +81,48 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       // 让工装拍到「信」而不是「锁」。
       '73_support_unlocked' =>
         const <String, Object>{'supporterUnlocked': true},
+      // 附加排班：管理页与日历（多排班）都要求支持者解锁 + 功能开关打开。
+      '93_additional_management' || '94_calendar_additional' =>
+        const <String, Object>{
+          'supporterUnlocked': true,
+          'overlaySchedules': true,
+        },
+      // 圣诞外观已打开态：SupporterScreen 从 AppSettings 读这个键。
+      '88_supporter_christmas_on' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+        },
+      // 圣诞档的两屏「全页观感」：日历（雪 + 金边胶囊 + 霜底）与主壳
+      // （底栏金边、玻璃卡片只轻染）。场景卡本身在 88 页折线下方，靠
+      // `visualScrollDown` 拍。
+      '89_calendar_frost' || '90_home_frost' ||
+      '96_dialog_frost' || '97_sheet_frost' ||
+      '100_dialog_frost_long' || '101_sheet_frost_header' =>
+        const <String, Object>{'christmasTheme': true},
+      // 外观页的圣诞外观入口（v0.14.29）：只有已解锁支持者才看得到这一节。
+      '98_appearance_christmas_entry' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+        },
+      // v0.14.31：圣诞过场 + 闹钟 / 待办 / 我的三页挂件 + 重做的三档贺卡。
+      '102_christmas_celebration' ||
+      '103_alarm_frost' ||
+      '104_todos_frost' ||
+      '105_todos_frost_empty' ||
+      '106_profile_frost' ||
+      '107_supporter_scene_frost' ||
+      '110_alarm_frost_empty' =>
+        const <String, Object>{'christmasTheme': true},
+      '108_supporter_scene_festive' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+          'christmasLook': 2, // ChristmasLook.festive
+        },
+      '109_supporter_scene_playful' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+          'christmasLook': 3, // ChristmasLook.playful
+        },
       _ => const <String, Object>{},
     };
 
@@ -145,7 +201,7 @@ final List<VisualScreen> visualScreens = [
       await repo.addRecurringTodo(
         title: '夜班带工牌',
         repeat: RecurRepeat.shift,
-        startDate: dateOnly(DateTime.now()),
+        startDate: dateOnly(appNow()),
         shiftNames: const ['夜班'],
         timeMinute: 19 * 60,
         advanceRemindMinutes: 60,
@@ -153,7 +209,7 @@ final List<VisualScreen> visualScreens = [
       await repo.addRecurringTodo(
         title: '旧班次巡检',
         repeat: RecurRepeat.shift,
-        startDate: dateOnly(DateTime.now()),
+        startDate: dateOnly(appNow()),
         shiftNames: const ['旧夜班'],
         timeMinute: 9 * 60,
         advanceRemindMinutes: 0,
@@ -169,9 +225,57 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // v0.14.22 自定义闹钟弹窗：标题输入 + 四段重复条 + 「按班次」chips 与两行口径
+    // 说明。这是本轮最挤的一块（320 宽 / 特大字号 / 英文 / 小窗都要看）。
+    slug: '91_custom_alarm_dialog',
+    title: '自定义闹钟 · 编辑（按班次）',
+    build: (db) async => const _CustomAlarmDialogHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 闹钟页自定义闹钟列表：带标题的按班次条目（时间 + 标题 / 规则文案）与
+    // 全天空态/缺名提示的行高。自定义那段在首屏之下，靠 visualScrollDown 看。
+    slug: '92_alarm_custom_shift',
+    title: '闹钟 · 自定义（标题 / 按班次）',
+    build: (db) async {
+      await makeAlarmShowcase(db, count: 1);
+      final repo = AppRepository(db);
+      await repo.addCustomAlarm(
+        hour: 7,
+        minute: 0,
+        repeatType: customRepeatShift,
+        title: '大休出门',
+        shiftNames: const ['休班'],
+      );
+      await repo.addCustomAlarm(
+        hour: 6,
+        minute: 30,
+        repeatType: customRepeatOnce,
+        onceDate: dateOnly(appNow()),
+        title: '交班',
+      );
+      return const AlarmScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
     slug: '07_profile',
     title: '我的',
     build: (db) async => const ProfileScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 2026-12-03 从「我的」页搬出来的两页：外观子页与权限明细。
+    // 新界面必须进屏单（D8）—— 令牌守门看不出「两张卡摆在一起挤不挤」。
+    slug: '86_appearance',
+    title: '我的 · 外观设置',
+    build: (db) async => const AppearanceScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    slug: '87_permissions',
+    title: '我的 · 权限检查',
+    build: (db) async => const PermissionScreen(),
     needsOnboardingPrefs: false,
   ),
   (
@@ -214,7 +318,7 @@ final List<VisualScreen> visualScreens = [
       if (schedule == null) {
         throw StateError('工装种子库里没有当前方案，「调整班次」弹层无从渲染。');
       }
-      final today = dateOnly(DateTime.now());
+      final today = dateOnly(appNow());
       // 判据照抄 `calendar_screen.dart` 的 `adjustDays`（单日区间那一支）：
       // 这一天被覆盖过 → 命中的那行打勾，底部多一条「恢复轮转」。
       final hasOverride =
@@ -392,11 +496,14 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
-    // 整月一天班都没有（其余时间设成「无」、又没有段）—— 网格上叠一句指路。
-    // 这一屏要看的是：那句指路盖在网格上居中、不压顶栏与信息卡、两层文字不打
-    // 架，而且网格的日期与农历仍然看得见（它只是叠了一层说明，不是替换）。
+    // 整月一天班都没有（其余时间设成「无」、又没有段）。
+    //
+    // v0.14.12 起**不再叠居中指路**（用户 2026-12-07：「一直显示这段时间没有排班，
+    // 而且无法关掉」—— 那层正好压住中间两三行日期）。这一屏现在要看的是：
+    // 没有班表时网格仍然是一张完整可用的日历（日期、农历、节假日都在），说明只留
+    // 底部信息卡那一行。
     slug: '31_calendar_no_schedule',
-    title: '日历 · 这段时间没有排班',
+    title: '日历 · 其余时间为无',
     build: (db) async {
       await seedNoScheduleAtAll(db);
       return const CalendarScreen();
@@ -540,6 +647,44 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 附加排班（支持者专属）管理页：说明、两个附加排班行（含显示名 / 方案名 /
+    // 日期范围）、添加按钮都在同一屏。改名成「主排班 / 附加排班」后首次进屏单。
+    slug: '93_additional_management',
+    title: '排班管理 · 附加排班',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const ScheduleManagementScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 日历 · 多排班：顶栏筛选（全部 / 主排班 / 兼职 / 学车）与信息卡多轨
+    // （主排班 + 两个附加排班 + 临时班次）同屏，检验新叫法与排版。
+    slug: '94_calendar_additional',
+    title: '日历 · 附加排班与临时班次',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const CalendarScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 闹钟页没有班次闹钟、只有自定义闹钟：验证「空态收起到自然高度、自定义
+    // 闹钟提到上半屏」的自适应布局；与 `62_alarm_empty`（两边都空）成对。
+    slug: '95_alarm_custom_only',
+    title: '闹钟 · 仅自定义闹钟',
+    build: (db) async {
+      await seedBlankSchedule(db);
+      final repo = AppRepository(db);
+      await repo.addCustomAlarm(
+          hour: 7, minute: 30, repeatType: 1, title: '起床');
+      await repo.addCustomAlarm(
+          hour: 22, minute: 0, repeatType: 1, title: '睡前吃药');
+      return const AlarmScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 待办页在**一条待办都没有**时的空态：那句话**垂直居中**（四处里唯一一处）、
     // 横向留白走共享件。这屏同时是 `05_todos`（有内容）的反面证据。
     slug: '63_todos_empty',
@@ -578,7 +723,7 @@ final List<VisualScreen> visualScreens = [
       await repo.addRecurringTodo(
         title: '夜班带工牌',
         repeat: RecurRepeat.shift,
-        startDate: dateOnly(DateTime.now()),
+        startDate: dateOnly(appNow()),
         shiftNames: const ['夜班', '中班'],
         timeMinute: 19 * 60,
         advanceRemindMinutes: 60,
@@ -596,7 +741,7 @@ final List<VisualScreen> visualScreens = [
       await repo.addRecurringTodo(
         title: '灭火器检查',
         repeat: RecurRepeat.monthly,
-        startDate: dateOnly(DateTime.now()),
+        startDate: dateOnly(appNow()),
         monthDays: (1 << 0) | (1 << 14),
         timeMinute: 9 * 60,
         advanceRemindMinutes: 0,
@@ -647,9 +792,142 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
-    // 支持者专属：第一封来信 + 以后继续加内容的留坑说明。
+    // 支持者专属：第一封来信 + 专属外观（圣诞开关，默认关）。
     slug: '72_supporter',
     title: '支持者专属',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 同一页的「圣诞外观已打开」态：开关翻面、副标题换成「已打开」。
+    // 场景卡在这页折线下方，另由 `visualScrollDown` 拍一张滚下去的。
+    slug: '88_supporter_christmas_on',
+    title: '支持者专属 · 圣诞外观已打开',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档（A · 极夜霜光）的日历：霜底、雪、金边胶囊。中性档的对照就是
+    // 01_calendar —— 一开一关两张图并排看，才知道这档到底改了什么。
+    slug: '89_calendar_frost',
+    title: '日历 · 圣诞外观',
+    build: (db) async => const CalendarScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档的主壳：底栏金边是整页最大的那块玻璃，也是「节日信号」的主锚点。
+    slug: '90_home_frost',
+    title: '主壳 · 圣诞外观',
+    build: (db) async => const HomeShell(),
+    needsOnboardingPrefs: true,
+  ),
+  (
+    // 圣诞档弹窗（v0.14.29）：GlassDialog 右上角的冬青霜果挂件。走真正的
+    // `showGlassDialog` 入口，关闭钮一起入镜 —— 挂件压不压得到它看一眼就知道。
+    slug: '96_dialog_frost',
+    title: '弹窗 · 圣诞外观',
+    build: (db) async => const _FrostDialogHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档底部弹层（v0.14.29）：GlassSheetPanel 把手行右侧的小松枝金铃。
+    // 复用贪睡时长选择器（它就走 GlassSheetPanel），挂件与把手的距离一并入镜。
+    slug: '97_sheet_frost',
+    title: '底部弹层 · 圣诞外观',
+    build: (db) async => const _OptionPickerHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档长正文弹窗（v0.14.30）：整圈 dialogTrim 在「正文撑满、动作行浮在
+    // 底部」时，顶雪檐 / 底雪线 / 左下礼盒与滚动正文之间的距离。
+    slug: '100_dialog_frost_long',
+    title: '弹窗 · 圣诞外观 · 长正文',
+    build: (db) async => const _DialogHost(showChangelogDialog),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 圣诞档带副标题的底部弹层（v0.14.30）：整圈 sheetTrim 与 GlassSheetHeader
+    // 标题 + 副标题、把手、底部留白的距离。
+    slug: '101_sheet_frost_header',
+    title: '底部弹层 · 圣诞外观 · 标题头',
+    build: (db) async => const _HeaderSheetHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 外观页的圣诞外观入口（v0.14.29）：已解锁支持者才看得到这一节，开着时
+    // 副标题是「已打开…」。工装日期在 12 月 → 拍到的是季内文案。
+    slug: '98_appearance_christmas_entry',
+    title: '外观 · 圣诞外观入口',
+    build: (db) async => const AppearanceScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 切圣诞外观那一刻的过场（v0.14.31；v0.14.32 加圣诞夜景舞台与金胶囊上挂）。
+    // 取 0.46 这一帧：两棵圣诞树 / 小松树 / 礼盒 / 雪人都已到位，前三发正爆开，
+    // 贺卡与正上方的「12·25」胶囊完全显形，整幅舞台尚未开始淡出（0.84 起）。
+    slug: '102_christmas_celebration',
+    title: '圣诞过场 · 夜景舞台、烟花与圣诞快乐',
+    build: (db) async => const _CelebrationHost(progress: 0.46),
+    needsOnboardingPrefs: true,
+  ),
+  (
+    // 闹钟页 · 圣诞档（v0.14.31）：页顶雪檐、标题右上角簇、下一次响铃金铃。
+    slug: '103_alarm_frost',
+    title: '闹钟 · 圣诞外观',
+    build: (db) async => const AlarmScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 闹钟页空态 · 圣诞档（v0.14.31）：空态上方那枚花环（整页空态只挂一枚）。
+    slug: '110_alarm_frost_empty',
+    title: '闹钟 · 圣诞外观 · 空态',
+    build: (db) async {
+      await seedEmptyStates(db);
+      return const AlarmScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 待办页 · 圣诞档（v0.14.31）：雪檐、重复待办胶囊雪帽、FAB 圣诞帽。
+    slug: '104_todos_frost',
+    title: '待办 · 圣诞外观',
+    build: (db) async => const ScheduleScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 待办页空态 · 圣诞档（v0.14.31）：整页空态花环 + FAB 圣诞帽。
+    slug: '105_todos_frost_empty',
+    title: '待办 · 圣诞外观 · 空态',
+    build: (db) async {
+      await seedEmptyStates(db);
+      return const ScheduleScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 我的页 · 圣诞档（v0.14.31）：雪檐、标题右上角簇、「外观」卡环带。
+    slug: '106_profile_frost',
+    title: '我的 · 圣诞外观',
+    build: (db) async => const ProfileScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 支持者页贺卡 · frost（v0.14.31 重做 264dp 夜景卡）。贺卡在折线下方，靠
+    // `visualScrollDown` 拍滚下去后的样子；三档各出浅深两张并排看。
+    slug: '107_supporter_scene_frost',
+    title: '支持者专属 · 圣诞贺卡（霜夜）',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    slug: '108_supporter_scene_festive',
+    title: '支持者专属 · 圣诞贺卡（松绿）',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    slug: '109_supporter_scene_playful',
+    title: '支持者专属 · 圣诞贺卡（莓红）',
     build: (db) async => const SupporterScreen(),
     needsOnboardingPrefs: false,
   ),
@@ -732,12 +1010,112 @@ final List<VisualScreen> visualScreens = [
     build: (db) async => const _DatePickerHost(),
     needsOnboardingPrefs: false,
   ),
+  (
+    // 数据备份（v0.14.0）：导出 / 导入两枚动作卡 + 说明。这一页属于「不敢误触」
+    // 的那类 —— 动作卡的层级、说明文字的密度、窄窗里的折行，只有出图看得见。
+    slug: '82_backup',
+    title: '数据备份',
+    build: (db) async => const BackupScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 运行日志（v0.14.0）：筛选条 + 等宽日志行 + 复制诊断包。长列表在窄窗与
+    // 放大字号下的换行行为，单测量不出来。
+    slug: '83_log',
+    title: '运行日志',
+    build: (db) async => const LogScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 重复规则：那 31 格月网格（1 / 14 / 28 选中）。它不是 `*_screen.dart`，
+    // `visual_coverage_test` 管不到，只出图能看见 —— 而它正是 v0.14.1 修 AA
+    // 违规那一处（见 `recurring_month_grid_ink_test`）。
+    slug: '84_recurring_rule',
+    title: '待办 · 重复规则',
+    build: (db) async => const _RecurringRuleHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 时间 / 提醒 / 联动闹钟三行：提醒设了才出「联动闹钟」那一行。
+    slug: '85_event_timing',
+    title: '待办 · 时间与提醒',
+    build: (db) async => const _EventTimingHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
+    // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
+    // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
+    slug: '86_calendar_note_mark',
+    title: '日历 · 备注角标',
+    build: (db) async {
+      await seedTodayNote(db);
+      return const CalendarScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
 ];
 
 /// 「请假 / 加班时长」弹层的宿主 —— **只为工装存在，不进 `lib/`**。
 ///
 /// 与 `_OverridePickerHost` 同一套路：`showDayExtraSheet` 是命令式的，首帧后
 /// 把它弹出来，`build` 只交一个空 `Scaffold`。
+/// 重复规则（每月档）的宿主 —— **只为工装存在，不进 `lib/`**。
+///
+/// `RecurringRulePicker` 不是 `*_screen.dart`，`visual_coverage_test` 管不到它；
+/// 它又只在待办弹窗里出现，出图清单里一直没有它 —— 于是「每月那 31 格」的观感
+/// 从上线起没人看过，v0.14.1 修的 AA 违规就长在那里。
+class _RecurringRuleHost extends StatelessWidget {
+  const _RecurringRuleHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppTokens.spaceLg),
+          child: RecurringRulePicker(
+            // 1 号 / 14 号 / 28 号选中 —— 三个位置各取一格，看得出是「多选」。
+            value: const RecurRuleValue(
+              repeat: RecurRepeat.monthly,
+              monthDays: (1 << 0) | (1 << 13) | (1 << 27),
+            ),
+            shiftChoices: const <ShiftChoice>[],
+            fallbackDay: DateTime(2026, 11, 26),
+            fallbackShiftName: null,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 时间 / 提醒 / 联动闹钟三行的宿主 —— **只为工装存在，不进 `lib/`**。
+///
+/// 三行里「联动闹钟」只在提醒不是「不设」时才出现，静态读代码看不出那一行
+/// 会不会把卡片撑开；给它一个「提醒已设 + 闹钟开着」的取值，出图就看得到。
+class _EventTimingHost extends StatelessWidget {
+  const _EventTimingHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppTokens.spaceLg),
+          child: EventTimingPicker(
+            timeMinute: 8 * 60,
+            advance: 10,
+            alarm: true,
+            onChanged: (_, __, ___) {},
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DayExtraSheetHost extends StatefulWidget {
   const _DayExtraSheetHost();
 
@@ -751,7 +1129,7 @@ class _DayExtraSheetHostState extends State<_DayExtraSheetHost> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final today = dateOnly(DateTime.now());
+      final today = dateOnly(appNow());
       showDayExtraSheet(
         context,
         kind: DayExtraKind.leave,
@@ -784,7 +1162,7 @@ class _StatsExportHostState extends State<_StatsExportHost> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final today = dateOnly(DateTime.now());
+      final today = dateOnly(appNow());
       showStatsExportSheet(
         context,
         chain: null,
@@ -812,7 +1190,7 @@ class _StatsYearPickerHostState extends State<_StatsYearPickerHost> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      showGlassYearPicker(context, initialYear: DateTime.now().year);
+      showGlassYearPicker(context, initialYear: appNow().year);
     });
   }
 
@@ -980,6 +1358,58 @@ class _OptionPickerHostState extends State<_OptionPickerHost> {
   Widget build(BuildContext context) => const Scaffold();
 }
 
+/// 带标题头 + 副标题的弹层宿主（v0.14.30）—— **只为工装存在，不进 `lib/`**。
+///
+/// 与 `_OptionPickerHost` 同一套路（首帧后调命令式的 `showGlassSheet`），面板是
+/// `GlassSheetPanel` + `GlassSheetHeader(title, subtitle)`：让整圈 `sheetTrim`
+/// 与把手 / 标题 / 副标题 / 内容的距离一起入镜。
+class _HeaderSheetHost extends StatefulWidget {
+  const _HeaderSheetHost();
+
+  @override
+  State<_HeaderSheetHost> createState() => _HeaderSheetHostState();
+}
+
+class _HeaderSheetHostState extends State<_HeaderSheetHost> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showGlassSheet<void>(
+        context: context,
+        builder: (BuildContext sheetContext) => GlassSheetPanel(
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlassSheetHeader(
+                  title: L10n.snoozeDuration,
+                  subtitle: L10n.deleteScheduleContent('四班两倒'),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
+                        AppTokens.spaceSm, AppTokens.spaceLg, AppTokens.spaceLg),
+                    child: Text(
+                      L10n.deleteScheduleContent('四班两倒'),
+                      style: AppTokens.rowSecondary.copyWith(height: 1.55),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
 /// 取色层的宿主 —— **只为工装存在，不进 `lib/`**。
 ///
 /// 与 `_OptionPickerHost` 同一套路：`showShiftColorPicker` 是命令式的，没有可以
@@ -1031,6 +1461,52 @@ class _DialogHostState extends State<_DialogHost> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       widget.show(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
+/// 自定义闹钟弹窗（按班次档）的宿主 —— **只为工装存在，不进 `lib/`**。
+///
+/// `showCustomAlarmDialog` 是命令式的；给一份已存的按班次闹钟，弹窗会回填标题、
+/// 选中的班次 chip 与规则文案，正是这一轮新增的那一档的真实形态。
+class _CustomAlarmDialogHost extends StatefulWidget {
+  const _CustomAlarmDialogHost();
+
+  @override
+  State<_CustomAlarmDialogHost> createState() => _CustomAlarmDialogHostState();
+}
+
+class _CustomAlarmDialogHostState extends State<_CustomAlarmDialogHost> {
+  static final _choices = <ShiftChoice>[
+    ShiftChoice.fromClass(
+        const ShiftClass(name: '白班', abbr: '白', color: 0xFF7A5CFF)),
+    ShiftChoice.fromClass(
+        const ShiftClass(name: '大休', abbr: '休', isRest: true, color: 0xFF9AA0B4)),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showCustomAlarmDialog(
+        context,
+        alarm: const CustomAlarm(
+          id: 1,
+          hour: 7,
+          minute: 0,
+          repeatType: customRepeatShift,
+          weekdays: 0,
+          title: '大休出门',
+          shiftNames: '["大休"]',
+          enabled: true,
+        ),
+        shiftChoices: _choices,
+        fallbackShiftName: '白班',
+      );
     });
   }
 
@@ -1144,8 +1620,9 @@ const Map<String, double> visualScrollDown = {
   // 《使用帮助》整页：九条功能简介之后才是那颗进第二层的入口，而首屏只露得出
   // 前三条。**这一条不加的话，本轮新加的那个入口在任何一张图上都看不到。**
   '18_help_center': 3000,
-  '07_profile': 760, // 权限卡 + 关于 + 支持
+  '07_profile': 420, // 权限摘要 + 关于与支持
   '06_alarm': 360, // 自定义闹钟那一段
+  '92_alarm_custom_shift': 360, // 自定义闹钟（带标题 / 按班次）那段
   '03_management': 280, // 排班列表
   '13_editor_midnight': 900, // 零点班那张班次卡（响铃时间块与它的说明在这下面）
   // 闹钟列表在那张班次卡更下面：滚过头会钳到页尾（周期表那段），所以只滚到
@@ -1161,6 +1638,13 @@ const Map<String, double> visualScrollDown = {
   '15_editor_crew_clash': 2400,
   // 按月那一支：班次卡下面才是段列表（顶上两张卡占掉一屏），再往下是班组卡。
   '57_editor_monthly': 1500,
+  // 支持者页打开圣诞外观后，场景卡在开关下面、超出首屏 —— 不滚这张卡等于
+  // 从没被拍过（v0.14.15 时的 88 号图就只有开关那一块）。
+  // v0.14.31：贺卡重做为 264dp 夜景卡，三档各出一屏并排看。
+  '88_supporter_christmas_on': 640,
+  '107_supporter_scene_frost': 640,
+  '108_supporter_scene_festive': 640,
+  '109_supporter_scene_playful': 640,
   // 选择页那两张「从零开始」的卡在 20 来个模板之后，滚到底才看得到。
   '58_template_picker_monthly': 4000,
   // 班组卡在周期表下面；滚到底靠钳位把展开的四行露出来。
@@ -1195,10 +1679,10 @@ class _DonateSheetHost extends StatelessWidget {
   }
 }
 
-/// 「我的」页底部两张卡的宿主 —— **只为工装存在，不进 `lib/`**。
+/// 「我的」页底部那一张卡（关于 + 支持并卡）的宿主 —— **只为工装存在**。
 ///
-/// 整页屏单只拍得到首屏，而「关于」「支持」两节在权限卡下面；这里把两张卡
-/// 原样装进一个短列表，专拍这两节的排版与文案。
+/// 整页屏单只拍得到首屏，而这一节在权限卡下面；这里把它原样装进一个短列表，
+/// 专拍这一卡的排版与文案。2026-12-03 起两节共用一张卡与一个标题。
 class _ProfileAboutCardsHost extends StatelessWidget {
   const _ProfileAboutCardsHost();
 
@@ -1210,11 +1694,18 @@ class _ProfileAboutCardsHost extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
               AppTokens.spaceMd, AppTokens.spaceLg, AppTokens.space2xl),
           children: [
-            SectionHeading(L10n.sectionAbout),
-            const AboutSection(),
-            const SizedBox(height: AppTokens.spaceLg),
-            SectionHeading(L10n.sectionSupport),
-            const SupportSection(),
+            SectionHeading(L10n.sectionAboutSupport),
+            GlassTile(
+              translucentFill: false,
+              padding: EdgeInsets.zero,
+              child: const Column(
+                children: [
+                  AboutSection(bare: true),
+                  Divider(height: 1),
+                  SupportSection(bare: true),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -1246,6 +1737,43 @@ class _DonateQrHost extends StatelessWidget {
   }
 }
 
+/// 圣诞档弹窗的宿主 —— **只为工装存在，不进 `lib/`**。
+///
+/// `GlassDialog` 右上角的冬青霜果挂在弹窗件自己身上，随便哪个走
+/// `showGlassDialog` 的弹窗都看得到；这里用最常见的「删除确认」弹窗当样本。
+class _FrostDialogHost extends StatelessWidget {
+  const _FrostDialogHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return _DialogHost((BuildContext ctx) {
+      showGlassDialog<void>(
+        context: ctx,
+        builder: (BuildContext dialogContext) => GlassDialog(
+          title: L10n.deleteScheduleTitle,
+          showClose: true,
+          content: Text(
+            L10n.deleteScheduleContent('四班两倒'),
+            style: AppTokens.rowSecondary.copyWith(height: 1.55),
+          ),
+          actions: [
+            GlassActionButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              label: L10n.cancel,
+            ),
+            const SizedBox(width: 8),
+            GlassActionButton(
+              variant: GlassActionVariant.danger,
+              onPressed: () => Navigator.pop(dialogContext),
+              label: L10n.delete,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
 /// 「我的 → 支持」已解锁态的宿主 —— **只为工装存在，不进 `lib/`**。
 class _SupportUnlockedHost extends StatelessWidget {
   const _SupportUnlockedHost();
@@ -1265,4 +1793,20 @@ class _SupportUnlockedHost extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 圣诞过场（v0.14.31）：主壳之上叠一层指定进度的过场画面（只取固定帧，不跑动画）。
+class _CelebrationHost extends StatelessWidget {
+  const _CelebrationHost({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const HomeShell(),
+          ChristmasCelebrationView(progress: progress),
+        ],
+      );
 }

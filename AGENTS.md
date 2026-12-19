@@ -21,6 +21,7 @@
 | 桌面小组件 / RemoteViews | `docs/decisions/widget.md` |
 | 颜色 / 布局 / 弹窗 / 触觉 / 字号 / 视觉工装 | `docs/decisions/ui-rules.md` |
 | 性能测量 / 装测试包 / 动包名 | `docs/decisions/perf-testing.md` |
+| 发版 / 分支 / 签名 / 官网部署 | `docs/decisions/release.md` |
 
 ## 技能纪律（2026-11-06 用户拍板；此前多次「该用没用」，靠记忆汇报）
 
@@ -52,32 +53,23 @@
 - 打完版本本地 `git tag vX.Y.Z`。
 - **完整版本史不在本文件**：版本号链见 `docs/changelog/version-history.md`，每版改了什么见 `docs/changelog/v0.X.md`。判重时 `grep` 版本号即可，**不要通读**。
 
-## 分支与发布（2026-09-21 用户定，从 0.9.4 起照此办）
+## 分支与发布（2026-09-21 用户定；事故复盘见 `docs/decisions/release.md`）
 
-- **测试版（末位 `Z ≠ 0`）一律在 `beta` 分支上做、提交、发布**：`git checkout beta` → 提交 → `git push origin beta` → `git tag vX.Y.Z && git push origin vX.Y.Z` → `scripts/release.ps1 -SkipConfirm`。**tag 打在 beta 的提交上没问题**（预发布本来就不占 Releases 页的 Latest）。
-- **`main` 只在发正式版（`Z = 0`）时收一次合并**：`beta` → `main` 用 `--no-ff`（留一条合并记录），正式版的 tag 打在 **main** 上。
-- **`latest.json` 必须留在 `main` 上**：App 的**主**更新通道读的是 `raw.githubusercontent.com/<owner>/<repo>/main/latest.json`（`update_checker.dart`），而 `release.ps1` 第 7 步是把它提交到**当前分支**的。**这一步从 2026-09-21 起由脚本自动做**（第 7b 步：当前分支不是 main 时，切到 main、取这份清单、提交、推送、再切回来；失败只告警 + 打出手动命令，不让已成功的发布变成「失败」）。**7b 步曾经必然失败，2026-09-23 已修。** v0.9.4 与 v0.9.5 两次发布两次都挂在这一行、两次都是手动补的 main。根因既不是锁文件也不是网络：脚本顶部的 `$ErrorActionPreference = 'Stop'` 下，`git checkout … 2>&1 | Out-Null` 会把 git 写在 **stderr** 上的常规提示（「Switched to branch 'main'」）包成 `NativeCommandError` **抛出来** —— git 明明成功了也照抛，所以只要分支切成功就必挂。2026-09-23 实测（PowerShell 5.1）：带 `2>&1` 必抛、不带不抛、`2>$null` 也抛。修法是那一段临时放宽成 `Continue`（成败仍看本来就逐个查的 `$LASTEXITCODE`），`finally` 里还原。**`git` / `gh` 这类原生命令的 stderr 上写的都是常规输出，别用 `2>&1` 去接** —— 第 7 步（发布验证）也中过同一条，已一并改掉（那里还多一层：`ConvertFrom-Json` 更不该吃 stderr，gh 真失败时那串错误文本会被喂进 JSON 解析，报出的是「解析失败」而不是「gh 失败」）。当时看到的两个 0 字节残留锁 `.git/AUTO_MERGE.lock` / `.git/packed-refs.lock` 是脚本中途抛异常留下的**症状**，不是病因。
-
-  **发完仍要 curl 一次 main 上的 `latest.json` 核对版本号** —— 脚本打印的「发布成功」只覆盖 Release 上传那一步。万一这一步又失败（它只告警、不影响发布本身），手动补 —— ⚠️ **只改本次发布那个通道那一个节点（+ `updatedAt`），别整份覆盖**：
-  ```bash
-  git checkout main \
-    && git commit -am "chore(release): 更新发布清单至 vX.Y.Z（同步 beta）" \
-    && git push origin main && git checkout beta
-  ```
-  （手动补之前先确认没有 git.exe 在跑，并把残留的 `.git/AUTO_MERGE.lock` / `.git/packed-refs.lock` 删掉，否则会报「Another git process seems to be running」。）
-  不这么做的话，App 读到的主通道清单会停在旧版本，表现是「明明有更新的测试版，却说已是最新」。**v0.9.4 起这条清单是首选通道**（以前只是 GitHub API 的兜底），所以这一步比过去更要紧。
-
-  **⚠️ 那段（现标作第 8b 步）曾经是 `git checkout <分支> -- latest.json`** —— 把当前分支的整份清单搬到 main。**错的**，2026-10-13 已改成「切到 main 后读 main 自己那份、只写本次发布那个通道的字段」。根因：正式版在 main 发、测试版在 beta 发，beta 那份的 `stable` 永远停在旧值 —— 每在 beta 发一次测试版就把 main 打回一次（v0.11.0 被打回 0.10.0）。判据：**Release 标得对不对看 Releases 页，`latest.json` 对不对只能 curl 那一份，两者会各自独立地错。**
-
-- 历史注记：**0.9.1 / 0.9.2 / 0.9.3 三个测试版是直接在 main 上发的**（那时还没定这条规矩）；从这之后的测试版走 beta。
-
-### main 的 CI：已随 v0.13.0 收敛（2026-11-10 复核，旧结论作废）
-
-2026-11-06 记过「main 连续四次红、根因是比 beta 少 148 行 `ensureVisualFonts()`」。**这条已经不成立：** v0.13.0 把 beta 整体合进了 main，`app/tool/visual/visual_harness.dart` 在 main 与 beta 逐字节相同（`git diff --stat origin/main origin/beta -- app/tool/visual/visual_harness.dart` 空输出），main 的 CI 已是 success。**以后看到 main 的 CI 红，按真 bug 查，别再往这条旧结论上靠。**
-
-- **`ci.yml` 的 `EXPECTED_TESTS` 仍然是分支相关项，不是常量**：2026-11-10 时 beta **1284**、main **1257**（v0.13.0 之后 beta 加了用例），改一边要记得另一边。**基线只认 CI 日志里那行「用例数 N」**，推算值不能当基线（2026-11-06 按「1242 − 113」推成 1129，实测 1096）。
-- **`visual.yml`（每日视觉巡场）已于 2026-11-10 恢复**（`gh workflow enable visual.yml` + 手动 dispatch 一次，run `42652960542`）：**1284 条断言全过、写出 337 张图、artifact 89.9 MB**，不是当初那种 0 张图的假绿。判绿**不能只看结论** —— `continue-on-error: true` 是设计取舍，结论永远是 success。**数图不用下载 89 MB 的 artifact**：`gh run view <id> --log | grep -aoE 'build/visual/[^ ]+\.png' | sort -u | wc -l`，出图那一步逐张打了路径。
-
+- **测试版（`Z ≠ 0`）在 `beta` 上做、提交、发布**：commit → `git push origin beta` →
+  `git tag vX.Y.Z && git push origin vX.Y.Z` → `pwsh -File tools/_run-release.ps1`
+  （它已设好 `GH_CONFIG_DIR`；hand-roll 命令必撞 gh 未认证 —— `build-env.ps1` 把 `APPDATA` 重定向了）。
+- **`main` 只在发正式版（`Z = 0`）时收一次合并**（`--no-ff`），正式版 tag 打在 main 上。
+- **`latest.json` 的 `stable` 只认 main 上那份**：beta 那份停在旧值是正常的。脚本 8b 步会切到 main、
+  **只改本次发布那个通道的字段**再推回 —— **别整份覆盖**（会把 stable 打回旧版，v0.11.0 就是这么丢的）。
+- **GitHub 首页渲染的是 `main` 的 README，而测试版号是在 beta 上改的**：8b 步会把 main 上
+  「📦 下载」那一行的版本号也改掉，并与 `latest.json` 放进**同一个提交**。不改的话首页会一直停在
+  上一版（v0.14.1~v0.14.8 八版都写着「测试版 v0.13.27」，2026-11-30 用户发现）。
+  `site_copy_test` 在 main 上会拿它跟 `latest.json` 的 prerelease 对，只改一处就红。
+- **发完必须 curl 一次 main 的 `latest.json` 和 README 下载行** 核对版本号：脚本打印的「发布成功」只覆盖
+  Release 上传那一步（8b 步末尾会自动回读 README，但别只看它、也别跳过）。
+- `ci.yml` 的 `EXPECTED_TESTS` 是**分支相关项**（beta 与 main 两个数），改一边记得另一边；
+  **基线只认 CI 日志里那行「用例数 N」**，推算值不算。
+- main 的 CI 已随 v0.13.0 收敛，红了按真 bug 查（旧的「比 beta 少 148 行」结论已作废）。
 
 ## 目录架构地图（app/lib）
 ```
@@ -99,7 +91,7 @@ features/calendar/           月历（+ info_card_metrics：底栏信息卡高�
 features/alarm/              闹钟页 + AlarmService（原生联动）+ 响铃界面
 features/schedule/           待办/日程
 features/home/               底部导航壳（PageView + 悬浮玻璃胶囊）
-features/profile/            我的页 + 权限卡 + app_dialogs（更新日志/使用引导）
+features/profile/            我的页 + 权限卡 + app_dialogs（更新日志/使用引导）+ supporter 页 / 圣诞贺卡 / 过场入口
 features/widget/            桌面小组件的快照生成与投递（原生侧见 android/.../ShiftWidgetBase.kt + 三张 `*WidgetProvider.kt`）
 ```
 
@@ -112,10 +104,12 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 - `glass_pickers.dart` `showGlassTimePicker` / `showGlassDatePicker` / `showGlassMonthPicker`（底部玻璃弹层，已用 `solid:true`）
 - `glass_snackbar.dart` `showGlassSnack(context, msg, {icon, iconColor})`（提示条玻璃化）
 - `glass_input.dart` `glassInputDecoration(context, label)`
+- `seasonal_ornament.dart` `SeasonalOrnament`（**圣诞档静态挂件** v0.14.30 六款：整圈框边 `dialogTrim` / `sheetTrim` / `monthTrim`，雪帽 `snowCap`，底栏两簇 `navLeftCluster` / `navRightCluster`；**v0.14.31 再六款**：`cardTrim`（日历今日信息卡整圈，`contentInset` + `barWidth`，只画留白环）、`pageEave`（闹钟/待办/我的页顶雪檐，`SeasonalPageEave`）、`titleCluster`（48×48 标题右上角簇）、`wreath`（88×88 空态花环）、`santaHat`（44×36，斜搭待办 FAB 不扩命中区）、`miniBell`（16×16，「下一次响铃」行首，与 `AppIcon` 同高）；待办「重复待办」胶囊 `snowCap(stretch:true)`；造型在 `seasonal_ornament_art.dart`（motif 原语 + `OrnamentColors`）与 `seasonal_ornament_frames.dart`（框边排版）；调色板为 null 时零节点；宿主白名单 8 文件（`glass_dialog` / `glass_sheet_panel` / `seasonal_ornament` / `alarm_screen` / `calendar_screen` / `glass_nav_bar` / `profile_screen` / `schedule_screen`），由 `christmas_ornament_scope_guard_test` 守；墨迹不变量 `SeasonalOrnament.debugInkRects` 供测试查「不压字不越界」）。底栏两档挂件 v0.14.32 起沉在滑块 / 透镜之下（标准档 `nav-capsule` 最底 child，液态档 `LiquidTrack.underlay`）；全宽雪檐 `cornerRadius` 两端收薄，旧透镜挤压联动已删。`monthTrim` 裁在胶囊轮廓 ∪ 上移雪唇内，`titleCluster` 是单体小圣诞树（画法在 `seasonal_ornament_title.dart`）。落雪在 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`（独立 Ticker + 144×64 三格图集：圆点 / 六角星 / 六臂晶体，中近景缓慢自转）。边界与调色板（berry 圣诞红 / pine 松绿只上挂件）见 `docs/decisions/ui-rules.md` 圣诞条、`docs/decisions/glass.md`。
+- `christmas_celebration.dart`（v0.14.31）：打开「圣诞外观」那一刻的全屏过场（烟花 + 弹性入场「圣诞快乐」卡 + 金尘彩纸，`AppTokens.durCelebration` 2600ms；v0.14.32 加圣诞夜景舞台：极光星点 / 雪地 / 两棵主树 + 小松树 + 礼盒 + 雪人 / 落雪，画面拆 `christmas_celebration_art.dart`、树与雪人抽 `christmas_tree_art.dart`；「12·25」胶囊挂贺卡正上方）。`ChristmasCelebrationLayer` 常驻 `app.dart` 根部 `Stack`（idle 零节点、`IgnorePointer`、不新增路由），`SupporterScreen` 关→开时递增 `christmasCelebrationTickProvider` 触发，播完自动卸载；`ChristmasCelebrationView` / `ChristmasCelebrationPainter` 是 `progress` 纯函数；`disableAnimations` / 关档不播；第一发上天 `Haptics.commit()` 一次。**过场层无 `Material` 祖先**：`ChristmasCelebrationView` 必须自带 `DefaultTextStyle`（否则黄色下划线兜底 + 字体族丢）。支持者页贺卡 `features/profile/christmas_scene.dart` + `christmas_scene_art.dart`（v0.14.31 重做 264dp 夜景卡，三档 frost 小木屋 / festive 雪人 / playful 玻璃雪球，卡内复用 `ChristmasSnow`，标题 `sectionTitle`；该页**不能 `pumpAndSettle`**）。
 
 ## 关键决策与坑（索引）
 
-> 全部 ~90 条已按主题搬进 `docs/decisions/`（7 个文件，原文一字未改）。这里只留**动手前必看**的 12 条 —— 每一条都对应一次真实事故。
+> 已按主题搬进 `docs/decisions/`（原文一字未改）。这里只留**动手前必看**的那几条 —— 每一条都对应一次真实事故。
 
 1. **改 Drift 表后必须重生成**：`dart run build_runner build`（表定义与迁移都改了才算）。
 2. **`saveSchedule` 必须按 id 增量更新，不能删光重建** —— 删光重建会让每次保存都换掉全部班次 id，按天改班（覆盖表）立刻指飞，而且**不报错**。
@@ -144,6 +138,7 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 | 「返回后状态栏图标不恢复」 | `docs/decisions/ui-rules.md`（`statusBarStyleFor`） |
 | 「桌面卡片改了看不见」 | `docs/decisions/widget.md`（inflate 一次） |
 | 「字被裁一半」/「2026年1…」/ 系统字号放大后截断 | `docs/decisions/ui-rules.md`（字号自管 + 降级顺序） |
+| 「界面上的字碎成错位字形 / 整页上下翻转」（老机型、反复开关某个界面后） | `docs/changelog/v0.13.md`（v0.13.27：字形图集撑满，上游 #197416 已修、等 SDK） |
 | 「胶囊铺满整行」 | `docs/decisions/glass.md`（`GlassPill` + `IntrinsicWidth`） |
 | 「弹窗按钮跑到左边」 | `docs/decisions/ui-rules.md`（`Align(centerRight)`） |
 | 「键盘把确定挡住」 | `docs/decisions/ui-rules.md`（`viewInsets`） |
@@ -155,28 +150,40 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 | 「一装就报 Conflicting app signatures」 | 本文「构建 / 测试 / 发布」（签名校验） |
 | 「下载 APK 很慢 / github.com 打不开」 | 本文「官网与下载镜像」 |
 | 「检查更新转圈很久，最后说失败」 | 本文「检查更新」+「官网与下载镜像」（三条通道、两处域名要一致） |
+| 「日历最后一行被今日信息卡裁掉」/「滑一下才看到月末」 | `docs/decisions/ui-rules.md`（信息卡让高度给网格，v0.14.7） |
+| 「横屏闹钟两段各挤成一条缝」/「横屏下方那段空态看不见」 | `docs/decisions/ui-rules.md`（横屏双排，v0.14.10） |
+| 「横屏日历卡片只露出下半截」/「横屏月份网格整个没了」 | `docs/decisions/ui-rules.md`（宽且矮那一支的三条，v0.14.10） |
+| 「更新完最近任务里出现两个倒班助手」 | `docs/decisions/release.md`（`singleTask`，v0.14.10） |
+| 「我的界面太长」/ 页面要滚好几屏 | `docs/decisions/ui-rules.md`（先量占比；折叠低频块的底线，v0.14.11） |
+| 「圣诞外观的雪花一卡一卡」/ 想加节日小挂件 / 「圣诞外观怎么关、过季还开着」 | `docs/decisions/ui-rules.md`（圣诞条：独立 Ticker 落雪 + 静态挂件宿主白名单 + 外观页入口与节后提示，v0.14.29） |
+| 「雪花不像雪花、好模糊」/「小挂件太小、不够喜庆」/「底栏挂件没有扭曲折射」 | `docs/decisions/ui-rules.md`（圣诞条 v0.14.30：三格图集自转雪花 + 整圈框边饱满满挂件 + 圣诞红松绿）+ `docs/decisions/glass.md`（底栏挂件透镜挤压 `ornamentLensWarp`） |
+| 「信息卡 / 闹钟 / 待办 / 我的也加圣诞装饰」/「圣诞快乐贺卡太简陋」/「切外观要有烟花过场」/ 过场字变成方块 | `docs/decisions/ui-rules.md`（圣诞条 ③c / ⑤b / ⑤c，v0.14.31：cardTrim + 三页挂件 + 264dp 三档贺卡 + `ChristmasCelebrationLayer` 过场 + `DefaultTextStyle` 坑） |
 
 ## 构建 / 测试 / 发布
-- 本沙箱：每次 pwsh 先 `. C:\...\shiftassistant\tools\build-env.ps1`（设 JAVA_HOME/ANDROID_HOME/PUB_CACHE 等到 `toolchain/`）。注意 `tools/` 与 `toolchain/` 已 gitignore，**不在 GitHub 仓库内**；他人克隆后按 `BUILD.md` 自装 Flutter/JDK/SDK。
-- 改表后：`dart run build_runner build`。⚠️ **别再带 `--delete-conflicting-outputs`** —— build_runner 2.15.1 起这个参数已被移除，传了会被静默忽略（日志里只有一句 `These options have been removed and were ignored`），删除冲突输出现在是默认行为。
-- 验收标准：`flutter analyze` 0 error / 0 warning（约 4 条 info 提示可容忍）；`flutter test` 全绿（条数见 `.github/workflows/ci.yml` 的 `EXPECTED_TESTS`，只增不减、必须同步改；别在文档里另抄一个数）。**Kotlin 侧的 API 等级由 `android-lint.yml` 守着**（Android Lint 的 `NewApi`；本地等价命令 `cd app/android && ./gradlew :app:lintDebug`，注意 `local.properties` 的 Windows 路径要转义成 `C\:\\...`，否则 lint 自己报 `PropertyEscape`）—— v0.13.10 那次 HarmonyOS 冷启动闪退，`flutter analyze` / `flutter test` 全绿也照样漏了。⚠️ **日历页的「今天」走 `core/clock.dart` 的 `appNow()`**（不要直接写 `DateTime.now()`）：用例用 `test/support/fixed_clock.dart` 的 `useFixedNow()` 把它钉在 2026-10-15，**期望值也一律用 `appNow()` 算** —— 否则用例会随真实月份漂移（2026-11-05 一次红了 10 条）。视觉工装另算：`flutter test tool/visual/`（数量随屏单增长，认尾行 `+N`，别写死）。
-- 构建：`flutter build apk --release --target-platform android-arm64` → `app/build/app/outputs/flutter-apk/app-release.apk`（**切 arm64 单 ABI**，APK 从 ~60MB 降到 ~21MB；仅 64 位设备）。
-- 分发：复制到 `dist/倒班助手Pro-vX.Y.Z.apk`，用 `aapt2 dump badging` 校验 versionName/versionCode 与包名。
-- 一键发布（GitHub Releases）：`scripts/release.ps1`。
-- **正式签名**：release 用独立 keystore `app/android/keystore/release.jks`，口令在 `app/android/key.properties`（storeFile/storePassword/keyAlias/keyPassword），二者均 gitignore 不入库、**务必本地备份**（丢了无法再发可覆盖升级的包）。`key.properties` 缺失时 `build.gradle.kts` 自动回退 debug 证书便于本机调试。
-  ⚠️ **那条「自动回退」的代价是「静默」—— 2026-10-13 真踩过一次。** v0.11.16 的 APK 是在一个 **git worktree** 里构建的，而 worktree 是一次干净 checkout、**既没有 key.properties 也没有 release.jks**（两者都 gitignore），于是它被 **debug 证书**签了名。包照常发了出去，版本号 / 资产 / `latest.json` / 清单**全对**，用户一装就报 `Couldn't install (-7)` — **Conflicting app signatures**，只能卸载重装。**一句话：要发的 APK 只能在主 checkout 里构建**（`dist/`、`tools/`、`toolchain/` 也都只在那儿）。
-  现在 `release.ps1` 的一致性校验里多一条**签名校验**：① `app/android/key.properties` 必须存在；② 用 `apksigner verify --print-certs` 取 APK 的证书 SHA-256，与 `keytool -list -v -keystore release.jks` 那一枚**逐位比**（不拿 DN 比 —— DN 是人填的、可以重名；实测 release 那枚是 `265d09b2…ce893`）。⚠️ **2026-11-05 起默认硬拦（v0.12.10）**：工具不全 / 吐不出摘要 → 默认 `throw`，要跳过必须显式 `-SkipSignCheck`；摘要对不上**任何情况都不放行**（无口子）。这一节还搬出了 `if (-not $SkipVerify)` —— 以前加 `-SkipVerify` 会把签名校验整段静默关掉。**别再把这条当「保险」**：v0.12.9 那次 418B 占位稿就是被「只是保险、不必需」的旧说法放过去的。**两条路径都验过**：拿 worktree 里那份 debug 签名的 APK 当反例，脚本退出码 1 并把两枚摘要一起打出来。
-- **检查更新（公开仓库）**：`UpdateChecker` 无鉴权，三条通道依次回退：**官网清单**（`siteBase/latest.json`）→ 仓库根目录 `latest.json` → GitHub API `/releases`。官网排第一是因为它才是国内用户的快通道，以前 GitHub 那条先试，国内往往要等满 8 秒超时才回退。**API 不当主通道**：未认证限 60 次/小时/IP，共享出口很容易耗尽（实测常年 403），拿它优先等于大部分时间都在走回退。两条**在不同域名**上，只被墙了一个的网络也兜得住。按语义版本自行计算「最新正式版 + 最新测试版」双通道展示；`downloadApk` 直接经 `browser_download_url` 下载安装。连不上时的提示直说「国内需要开代理或加速器」（`showUpdateFailedDialog`，走弹窗不走 2 秒的 snack）。
-- **官网与下载镜像（2026-11-10 用户选 A 档）**：`site/` 是一页静态官网，和 APK 放在同一个域上 —— `https://daoban-shift.pages.dev`（Cloudflare Pages，项目名 `daoban-shift`）。**APK 不进仓库**（`dist/` 本来就 gitignore），部署时由 `scripts/build_site.py` 从 `dist/` 取一份放进 `_site/download/`。
-  - **部署走本机，不走 CI**：`scripts/release.ps1` 第 9 步跑 `build_site.py --base <siteBase> --channel <stable|prerelease>` + `npx wrangler pages deploy _site`。凭据是 `npx wrangler login` 一次之后的 OAuth token（存在 `%APPDATA%\xdg.config\.wrangler\config\default.toml`），**不需要 GitHub secrets**。换机器发版要重新 login。
-  - ⚠️ **`build-env.ps1` 把 `APPDATA` 重定向到 `toolchain\`，而 wrangler 的登录态在真实的 `%APPDATA%\xdg.config\.wrangler`**。不指回去就报 "In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN" 直接失败 —— 2026-11-10 发 v0.13.1 时踩到：发布本身成功，站点没更新。`release.ps1` 第 9 步现在临时把 `APPDATA` 指回真实目录，与 gh 的 `GH_CONFIG_DIR` 是同一类修法。
-  - **两个通道的 APK 都要镜像**：清单里点到名的版本，`dist/` 有就都放进 `_site/download/`（正式版 + 测试版，约 46MB）。只带正式版是不够的 —— 发测试版时 `prerelease` 那条会因为没有文件而退回 GitHub，国内用户又得开代理，正是这套东西要解决的问题。`--channel` 决定哪一端以工作区刚写好的清单为准，另一端取 `origin/main` 的权威值。落盘用清单里的 `asset` 名（ASCII），不是 `dist/` 里的中文文件名。
-  - **域名只有一处出处**：`UpdateChecker.siteBase`。`release.ps1` 用正则从那个文件读，`build_site.py --base` 负责把清单里的相对地址拼成绝对地址。改域名 = 改这一个常量 + 在 Pages 里绑好新域名。
-  - **页面是纯静态 HTML/CSS**，不引任何框架、外部字体或 CDN（国内打开要快，也不给别人当依赖）。深色 / 浅色两套跟随系统，**只换 `:root` 里的语义变量，版式、字号、间距一个不动**；新加颜色必须走变量，写死 `rgba()` 就会在另一套主题里露馅。动效只有一个 `IntersectionObserver` 做一次性入场 + 首屏三台机器的轻微视差，两者都尊重 `prefers-reduced-motion`。改版时先 `python scripts/build_site.py` 再 `.claude/launch.json` 里的 `site` 预览，逐段截图核对。**`build_site.py` 的 `PNGS` / `SHOTS` 列表必须与 `index.html` 同步** —— 少一张图就是线上裂图，多一张就是白传。
-  - ⚠️ **Cloudflare 2026 年已把新建 Pages 项目并进 Workers**：`npx wrangler pages project create` 现在建出来的是 **Worker**（域名 `*.workers.dev`），`wrangler pages deploy` 会报 "project does not exist"。本项目那个经典 Pages 项目是用 API 建的（`POST /accounts/<id>/pages/projects`）。**别用 `pages project create` 重建**，会又得到一个 Worker。
-  - ⚠️ **Pages 单文件上限 25 MiB，当前 APK 22.05 MiB** —— 再涨约 3 MiB 就超。`build_site.py` 里有 `25 * 1024 * 1024` 的硬闸，超了直接退出并提示改放 Cloudflare R2（免费 10GB 存储 + 零出口费）。
-  - 免备案的代价是走国际线路：比 GitHub 快得多，但不是国内 CDN 那种秒开。要秒开只能备案 + 国内 CDN（B 档，约 ¥200/年，审批 2~3 周）。
-- `dist/`、`*.apk`、`*.aab` 均 gitignore，不进仓库。
+
+- 本沙箱：pwsh 先 `. tools\build-env.ps1`（JAVA_HOME / ANDROID_HOME / PUB_CACHE 等指到 `toolchain/`）；
+  bash 里跑测试用 `bash tools/flutter-test.sh`（它另把 `APPDATA` 指进库内，否则遥测日志写真实目录会被拒）。
+  `tools/` 与 `toolchain/` 已 gitignore、**不在 GitHub 仓库内**；他人克隆后按 `BUILD.md` 自装。
+- 改表后 `dart run build_runner build`。⚠️ **别再带 `--delete-conflicting-outputs`**（2.15.1 起已移除，传了会被静默忽略）。
+- 验收：`flutter analyze` 0 error / 0 warning；`flutter test` 全绿（条数认 `ci.yml` 的 `EXPECTED_TESTS`，只增不减）；
+  动 UI 另跑 `flutter test tool/visual/`（条数认尾行 `+N`，别写死）。**Kotlin 侧的 API 等级由 `android-lint.yml`
+  守着**（`NewApi`；本地等价 `cd app/android && ./gradlew :app:lintDebug`）—— v0.13.10 那次 HarmonyOS 冷启动闪退，
+  `analyze` / `test` 全绿也照样漏了。
+- 构建：`flutter build apk --release --target-platform android-arm64` →
+  `app/build/app/outputs/flutter-apk/app-release.apk`（arm64 单 ABI，约 23MB，仅 64 位设备）。
+  分发：复制到 `dist/倒班助手Pro-vX.Y.Z.apk`，`aapt2 dump badging` 核对 versionName / versionCode / 包名。
+- **正式签名**：`app/android/keystore/release.jks` + `app/android/key.properties`（都 gitignore，**务必本地备份**）。
+  缺了会**静默**回退 debug 证书，用户一装就报 `Conflicting app signatures` —— **要发的 APK 只能在主 checkout 构建**。
+  `release.ps1` 有硬闸：证书 SHA-256 必须等于 `265d09b2…ce893`，对不上任何情况都不放行；工具不全默认 `throw`，
+  要跳过必须显式 `-SkipSignCheck`。
+- **检查更新**：三条通道依次回退 —— 官网清单（`siteBase/latest.json`）→ 仓库根 `latest.json` → GitHub API。
+  官网排第一是因为它是国内快通道；API 未认证限流严重（60 次/小时/IP），不当主通道。**域名只有一处出处**：
+  `UpdateChecker.siteBase`。
+- **官网**：`site/` 静态页 → `scripts/build_site.py` 从 `dist/` 取 APK 组装 `_site/` → `release.ps1` 第 9 步
+  `npx wrangler pages deploy` 发到 `daoban-shift.pages.dev`。**APK 不进仓库**。改版时先 build 再
+  `.claude/launch.json` 的 `site` 预览、逐段截图核对。wrangler 登录态 / Pages 25 MiB 上限 /
+  Cloudflare 已把新 Pages 并入 Workers 等坑见 `docs/decisions/release.md`。
+- `dist/`、`*.apk`、`*.aab` 均 gitignore。
 
 ## 工作流
 - **辅助信息随版本走（测试版也一样，不要等用户提醒）**：每次升版本或改 UI，同一次提交里同步 `site/index.html` 的更新日志、README 的版本与功能文案、`PRODUCT_SPEC.md` 抬头与能力、帮助页；`BUILD.md` / 规范文档不写死用例数（统一指向 `ci.yml` 的 `EXPECTED_TESTS`）。改 UI 后重跑 promo 图（至少正式版必须）。`app/test/site_copy_test.dart` 检查 site / README / SPEC 是否含当前版本号，漏了 CI 直接红。
@@ -188,22 +195,22 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 - 已升级为 **Superpowers 技能驱动**：新功能/改 UI → `brainstorming` 先磨需求；报 Bug → `systematic-debugging` 先根因后修复；写码 → `test-driven-development`；收尾 → `verification-before-completion` + `requesting-code-review`；多步/架构级 → `writing-plans` → `executing-plans`。
 - 旧的 `/grill-me` 已被 `brainstorming` 取代，仅作轻量备胎。
 - 用户偏好「全按推荐」、少磨叽；但涉及方案选型仍要给带推荐答案的方向、确认后再动手。
+- **对外回复一律用「您」（2026-11-28 用户拍板）**：GitHub issue / PR 评论、酷安回帖、任何给用户看的文案都用尊称，态度端正 —— 发出去的话代表的是作者本人，反馈者是花时间来报问题的。写完先在草稿里搜一遍「你」（含「你们」「你俩」）全部换掉。代码注释与给作者看的技术说明不受此限。回 issue 还要顺手说清「改在哪一版、怎么装」。
 - 发布收尾：commit + `git tag vX.Y.Z` + `git push`（分支 + tag）之后，再跑 `scripts\release.ps1 -SkipConfirm` 把 APK 挂到 GitHub Release；发布说明先写到 `tools\gh\release-notes-vX.Y.Z.md`（脚本会自动复用），末位非 0 自动标为「预发布测试版」。
 - ⚠️ **并行跑独立审查 / 开 worktree 时，`git checkout` 会把未提交改动一起冲掉**（2026-10-31 实踩：另起一路跑审查，它一 `checkout`，主工作区那批未提交的液态玻璃改动全没了）。要并行就先 `cp` 一份到 `work/notes/`，或先提交到临时分支。
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
-- **v0.14.0(+215) 正式版**：v0.13 二十七个测试版收口。三样新东西 —— **统计页**（月 / 年、自绘环形图 / 构成条 / 月度工时柱、CSV 导出）、**请假 / 加班**（`shift_day_extras`、类型与备注、整天请假压闹钟）、**数据备份**（`.dshbackup` 导出 / 导入，`NEW_TASK|CLEAR_TASK` 重启不杀进程）；一条老命脉 —— **闹钟不丢**（先排后清、6 小时巡检只往前挪、启动快照 + 退出原因取证、日志整页 + 诊断包）。交付物见 `docs/changelog/v0.14.md`；本版代码侧只动了更新日志 / 帮助文案 + 备份导入的回滚顺序，单测基线 1429 → **1433**。**发布需主 checkout 构建 + 用户真机点头后才打 tag。**
-- **v0.13.27(+214) 测试版**：「版本更新」弹窗首屏只画三版（`kChangelogPreviewCount`），更早的收在「展开更早的 N 版」胶囊后。起因是 issue #7 用户反馈反复开关该弹窗三四次后文字碎成错位字形、随后整页翻转 —— 诊断包无 Dart 异常，与 Flutter 上游 `#195594` / `#190519`（Impeller 字形图集采样错位，`e: device-specific`）同型，本机十轮复现不出。**这是缓解不是根治**；数据窗口仍是十条。单测 1427 → 1429。**2026-11-25 用户拍板：保留 Vulkan、不换 Skia，等上游修 —— 别再为这台机型重开这个议题**（诊断包结论与上游链接见 `docs/changelog/v0.13.md` 的 ⑤~⑧）。
-- **v0.13.26(+213) 测试版**：滑块跟手。真根因是 `dragStart` 用「拖动被识别那一刻」的坐标算抓取偏移 —— Flutter 要等手指走过识别阈值（约 18dp）才发 `onHorizontalDragStart`，这段位移被永久吃掉，快速滑动时透镜落后手指 1.11 格。改为 `press()` 按**按下点**算好（`_pressGrabOffset`），`dragStart()` 直接用。**上一版（v0.13.25）「滑动不提起」是误判，已恢复原样**，并删掉那 2 条用例；新增 1 条跟手用例，单测 1428 → 1427。
+- **v0.15.0(+248) 正式稳定版**：归纳 0.14.1~0.14.32 三十一个测试版。① 附加排班（支持者功能开关，最多 3 个：排班管理增删改停用排序、日历多班次 / 顶部筛选 / 信息卡逐条、闹钟同刻合并、统计与 CSV 逐轨、模板带附加排班、临时加一班）。② 班次闹钟：自定义标题 / 固定·上班·下班锚点 / 自定义闹钟按班次重复 / 渐响 20 秒。③ 「我的」页收短 + 外观设置子页；圣诞外观「极夜霜光」+ 夜景贺卡 + 2.6 秒烟花过场。④ 360×780 六行整屏、特大字号不裁、备注蓝点、月历小组件相邻月淡出、节假日补到 2027 + holiday-cn/chinese-days 上游、酷安/小红书反馈入口、只改备注可保存、横屏双栏与功耗小修。交付：README 配图重出 + 「动起来看」GIF 改为 24 位色 WebP（同场景另出 MP4），新 `scripts/make_live_photos.py`（Motion Photo 实况图：EXIF APP1 + JFIF APP0 + XMP APP1(GCamera/Container) + JPEG + MP4，`MVIMG_*_MP.jpg`）、`make_demo_clips.py` / `make_update_video.py`。单测 1717（未增）；analyze 0 issue；versionCode 248、签名 265d09b2…ce893。真机 25102RKBEC 已覆盖安装 0.14.32→0.15.0，UI 点测因锁屏 PIN 未解锁待补。
+- **v0.14.32(+247) 测试版**：**圣诞限定 2.1 修复**（用户 2026-12-19 真机四条：月胶囊挂件越边 / 标题角簇乱 / 过场想加圣诞树 / 底栏雪盖滑块且不满宽）。① `monthTrim` 裁在「胶囊 RRect ∪ 上移 ≤2.6dp 同半径 RRect」，雪檐顺轮廓 + 垂落雪舌 + 接触阴影，星 / 暖点 / 冬青红果 / 双铃收进顶带；`dialogTrim` / `sheetTrim` / `cardTrim` / `pageEave` 共用 `drawSnowEave(topColor, endTaper)`，浅色雪改近白。② `titleCluster` 重画小圣诞树（金干 + 雪堆 + 三层覆霜松枝 + 四红果 + 礼盒 + 顶星，14 段墨迹；画法在 `seasonal_ornament_title.dart`），闹钟页 `right:20, top:6`。③ 过场加圣诞夜景舞台（极光星点 / 雪地 / 两棵主树 + 小松树 + 礼盒 + 雪人 / 落雪，0.84–1.0 淡出；`christmas_celebration_art.dart` + 抽 `christmas_tree_art.dart`），「12·25」胶囊挂贺卡正上方。④ 底栏雪檐铺满全宽（`bleed:1` 盖 1dp 描边、`cornerRadius` 收薄），两档挂件沉到滑块 / 透镜之下（标准档 `_withNavUnderlay`、液态档 `LiquidTrack.underlay` 默认 null）；删 `LensWarpedOrnament` / `ornamentLensWarp` / 三个 `ornamentLens*` 令牌 / `SeasonalOrnament.lens`；待办胶囊 `cornerRadius:18`。删旧透镜挂件用例 5、新增 8，全量 1714 → **1717**。真机 25102RKBEC 验收四条通过（暗色）。
+- **v0.14.31(+246) 测试版**：**圣诞限定 2.0**（用户 2026-12-19：信息卡加挂件 / 闹钟·待办·我的进一步美化 / 「圣诞快乐」贺卡太简陋 / 切外观要有烟花过场）。① 挂件 +6 kind：`cardTrim`（日历今日信息卡整圈、`contentInset`+`barWidth`、只画留白环，完整卡与小窗紧凑卡共用、定高不变）、`pageEave`（三页页顶雪檐 `SeasonalPageEave`）、`titleCluster`（48 角簇）、`wreath`（88 花环，闹钟极小窗不挂）、`santaHat`（44×36 待办 FAB，不扩 56 命中区）、`miniBell`（16×16 下一次响铃行首，与 `AppIcon` 同高）；待办「重复待办」胶囊 `snowCap(stretch:true)`；宿主白名单 5 → **8** 文件。② 支持者贺卡重做 264dp 夜景卡（`christmas_scene.dart` + `christmas_scene_art.dart`，三档 frost 小木屋 / festive 雪人 / playful 玻璃雪球，卡内 `ChristmasSnow`，右上「12·25」金胶囊，标题 `sectionTitle`）。③ 过场 `core/widgets/christmas_celebration.dart`：`ChristmasCelebrationLayer` 挂 `app.dart` 根部（idle 零节点、`IgnorePointer`），`SupporterScreen` 关→开递增 `christmasCelebrationTickProvider`；`ChristmasCelebrationPainter`/`View` 是 `progress` 纯函数（六发烟花 + 弹性贺卡 + 金尘 + 彩纸），`durCelebration` 2600ms，播完卸载；`disableAnimations`/关档不播；首发 `Haptics.commit()` 一次；过场层无 `Material` 祖先必须自带 `DefaultTextStyle`。新用例 24 条（pages 6 / scene 7 / celebration 11；ornament +3），全量 1686 → **1714**；视觉工装 +3035 全过、重写 618 张（新屏 102–110）；`supporter_screen_test` / `christmas_appearance_entry_test` 改有界推进。决策见 `docs/decisions/ui-rules.md` 圣诞条 ③c/⑤b/⑤c。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）
-- 目标：Windows / iOS / 鸿蒙 多端。Flutter 本身跨端，但**闹钟/通知是 Android 专属**，跨端需按平台重做：
-  - **iOS**：flutter_local_notifications 可用；无前台服务/全屏 intent，锁屏响铃体验弱（Critical Alert 能力受限）；无精确闹钟。
-  - **Windows**：flutter_local_notifications 通知支持有限，无闹钟前台服务；`MainActivity` 的 MethodChannel（openAppSettings/openUrl/installApk/playRingtone/startAlarm 等）需按 Windows 实现。
-  - **鸿蒙**：HarmonyOS NEXT（纯鸿蒙）需用 OpenHarmony 的 Flutter 分支（flutter_ohos）重建；`flutter_local_notifications` / `drift`(sqlite3) / `path_provider` / MethodChannel / FileProvider 都要找 OHOS 对应物或重写。
-- 本轮（v0.4.1）改动全部是纯 Dart 或 Android 清单级，**不给跨端留坑**。启动跨端时单独 `/grill-me` 一轮评估。
+- 2026-09-15 用户砍掉 iOS / 鸿蒙（成本与精力），**优先 Windows 版**；两个平台的成本门槛已澄清过，别再重开。
+- 闹钟 / 通知是 Android 专属，换平台要重做：Windows 没有闹钟前台服务，`MainActivity` 的 MethodChannel
+  （openAppSettings / openUrl / installApk / playRingtone / startAlarm 等）要按平台实现。
+- 本仓的改动一直是纯 Dart 或 Android 清单级，**不给跨端留坑**。
 
 ## 相关文档
 - `README.md`（对外介绍）、`BUILD.md`（构建指南）、`PRODUCT_SPEC.md`（产品规格）、`LICENSE`（MIT）。

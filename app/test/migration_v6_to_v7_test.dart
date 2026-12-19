@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 /// v6 时期的 `schedule_events`：没有 `alarm_enabled`。
 /// 班次定义表 —— v6 起就存在，v9→v10 那一步要读它的 `alarm_minute` 搬进新表。
 /// fixture 里加它是因为**真实 v6 库一定有这样一张表**（不是为了让断言变松）。
@@ -79,10 +81,11 @@ void main() {
         DateTime.utc(2026, 9, 1).millisecondsSinceEpoch ~/ 1000,
       ],
     );
+    raw.execute(v3CustomAlarmsDdl);
     raw.execute('PRAGMA user_version = 6');
   });
 
-  tearDown(() => raw.dispose());
+  tearDown(() => raw.close());
 
   test('v6 → v7：补出 alarm_enabled，老待办保留且默认「关」', () async {
     final db = AppDatabase.forTesting(NativeDatabase.opened(raw));

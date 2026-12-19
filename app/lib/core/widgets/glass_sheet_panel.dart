@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import '../glass/glass.dart';
+import 'seasonal_ornament.dart';
 
 /// 把手的 Key —— 行为用例靠它找「恰好一只」。
 const Key kGlassSheetHandleKey = ValueKey('glass-sheet-handle');
@@ -36,34 +37,55 @@ class GlassSheetPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+              top: AppTokens.spaceSm, bottom: AppTokens.gapHair),
+          child: Center(
+            child: Container(
+              key: kGlassSheetHandleKey,
+              width: 36,
+              height: AppTokens.spaceXs,
+              decoration: BoxDecoration(
+                // 两档主题下都从 `onSurface` 派生 —— 写死一个灰会在某一档
+                // 读不出来（与 `GlassSheetHeader` 原来那条同一个理由）。
+                color: AppTokens.inkMuted(context).withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(AppTokens.gapHair),
+              ),
+            ),
+          ),
+        ),
+        Flexible(child: child),
+      ],
+    );
+    // 圣诞档挂件（v0.14.29 起；v0.14.30 改整圈框边）：面板整矩形上叠一枚静态挂饰
+    // （顶沿滴落雪檐 + 顶带松枝星点 + 两侧垂铃彩球簇 + 底雪线 + 左下礼盒）。只画在
+    // 面板四周 20dp 内边距环里（`sheetTrim` 的墨迹不变量），不碰把手与标题、不改
+    // 面板高度；关档时不套 Stack，树与像素同中性档。
+    final Widget panelChild = AppTokens.christmasPalette == null
+        ? body
+        : Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              body,
+              // 负偏移 = 把 `GlassPanel` 的 20dp 内边距还原回面板整矩形。
+              const Positioned(
+                left: -20,
+                right: -20,
+                top: -20,
+                bottom: -20,
+                child: SeasonalOrnament(kind: SeasonalOrnamentKind.sheetTrim),
+              ),
+            ],
+          );
     return GlassPanel(
       solid: true,
       margin: const EdgeInsets.all(AppTokens.spaceMd),
       borderRadius: const BorderRadius.all(Radius.circular(AppTokens.radiusXL)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-                top: AppTokens.spaceSm, bottom: AppTokens.gapHair),
-            child: Center(
-              child: Container(
-                key: kGlassSheetHandleKey,
-                width: 36,
-                height: AppTokens.spaceXs,
-                decoration: BoxDecoration(
-                  // 两档主题下都从 `onSurface` 派生 —— 写死一个灰会在某一档
-                  // 读不出来（与 `GlassSheetHeader` 原来那条同一个理由）。
-                  color: AppTokens.inkMuted(context).withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(AppTokens.gapHair),
-                ),
-              ),
-            ),
-          ),
-          Flexible(child: child),
-        ],
-      ),
+      child: panelChild,
     );
   }
 }

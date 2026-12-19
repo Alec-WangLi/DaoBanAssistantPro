@@ -1,6 +1,6 @@
 // app/lib/features/profile/about_screen.dart
 //
-// 「关于」整页：作者、版本、官网、开源仓库、问题反馈、隐私说明。
+// 「关于」整页：作者、版本、官网、开源仓库、问题反馈（GitHub / 酷安 / 小红书）、隐私说明。
 //
 // 为什么是整页而不是弹窗：这几行都要能被复制/点开，信息量比一个确认弹窗大；
 // 《使用帮助》从弹窗改成整页之后，这一屏沿用同一套骨架（Scaffold + AppBar +
@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_info.dart';
+import '../../core/feedback_links.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/holiday_sync.dart';
@@ -20,6 +21,8 @@ import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../domain/lunar_info.dart';
 import '../alarm/alarm_service.dart';
+import 'app_dialogs.dart';
+import 'log_screen.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -153,6 +156,50 @@ class AboutScreen extends StatelessWidget {
             onTap: () => _open(context, UpdateChecker.issuesUrl),
           ),
           const Divider(height: 1),
+          // 大部分用户没有代理，GitHub 走不通；酷安与小红书是给他们的入口。
+          // 两个平台都没有「直达私信」的公开 scheme，点开的是作者主页 / 搜索页。
+          _aboutRow(
+            context: context,
+            key: const Key('about-row-coolapk'),
+            icon: Icons.forum_outlined,
+            title: L10n.aboutCoolapk,
+            subtitle: L10n.aboutCoolapkValue,
+            onTap: () => _openFeedback(context, FeedbackLinks.coolapk),
+          ),
+          const Divider(height: 1),
+          _aboutRow(
+            context: context,
+            key: const Key('about-row-xiaohongshu'),
+            icon: Icons.photo_library_outlined,
+            title: L10n.aboutXiaohongshu,
+            subtitle: L10n.aboutXiaohongshuValue,
+            onTap: () => _openFeedback(context, FeedbackLinks.xiaohongshu),
+          ),
+          const Divider(height: 1),
+          // 「更新日志」与「查看日志」原来在「我的」页的关于卡上（2026-12-03
+          // 搬进来）：两行都是「关于这个 App」的内容，一年看不了几次，放在
+          // 主页面把整页撑长了。键名从 `profile-chevron-*` 变成 `about-row-*`，
+          // 与这一卡其余行同一套。
+          _aboutRow(
+            context: context,
+            key: const Key('about-row-changelog'),
+            icon: Icons.new_releases_outlined,
+            title: L10n.changelog,
+            subtitle: L10n.changelogSubtitle,
+            onTap: () => showChangelogDialog(context),
+          ),
+          const Divider(height: 1),
+          _aboutRow(
+            context: context,
+            key: const Key('about-row-log'),
+            icon: Icons.notes_outlined,
+            title: L10n.viewLog,
+            subtitle: L10n.viewLogSubtitle,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const LogScreen()),
+            ),
+          ),
+          const Divider(height: 1),
           // 法定节假日数据：平时由冷启动后台自动同步，这里是手动兜底。
           const _HolidayDataRow(),
         ],
@@ -213,6 +260,17 @@ class AboutScreen extends StatelessWidget {
     final ok = await AlarmService.openUrl(url);
     if (ok || !context.mounted) return;
     showGlassSnack(context, L10n.aboutOpenFailed, icon: Icons.error_outline);
+  }
+
+  /// 按顺序试 App scheme → 网页；原生 `openUrl` 在没有匹配应用时返回 false。
+  /// 全部失败才提示 —— 用户点了没反应比一条「没装这个 App」更糟。
+  Future<void> _openFeedback(BuildContext context, List<String> urls) async {
+    for (final url in urls) {
+      if (await AlarmService.openUrl(url)) return;
+    }
+    if (!context.mounted) return;
+    showGlassSnack(context, L10n.aboutFeedbackOpenFailed,
+        icon: Icons.error_outline);
   }
 }
 
@@ -278,7 +336,7 @@ Widget _aboutRow({
 ///
 /// 数据本来就会在每次冷启动后台同步（一天最多一次），这一行是**手动兜底**：
 /// 国务院刚发通知、用户想立刻看到，或者自动更新被网络挡了的时候用。
-/// 副标题直接写「已覆盖至 2026 年」—— 那句才是用户真正想确认的东西
+/// 副标题直接写「已覆盖至 XXXX 年」—— 那句才是用户真正想确认的东西
 /// （「我这一版到底认不认 2027 年的假期」）。
 class _HolidayDataRow extends StatefulWidget {
   const _HolidayDataRow();

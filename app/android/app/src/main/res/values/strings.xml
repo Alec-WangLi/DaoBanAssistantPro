@@ -14,4 +14,10 @@
          走资源而不是 Kotlin 字面量：这样英文设备能拿到 values-en 那份，
          Kotlin 里也不必出现中文字符串。 -->
     <string name="widget_placeholder_hint">打开 App 同步排班</string>
+
+    <!-- 响铃前台通知的兜底文案（系统语言解析；Dart 侧已按 App 内语言传 label / detail，
+         这里只在兜底路径用到）。 -->
+    <string name="alarm_channel_name">闹钟响铃</string>
+    <string name="alarm_default_label">闹钟</string>
+    <string name="alarm_ring_fallback">闹钟响了，点击停止</string>
 </resources>

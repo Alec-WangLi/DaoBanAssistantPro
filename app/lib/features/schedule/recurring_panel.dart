@@ -23,6 +23,7 @@ import '../../core/widgets/glass_switch.dart';
 import '../../data/app_repository.dart';
 import '../../domain/recurring_todo.dart';
 import '../../domain/schedule_chain.dart';
+import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import '../alarm/alarm_service.dart';
 import 'recurring_series_editor.dart';
@@ -78,19 +79,14 @@ class _RecurringList extends ConsumerWidget {
       ScheduleChain? chain) {
     final today = dateOnly(appNow());
     // 按班次系列要问「那天我们班组上什么班」—— 与生成器 / 提醒同一条解析链。
-    final shiftOn = chain?.shiftOn;
-    final knownNames = {
-      for (final c in (chain?.classChoicesFrom(today) ?? const <ShiftClass>[]))
-        c.name,
-    };
-    final missingShiftNames = [
-      for (final n in s.shiftNames)
-        if (!knownNames.contains(n)) n,
-    ];
+    final lanesOn = chain?.shiftsOn;
+    final shiftChoices =
+        chain?.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
+    final missingShiftNames = shiftRefsMissing(s.shiftNames, shiftChoices);
     // 「下次」要的是**严格晚于今天**的那一次。用 `occurrenceOnOrBefore` 兜底是错的：
     // 那给出的是「已经过去的那一次」（比如今天是周二、系列是每周三，它给上周三），
     // 而那一行此刻就在列表里躺着 —— 面板上再把它写成「下次 9月23日」是在说反话。
-    final next = nextOccurrenceAfter(s, today, shiftOn: shiftOn);
+    final next = nextOccurrenceAfter(s, today, lanesOn: lanesOn);
     final parts = [
       s.ruleLabel,
       if (s.timeLabel.isNotEmpty) s.timeLabel,

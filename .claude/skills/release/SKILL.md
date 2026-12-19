@@ -65,6 +65,11 @@ git push origin vX.Y.Z
 
 发布说明先写到 `tools/gh/release-notes-vX.Y.Z.md`，然后用：
 
+> ⚠️ 脚本现在**硬拦占位稿**：正文里还留着「（待补充」就直接 throw。
+> v0.14.7 / v0.14.8 曾把自动生成的模板原样发出去，用户看到的是没有更新说明的发布页 ——
+> 先写文件，再跑脚本。
+
+
 ```powershell
 scripts\release.ps1 -SkipConfirm
 ```

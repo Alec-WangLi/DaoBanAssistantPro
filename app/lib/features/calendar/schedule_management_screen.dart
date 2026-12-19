@@ -21,6 +21,7 @@ import '../../data/app_repository.dart';
 import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import '../alarm/alarm_service.dart';
+import 'overlay_schedules_section.dart';
 import 'schedule_editor_screen.dart';
 import 'schedule_span_label.dart';
 import 'shift_template_picker_screen.dart';
@@ -89,6 +90,8 @@ class ScheduleManagementScreen extends ConsumerWidget {
                   spans: spans,
                 ),
                 const SizedBox(height: AppTokens.spaceMd),
+                // 支持者专属：未解锁 / 开关关着时整节不出现（页面与从前一致）。
+                const OverlaySchedulesSection(),
                 SectionHeading(L10n.schedulesSection),
                 ...schedules.map((s) {
                   final isCurrent = s.id == current?.currentScheduleId;

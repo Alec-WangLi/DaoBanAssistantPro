@@ -196,15 +196,13 @@ void main() {
   //     （`ScheduleChain.hasScheduleOn`），空白表**天天都在管**，所以那句指路
   //     不该出现。v0.9.14 用的正是 `shiftOn == null`，于是只有一套法定班次的人
   //     整张日历被它盖住 —— 那才是这一对的起因。
-  // 反面（真的没有任何班表时照旧盖）由 `calendar_chain_test` 的
+  // 反面（真的没有任何班表时的表现）由 `calendar_chain_test` 的
   // 「其余时间为无 + 没有段」那条罩着。
   testWidgets('空白表方案：整月一天胶囊都不画，但也不说「没有排班」', (tester) async {
     await pumpCalendar(tester, 'day_night_rest_rest', blank: true);
 
-    expect(find.text(L10n.noScheduleHere), findsNothing,
-        reason: '有班表在管（跟随法定节假日），不该说「这段时间没有排班」');
     expect(find.text(L10n.noSchedule), findsNothing,
-        reason: '信息卡里那句同样不该出现');
+        reason: '信息卡里那句不该出现（有班表在管，跟随法定节假日）');
 
     final today = appNow();
     final daysInMonth = DateTime(today.year, today.month + 1, 0).day;

@@ -42,6 +42,7 @@ Future<int?> showShiftColorPicker(
   BuildContext context, {
   required int current,
   String? sampleLabel,
+  String? title,
 }) {
   return showGlassSheet<int>(
     context: context,
@@ -49,6 +50,7 @@ Future<int?> showShiftColorPicker(
     builder: (sheetContext) => ShiftColorPickerBody(
       current: current,
       sampleLabel: sampleLabel,
+      title: title,
     ),
   );
 }
@@ -58,10 +60,14 @@ class ShiftColorPickerBody extends StatefulWidget {
     super.key,
     required this.current,
     this.sampleLabel,
+    this.title,
   });
 
   final int current;
   final String? sampleLabel;
+
+  /// 弹层标题；空时用「班次颜色」。叠加 / 临时班次等非班次场景传自己的标题。
+  final String? title;
 
   @override
   State<ShiftColorPickerBody> createState() => _ShiftColorPickerBodyState();
@@ -152,7 +158,7 @@ class _ShiftColorPickerBodyState extends State<ShiftColorPickerBody> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // 头部走共享件（把手 + 主色竖条 + 标题 + 分隔线）。
-                GlassSheetHeader(title: L10n.shiftColor),
+                GlassSheetHeader(title: widget.title ?? L10n.shiftColor),
                 Flexible(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg, 0,

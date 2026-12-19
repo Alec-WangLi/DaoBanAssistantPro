@@ -5,7 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n.dart';
 import '../../data/app_repository.dart';
+import '../../domain/custom_alarm_rule.dart';
+import '../../domain/day_extra.dart';
 import '../../domain/recurring_todo.dart';
+import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import '../../domain/shift_stats.dart';
 import '../widget/widget_service.dart';
@@ -36,7 +39,8 @@ class RingtonePickException implements Exception {
 ///
 /// 说明是给待办的「联动闹钟」准备的：光一个标题说不清「这是什么事、几点钟」，
 /// 响铃界面要把待办本身交代清楚（`detail` 就是「9月15日 周二 · 14:30」）。
-/// 班次/自定义闹钟不带说明，响铃界面只显示标题，与从前一致。
+/// 自定义闹钟也带一行详情（重复规则 / 日期），标题为空时它能把几条闹钟区分开；
+/// 班次闹钟不带说明，响铃界面只显示标题，与从前一致。
 class AlarmRing {
   const AlarmRing(this.title, [this.detail]);
 
@@ -66,6 +70,10 @@ class ShiftAlarmPlan {
     required this.alarm,
     required this.alarmIndex,
     required this.fireAt,
+    this.slot = 0,
+    this.sourceLabel = '',
+    this.isOverlay = false,
+    this.isManual = false,
   });
 
   final int offset;
@@ -78,6 +86,108 @@ class ShiftAlarmPlan {
   final int alarmIndex;
 
   final DateTime fireAt;
+
+  /// 原生 id 的「轨」号：0 = 主方案，1.. = 叠加（对应链里 overlays 的顺序），
+  /// 4 = 手动临时班次（[kManualLaneSlot]）。
+  final int slot;
+
+  /// 来源展示名（主方案为空串；叠加 = 展示名；手动临时班次 = 临时）。
+  final String sourceLabel;
+
+  final bool isOverlay;
+
+  /// 手动临时加的一班（slot 4；标题与合并说明都带来源前缀）。
+  final bool isManual;
+}
+
+/// 一条**已经合并同刻**的班次闹钟请求。
+///
+/// 同一天多个轨 / 多条闹钟落在同一分钟时，原生只该排一条（否则同一秒响两遍，
+/// 两条通知还会互相盖掉）。[plans] 是合并进来的原始决策，第一条是规范条目；
+/// [id] 取其中最小轨 / 序号 / 偏移的那条，保证每次重排编号稳定。
+class ShiftAlarmRequest {
+  const ShiftAlarmRequest({
+    required this.id,
+    required this.fireAt,
+    required this.label,
+    this.detail,
+    required this.plans,
+  });
+
+  final int id;
+  final DateTime fireAt;
+  final String label;
+  final String? detail;
+  final List<ShiftAlarmPlan> plans;
+  bool get merged => plans.length > 1;
+}
+
+String _shiftAlarmTitle(ShiftAlarmPlan p) =>
+    (p.isOverlay || p.isManual)
+        ? L10n.overlayShiftAlarmTitle(
+            p.sourceLabel, p.shift.name, p.alarm.label)
+        : L10n.shiftAlarmTitle(p.shift.name, p.alarm.label);
+
+/// 把原始班次闹钟决策按**同一触发时刻**合并成原生请求。
+///
+/// 合并范围只限班次联动闹钟（自定义闹钟 / 待办提醒各有各的语义与 id，不在这里
+/// 动）。同一分钟里的多条：标题去重后用 ` / ` 连起来，说明列出各条来源（方案 ·
+/// 班次），让响铃界面与通知至少读得出是哪里撞在一起。
+List<ShiftAlarmRequest> mergeShiftAlarmPlans(List<ShiftAlarmPlan> plans) {
+  final groups = <int, List<ShiftAlarmPlan>>{};
+  final order = <int>[];
+  for (final p in plans) {
+    final key = p.fireAt.millisecondsSinceEpoch;
+    final g = groups[key];
+    if (g == null) {
+      groups[key] = [p];
+      order.add(key);
+    } else {
+      g.add(p);
+    }
+  }
+  final out = <ShiftAlarmRequest>[];
+  for (final key in order) {
+    final group = groups[key]!;
+    group.sort((a, b) {
+      var c = a.slot.compareTo(b.slot);
+      if (c != 0) return c;
+      c = a.alarmIndex.compareTo(b.alarmIndex);
+      if (c != 0) return c;
+      c = a.offset.compareTo(b.offset);
+      if (c != 0) return c;
+      return a.fireAt.compareTo(b.fireAt);
+    });
+    final first = group.first;
+    final id = AlarmService.shiftAlarmNativeIdOf(first);
+    if (group.length == 1) {
+      out.add(ShiftAlarmRequest(
+        id: id,
+        fireAt: first.fireAt,
+        label: _shiftAlarmTitle(first),
+        plans: List<ShiftAlarmPlan>.unmodifiable(group),
+      ));
+    } else {
+      final titles = <String>[];
+      final sources = <String>[];
+      for (final p in group) {
+        final t = _shiftAlarmTitle(p);
+        if (!titles.contains(t)) titles.add(t);
+        final s = (p.isOverlay || p.isManual)
+            ? '${p.sourceLabel} · ${p.shift.name}'
+            : p.shift.name;
+        if (!sources.contains(s)) sources.add(s);
+      }
+      out.add(ShiftAlarmRequest(
+        id: id,
+        fireAt: first.fireAt,
+        label: titles.join(' / '),
+        detail: sources.join(' / '),
+        plans: List<ShiftAlarmPlan>.unmodifiable(group),
+      ));
+    }
+  }
+  return out;
 }
 
 /// 某天某个班次的**某一条**闹钟的响铃时刻。
@@ -90,6 +200,15 @@ class ShiftAlarmPlan {
 /// 日期用 `DateTime(y, m, d + delta)` 重建而不是 `add(Duration(days: delta))`：
 /// 后者加的是绝对 24 小时，碰上夏令时切换会把钟点也挪掉一小时。
 DateTime shiftAlarmFireAt(DateTime date, ShiftClass shift, ShiftAlarm alarm) {
+  // 上班 / 下班锚点：落在班次实际起止时刻上。起止时间没填（或休班）时退回
+  // 固定钟点，保持「设了锚点却什么都不响」不至于发生。
+  final win = shiftActualWindow(shift);
+  if (alarm.anchor != ShiftAlarmAnchor.absolute && win != null) {
+    final mins =
+        alarm.anchor == ShiftAlarmAnchor.shiftStart ? win.start : win.end;
+    return DateTime(date.year, date.month, date.day)
+        .add(Duration(minutes: mins));
+  }
   final delta = switch (alarmDayAnchor(shift, alarm)) {
     AlarmDayAnchor.prev => -1,
     AlarmDayAnchor.same => 0,
@@ -109,7 +228,8 @@ DateTime shiftAlarmFireAt(DateTime date, ShiftClass shift, ShiftAlarm alarm) {
 ///
 /// 跳过条件与从前的循环逐条一致：
 /// 那天没有班次 / 是休班 / 班次没开总开关 / 班次一条闹钟都没配 /
-/// 那天被「按天关闹钟」显式关过（[overrides] 里值为 `false`）/
+/// 那一轨那天被「按天关闹钟」显式关过（主轨看 [overrides]，叠加轨看
+/// [overlayOverrides] 里对应 `overlayId` 的值；两轨互不影响）/
 /// 算出来的触发时刻不晚于 [from]（今天这个点已经过去了）。
 ///
 /// **一个班次挂了几个闹钟就出几条 plan**，各自算各自的触发时刻与落点。
@@ -135,7 +255,8 @@ List<ShiftAlarmPlan> planShiftAlarms(
   required DateTime from,
   required int days,
   Map<int, bool> overrides = const {},
-  Map<int, int> leaveMinutes = const {},
+  Map<int, Map<int, bool>> overlayOverrides = const {},
+  Map<int, Map<int, int>> leaveMinutes = const {},
 }) {
   // ⚠️ 从**昨天**起算，不是今天。次日档的闹钟（16:30–次日 00:30 的 00:15、夜班的
   // 上午时段）属于**昨天那个班次**、却在今天响 —— 而 `reschedule` 开头会把
@@ -149,33 +270,92 @@ List<ShiftAlarmPlan> planShiftAlarms(
   final plans = <ShiftAlarmPlan>[];
   for (var d = 0; d < days; d++) {
     final date = anchor.add(Duration(days: d));
-    final t = source.shiftOn(date);
-    if (t == null || t.isRest || !t.alarmEnabled || t.alarms.isEmpty) {
-      continue;
-    }
-    // 按天覆盖：该天被单独关闭则跳过
-    if (overrides[dayNumber(date)] == false) continue;
-    // 整天请假：那天不在岗，班次闹钟不排。部分请假照常排（差一分钟也要上班）。
-    // 判据放在这里而不是让界面顺手写一条按天关闹钟 —— 否则「请了假、又在闹钟页
-    // 把那天的开关打开」会变成两个开关打架。
-    final leave = leaveMinutes[dayNumber(date)] ?? 0;
-    final duration = shiftDurationMinutes(t);
-    if (leave > 0 && duration != null && leave >= duration) continue;
-
-    for (var i = 0; i < t.alarms.length; i++) {
-      final alarm = t.alarms[i];
-      final fireAt = shiftAlarmFireAt(date, t, alarm);
-      if (!fireAt.isAfter(from)) continue;
-      plans.add(ShiftAlarmPlan(
-        offset: d,
-        shift: t,
-        alarm: alarm,
-        alarmIndex: i,
-        fireAt: fireAt,
-      ));
+    final day = dayNumber(date);
+    // 整天请假按**方案（层）**判断：主轨请假不压叠加轨，反之亦然（v22）。
+    final lanes = _lanesOn(source, date);
+    for (final lane in lanes) {
+      // 按轨按天覆盖：主轨与叠加轨各自独立（同一天可以只关其中一条）。
+      // 手动临时班次的那一天只有它自己，按天总开关在 manualAlarmEnabled 上。
+      if (lane.isOverlay) {
+        final overlayId = lane.overlayId;
+        if (overlayId != null && overlayOverrides[overlayId]?[day] == false) {
+          continue;
+        }
+      } else if (lane.isManual) {
+        if (!lane.manualAlarmEnabled) continue;
+      } else if (overrides[day] == false) {
+        continue;
+      }
+      final t = lane.shift;
+      if (t == null || t.isRest || !t.alarmEnabled || t.alarms.isEmpty) {
+        continue;
+      }
+      final sid = lane.scheduleId;
+      // 手动临时班次不隶属任何方案：主方案的请假 / 覆盖都不该扣到它头上。
+      final leave =
+          (sid == null || lane.isManual) ? 0 : (leaveMinutes[day]?[sid] ?? 0);
+      final duration = shiftDurationMinutes(t);
+      if (leave > 0 && duration != null && leave >= duration) continue;
+      for (var i = 0; i < t.alarms.length; i++) {
+        final alarm = t.alarms[i];
+        final fireAt = shiftAlarmFireAt(date, t, alarm);
+        if (!fireAt.isAfter(from)) continue;
+        plans.add(ShiftAlarmPlan(
+          offset: d,
+          shift: t,
+          alarm: alarm,
+          alarmIndex: i,
+          fireAt: fireAt,
+          slot: lane.slot,
+          sourceLabel: lane.sourceLabel,
+          isOverlay: lane.isOverlay,
+          isManual: lane.isManual,
+        ));
+      }
     }
   }
   return plans;
+}
+
+/// 某天各轨的班次（主方案 slot 0 + 叠加 + 手动临时班次）。[source] 若不是
+/// [ScheduleChain]（用例里的单方案桩），退回只有主轨一条 —— 与加叠加之前逐条相同。
+List<({
+  ShiftClass? shift,
+  int? scheduleId,
+  int slot,
+  String sourceLabel,
+  bool isOverlay,
+  bool isManual,
+  bool manualAlarmEnabled,
+  int? overlayId,
+})> _lanesOn(ShiftSource source, DateTime date) {
+  if (source is ScheduleChain) {
+    return [
+      for (final e in source.shiftsOn(date))
+        (
+          shift: e.shift,
+          scheduleId: e.scheduleId,
+          slot: e.slot,
+          sourceLabel: e.sourceLabel,
+          isOverlay: e.isOverlay,
+          isManual: e.isManual,
+          manualAlarmEnabled: e.manualAlarmEnabled,
+          overlayId: e.overlayId,
+        ),
+    ];
+  }
+  return [
+    (
+      shift: source.shiftOn(date),
+      scheduleId: null,
+      slot: 0,
+      sourceLabel: '',
+      isOverlay: false,
+      isManual: false,
+      manualAlarmEnabled: true,
+      overlayId: null,
+    ),
+  ];
 }
 
 /// 一份日志文件的元信息（按天分段的展示用）。
@@ -208,17 +388,30 @@ class NextAlarmInfo {  const NextAlarmInfo({required this.fireAt, required this.
 /// 一份必然分岔，症状是摘要说 15:00、系统里排的却是别的时间：不报错，比不显示
 /// 更糟。
 ///
-/// [overrides] 是**按天关闹钟**（`shift_alarm_overrides`）：用户在闹钟页把某天的
-/// 开关关掉时，那条就真的不会响，摘要也得跳过它 —— 不传的话摘要在关了之后还
+/// [overrides] 是**按天关闹钟**（`shift_alarm_overrides`）：用户在闹钟页把主轨某天
+/// 的开关关掉时，那条就真的不会响，摘要也得跳过它 —— 不传的话摘要在关了之后还
 /// 停在原处（2026-11-25 用户实测报的）。
+///
+/// [overlayOverrides] 是叠加轨的按天开关（`overlay_id → day → enabled`），
+/// 与主轨互不影响；同样必须传进来，否则摘要会停在关掉的叠加轨上。
+///
+/// [leaveMinutes] 是整日请假（`day → schedule_id → 分钟`）：整天请假的那一轨
+/// 不会排闹钟，摘要也必须跳过它，否则会报一条根本不会响的「下一次」。
+///
+/// [source] 可以为 null（还没有任何排班方案）：那时只是没有班次闹钟可算，**自定义
+/// 闹钟照常参与摘要** —— 自定义闹钟独立于排班，不该被没有班表一刀切掉。按班次的
+/// 自定义闹钟在无排班表时没有「下一次」，自然不参与。
 ///
 /// 取 31 天而不是一两天：连休、空白表、只在上班日才有闹钟的排法，下一条完全
 /// 可能在好几天以后。
 NextAlarmInfo? nextAlarmInfo(
-  ShiftSource source,
+  ShiftSource? source,
   List<CustomAlarm> alarms, {
   required DateTime now,
   Map<int, bool> overrides = const <int, bool>{},
+  Map<int, Map<int, bool>> overlayOverrides =
+      const <int, Map<int, bool>>{},
+  Map<int, Map<int, int>> leaveMinutes = const <int, Map<int, int>>{},
 }) {
   NextAlarmInfo? best;
   void consider(DateTime fireAt, String label) {
@@ -228,12 +421,24 @@ NextAlarmInfo? nextAlarmInfo(
     }
   }
 
-  for (final p in planShiftAlarms(source,
-      from: now, days: 31, overrides: overrides)) {
-    consider(p.fireAt, L10n.shiftAlarmTitle(p.shift.name, p.alarm.label));
+  if (source != null) {
+    for (final r in mergeShiftAlarmPlans(planShiftAlarms(source,
+        from: now,
+        days: 31,
+        overrides: overrides,
+        overlayOverrides: overlayOverrides,
+        leaveMinutes: leaveMinutes))) {
+      consider(r.fireAt, r.label);
+    }
   }
-  for (final a in AlarmService._customAlarmRequests(alarms, now: now)) {
-    consider(a.fireAt, L10n.customAlarmTitle);
+  for (final a in AlarmService._customAlarmRequests(alarms,
+      now: now,
+      shiftOn: source?.shiftOn,
+      shiftsOn: source is ScheduleChain ? source.shiftClassesOn : null,
+      lanesOn: source is ScheduleChain ? source.shiftsOn : null)) {
+    // 与原生请求同一个 label（标题优先、空标题回落本地化「自定义闹钟」），
+    // 摘要与真正响的那条不能再各写一份。
+    consider(a.fireAt, a.label);
   }
   return best;
 }
@@ -274,6 +479,8 @@ List<RecurringAlarmPlan> planRecurringReminders(
   int days = 180,
   int cap = 200,
   ShiftClass? Function(DateTime day)? shiftOn,
+  Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+  Iterable<DayShift> Function(DateTime day)? lanesOn,
 }) {
   final out = <RecurringAlarmPlan>[];
   for (final s in series) {
@@ -288,6 +495,8 @@ List<RecurringAlarmPlan> planRecurringReminders(
       days: days,
       cap: cap,
       shiftOn: shiftOn,
+      shiftsOn: shiftsOn,
+      lanesOn: lanesOn,
     );
     if (times.isEmpty) continue;
     out.add(RecurringAlarmPlan(
@@ -396,7 +605,7 @@ class NativeQuiet {
 /// 不再每次开机扫几千次 `PendingIntent`。改号段要同时看 `AlarmService` 的几个
 /// `*BaseId` 常量与 `AlarmScheduler` 的注释。
 const List<(int, int)> nativeFullRanges = [
-  (0, 600), // 班次闹钟：序号 × 60 + 天数偏移
+  (0, 9600), // 班次闹钟：轨 × 600 + 序号 × 60 + 天数偏移（主 0..599，叠加 600..2399）
   (10000, 11000), // 自定义闹钟
   (20000, 42000), // 待办行 20000.. 与重复待办系列 40000..
   (99990, 100000), // 贪睡 99998 / 测试 99999
@@ -532,10 +741,15 @@ class AlarmService {
 
   /// 班次闹钟的原生 id —— **唯一算式出处**：`reschedule` 排定与诊断包导出都走它。
   ///
-  /// 改算式要同时看 `maxAlarmsPerShift` 与 Kotlin 侧 `cancelAllNativeAlarms` 的
-  /// 扫描上界（`docs/decisions/alarm.md` 那条「三个一起改」）。
+  /// 主轨 slot 0 的算式与从前完全一致（`序号 × 60 + 天数偏移`）；叠加轨用
+  /// `slot × 600 + …`，轨间不撞号。改算式要同时看 `maxAlarmsPerShift` 与 Kotlin
+  /// 侧 `cancelAllNativeAlarms` 的扫描上界（`docs/decisions/alarm.md`
+  /// 那条「三个一起改」）。
   static int shiftAlarmNativeIdOf(ShiftAlarmPlan p) =>
-      _shiftBaseId + p.alarmIndex * _shiftDaysHorizon + p.offset;
+      _shiftBaseId +
+      p.slot * (_shiftDaysHorizon * maxAlarmsPerShift) +
+      p.alarmIndex * _shiftDaysHorizon +
+      p.offset;
 
   static const _customBaseId = 10000;
 
@@ -576,7 +790,7 @@ class AlarmService {
     const android = AndroidInitializationSettings('ic_notification');
     const ios = DarwinInitializationSettings();
     await _plugin.initialize(
-      const InitializationSettings(android: android, iOS: ios),
+      settings: const InitializationSettings(android: android, iOS: ios),
       onDidReceiveNotificationResponse: _onNotificationResponse,
     );
     // 注意：这里不能清缓存——清了之后 cancelAll 就找不到已排定的 AlarmManager 闹钟，
@@ -657,28 +871,42 @@ class AlarmService {
     await requestFullScreenIntentPermission();
   }
 
+  /// 取 Android 实现。
+  ///
+  /// **v23 起这一步会抛异常**：`flutter_local_notifications` 23 的平台接口把
+  /// `instance` 改成了延迟初始化，只有在插件初始化过之后才有值。widget 测试里
+  /// 没有原生实现，`resolvePlatformSpecificImplementation` 直接抛
+  /// `LateInitializationError` —— 它不是「返回 null」，而是把挂载
+  /// `ProfileScreen` / 底栏的用例整条打红（2026-11-28 全套 39 条）。
+  ///
+  /// 拿不到就当「这个平台没有实现」，返回 null；调用点本来就用 `?.`，语义不变。
+  static AndroidFlutterLocalNotificationsPlugin? _androidImpl() {
+    try {
+      return _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> requestNotificationsPermission() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _androidImpl();
     await androidImpl?.requestNotificationsPermission();
   }
 
   static Future<void> requestExactAlarmsPermission() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _androidImpl();
     await androidImpl?.requestExactAlarmsPermission();
   }
 
   static Future<void> requestFullScreenIntentPermission() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _androidImpl();
     await androidImpl?.requestFullScreenIntentPermission();
   }
 
   /// 返回 (通知权限, 精确闹钟权限) 是否开启。
   static Future<(bool, bool)> checkPermissions() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _androidImpl();
     bool notif = false, exact = false;
     try {
       notif = await androidImpl?.areNotificationsEnabled() ?? false;
@@ -691,6 +919,23 @@ class AlarmService {
 
   static const _settingsChannel = MethodChannel(
       'com.daoban.shiftassistantpro/settings');
+
+  /// 撤掉通知插件自己排的全部通知。
+  ///
+  /// 返回 null = 撤干净（或**根本没有平台实现**，没有通知可撤）；非 null = 真异常，
+  /// 调用方据此决定要不要「清缓存再试」。
+  static Future<Object?> _cancelAllNotifications() async {
+    try {
+      await _plugin.cancelAll();
+      return null;
+    } catch (e) {
+      // v23 在没有原生实现的环境（widget 测试）里抛 `LateInitializationError`，
+      // 它是 `Error` 而不是 `Exception`：环境/编程错误，清缓存重试没有意义
+      // （第二次照样抛，只会多两次跨端）。真实平台异常仍是 `Exception`，照旧重试。
+      if (e is Error) return null;
+      return e;
+    }
+  }
 
   /// 打开本应用的系统设置详情页（国产 ROM 上通常含「自启动」开关）。
   static Future<void> openAppSettings() async {
@@ -1018,37 +1263,72 @@ class AlarmService {
     final events = await repo.listEvents();
     final series = await repo.listRecurringTodos();
     final overrides = await repo.listShiftAlarmOverrides();
-    final leave = <int, int>{
-      for (final e in (await repo.listDayExtras()).entries)
-        if (e.value.leaveMinutes > 0) e.key: e.value.leaveMinutes,
-    };
+    final overlayOverrides = await repo.listOverlayAlarmOverrides();
+    final leave = leaveMinutesByLane(await repo.listDayExtras());
     final event = _eventRequests(events, now: now);
+    final chainShifts = chain?.shiftClassesOn;
+    final lanesOn = chain?.shiftsOn;
     final recurring = _recurringRequests(
-        series, planRecurringReminders(series, from: now, shiftOn: chain?.shiftOn));
+        series,
+        planRecurringReminders(series,
+            from: now,
+            shiftOn: chain?.shiftOn,
+            shiftsOn: chainShifts,
+            lanesOn: lanesOn));
+    final mergedShift = mergeShiftAlarmPlans(planShiftAlarms(chain ?? const ScheduleChain(),
+        from: now,
+        days: 7,
+        overrides: overrides,
+        overlayOverrides: overlayOverrides,
+        leaveMinutes: leave));
     return <String, dynamic>{
       'now': now.toIso8601String(),
       'schedule': schedules?.current?.schedule.name,
       'shift': chain == null
           ? const <Map<String, dynamic>>[]
           : <Map<String, dynamic>>[
-              for (final p in planShiftAlarms(chain,
-                  from: now, days: 7, overrides: overrides, leaveMinutes: leave))
+              for (final r in mergedShift)
                 <String, dynamic>{
-                  'id': shiftAlarmNativeIdOf(p),
-                  'at': p.fireAt.toIso8601String(),
-                  'shift': p.shift.name,
-                  'label': p.alarm.label,
-                  'alarmIndex': p.alarmIndex,
-                  'offset': p.offset,
+                  'id': r.id,
+                  'at': r.fireAt.toIso8601String(),
+                  'shift': r.plans.first.shift.name,
+                  'label': r.plans.first.alarm.label,
+                  'title': r.label,
+                  if (r.detail != null) 'detail': r.detail,
+                  'alarmIndex': r.plans.first.alarmIndex,
+                  'offset': r.plans.first.offset,
+                  'slot': r.plans.first.slot,
+                  if (r.plans.first.isOverlay || r.plans.first.isManual)
+                    'source': r.plans.first.sourceLabel,
+                  if (r.merged)
+                    'merged': [
+                      for (final p in r.plans)
+                        {
+                          'shift': p.shift.name,
+                          'slot': p.slot,
+                          'alarmIndex': p.alarmIndex,
+                          if (p.isOverlay || p.isManual)
+                            'source': p.sourceLabel,
+                        },
+                    ],
                 },
             ],
       'custom': <Map<String, dynamic>>[
-        for (final a in _customAlarmRequests(customAlarms, now: now))
+        for (final a in _customAlarmRequests(customAlarms,
+            now: now,
+            shiftOn: chain?.shiftOn,
+            shiftsOn: chainShifts,
+            lanesOn: lanesOn))
           <String, dynamic>{
             'id': a.id,
             'at': a.fireAt.toIso8601String(),
             'label': a.label,
+            'detail': a.detail,
             'repeatType': a.repeatType,
+            if (a.repeatTimes.isNotEmpty)
+              'repeatTimes': [
+                for (final t in a.repeatTimes) t.toIso8601String(),
+              ],
           },
       ],
       'todos': <Map<String, dynamic>>[
@@ -1101,7 +1381,7 @@ class AlarmService {
         'notification=${vol['notification']}/${vol['notificationMax']}, '
         'music=${vol['music']}/${vol['musicMax']}');
     try {
-      await _plugin.cancel(testId);
+      await _plugin.cancel(id: testId);
     } catch (e) {
       await appendLog('testAlarm: cancel 异常: $e');
     }
@@ -1295,6 +1575,32 @@ class AlarmService {
     } catch (_) {}
   }
 
+  /// 渐响开关在 SharedPreferences 里的键。
+  ///
+  /// **原生侧读的是同一个设置的带前缀名字**：`AlarmSound.kt` 的 `FADE_IN_KEY`
+  /// 是 `flutter.fadeInRingtone`（`shared_preferences` 插件会给 Dart 的键加
+  /// `flutter.` 前缀）。两边写歪一个的后果是**静默的** —— 开关拨了、界面也变了，
+  /// 响铃还是原来的硬起播；由 `alarm_fade_in_test.dart` 扫源码盯着。
+  static const String fadeInRingtoneKey = 'fadeInRingtone';
+
+  /// 是否渐响。默认关：大多数人要的是「一响就吵醒我」，渐进是给少数人的选项，
+  /// 不能替所有人把闹钟的第一声调小。
+  static Future<bool> fadeInRingtone() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      return sp.getBool(fadeInRingtoneKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setFadeInRingtone(bool enabled) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool(fadeInRingtoneKey, enabled);
+    } catch (_) {}
+  }
+
   /// 再睡一会：按设置里的时长重新响铃（原生闹钟），标题与说明原样带过去。
   static Future<void> snoozeAlarm(AlarmRing ring) async {
     try {
@@ -1428,20 +1734,23 @@ class AlarmService {
     // 读的是**整条链**：未来 60 天里可能跨时段边界，边界之后那几天的班属于别的
     // 方案 —— 只按当前方案排会排到错的班表上，直到冷启动才自愈。
     final schedules = await repo.getActiveSchedules();
-    if (schedules == null) return;
+    // 没有排班方案时也照常重排：自定义闹钟、待办提醒独立于排班，不能因为还没
+    // 建方案就整条链提前返回（从前的 `if (schedules == null) return;` 会让它们
+    // 一条都不排）。空链的 `shiftOn` 恒为 null，班次部分自然为空。
+    final chain = schedules?.chain ?? const ScheduleChain();
     await reschedule(
-      schedules.chain,
+      chain,
       await repo.listCustomAlarms(),
       overrides: await repo.listShiftAlarmOverrides(),
-      leaveMinutes: {
-        for (final e in (await repo.listDayExtras()).entries)
-          if (e.value.leaveMinutes > 0) e.key: e.value.leaveMinutes,
-      },
+      overlayOverrides: await repo.listOverlayAlarmOverrides(),
+      leaveMinutes: leaveMinutesByLane(await repo.listDayExtras()),
       events: await repo.listEvents(),
       // 重复待办与一次性待办同一次交给原生：一条 [reconcileNative] 把「响铃」
       // 与「安静提醒」两批一起排，落盘清单一次写完（从前是逐条写、O(n²)）。
       recurring: await repo.listRecurringTodos(),
-      shiftOn: schedules.chain.shiftOn,
+      shiftOn: schedules?.chain.shiftOn,
+      shiftsOn: schedules?.chain.shiftClassesOn,
+      lanesOn: schedules?.chain.shiftsOn,
     );
   }
 
@@ -1452,7 +1761,9 @@ class AlarmService {
   /// 几秒系统里一条闹钟都没有；而每次闹钟响都会冷启动 App 并整链重排，进程死在
   /// 那个窗口里就全哑了（见 [NativeAlarm] 上面那段说明）。
   ///
-  /// [overrides] 为按天覆盖（dayNumber → enabled）；值为 false 的日期跳过班次闹钟。
+  /// [overrides] 为主轨按天覆盖（dayNumber → enabled）；值为 false 的日期跳过主轨。
+  /// [overlayOverrides] 为叠加轨按天覆盖（overlayId → dayNumber → enabled）；
+  /// 值为 false 的日期只跳过对应那条叠加轨。
   /// [events] 是要排提醒的待办（`advanceRemindMinutes` 为 null 的跳过）。
   /// [recurring] 是重复待办的系列 —— 时刻由 [planRecurringReminders] 算，与一次性
   /// 待办一起交给原生（两条链路都在 2xxxx/4xxxx 号段）。
@@ -1463,10 +1774,13 @@ class AlarmService {
     List<CustomAlarm> customAlarms, {
     int days = _shiftDaysHorizon,
     Map<int, bool> overrides = const {},
-    Map<int, int> leaveMinutes = const {},
+    Map<int, Map<int, bool>> overlayOverrides = const {},
+    Map<int, Map<int, int>> leaveMinutes = const {},
     List<ScheduleEvent> events = const [],
     List<RecurringTodo> recurring = const [],
     ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+    Iterable<DayShift> Function(DateTime day)? lanesOn,
   }) async {
     // id 算式是 `序号 × _shiftDaysHorizon + 天数偏移`：`days` 一旦超过天数窗口，
     // 「某天的第 2 个闹钟」就会撞上「更晚那天的第 1 个闹钟」。今天两个调用点都走
@@ -1478,15 +1792,19 @@ class AlarmService {
     final Stopwatch sw = Stopwatch()..start();
     // 通知插件自己的缓存先清掉（它排过的 TZ 型通知与本链路无关，但顺手清干净；
     // 缓存损坏时 cancelAll 会抛 Missing type parameter）。
-    try {
-      await _plugin.cancelAll();
-    } catch (e) {
-      await appendLog('reschedule: cancelAll 异常，清缓存重试: $e');
+    //
+    // **没有平台实现时不算「缓存损坏」**：`flutter_local_notifications` 23 在没有
+    // 原生实现的环境（widget 测试）里抛 `LateInitializationError`，走下面那条
+    // 「清缓存再试」会第二次照样抛 —— 凭空多两次跨端，直接撞穿重排预算
+    // （`alarm_reschedule_budget_test` 的 12 次）。那种情况下根本没有通知可撤，
+    // 当作成功、不重试。
+    final Object? cancelError = await _cancelAllNotifications();
+    if (cancelError != null) {
+      await appendLog('reschedule: cancelAll 异常，清缓存重试: $cancelError');
       await clearNotificationCache();
-      try {
-        await _plugin.cancelAll();
-      } catch (e2) {
-        await appendLog('reschedule: cancelAll 二次仍异常: $e2');
+      final Object? retryError = await _cancelAllNotifications();
+      if (retryError != null) {
+        await appendLog('reschedule: cancelAll 二次仍异常: $retryError');
       }
     }
     // 升级上来的机器可能残留「系统里有、落盘清单里没有」的孤儿 id —— 差集撤不到
@@ -1496,57 +1814,93 @@ class AlarmService {
     final now = appNow();
     // 1) 排班联动闹钟：未来 days 天。「哪些天要排、各排几点」由纯函数
     //    [planShiftAlarms] 决定（可单测），这里只把决策落成请求。
-    final List<ShiftAlarmPlan> shiftPlans = planShiftAlarms(source,
-        from: now, days: days, overrides: overrides, leaveMinutes: leaveMinutes);
+    final List<ShiftAlarmRequest> shiftPlans = mergeShiftAlarmPlans(
+        planShiftAlarms(source,
+            from: now,
+            days: days,
+            overrides: overrides,
+            overlayOverrides: overlayOverrides,
+            leaveMinutes: leaveMinutes));
     // 2) 自定义闹钟 / 3) 一次性待办 / 4) 重复待办
     final event = _eventRequests(events, now: now);
     final recurringReq = _recurringRequests(
-        recurring, planRecurringReminders(recurring, from: now, shiftOn: shiftOn));
+        recurring,
+        planRecurringReminders(recurring,
+            from: now,
+            shiftOn: shiftOn,
+            shiftsOn: shiftsOn,
+            lanesOn: lanesOn));
+    final customReq = _customAlarmRequests(customAlarms,
+        now: now, shiftOn: shiftOn, shiftsOn: shiftsOn, lanesOn: lanesOn);
 
     await reconcileNative(
       alarms: [
         for (final p in shiftPlans)
           NativeAlarm(
-            id: shiftAlarmNativeIdOf(p),
+            id: p.id,
             fireAt: p.fireAt,
-            label: L10n.shiftAlarmTitle(p.shift.name, p.alarm.label),
+            label: p.label,
+            detail: p.detail,
           ),
-        ..._customAlarmRequests(customAlarms, now: now),
+        ...customReq,
         ...event.alarms,
         ...recurringReq.alarms,
       ],
       quiets: [...event.quiets, ...recurringReq.quiets],
       ranges: nativeFullRanges,
       stopwatch: sw,
-      detail: '班次 ${shiftPlans.length} / 自定义 '
-          '${customAlarms.where((a) => a.enabled).length} / 待办 ${events.length}',
+      detail: '班次 ${shiftPlans.length} / 自定义 ${customReq.length} / 待办 ${events.length}',
     );
   }
 
   /// 自定义闹钟 → 请求。**只排「下一次」**：每天/每周在触发后由原生用同一 id
   /// 自动续排，因此每个重复闹钟始终只有一条待触发记录。
+  ///
+  /// **按班次（`repeatType == 3`）走时刻表队列**（与重复待办同一条通道）：触发
+  /// 时刻由 [upcomingCustomShiftAlarmTimes] 在 Dart 侧算好（180 天 / 最多 200 条），
+  /// 队首作为 fireAt、其余作为 repeatTimes —— `NativeAlarm.toMap` 会把非空队列
+  /// 归一成原生 `repeatType 3`，原生侧只做「弹队首、续队尾」。**不新造原生
+  /// repeatType**：Kotlin 的 `else` 分支会把未知类型当一次性、响一次就删落盘记录。
+  ///
+  /// [shiftOn] 必须由调用点传同一个排班解析链（`reschedule` / `nextAlarmInfo` /
+  /// `diagnosticPlan`）；漏传会让按班次的闹钟静默不排，摘要与实际排定分岔。
   static List<NativeAlarm> _customAlarmRequests(
-      List<CustomAlarm> alarms, {required DateTime now}) {
+    List<CustomAlarm> alarms, {
+    required DateTime now,
+    ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+    Iterable<DayShift> Function(DateTime day)? lanesOn,
+  }) {
     final out = <NativeAlarm>[];
     for (final a in alarms) {
       if (!a.enabled) continue;
       final id = _customBaseId + a.id;
+      final label = customAlarmLabel(a.title);
+      final detail = customAlarmRuleLabel(
+        repeatType: a.repeatType,
+        onceDate: a.onceDate,
+        weekdays: a.weekdays,
+        shiftNames: decodeShiftNames(a.shiftNames),
+        now: now,
+      );
       switch (a.repeatType) {
-        case 0: // 一次性
+        case customRepeatOnce:
           final od = a.onceDate;
           if (od == null) break;
           final fire = DateTime(od.year, od.month, od.day, a.hour, a.minute);
           if (fire.isAfter(now)) {
-            out.add(NativeAlarm(id: id, fireAt: fire, label: '自定义闹钟'));
+            out.add(NativeAlarm(
+                id: id, fireAt: fire, label: label, detail: detail));
           }
           break;
-        case 2: // 每周
+        case customRepeatWeekly:
           final fire = _nextWeekly(now, a.weekdays, a.hour, a.minute);
           if (fire != null) {
             out.add(NativeAlarm(
               id: id,
               fireAt: fire,
-              label: '自定义闹钟',
+              label: label,
+              detail: detail,
               repeatType: 2,
               hour: a.hour,
               minute: a.minute,
@@ -1554,15 +1908,43 @@ class AlarmService {
             ));
           }
           break;
-        default: // 每天
+        case customRepeatShift:
+          final shiftNames = decodeShiftNames(a.shiftNames);
+          final times = upcomingCustomShiftAlarmTimes(
+            hour: a.hour,
+            minute: a.minute,
+            shiftNames: shiftNames,
+            from: now,
+            shiftOn: shiftOn,
+            shiftsOn: shiftsOn,
+            lanesOn: lanesOn,
+          );
+          if (times.isEmpty) break;
+          out.add(NativeAlarm(
+            id: id,
+            fireAt: times.first,
+            label: label,
+            detail: detail,
+            repeatType: 3,
+            hour: a.hour,
+            minute: a.minute,
+            repeatTimes: times.skip(1).toList(),
+          ));
+          break;
+        case customRepeatDaily:
           out.add(NativeAlarm(
             id: id,
             fireAt: _nextDaily(now, a.hour, a.minute),
-            label: '自定义闹钟',
+            label: label,
+            detail: detail,
             repeatType: 1,
             hour: a.hour,
             minute: a.minute,
           ));
+          break;
+        default:
+          // 脏数据（未知 repeatType）不排，而不是静默当成「每天」。
+          break;
       }
     }
     return out;
@@ -1721,12 +2103,19 @@ class AlarmService {
   static Future<void> rescheduleTodoReminders(AppRepository repo) async {
     final active = await repo.getActiveSchedules();
     final shiftOn = active?.chain.shiftOn;
+    final shiftsOn = active?.chain.shiftClassesOn;
+    final lanesOn = active?.chain.shiftsOn;
     final events = await repo.listEvents();
     final series = await repo.listRecurringTodos();
     final now = appNow();
     final event = _eventRequests(events, now: now);
     final recurring = _recurringRequests(
-        series, planRecurringReminders(series, from: now, shiftOn: shiftOn));
+        series,
+        planRecurringReminders(series,
+            from: now,
+            shiftOn: shiftOn,
+            shiftsOn: shiftsOn,
+            lanesOn: lanesOn));
     await reconcileNative(
       alarms: [...event.alarms, ...recurring.alarms],
       quiets: [...event.quiets, ...recurring.quiets],

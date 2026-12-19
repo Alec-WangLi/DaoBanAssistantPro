@@ -4,10 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/design_tokens.dart';
 import '../core/glass/glass.dart';
 import '../core/haptics.dart';
 import '../core/l10n.dart';
 import '../core/theme/app_colors.dart';
+import '../features/profile/supporter_store.dart';
+
+/// 叠加排班表开关的 SharedPreferences 键（只在支持者解锁后才有效）。
+const String kOverlaySchedulesKey = 'overlaySchedules';
+
+/// 当前进程里「叠加排班表」是否真的生效（支持者解锁 && 开关打开）。
+///
+/// 与 `liquidGlassEnabled` 同一条模式：非 Riverpod 的路径（闹钟重排、仓库装配、
+/// 桌面快照）读这个模块级标志，界面走 [AppSettings.overlayFeatureActive]。
+/// 启动时 `_load()` 读 prefs 刷新，拨开关 / 解锁 / 清空重置时同步落值。
+bool overlayFeatureActive = false;
 
 enum AppThemeMode { system, light, dark }
 
@@ -48,6 +60,9 @@ class AppSettings {
     this.language = 'zh',
     this.liquidGlass = false,
     this.hapticsEnabled = true,
+    this.christmasTheme = false,
+    this.supporterUnlocked = false,
+    this.overlaySchedules = false,
     this.fontSize = AppFontSize.standard,
     this.customLeaveTypes = const <String>[],
   });
@@ -70,6 +85,25 @@ class AppSettings {
   /// 触觉反馈：true=状态改变与不可逆动作时轻微震动（默认），false=完全不震。
   final bool hapticsEnabled;
 
+  /// 支持者专属的圣诞外观开关。
+  ///
+  /// 支持者专属圣诞外观（v0.14.16 起生效）。`AppTokens.christmasLook` 与之
+  /// 同步（开 → `christmasDefaultLook`，关 → `off`）；`app.dart` 订阅它，
+  /// 拨动开关时整棵树重建，配色立刻反映到画面。
+  final bool christmasTheme;
+
+  /// 本地支持者解锁状态（打赏弹层自报，prefs 键 `supporterUnlocked`）。
+  final bool supporterUnlocked;
+
+  /// 支持者专属的「叠加排班表」功能开关（prefs 键 [kOverlaySchedulesKey]）。
+  ///
+  /// 默认关；第一次打赏解锁后也仍需要用户自己拨开（与圣诞外观同一条：
+  /// 不替用户静默打开一个会改变排班 / 闹钟的开关）。
+  final bool overlaySchedules;
+
+  /// 真正生效的叠加排班 = 已解锁支持者 && 用户打开了开关。
+  bool get overlayFeatureActive => supporterUnlocked && overlaySchedules;
+
   /// 字号档位（见 [AppFontSize]）。**系统字号不参与换算。**
   final AppFontSize fontSize;
 
@@ -89,6 +123,9 @@ class AppSettings {
     String? language,
     bool? liquidGlass,
     bool? hapticsEnabled,
+    bool? christmasTheme,
+    bool? supporterUnlocked,
+    bool? overlaySchedules,
     AppFontSize? fontSize,
     List<String>? customLeaveTypes,
   }) {
@@ -98,6 +135,9 @@ class AppSettings {
       language: language ?? this.language,
       liquidGlass: liquidGlass ?? this.liquidGlass,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      christmasTheme: christmasTheme ?? this.christmasTheme,
+      supporterUnlocked: supporterUnlocked ?? this.supporterUnlocked,
+      overlaySchedules: overlaySchedules ?? this.overlaySchedules,
       fontSize: fontSize ?? this.fontSize,
       customLeaveTypes: customLeaveTypes ?? this.customLeaveTypes,
     );
@@ -132,7 +172,22 @@ final appSettingsProvider =
 
 class AppSettingsNotifier extends StateNotifier<AppSettings> {
   AppSettingsNotifier() : super(const AppSettings()) {
+    supporterUnlockedMemory.addListener(_onSupporterUnlockedChanged);
     _load();
+  }
+
+  void _onSupporterUnlockedChanged() {
+    if (!mounted) return;
+    final unlocked = supporterUnlockedMemory.value;
+    if (state.supporterUnlocked == unlocked) return;
+    state = state.copyWith(supporterUnlocked: unlocked);
+    overlayFeatureActive = state.supporterUnlocked && state.overlaySchedules;
+  }
+
+  @override
+  void dispose() {
+    supporterUnlockedMemory.removeListener(_onSupporterUnlockedChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -143,12 +198,28 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       final language = sp.getString('language') ?? 'zh';
       final liquidGlass = sp.getBool('liquidGlass') ?? false;
       final hapticsEnabled = sp.getBool('hapticsEnabled') ?? true;
+      final christmasTheme = sp.getBool('christmasTheme') ?? false;
+      final supporterUnlocked =
+          sp.getBool(kSupporterUnlockedKey) ?? false;
+      final overlaySchedules = sp.getBool(kOverlaySchedulesKey) ?? false;
+      // 工装横向对比三档时用 `christmasLook` 这个整数下标；正式设置只写
+      // `christmasTheme` 布尔值，所以真机上永远落到「正式档」。
+      final lookIndex = sp.getInt('christmasLook');
+      AppTokens.christmasLook = lookIndex != null &&
+              lookIndex >= 0 &&
+              lookIndex < ChristmasLook.values.length
+          ? ChristmasLook.values[lookIndex]
+          : (christmasTheme
+              ? AppTokens.christmasDefaultLook
+              : ChristmasLook.off);
       final fontSizeName = sp.getString('fontSize');
       final customLeaveTypes =
           parseCustomLeaveTypes(sp.getString('customLeaveTypes'));
       L10n.locale = language;
       liquidGlassEnabled.value = liquidGlass;
       hapticsDisabled = !hapticsEnabled;
+      supporterUnlockedMemory.value = supporterUnlocked;
+      overlayFeatureActive = supporterUnlocked && overlaySchedules;
       recomputeGlassTiers();
       state = AppSettings(
         themeMode: AppThemeMode.values.firstWhere(
@@ -159,6 +230,9 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         language: language,
         liquidGlass: liquidGlass,
         hapticsEnabled: hapticsEnabled,
+        christmasTheme: christmasTheme,
+        supporterUnlocked: supporterUnlocked,
+        overlaySchedules: overlaySchedules,
         fontSize: AppFontSize.values.firstWhere(
           (f) => f.name == fontSizeName,
           orElse: () => AppFontSize.standard,
@@ -213,6 +287,29 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     await sp.setBool('hapticsEnabled', value);
   }
 
+  /// 支持者专属的圣诞外观开关。
+  Future<void> setChristmasTheme(bool value) async {
+    AppTokens.christmasLook =
+        value ? AppTokens.christmasDefaultLook : ChristmasLook.off;
+    state = state.copyWith(christmasTheme: value);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool('christmasTheme', value);
+  }
+
+  /// 打赏解锁成功之后同步内存状态（prefs 已由 `unlockSupporter` 写好）。
+  void markSupporterUnlocked() {
+    state = state.copyWith(supporterUnlocked: true);
+    overlayFeatureActive = state.supporterUnlocked && state.overlaySchedules;
+  }
+
+  /// 支持者专属的「叠加排班表」开关。
+  Future<void> setOverlaySchedules(bool value) async {
+    state = state.copyWith(overlaySchedules: value);
+    overlayFeatureActive = state.supporterUnlocked && state.overlaySchedules;
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool(kOverlaySchedulesKey, value);
+  }
+
   Future<void> setFontSize(AppFontSize size) async {
     state = state.copyWith(fontSize: size);
     final sp = await SharedPreferences.getInstance();
@@ -242,11 +339,14 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
   /// 仅供「清空重置 = 回到第一次安装」用（`profile_screen.dart` 的 `_confirmReset`）。
   /// **它不写 SharedPreferences**：那条链路紧接着就 `prefs.clear()` 把这一组连同
   /// 铃声、首启标记、小组件快照一起抹掉 —— 在两边各写一份键名，迟早会漏掉一个。
-  void resetToDefaults() {
+  void resetToDefaults({bool supporterUnlocked = false}) {
     L10n.locale = 'zh';
     liquidGlassEnabled.value = false;
     hapticsDisabled = false;
+    AppTokens.christmasLook = ChristmasLook.off;
     recomputeGlassTiers();
-    state = const AppSettings();
+    overlayFeatureActive = false;
+    supporterUnlockedMemory.value = supporterUnlocked;
+    state = AppSettings(supporterUnlocked: supporterUnlocked);
   }
 }

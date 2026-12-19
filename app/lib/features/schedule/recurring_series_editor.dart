@@ -24,6 +24,7 @@ import '../../core/l10n.dart';
 import '../../data/app_repository.dart';
 import '../../domain/recurring_todo.dart';
 import '../../domain/schedule_chain.dart';
+import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import '../alarm/alarm_service.dart';
 import 'recurring_fields.dart';
@@ -60,7 +61,7 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
 
   /// 当前排班链与「从今天起可选」的班次 —— 按班次那一档要用。
   ScheduleChain? _chain;
-  List<ShiftClass> _shiftChoices = const [];
+  List<ShiftChoice> _shiftChoices = const [];
   String? _fallbackShiftName;
 
   /// 保存被挡下时显示的那一行（下一次改动就清掉）。
@@ -79,7 +80,7 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
     if (!mounted) return;
     final today = dateOnly(appNow());
     final chain = active?.chain;
-    final choices = chain?.classChoicesFrom(today) ?? const <ShiftClass>[];
+    final choices = chain?.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
     final todayShift = chain?.shiftOn(today)?.name;
     setState(() {
       _chain = chain;
@@ -92,11 +93,17 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
         _monthDays = 1 << (today.day - 1);
       }
       if (_repeat == RecurRepeat.shift && _shiftNames.isEmpty) {
-        final names = {for (final c in choices) c.name};
-        if (todayShift != null && names.contains(todayShift)) {
-          _shiftNames = [todayShift];
-        } else if (choices.isNotEmpty) {
-          _shiftNames = [choices.first.name];
+        ShiftChoice? picked;
+        if (todayShift != null) {
+          for (final c in choices) {
+            if (c.shift.name == todayShift) {
+              picked = c;
+              break;
+            }
+          }
+        }
+        if (choices.isNotEmpty) {
+          _shiftNames = [(picked ?? choices.first).refKey];
         }
       }
     });
@@ -165,7 +172,8 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
           (await repo.listRecurringTodos()).firstWhere((x) => x.id == id);
       final chain = _chain;
       final occ = ruleChanged
-          ? occurrenceOnOrBefore(s, today, shiftOn: chain?.shiftOn)
+          ? occurrenceOnOrBefore(s, today,
+              shiftOn: chain?.shiftOn, lanesOn: chain?.shiftsOn)
           : null;
       for (final r in (await repo.listEvents())
           .where((e) => e.seriesId == id && !e.isCompleted)) {
@@ -200,8 +208,9 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
             child: TextField(
               controller: _title,
               // 不自动聚焦：从面板进来通常是想改规则，键盘一弹就把下面几行盖住了。
+              // 标题与待办弹窗同一档：随文字一直长高，不再封 3 行。
               minLines: 1,
-              maxLines: 3,
+              maxLines: null,
               keyboardType: TextInputType.multiline,
               decoration: glassInputDecoration(context),
             ),

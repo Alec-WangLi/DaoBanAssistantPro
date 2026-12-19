@@ -9,7 +9,9 @@
 //  · 「未排班」「空白表（跟随法定节假日）」「休息」是三件事，不能合并：
 //    空白表没有班次定义，**绝不替它合成上班 / 休息**（v0.9.15 的教训）。
 //
-// 请假 / 加班是全局日级记录（`DayExtra`），不挂在某套方案上。
+// 请假 / 加班按方案（层）记录（`DayExtrasByDay`）：同一天主方案与各叠加各自
+// 一份。统计页可选「全部 / 主方案 / 某条叠加」—— 单层模式只统计那一层的轨道
+// 与它自己的请假 / 加班；叠加层不在生效区间内的日子不计入任何类别。
 
 import 'day_extra.dart';
 import 'lunar_info.dart';
@@ -82,7 +84,7 @@ class ShiftStats {
   final int longestWorkStreak;
   final int longestRestStreak;
 
-  /// 班次简称 → 天数，与信息卡「本月统计」同口径。
+  /// 班次简称 → 天数，与桌面小组件今日卡的「本月统计」同口径。
   final Map<String, int> classDayCounts;
 
   /// 请假类型键 → 请假分钟数。没选类型的旧记录归到
@@ -109,19 +111,81 @@ class ShiftStats {
       'normal=$normalMinutes, ot=$overtimeMinutes, leave=$leaveMinutes)';
 }
 
+/// 统计范围：全部层 / 只看主方案 / 只看某条叠加（按 overlay 行 id）。
+enum StatsScopeKind { all, primary, overlay }
+
+class StatsScope {
+  const StatsScope._(this.kind, this.overlayId);
+
+  static const all = StatsScope._(StatsScopeKind.all, null);
+  static const primary = StatsScope._(StatsScopeKind.primary, null);
+  const StatsScope.overlay(int id)
+      : kind = StatsScopeKind.overlay,
+        overlayId = id;
+
+  final StatsScopeKind kind;
+  final int? overlayId;
+
+  bool get isAll => kind == StatsScopeKind.all;
+  bool get isPrimary => kind == StatsScopeKind.primary;
+  bool get isOverlay => kind == StatsScopeKind.overlay;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StatsScope &&
+      other.kind == kind &&
+      other.overlayId == overlayId;
+
+  @override
+  int get hashCode => Object.hash(kind, overlayId);
+}
+
+DayExtra? _mergeExtras(Iterable<DayExtra> vals) {
+  final list = vals.where((e) => !e.isEmpty).toList();
+  if (list.isEmpty) return null;
+  return mergeDayExtras(list);
+}
+
+/// 取某条轨对应的日级记录；没有方案 id 的老调用点退回当天合并值。
+DayExtra? _extraForLane(DayExtrasByDay extras, int day, int? scheduleId) {
+  final map = extras[day];
+  if (map == null || map.isEmpty) return null;
+  if (scheduleId != null) return map[scheduleId];
+  return _mergeExtras(map.values);
+}
+
+DayExtra? _mergedAllExtras(DayExtrasByDay extras, int day) {
+  final map = extras[day];
+  if (map == null || map.isEmpty) return null;
+  return _mergeExtras(map.values);
+}
+
 /// 统计 [from]..[to]（闭区间，按 `dayNumber` 口径）。
 ///
+/// [scope] 默认全部层（主方案 + 叠加）；也可只看主方案或某一条叠加。
 /// [isHoliday] 默认读已安装的法定节假日表；用例传桩函数，避免依赖真实农历数据。
 ShiftStats shiftStatsFor({
   required ScheduleChain? chain,
   required DateTime from,
   required DateTime to,
-  Map<int, DayExtra> extras = const {},
+  DayExtrasByDay extras = const <int, Map<int, DayExtra>>{},
+  StatsScope scope = StatsScope.all,
   bool Function(DateTime)? isHoliday,
 }) {
   final start = dayNumber(from);
   final end = dayNumber(to);
   if (end < start) return const ShiftStats();
+
+  ScheduleOverlay? overlay;
+  if (scope.isOverlay) {
+    for (final o in chain?.overlays ?? const <ScheduleOverlay>[]) {
+      if (o.id == scope.overlayId) {
+        overlay = o;
+        break;
+      }
+    }
+    if (overlay == null) return const ShiftStats();
+  }
 
   var workDays = 0;
   var restDays = 0;
@@ -144,26 +208,63 @@ ShiftStats shiftStatsFor({
   final bool Function(DateTime) holidayOf =
       isHoliday ?? (DateTime d) => holidayNameOf(d) != null;
 
+  void addExtraStats(DayExtra? e) {
+    if (e == null) return;
+    final leave = e.leaveMinutes;
+    final overtime = e.overtimeMinutes;
+    if (overtime > 0) overtimeMinutes += overtime;
+    if (leave > 0) {
+      leaveMinutes += leave;
+      final typeKey = e.leaveKind ?? kUnspecifiedLeaveKind;
+      leaveMinutesByKind.update(typeKey, (v) => v + leave,
+          ifAbsent: () => leave);
+    }
+  }
+
   for (var n = start; n <= end; n++) {
     final date = DateTime.fromMillisecondsSinceEpoch(
       n * Duration.millisecondsPerDay,
       isUtc: true,
     );
-    final extra = extras[n];
-    final leave = extra?.leaveMinutes ?? 0;
-    final overtime = extra?.overtimeMinutes ?? 0;
-    leaveMinutes += leave;
-    overtimeMinutes += overtime;
-    if (leave > 0) {
-      final typeKey = extra?.leaveKind ?? kUnspecifiedLeaveKind;
-      leaveMinutesByKind.update(typeKey, (v) => v + leave,
-          ifAbsent: () => leave);
+    final primaryId = chain?.scheduleIdOn(date);
+    final ShiftSchedule? primary = chain?.scheduleOn(date);
+
+    List<DayShift> entries;
+    bool hasSchedule;
+    if (scope.isOverlay) {
+      final o = overlay!;
+      if (!o.activeOn(date)) continue; // 叠加未生效的日子不计入该层统计
+      // 与当天主方案是同一套时链上不会把它当独立轨，这里也不重复计。
+      if (primaryId != null && primaryId == o.scheduleId) continue;
+      entries = [
+        for (final e in chain?.shiftsOn(date) ?? const <DayShift>[])
+          if (e.isOverlay && e.overlayId == o.id) e,
+      ];
+      hasSchedule = true; // 叠加已生效；无班次定义时记空白表
+    } else if (scope.isPrimary) {
+      entries = [
+        for (final e in chain?.shiftsOn(date) ?? const <DayShift>[])
+          if (!e.isOverlay && !e.isManual) e,
+      ];
+      hasSchedule = primary != null;
+    } else {
+      entries = chain?.shiftsOn(date) ?? const <DayShift>[];
+      hasSchedule = chain?.hasScheduleOn(date) ?? false;
     }
 
-    final shift = chain?.shiftOn(date);
-    if (shift == null) {
-      // 两种情况不能合并：有班表在管（空白表）vs 真的没有班表。
-      if (chain?.hasScheduleOn(date) ?? false) {
+    if (entries.isEmpty) {
+      DayExtra? extra;
+      if (scope.isOverlay) {
+        extra = dayExtraOn(extras, n, overlay!.scheduleId);
+      } else if (scope.isPrimary) {
+        extra = primaryId != null
+            ? dayExtraOn(extras, n, primaryId)
+            : _mergedAllExtras(extras, n);
+      } else {
+        extra = _mergedAllExtras(extras, n);
+      }
+      addExtraStats(extra);
+      if (hasSchedule) {
         blankDays++;
       } else {
         unscheduledDays++;
@@ -174,10 +275,24 @@ ShiftStats shiftStatsFor({
       continue;
     }
 
-    classDayCounts.update(shift.shortLabel, (v) => v + 1,
-        ifAbsent: () => 1);
+    final laneExtras = <DayExtra?>[
+      for (final lane in entries)
+        lane.isManual ? null : _extraForLane(extras, n, lane.scheduleId),
+    ];
+    for (final e in laneExtras) {
+      addExtraStats(e);
+    }
 
-    if (shift.isRest) {
+    for (final lane in entries) {
+      classDayCounts.update(lane.shift.shortLabel, (v) => v + 1,
+          ifAbsent: () => 1);
+    }
+
+    final workingIdx = <int>[
+      for (var i = 0; i < entries.length; i++)
+        if (!entries[i].shift.isRest) i,
+    ];
+    if (workingIdx.isEmpty) {
       restDays++;
       restRun++;
       workRun = 0;
@@ -185,9 +300,31 @@ ShiftStats shiftStatsFor({
       continue;
     }
 
-    final duration = shiftDurationMinutes(shift);
-    // 没设时间时无法判断「整天」——按出勤算，工时记 0。
-    final attended = duration == null || leave < duration;
+    // 多轨一天时按**各轨各自**算：每条轨用自己方案下的请假分钟扣自己的时长；
+    // 所有出勤轨都请满全天时才算整天请假。缺时长的轨按缺时长记（不猜工时）。
+    var workedSum = 0;
+    var anyMissing = false;
+    var allKnownFullyLeft = true;
+    var anyNight = false;
+    for (final i in workingIdx) {
+      final c = entries[i].shift;
+      if (c.isNight) anyNight = true;
+      final d = shiftDurationMinutes(c);
+      final leave = laneExtras[i]?.leaveMinutes ?? 0;
+      if (d == null) {
+        anyMissing = true;
+        allKnownFullyLeft = false;
+        continue;
+      }
+      if (leave >= d) {
+        // 这一轨整天请假：不计入它的工时，但其他轨仍可能出勤。
+        continue;
+      }
+      allKnownFullyLeft = false;
+      workedSum += d - leave;
+    }
+
+    final attended = anyMissing || !allKnownFullyLeft;
     if (!attended) {
       // 整天请假：不计出勤、不扣工时（本来就没算），连续两段都断开。
       fullLeaveDays++;
@@ -201,13 +338,9 @@ ShiftStats shiftStatsFor({
     restRun = 0;
     if (workRun > longestWork) longestWork = workRun;
 
-    if (duration == null) {
-      missingTimeDays++;
-    } else {
-      final worked = duration - leave;
-      normalMinutes += worked > 0 ? worked : 0;
-    }
-    if (shift.isNight) nightShiftDays++;
+    if (anyMissing) missingTimeDays++;
+    if (workedSum > 0) normalMinutes += workedSum;
+    if (anyNight) nightShiftDays++;
     if (holidayOf(date)) holidayWorkDays++;
   }
 

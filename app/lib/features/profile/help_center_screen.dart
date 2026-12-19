@@ -17,7 +17,7 @@ import 'help_faq_screen.dart';
 /// v0.11.17 之前这一屏是个弹窗。改成整页的理由是它多了整整一层：简介 + 十一条 +
 /// 入口在窄屏上要滚很长，而「书」本来就该是一页。
 ///
-/// [scrollToWidgets] 给「我的 → 桌面」那一行用：它从前弹出自己那份小组件说明，
+/// [scrollToWidgets] 给「我的 → 排班与桌面 → 桌面小组件」那一行用：它从前弹出自己那份小组件说明，
 /// 现在改成**跳进这里并翻到「桌面小组件」那一节**（全 app 只剩一份文案）。
 class HelpCenterScreen extends StatefulWidget {
   const HelpCenterScreen({super.key, this.scrollToWidgets = false});

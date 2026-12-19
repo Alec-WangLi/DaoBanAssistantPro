@@ -21,7 +21,7 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/schedule_template.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/calendar/shift_template_picker_screen.dart';
-import 'package:shiftassistantpro/features/profile/profile_screen.dart';
+import 'package:shiftassistantpro/features/profile/permission_screen.dart';
 
 import 'support/plugin_channels.dart';
 
@@ -82,7 +82,7 @@ void main() {
         reason: '要按内容定宽，别铺满整行（铺满会读成一条行）');
   });
 
-  testWidgets('「我的」页权限卡：「去开启」胶囊命中高 36、且按内容定宽', (tester) async {
+  testWidgets('权限页：「去开启 / 去查看」胶囊命中高 36、且按内容定宽', (tester) async {
     stubPluginChannels();
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
@@ -93,27 +93,22 @@ void main() {
     addTearDown(db.close);
     await AppRepository(db).ensureSeeded();
 
+    // 2026-12-03 起权限明细搬进了 `PermissionScreen`（「我的」页只剩摘要行），
+    // 胶囊也跟着搬进来 —— 这里直接渲染子页，不再从「我的」页滚下去找。
     await tester.pumpWidget(ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
-      child: const MaterialApp(home: ProfileScreen()),
+      child: const MaterialApp(home: PermissionScreen()),
     ));
-    // **不能 `pumpAndSettle`**：权限卡 `initState` 会去调一串在测试里永不 resolve
-    // 的原生方法（同 `section_heading_test` / `snooze_duration_test`）。
+    // **不能 `pumpAndSettle`**：权限检测要走一串原生方法（同旧「我的」页那条注释）。
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 40));
     }
-    // 权限卡在页面**下半屏**，`ListView` 懒构建 —— 不滚下去它根本不在树上
-    // （工装那张 `07_profile_*_scrolled` 也是这么滚的）。
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 40));
-    }
 
-    // 「我的」页唯一的 `GlassPill` 就是权限卡里那些入口（去开启 / 去查看），
-    // 所以直接量全部，逐个数都必须是 36 高、且按内容定宽。
+    // 整页里的 `GlassPill` 就是权限入口（去开启 / 去查看），所以直接量全部，
+    // 逐个数都必须是 36 高、且按内容定宽。
     final pills = find.byType(GlassPill);
     final count = tester.widgetList(pills).length;
-    expect(count, greaterThan(0), reason: '权限卡本该渲染出「去开启 / 去查看」入口');
+    expect(count, greaterThan(0), reason: '权限页本该渲染出「去开启 / 去查看」入口');
     for (var i = 0; i < count; i++) {
       final size = tester.getSize(pills.at(i));
       expect(size.height, _compactEntryHeight,

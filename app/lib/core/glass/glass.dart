@@ -88,6 +88,7 @@ class GlassPanel extends StatelessWidget {
     this.translucentFill = true,
     this.blurBackdrop = true,
     this.solid = false,
+    this.borderColor,
     this.padding,
     this.margin,
     this.onTap,
@@ -113,6 +114,13 @@ class GlassPanel extends StatelessWidget {
   /// 近实心模式：底部弹层等场景用。背景遮罩照常变暗，但面板本身用
   /// 不透明的 [Theme.colorScheme.surface] 作底，不再半透明透出遮罩的暗色。
   final bool solid;
+
+  /// 具名面上的描边覆盖。默认 null = 走 [AppTokens.glassBorder]。
+  ///
+  /// 只给「金边有理由」的三处用：底栏（走 navBorder，不用这里）、顶栏胶囊
+  /// （走 glassChipBorder，不用这里）、支持者场景卡（这里）。**不要**拿它给
+  /// 普通卡片上金边 —— 那会变成「金色边框主题」。
+  final Color? borderColor;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
   final VoidCallback? onTap;
@@ -137,7 +145,7 @@ class GlassPanel extends StatelessWidget {
       end: Alignment.bottomRight,
       colors: fill,
     );
-    final borderColor = AppTokens.glassBorder(isDark);
+    final borderColor = this.borderColor ?? AppTokens.glassBorder(isDark);
 
     Widget panel = Container(
       margin: margin,
@@ -200,6 +208,7 @@ class GlassTile extends StatelessWidget {
     this.padding,
     this.margin,
     this.translucentFill = true,
+    this.borderColor,
     this.onTap,
   });
 
@@ -210,6 +219,9 @@ class GlassTile extends StatelessWidget {
 
   /// 见 [GlassPanel.translucentFill] —— 只管**填充那一支**，与糊不糊无关。
   final bool translucentFill;
+
+  /// 见 [GlassPanel.borderColor]。
+  final Color? borderColor;
   final VoidCallback? onTap;
 
   @override
@@ -219,6 +231,7 @@ class GlassTile extends StatelessWidget {
       padding: padding,
       margin: margin,
       translucentFill: translucentFill,
+      borderColor: borderColor,
       blurBackdrop: false,
       onTap: onTap,
       blurSigma: AppTokens.blurCard,

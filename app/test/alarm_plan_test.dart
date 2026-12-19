@@ -13,7 +13,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/custom_alarm_rule.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_service.dart';
@@ -90,6 +92,8 @@ CustomAlarm _custom({
   int repeatType = 1,
   DateTime? onceDate,
   int weekdays = 0,
+  String title = '',
+  List<String> shiftNames = const [],
   bool enabled = true,
 }) =>
     CustomAlarm(
@@ -99,6 +103,8 @@ CustomAlarm _custom({
       repeatType: repeatType,
       onceDate: onceDate,
       weekdays: weekdays,
+      title: title,
+      shiftNames: encodeShiftNames(shiftNames),
       enabled: enabled,
     );
 
@@ -202,6 +208,69 @@ void main() {
       expect(byId[10004]!['hour'], 6);
       expect(byId[10005]!['repeatType'], 2);
       expect(byId[10005]!['weekdays'], 1 << 2);
+    });
+
+    test('标题进 label（空标题回落本地化「自定义闹钟」），重复规则进 detail', () async {
+      _installChannels();
+      final zh = L10n.customAlarmTitle;
+      await AlarmService.reschedule(_schedule(), [
+        _custom(id: 6, repeatType: 1, title: '  起床  '),
+        _custom(id: 7, repeatType: 1, title: '   '),
+      ]);
+      final byId = {for (final a in reconciledAlarms()) a['id'] as int: a};
+      expect(byId[10006]!['label'], '起床');
+      expect(byId[10006]!['detail'], L10n.daily);
+      expect(byId[10007]!['label'], zh, reason: '空标题回落「自定义闹钟」');
+      expect(byId[10007]!['detail'], L10n.daily);
+    });
+
+    test('按班次（DB repeatType=3）走时刻表队列：队首 fireAt、余下 repeatTimes、原生 repeatType 3', () async {
+      _installChannels();
+      await AlarmService.reschedule(
+        _schedule(),
+        [
+          _custom(
+            id: 8,
+            hour: 7,
+            minute: 0,
+            repeatType: 3,
+            title: '大休出门',
+            shiftNames: const ['休班'],
+          ),
+        ],
+        shiftOn: _schedule().shiftOn,
+      );
+      final byId = {for (final a in reconciledAlarms()) a['id'] as int: a};
+      final req = byId[10008];
+      expect(req, isNotNull);
+      expect(req!['repeatType'], 3,
+          reason: '队列优先于每天/每周的续排参数（NativeAlarm.toMap 归一成 3）');
+      expect(req['label'], '大休出门');
+      expect(req['detail'], '每次休班');
+      expect(req['millis'], DateTime(2026, 10, 16, 7).millisecondsSinceEpoch,
+          reason: '10-15 白班，休班在 10-16；07:00 落在当天');
+      final queue = (req['repeatTimes'] as List).cast<int>();
+      expect(queue, isNotEmpty);
+      expect(queue.first, DateTime(2026, 10, 18, 7).millisecondsSinceEpoch);
+      expect(queue.every((ms) => ms > (req['millis'] as int)), isTrue,
+          reason: '队列必须严格晚于队首且升序（原生只弹队首、续队尾）');
+    });
+
+    test('按班次：选的班次名在当前排班表里不存在 → 不排（不静默当每天）', () async {
+      _installChannels();
+      await AlarmService.reschedule(
+        _schedule(),
+        [
+          _custom(
+            id: 9,
+            repeatType: 3,
+            shiftNames: const ['不存在的班'],
+          ),
+        ],
+        shiftOn: _schedule().shiftOn,
+      );
+      final ids = [for (final a in reconciledAlarms()) a['id'] as int];
+      expect(ids, isNot(contains(10009)));
     });
   });
 

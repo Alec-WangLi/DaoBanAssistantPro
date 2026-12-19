@@ -866,8 +866,128 @@ def main_v0110():
               f'  {os.path.getsize(p) // 1024} KB')
 
 
+# ---------------------------------------------------------------------------
+# v0.15.0 那一组（正式版归纳 0.14.1 ~ 0.14.32）
+# 素材是 `tool/promo/render_promo_test.dart` 渲染的当前界面（app/build/promo/）。
+# ---------------------------------------------------------------------------
+
+PROMO = os.path.join(ROOT, 'app', 'build', 'promo')
+
+
+def cover_0150():
+    """更新说明首图：这一版最重要的四件事。"""
+    W, H = 1400, 1000
+    img = _gradient(W, H)
+    d = ImageDraw.Draw(img)
+    d.text((W / 2, 96), '倒班助手 Pro', font=_font('msyhbd.ttc', 60),
+           fill=INK_SUB, anchor='ma')
+    d.text((W / 2, 178), 'v0.15.0　正式稳定版', font=_font('msyhbd.ttc', 96),
+           fill=INK, anchor='ma')
+    d.text((W / 2, 312), '归纳 v0.14.1 ~ v0.14.32 三十一个测试版的全部更新',
+           font=_font('msyh.ttc', 34), fill=INK_SUB, anchor='ma')
+
+    items = [
+        ('附加排班：主业之外再加一套',
+         '最多 3 个附加排班；临时加一班当天也记上，各自显示、各自提醒'),
+        ('班次闹钟更懂你的班',
+         '自定义标题、按班次区分、固定 / 上班前 / 下班后锚点，还能渐响'),
+        ('外观设置收成一页，还有圣诞限定',
+         '主题、主色调、字号四档、液态玻璃、触觉；圣诞雪檐挂件与夜景贺卡'),
+        ('节假日补到 2027，细节更顺',
+         '六行月份整屏、特大字号不裁、备注蓝点、月历小组件相邻月淡出'),
+    ]
+    y = 414
+    for i, (head, tail) in enumerate(items):
+        _panel(img, (180, y, W - 180, y + 116))
+        d.ellipse((216, y + 40, 252, y + 76), fill=ACCENT)
+        d.text((234, y + 58), str(i + 1), font=_font('msyhbd.ttc', 26),
+               fill=INK, anchor='mm')
+        d.text((286, y + 22), head, font=_font('msyhbd.ttc', 36), fill=INK)
+        d.text((286, y + 70), tail, font=_font('msyh.ttc', 27), fill=INK_SUB)
+        y += 140
+    return img.convert('RGB')
+
+
+def additional_0150():
+    return _pair(
+        '附加排班：主业之外再加一套',
+        '主排班之外，同一天还要按另一套排班表上班或上课 —— 日历、信息卡、闹钟一起认',
+        '14_calendar_additional.png', '13_additional_management.png',
+        '同一天几套班一起看', '最多 3 个，随时开关',
+        notes=[
+            '日历顶部可只看「主排班 / 兼职 / 学车」；选中那天，信息卡把当天的每一套都列出来',
+            '「排班管理 → 附加排班」里添加与开关；临时加一班在「调整班次」里记，只在当天生效',
+        ],
+        base=PROMO,
+    )
+
+
+def alarm_0150():
+    return _single(
+        '班次闹钟：怎么响，你说了算',
+        '自定义标题 + 按班次区分；固定时刻 / 上班前 / 下班后三种锚点',
+        '02_alarm.png',
+        [
+            '每条闹钟可以起自己的名字（「起床」「出门」），一眼分清是哪一件事',
+            '按班次区分：同一时刻不同班次互不打扰；换班、请假后自动重排',
+            '新增「渐响」：响铃音量在 20 秒内从无声升到设定音量',
+        ],
+        dev_w=430,
+        base=PROMO,
+    )
+
+
+def appearance_0150():
+    return _pair(
+        '外观收成一页，还多了圣诞限定',
+        '「我的 → 外观设置」：语言、字号四档、液态玻璃、触觉反馈都在这里',
+        '07_profile.png', '12_christmas.png',
+        '我的页更短了', '圣诞外观（支持者）',
+        notes=[
+            '圣诞外观：月胶囊雪檐、信息卡整圈挂件、底栏雪簇、落雪与 264dp 夜景贺卡',
+            '切换外观那一刻有 2.6 秒烟花过场；1 月 6 日后只提示，不会自动关闭',
+        ],
+        base=PROMO,
+    )
+
+
+def polish_0150():
+    return _single(
+        '更顺手的小改动',
+        '这一版顺手补上的细节',
+        '01_calendar_light.png',
+        [
+            '法定节假日数据补到 2027 年，并按上游更新自动刷新',
+            '360×780 上月份完整显示六行；切到特大字号也不裁字',
+            '写了备注的那天，格子左上角多一枚深蓝点；只改备注也能保存',
+            '桌面月历小组件显示相邻月份的淡出日期；换月重绘更省电',
+        ],
+        dev_w=400,
+        base=PROMO,
+    )
+
+
+JOBS_0150 = [
+    ('v0150-cover.png', cover_0150),
+    ('v0150-additional.png', additional_0150),
+    ('v0150-alarm.png', alarm_0150),
+    ('v0150-appearance.png', appearance_0150),
+    ('v0150-polish.png', polish_0150),
+]
+
+
+def main_v0150():
+    """只出 v0.15.0 那一组。"""
+    for name, fn in JOBS_0150:
+        p = os.path.join(OUT, name)
+        img = fn()
+        img.save(p, optimize=True)
+        print(f'docs/images/{name}  {img.size[0]}x{img.size[1]}'
+              f'  {os.path.getsize(p) // 1024} KB')
+
+
 if __name__ == '__main__':
     import sys
     _group = sys.argv[1] if len(sys.argv) > 1 else 'v080'
     {'v080': main, 'v090': main_v090, 'v0100': main_v0100,
-     'v0110': main_v0110}[_group]()
+     'v0110': main_v0110, 'v0150': main_v0150}[_group]()

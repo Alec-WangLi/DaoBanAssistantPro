@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n.dart';
 import 'core/layout.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/christmas_celebration.dart';
 import 'features/home/home_shell.dart';
 import 'state/app_settings.dart';
 
@@ -25,6 +26,9 @@ class ShiftAssistantApp extends ConsumerWidget {
           accentColor: s.accentColor,
           language: s.language,
           fontSize: s.fontSize,
+          // 圣诞外观虽然只改底层令牌（AppTokens.christmasLook），但那一改要
+          // 让 MaterialApp 的 scaffoldBackgroundColor 跟着换，所以必须进订阅。
+          christmasTheme: s.christmasTheme,
         )));
     L10n.locale = settings.language;
     return MaterialApp(
@@ -54,7 +58,16 @@ class ShiftAssistantApp extends ConsumerWidget {
             .copyWith(textScaler: TextScaler.linear(settings.fontSize.scale)),
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: statusBarStyleFor(Theme.of(context).brightness),
-          child: child!,
+          // 圣诞过场层常驻根部、盖在 Navigator 之上：idle 时零节点；打开圣诞
+          // 外观那一刻播一遍烟花 + 「圣诞快乐」（`IgnorePointer` 不挡点击、
+          // 不新增路由）。`AnnotatedRegion` 仍在最外，任何页离开后样式照旧顶回来。
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              child!,
+              const ChristmasCelebrationLayer(),
+            ],
+          ),
         ),
       ),
       locale: Locale(settings.language),

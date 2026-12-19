@@ -32,13 +32,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/app_info.dart';
+import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/core/layout.dart';
 import 'package:shiftassistantpro/core/theme/app_theme.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/monthly_pattern.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
+import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/schedule_template.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
@@ -55,6 +58,22 @@ export '../../test/support/plugin_channels.dart';
 
 /// 渲染画布：6.8" 级别手机的常见逻辑尺寸（K90 Pro Max 一类）。
 const Size kVisualSize = Size(420, 900);
+
+/// 折叠屏**展开态**（内屏竖持）。
+///
+/// 这是「宽且不矮」里最极端的一档：比 [kVisualSize] 宽 67%、比 1280×800 窄 45%，
+/// 同时踩「两栏并排」与「内容被拉伸」两种版式风险 —— 此前工装里没有任何一档是它。
+///
+/// ⚠️ **数值不许估**（v0.6.4 把小窗估成 360×360、实际 200×400 的教训）。下面三个是
+/// Pixel Fold 一类的口径，国产折叠屏（小米 MIX Fold、华为 Mate X）未必一样 ——
+/// 换口径之前先用真机 `adb shell dumpsys activity` 或 `avdmanager list device` 量。
+const Size kFoldOpenSize = Size(701, 841);
+
+/// 折叠屏**折叠态的外屏**：窄而长，比 320×640 更极端。
+const Size kFoldCoverSize = Size(424, 820);
+
+/// 10 寸平板**竖持**。与既有的 wide（1280×800）是两条分支 —— 内容区宽 800 而不是 1280。
+const Size kTabletSize = Size(800, 1280);
 
 /// 出图倍率。2.0 让文字边缘干净，同时 PNG 还不至于大到没法一眼看完。
 const double kVisualDpr = 2.0;
@@ -370,7 +389,7 @@ Future<int> seedVisualDatabase(AppDatabase db) async {
   await db.into(db.scheduleEvents).insert(ScheduleEventsCompanion.insert(
         title: '领劳保用品',
         date: today,
-        createdAt: DateTime.now(),
+        createdAt: appNow(),
         isCompleted: const Value(true),
       ));
 
@@ -414,17 +433,32 @@ Future<void> seedTodayOverride(AppDatabase db) async {
   if (schedule == null || schedule.classes.isEmpty) return;
   final classId = schedule.classes.first.id;
   if (classId == null) return;
-  await repo.setDayOverrides([dateOnly(DateTime.now())], classId: classId);
+  await repo.setDayOverrides([dateOnly(appNow())], classId: classId);
 }
 
 /// 给「今天」记一条请假 + 一条加班 —— 统计页与日历标记的出图样本。
 Future<void> seedTodayDayExtra(AppDatabase db) async {
   final repo = AppRepository(db);
-  final today = dayNumber(dateOnly(DateTime.now()));
+  final today = dayNumber(dateOnly(appNow()));
+  final scheduleId = await repo.currentScheduleId() ?? 0;
   await repo.setDayExtra(today, DayExtraKind.leave, 240,
-      leaveKind: 'annual', note: '上午去医院');
+      scheduleId: scheduleId, leaveKind: 'annual', note: '上午去医院');
   await repo.setDayExtra(today, DayExtraKind.overtime, 120,
-      note: '替同事值晚班');
+      scheduleId: scheduleId, note: '替同事值晚班');
+}
+
+/// 给「今天」写一条调班备注 —— v0.14.14 格子角标的出图样本。
+///
+/// 同时给本月 15 号写一条：今天那格带选中描边，光看它分不清「点」与「描边」；
+/// 15 号是未选中的普通格子，那才是用户日常翻月时看到的样子。
+Future<void> seedTodayNote(AppDatabase db) async {
+  final repo = AppRepository(db);
+  final now = appNow();
+  final scheduleId = await repo.currentScheduleId() ?? 0;
+  await repo.setDayNote(dayNumber(dateOnly(now)), '跟张三换了班',
+      scheduleId: scheduleId);
+  await repo.setDayNote(dayNumber(DateTime(now.year, now.month, 15)), '家里有事',
+      scheduleId: scheduleId);
 }
 
 /// 把一套「零点班」设为当前方案：夜班 00:00 上班、23:00 响铃。
@@ -438,7 +472,7 @@ Future<void> seedTodayDayExtra(AppDatabase db) async {
 /// 那一行有东西可看。锚点跟着 `today` 算，换一天跑照样落在同一格。
 Future<void> makeMidnightShiftCurrent(AppDatabase db) async {
   final repo = AppRepository(db);
-  final today = dateOnly(DateTime.now());
+  final today = dateOnly(appNow());
   await repo.saveSchedule(
     name: '三班倒 · 零点班',
     anchorDate: today.subtract(const Duration(days: 2)),
@@ -478,7 +512,7 @@ Future<void> makeMidnightShiftCurrent(AppDatabase db) async {
 /// 色相、深浅各半，而且**不留休班** —— 每天都有胶囊才看得出排在一起的观感。
 Future<void> makeNewPaletteShiftCurrent(AppDatabase db) async {
   final repo = AppRepository(db);
-  final today = dateOnly(DateTime.now());
+  final today = dateOnly(appNow());
   await repo.saveSchedule(
     name: '新配色 · 四班',
     anchorDate: today.subtract(const Duration(days: 3)),
@@ -517,7 +551,7 @@ Future<void> makeAlarmShowcase(
   required int count,
   bool nightShift = false,
 }) async {
-  final today = dateOnly(DateTime.now());
+  final today = dateOnly(appNow());
   await AppRepository(db).saveSchedule(
     name: nightShift ? '零点班 · 两条闹钟' : '白班 · 多条闹钟',
     anchorDate: today,
@@ -567,7 +601,7 @@ Future<void> makeAlarmShowcase(
 /// 会不会把那一行挤掉）。编辑页会把方案里每个班次都画出来，所以一套方案装三个
 /// 班次就够。
 Future<void> makeTriTierAlarmShowcase(AppDatabase db) async {
-  final today = dateOnly(DateTime.now());
+  final today = dateOnly(appNow());
   await AppRepository(db).saveSchedule(
     name: '三档落点',
     anchorDate: today,
@@ -614,7 +648,7 @@ Future<void> makeCrewClashCurrent(AppDatabase db) async {
   final repo = AppRepository(db);
   await repo.saveSchedule(
     name: '五班三倒 · 10 天一轮',
-    anchorDate: dateOnly(DateTime.now()),
+    anchorDate: dateOnly(appNow()),
     classes: const [
       ShiftClass(
           name: '白班',
@@ -665,7 +699,7 @@ Future<void> makeMonthlyScheduleCurrent(AppDatabase db) async {
   await repo.saveSchedule(
     name: '按月三班倒',
     // 按月不读基准日（每月 1 号恒等于第一段），给今天就行。
-    anchorDate: dateOnly(DateTime.now()),
+    anchorDate: dateOnly(appNow()),
     classes: const [
       ShiftClass(
           name: '中班',
@@ -759,7 +793,7 @@ Future<void> seedMyTemplates(AppDatabase db) async {
 /// 同一天的待办，看着像坏了。
 Future<void> seedRecurringTodo(AppDatabase db) async {
   final repo = AppRepository(db);
-  final t = DateTime.now();
+  final t = appNow();
   final yesterday = DateTime(t.year, t.month, t.day - 1);
   final id = await repo.addRecurringTodo(
     title: '每天交班',
@@ -840,7 +874,7 @@ Future<void> seedScheduleChain(AppDatabase db) async {
   final repo = AppRepository(db);
   final rows = await repo.listSchedules();
   if (rows.length < 2) return;
-  final t = DateTime.now();
+  final t = appNow();
 
   // 第三套：让时间线上出现**三种不同的日期说法**（其余时间 / 「～ 止」/「起 ～」）。
   // 只给这一屏加，不动共享的 `seedVisualDatabase`（那会让别的屏的图都变）。
@@ -879,10 +913,10 @@ Future<void> seedScheduleChain(AppDatabase db) async {
   await repo.addSpan(third, from: DateTime(t.year, t.month + 1, 1));
 }
 
-/// 让整个日历**一天班都没有**：把「其余时间」设成无、又不给任何方案时段。
+/// 整月一天班都没有：删掉所有段、把「其余时间」设成「无」。
 ///
-/// 这是用户点过「设为无」又忘了加段时的样子 —— 也是这一轮唯一会画出一片空白
-/// （带指路）的状态，必须出图看一眼那句指路盖在网格上是什么观感。
+/// 屏单 31 用它拍「其余时间为无」的日历 —— v0.14.12 起不再叠居中指路，
+/// 这张图要证明网格是一张完整可用的日历。
 Future<void> seedNoScheduleAtAll(AppDatabase db) async {
   final repo = AppRepository(db);
   for (final s in await repo.listSpans()) {
@@ -909,7 +943,7 @@ Future<void> seedBlankSchedule(AppDatabase db) async {
   }
   await repo.saveSchedule(
     name: L10n.holidayScheduleName,
-    anchorDate: dateOnly(DateTime.now()),
+    anchorDate: dateOnly(appNow()),
     classes: const [],
     cycle: const [],
     makeCurrent: true,
@@ -930,6 +964,61 @@ Future<void> seedBlankSchedule(AppDatabase db) async {
 ///     「一张排班都没有」的空库 —— 那样 `seedIfEmpty` 会补回默认的四班两倒、反而画
 ///     满闹钟。要的是 `seedBlankSchedule` 那张**没有班次**的空白表。
 ///   · 待办页那句「还没有待办事项」只在**一条待办都没有**时出现。
+/// 附加排班 / 临时班次出图样本：给默认方案加两个附加排班与今天的一条临时班次。
+///
+/// 附加排班的小节与日历筛选条此前不在屏单里 —— 改名成「主排班 / 附加排班」
+/// 之后必须眼睛看过：管理页的说明 + 列表行 + 添加按钮、日历上的多轨信息卡。
+Future<void> seedAdditionalSchedulesShowcase(AppDatabase db) async {
+  final repo = AppRepository(db);
+  final rows = await repo.listSchedules();
+  final fallback = rows.firstWhere((r) => r.name.contains('12 天'));
+  final today = dateOnly(appNow());
+  final sideId = await repo.saveSchedule(
+    name: '兼职 · 周末班',
+    anchorDate: today,
+    classes: const [
+      ShiftClass(
+          name: '早班',
+          abbr: '早',
+          startMinute: 9 * 60,
+          endMinute: 17 * 60,
+          color: 0xFF34C759),
+      ShiftClass(
+          name: '晚班',
+          abbr: '晚',
+          startMinute: 17 * 60,
+          endMinute: 22 * 60,
+          color: 0xFFFF9F0A),
+    ],
+    cycle: const [0, 1],
+    makeCurrent: false,
+    teamCount: 1,
+    teamNames: L10n.defaultTeamNames(1),
+    ourTeamIndex: 0,
+    teamOffsets: const [0],
+  );
+  await repo.addScheduleOverlay(
+    scheduleId: sideId,
+    label: '兼职',
+    color: 0xFF34C759,
+    startDate: DateTime(today.year, today.month, 1),
+    endDate: DateTime(today.year, today.month + 1, 0),
+  );
+  await repo.addScheduleOverlay(
+    scheduleId: fallback.id,
+    label: '学车',
+    color: 0xFFFF9F0A,
+  );
+  await repo.saveManualShift(ManualShift(
+    day: dayNumber(today),
+    name: '临时支援',
+    abbr: '支',
+    startMinute: 9 * 60,
+    endMinute: 17 * 60,
+    color: 0xFFFF453A,
+  ));
+}
+
 Future<void> seedEmptyStates(AppDatabase db) async {
   await seedBlankSchedule(db);
   final repo = AppRepository(db);
@@ -940,6 +1029,7 @@ Future<void> seedEmptyStates(AppDatabase db) async {
 
 /// 所有屏都可能读 SharedPreferences（设置、引导、更新检查），给一份空的。
 void setUpVisualPrefs() {
+  AppTokens.christmasLook = ChristmasLook.off;
   SharedPreferences.setMockInitialValues(<String, Object>{});
 }
 
@@ -988,6 +1078,7 @@ Future<GlobalKey> pumpScreen(
   Map<String, Object> extraPrefs = const {},
   Size size = kVisualSize,
   AppFontSize fontSize = AppFontSize.standard,
+  FakeViewPadding? padding,
   Future<void> Function(WidgetTester tester)? beforeCapture,
   bool settleAfterCapture = true,
 }) async {
@@ -1003,6 +1094,18 @@ Future<GlobalKey> pumpScreen(
   // 回默认值——不写进 prefs 的话，「英文界面」渲染出来的其实还是中文。
   SharedPreferences.setMockInitialValues(
       <String, Object>{'language': language, 'fontSize': fontSize.name, ...extraPrefs});
+
+  // 圣诞档在 `VisualApp` 建主题**之前**就要钉好：`buildLightTheme` /
+  // `buildDarkTheme` 读的是 `AppTokens.christmasPalette`，晚一步就只能拍到
+  // 默认底色。整数下标是工装横向对比用的，正式设置只认 `christmasTheme`。
+  final lookIndex = extraPrefs['christmasLook'];
+  AppTokens.christmasLook = lookIndex is int &&
+          lookIndex >= 0 &&
+          lookIndex < ChristmasLook.values.length
+      ? ChristmasLook.values[lookIndex]
+      : (extraPrefs['christmasTheme'] == true
+          ? AppTokens.christmasDefaultLook
+          : ChristmasLook.off);
   stubPluginChannels();
 
   tester.view.physicalSize = Size(
@@ -1012,6 +1115,14 @@ Future<GlobalKey> pumpScreen(
   tester.view.devicePixelRatio = kVisualDpr;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  // 系统栏按真机实测值传（例：工作机横屏的状态栏 24 / 导航栏 48）。
+  // **不传就按 0 算** —— `AppLayout` 用「可用高」判档，而横屏手机上那 72dp
+  // 正好是「装得下 / 装不下」的分界，不模拟就等于把问题藏起来（v0.14.7 的
+  // 360×780 与 v0.14.10 的 780×360 都是这么量出来的）。
+  if (padding != null) {
+    tester.view.padding = padding;
+    addTearDown(tester.view.resetPadding);
+  }
 
   // 测试环境默认关掉阴影，玻璃的立体感会整个塌掉；渲染期间打开。
   // 这是框架的调试变量，用例结束时框架会校验它必须是原值，所以归还点在
@@ -1076,6 +1187,7 @@ Future<void> renderScreen(
   Map<String, Object> extraPrefs = const {},
   Size size = kVisualSize,
   AppFontSize fontSize = AppFontSize.standard,
+  FakeViewPadding? padding,
   Future<void> Function(WidgetTester tester)? beforeCapture,
   bool settleAfterCapture = true,
 }) async {
@@ -1088,6 +1200,7 @@ Future<void> renderScreen(
     extraPrefs: extraPrefs,
     size: size,
     fontSize: fontSize,
+    padding: padding,
     beforeCapture: beforeCapture,
     settleAfterCapture: settleAfterCapture,
   );
@@ -1186,6 +1299,47 @@ List<String> truncatedParagraphs(WidgetTester tester) {
           '（本来需要 ${ro.getMaxIntrinsicHeight(ro.size.width).toStringAsFixed(1)}，'
           '只拿到 ${ro.size.height.toStringAsFixed(1)}）');
     }
+  }
+  return hits;
+}
+
+/// **正文一行字最多能有多宽**（= `AppLayout.maxContentWidth`）。
+///
+/// 判据来自 `CenteredContent`：宽屏（可用宽 ≥ 720）下内容限宽 720 并居中。一行字
+/// 超过这个宽度，眼睛要在一条长线上来回找 —— 那是 `CenteredContent` 存在的全部理由。
+/// 这条护栏钉的是「哪一页后来把 `CenteredContent` 丢了，或新写的页忘了套」。
+const double kMaxReadableLineWidth = AppLayout.maxContentWidth;
+
+/// 抓出这一帧里**实际画出来比可读行宽还宽的行**。
+///
+/// 与 [truncatedParagraphs] 是互补的两件事：那一条问「字有没有被吃掉」，这一条问
+/// 「一行有没有铺得太开」。两条都不管好不好看，只管一条可断言的几何线。
+///
+/// ⚠️ **量的是「字实际铺开的宽度」，不是段落的盒子宽度**。段落盒子会被父级拉伸到
+/// 整行（`crossAxisAlignment.stretch` 一类），那样量出来的是「容器多宽」而不是
+/// 「字铺多开」—— 一段十二个字的说明躺在 800dp 的盒子里会被误报成 800dp 宽的行。
+/// 所以这里按整段选区取 `getBoxesForSelection` 的字形盒子，逐盒量 `right - left`
+/// 取最大值；居中 / 右对齐的短句也因此只按自己那一行的宽度计，不会被盒子宽度带偏。
+/// （`RenderParagraph` 在这个 Flutter 版本上**没有**公开的 `computeLineMetrics`，
+/// 别照别的版本里的写法抄。）
+List<String> overlongLines(
+  WidgetTester tester, {
+  double maxWidth = kMaxReadableLineWidth,
+}) {
+  final hits = <String>[];
+  for (final ro in tester.allRenderObjects.whereType<RenderParagraph>()) {
+    final plain = ro.text.toPlainText();
+    final text = plain.replaceAll('\n', ' ').trim();
+    if (text.isEmpty) continue;
+    double widest = 0;
+    for (final box in ro.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: plain.length),
+    )) {
+      final w = box.right - box.left;
+      if (w > widest) widest = w;
+    }
+    if (widest <= maxWidth) continue;
+    hits.add('最宽一行 ${widest.toStringAsFixed(1)} > $maxWidth ▸ 「$text」');
   }
   return hits;
 }

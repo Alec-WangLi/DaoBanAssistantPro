@@ -11,6 +11,8 @@ import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 /// v16 形态的 `shift_day_extras` DDL（v0.13.14 那一版，没有类型与备注）。
 const _v16ExtrasSchema = '''
 CREATE TABLE shift_day_extras (
@@ -32,6 +34,8 @@ Future<AppDatabase> _openV16() async {
     'INSERT INTO shift_day_extras (day, kind, minutes) VALUES (?, ?, ?)',
     [dayNumber(DateTime.utc(2026, 11, 12)), DayExtraKind.overtime.index, 120],
   );
+  raw.execute(v10ShiftClassAlarmsDdl);
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 16');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }
@@ -44,7 +48,7 @@ void main() {
     final repo = AppRepository(db);
     final day = dayNumber(DateTime.utc(2026, 11, 12));
 
-    final old = (await repo.listDayExtras())[day]!;
+    final old = (await repo.listDayExtras())[day]![0]!;
     expect(old.leaveMinutes, 240);
     expect(old.overtimeMinutes, 120);
     expect(old.leaveKind, isNull, reason: '老库不许猜请假类型');
@@ -55,6 +59,7 @@ void main() {
       day,
       DayExtraKind.leave,
       240,
+      scheduleId: 0,
       leaveKind: 'annual',
       note: '年假一天',
     );
@@ -62,16 +67,17 @@ void main() {
       day,
       DayExtraKind.overtime,
       120,
+      scheduleId: 0,
       note: '替班两小时',
     );
-    final written = (await repo.listDayExtras())[day]!;
+    final written = (await repo.listDayExtras())[day]![0]!;
     expect(written.leaveKind, 'annual');
     expect(written.leaveNote, '年假一天');
     expect(written.overtimeNote, '替班两小时');
 
     // 显式传 null 要真的把旧值清掉（insertOnConflictUpdate 是整行覆盖）。
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
-    final cleared = (await repo.listDayExtras())[day]!;
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
+    final cleared = (await repo.listDayExtras())[day]![0]!;
     expect(cleared.leaveKind, isNull);
     expect(cleared.leaveNote, isNull);
     expect(cleared.overtimeNote, '替班两小时');
@@ -87,11 +93,12 @@ void main() {
       day,
       DayExtraKind.leave,
       480,
+      scheduleId: 0,
       leaveKind: customLeaveKindKey('育儿假'),
       note: '孩子发烧',
     );
 
-    final row = (await repo.listDayExtras())[day]!;
+    final row = (await repo.listDayExtras())[day]![0]!;
     expect(customLeaveKindName(row.leaveKind), '育儿假');
     expect(isBuiltInLeaveKind(row.leaveKind), isFalse);
     expect(row.leaveNote, '孩子发烧');

@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/nav_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/glass/liquid_lens_controller.dart';
 import '../../core/glass/liquid_lens_metrics.dart';
@@ -22,6 +23,7 @@ import '../../core/motion.dart';
 import '../../core/widgets/lens_warped_cell.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/liquid_track.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 
 /// 悬浮液态玻璃胶囊导航：点击切整数 tab，拖拽跟手、松手停在手指位置。
 class GlassNavBar extends StatefulWidget {
@@ -217,8 +219,8 @@ class _GlassNavBarState extends State<GlassNavBar>
     final outerPad = isShort ? _outerPadShort : _outerPad;
     final activeColor = Theme.of(context).colorScheme.primary;
     final inactiveColor =
-        AppTokens.navInactiveForeground(context, isDark: isDark);
-    final fg = AppTokens.navForeground(activeColor); // 滑块上选中项前景
+        NavTokens.navInactiveForeground(context, isDark: isDark);
+    final fg = NavTokens.navForeground(activeColor); // 滑块上选中项前景
     final selectedIndex = _lens.previewIndex ?? _committedIndex;
 
     // **两棵树，不是一棵树上的两处开关。**
@@ -269,6 +271,96 @@ class _GlassNavBarState extends State<GlassNavBar>
     );
   }
 
+  /// 圣诞档的底栏装饰层（v0.14.29 起；v0.14.30 改饱满档；v0.14.32 改全宽雪檐 +
+  /// 沉到滑块 / 透镜之下）：
+  /// 胶囊上沿一条**全宽**雪檐（按胶囊圆角收薄两端、盖在胶囊玻璃上）+ 左右两端
+  /// 帽簇（松枝 / 大小两只金铃 / 冬青两叶两莓 / 小星 / 暖光点，贴在雪檐下沿）。
+  ///
+  /// **层位**：胶囊玻璃（含边光）之上、滑块 / 透镜与图标之下 —— 选中格的滑块
+  /// 或液态档的透镜会自然压在雪檐 / 帽簇上（v0.14.32 真机反馈：雪不能盖住滑块，
+  /// 要滑块在最上边）。调用方两档都在胶囊内接这一层：
+  ///   · 标准档经 `_withNavUnderlay` 插进 `Container(key: nav-capsule)` 的 child；
+  ///   · 液态档给 `LiquidTrack.underlay`（插在边光之后、透镜之前）。
+  ///
+  /// 关档返回 `null`（调用方不套 Stack、不插节点 ⇒ 中性档的树与像素一个都不变）。
+  /// 挂件自带 `IgnorePointer`，不碰胶囊的手势与命中区。
+  ///
+  /// 窄屏降级：格宽（`(胶囊宽 − 12) ÷ 格数`）< 80 时两端帽簇不挂（图标 / 文字前留不出
+  /// 位置），只留雪檐；矮屏（52 高）整组按 0.8 缩、雪檐高 8。
+  ///
+  /// [bleed]：标准档的胶囊本体带 1dp 描边（`Border.all` 默认宽），child 拿到的是
+  /// 内缩 1dp 的宽度；雪檐要盖到外轮廓，就由调用方传 1 往外扩出去，外层
+  /// `ClipRRect` 负责裁到胶囊圆角。
+  Widget? _navUnderlay(double capsuleH, {double bleed = 0}) {
+    if (AppTokens.christmasPalette == null) return null;
+    final bool short = capsuleH < _capsuleHeight;
+    final double capScale = short ? 0.8 : 1.0;
+    final double clusterScale = short ? 0.8 : 1.0;
+    final double snowH = SeasonalOrnament.snowCapHeight * capScale;
+    // 雪檐 + 帽簇贴胶囊圆角的几何内缩，不是间距节奏
+    // design-tokens-ignore: 挂件贴胶囊圆角内沿的几何内缩
+    const double clusterInset = 6.0;
+    final double clusterTop = snowH + 1.0;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        final double w = c.maxWidth + 2 * bleed;
+        // 与 `LiquidTrack` / `_iconsRow` 同一套：格宽内缩。
+        final double itemW = (c.maxWidth - 2 * _innerPad) / items.length;
+        final bool showClusters = itemW >= 80;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            // 雪檐：铺满整条胶囊宽，盒子贴胶囊上沿；两端靠 `cornerRadius` 收薄 +
+            // 外层胶囊 ClipRRect 裁成同轮廓。
+            Positioned(
+              left: -bleed,
+              top: -bleed,
+              child: SeasonalOrnament(
+                kind: SeasonalOrnamentKind.snowCap,
+                width: w,
+                scale: capScale,
+                cornerRadius: capsuleH / 2,
+              ),
+            ),
+            if (showClusters) ...<Widget>[
+              Positioned(
+                left: clusterInset - bleed,
+                top: clusterTop - bleed,
+                child: SeasonalOrnament(
+                  kind: SeasonalOrnamentKind.navLeftCluster,
+                  scale: clusterScale,
+                ),
+              ),
+              Positioned(
+                right: clusterInset - bleed,
+                top: clusterTop - bleed,
+                child: SeasonalOrnament(
+                  kind: SeasonalOrnamentKind.navRightCluster,
+                  scale: clusterScale,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  /// 标准档：把 [_navUnderlay] 插在胶囊 `Container` 的 child 最底层（`StackFit.passthrough`
+  /// 让原 Padding 子树拿到完全相同的约束）。关档原样返回 [child]。
+  Widget _withNavUnderlay(double capsuleH, Widget child) {
+    final Widget? underlay = _navUnderlay(capsuleH, bleed: 1.0);
+    if (underlay == null) return child;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(child: IgnorePointer(child: underlay)),
+        child,
+      ],
+    );
+  }
+
   /// **标准档**：今天那棵树。
   ///
   /// 别在这里顺手改东西 —— 它的「不变」就是这一版对用户那条硬性要求的回答。
@@ -314,80 +406,84 @@ class _GlassNavBarState extends State<GlassNavBar>
                     height: capsuleH,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(capsuleH / 2),
-                      border: Border.all(color: AppTokens.navBorder(isDark)),
+                      border: Border.all(color: NavTokens.navBorder(isDark)),
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: AppTokens.navFill(isDark),
+                        colors: NavTokens.navFill(isDark),
                       ),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(_innerPad),
-                      child: LayoutBuilder(
-                        builder: (context, c) {
-                          final itemW = c.maxWidth / items.length;
-                          return GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTapDown: (d) =>
-                                _press(d.localPosition.dx, itemW),
-                            onTapUp: (_) => _release(),
-                            onTapCancel: _onTapCancel,
-                            onHorizontalDragStart: (d) =>
-                                _dragStart(d.localPosition.dx, itemW),
-                            onHorizontalDragUpdate: (d) =>
-                                _dragUpdate(d.localPosition.dx, itemW),
-                            onHorizontalDragEnd: (_) => _release(),
-                            onHorizontalDragCancel: _cancel,
-                            child: Stack(
-                              children: [
-                                // 滑块：平滑吸附到最近功能区，按下放大、松手弹簧回弹
-                                AnimatedPositioned(
-                                  key: const Key('nav-highlight'),
-                                  duration: _lens.dragging
-                                      ? Duration.zero
-                                      : AppTokens.durFast,
-                                  curve: Curves.easeOutCubic,
-                                  left: _lens.page * itemW,
-                                  top: 0,
-                                  bottom: 0,
-                                  width: itemW,
-                                  child: AnimatedScale(
-                                    scale: _lens.pressed ? 1.22 : 1.0,
-                                    duration: AppTokens.durMed,
-                                    curve: Curves.easeOutBack,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(
-                                            AppTokens.radiusL),
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: AppTokens
-                                              .accentGradient(activeColor)
-                                              .colors,
-                                        ),
-                                        border: Border.all(
-                                          color: Colors.white.withValues(
-                                              alpha: isDark ? 0.28 : 0.85),
-                                        ),
-                                        boxShadow: <BoxShadow>[
-                                          BoxShadow(
-                                            color: Colors.black
-                                                .withValues(alpha: 0.12),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 4),
+                    child: _withNavUnderlay(
+                      capsuleH,
+                      Padding(
+                        padding: const EdgeInsets.all(_innerPad),
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            final itemW = c.maxWidth / items.length;
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapDown: (d) =>
+                                  _press(d.localPosition.dx, itemW),
+                              onTapUp: (_) => _release(),
+                              onTapCancel: _onTapCancel,
+                              onHorizontalDragStart: (d) =>
+                                  _dragStart(d.localPosition.dx, itemW),
+                              onHorizontalDragUpdate: (d) =>
+                                  _dragUpdate(d.localPosition.dx, itemW),
+                              onHorizontalDragEnd: (_) => _release(),
+                              onHorizontalDragCancel: _cancel,
+                              child: Stack(
+                                children: [
+                                  // 滑块：平滑吸附到最近功能区，按下放大、松手弹簧回弹。
+                                  // 它在装饰层（`_withNavUnderlay`）之上 ⇒ 永远盖住雪檐。
+                                  AnimatedPositioned(
+                                    key: const Key('nav-highlight'),
+                                    duration: _lens.dragging
+                                        ? Duration.zero
+                                        : AppTokens.durFast,
+                                    curve: Curves.easeOutCubic,
+                                    left: _lens.page * itemW,
+                                    top: 0,
+                                    bottom: 0,
+                                    width: itemW,
+                                    child: AnimatedScale(
+                                      scale: _lens.pressed ? 1.22 : 1.0,
+                                      duration: AppTokens.durMed,
+                                      curve: Curves.easeOutBack,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                              AppTokens.radiusL),
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: AppTokens
+                                                .accentGradient(activeColor)
+                                                .colors,
                                           ),
-                                        ],
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                                alpha: isDark ? 0.28 : 0.85),
+                                          ),
+                                          boxShadow: <BoxShadow>[
+                                            BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.12),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                _iconsRow(isShort, fg, inactiveColor,
-                                    selectedIndex),
-                              ],
-                            ),
-                          );
-                        },
+                                  _iconsRow(isShort, fg, inactiveColor,
+                                      selectedIndex),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -400,7 +496,7 @@ class _GlassNavBarState extends State<GlassNavBar>
     );
   }
 
-  /// **液态档**：三层 —— 胶囊 / 透镜 / 图标。
+  /// **液态档**：四层 —— 胶囊 / 可选装饰层（圣诞档）/ 透镜 / 图标。
   ///
   /// 图标放最上是有意的：24px 的小图标被透镜放大扭曲之后既不好看也不好读，而用户
   /// 要的那圈光本来就是「**透过透镜看胶囊**」，不需要动图标。
@@ -430,6 +526,9 @@ class _GlassNavBarState extends State<GlassNavBar>
             capsuleH: capsuleH,
             pad: _innerPad,
             controller: _lens,
+            // 圣诞档装饰层（v0.14.32）：插在胶囊玻璃 / 边光之后、透镜之前 ——
+            // 透镜扫过时压在雪檐与帽簇上（滑块 / 透镜永远最上）。关档 null 不插节点。
+            underlay: _navUnderlay(capsuleH),
             // ⚠️ **写死 10 / 10，两个高度都用它。** 别改成
             // `LiquidLensMetrics.forCapsule(capsuleH)` —— 矮屏那一档胶囊是 52 高，
             // 跟着取会变成 8.1，横屏（900×420）与小窗两档的画面就变了，而

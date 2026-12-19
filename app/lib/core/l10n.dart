@@ -68,11 +68,25 @@ class L10n {
   static String get sectionAppearance => t('外观', 'Appearance');
   static String get sectionDesktop => t('桌面', 'Home screen');
   static String get sectionSchedule => t('排班', 'Schedule');
+  // 排班与桌面各只有一个入口，合在一张卡、共用这一个标题（2026-12-03）。
+  static String get sectionScheduleDesktop =>
+      t('排班与桌面', 'Schedule & home screen');
   static String get sectionAlarm => t('闹钟', 'Alarm');
   static String get sectionData => t('数据', 'Data');
   static String get sectionPermission => t('权限', 'Permissions');
   static String get sectionAbout => t('关于', 'About');
   static String get sectionSupport => t('支持', 'Support');
+  // 「关于」与「支持」并成一张卡、共用这一个标题（2026-12-03）。
+  static String get sectionAboutSupport => t('关于与支持', 'About & support');
+
+  /// 「我的」页外观卡里那一行入口：语言 / 字号 / 液态玻璃 / 触觉搬进了子页。
+  /// 标题取四个字（200dp 小窗下 ListTile 的标题区只有 ~88dp，「更多外观设置」
+  /// 会折成三行）；细节写在副标题里。
+  static String get moreAppearance => t('外观设置', 'Appearance');
+  static String get moreAppearanceSubtitle =>
+      t('语言、字号、液态玻璃与触觉', 'Language, text size, glass and haptics');
+  static String get appearanceTextTitle => t('语言与字号', 'Language & text size');
+  static String get appearanceMaterialTitle => t('材质与触觉', 'Glass & haptics');
 
   // 按天改班（换班 / 请假覆盖）
   static String get adjustShift => t('调整班次', 'Adjust shift');
@@ -159,6 +173,26 @@ class L10n {
   static String get enabled => t('已开启', 'Enabled');
   static String get goEnable => t('去开启', 'Enable');
   static String get goSettings => t('去设置', 'Settings');
+
+  /// 「我的」页那一行权限摘要的标题。页面里的整页标题沿用
+  /// [sectionPermission]（「权限」），这里说清是「检查」。
+  static String get permSummaryTitle => t('权限检查', 'Permission check');
+
+  /// 摘要行副标题。三种情况各说各的：
+  /// · 全开 → 「全部已开启」；
+  /// · 有能读到的项关着 → 「N 项待开启」；
+  /// · 还有读不到状态的厂商项 → 「M 项建议检查」（不谎称它们「待开启」）。
+  static String permSummaryLine(int pending, int advisory) {
+    if (pending == 0 && advisory == 0) {
+      return t('全部已开启', 'All granted');
+    }
+    if (pending > 0 && advisory > 0) {
+      return t('$pending 项待开启 · $advisory 项建议检查',
+          '$pending to enable · $advisory to review');
+    }
+    if (pending > 0) return t('$pending 项待开启', '$pending to enable');
+    return t('$advisory 项建议检查', '$advisory to review');
+  }
 
   // 常用按钮
   static String get save => t('保存', 'Save');
@@ -338,6 +372,10 @@ class L10n {
   static String get vibrateOnlyRingtone => t('仅震动', 'Vibrate only');
   static String get vibrateOnlyRingtoneSubtitle =>
       t('只震动，不发出声音', 'Vibrates without making a sound');
+  static String get fadeInRingtone => t('渐响', 'Fade in');
+  static String get fadeInRingtoneSubtitle => t(
+      '20 秒内从无声慢慢升到设定音量',
+      'Ramps from silent up to your volume over 20 seconds');
   static String get setVibrateOnlyRingtone =>
       t('已设为「仅震动」，下次响铃生效', 'Set to "Vibrate only", takes effect next alarm');
   static String get preview => t('试听', 'Preview');
@@ -394,6 +432,14 @@ class L10n {
   static String get aboutRepository => t('开源仓库', 'Source code');
   static String get aboutIssues => t('问题反馈', 'Feedback');
   static String get aboutIssuesValue => 'GitHub Issues';
+  static String get aboutCoolapk => '酷安';
+  static String get aboutCoolapkValue => t(
+      '打开作者主页，可私信或评论', 'Open the author profile to message or comment');
+  static String get aboutXiaohongshu => '小红书';
+  static String get aboutXiaohongshuValue => t(
+      '打开作者主页，可私信或评论', 'Open the author profile to message or comment');
+  static String get aboutFeedbackOpenFailed => t(
+      '没能打开这个 App，请确认已安装', 'Could not open the app - please check it is installed');
   static String get aboutPrivacyTitle => t('隐私', 'Privacy');
   static String get aboutPrivacyBody => t(
       '无账号、无广告、无后端。排班、待办与设置只存在这台手机上，不会上传。',
@@ -443,15 +489,17 @@ class L10n {
 
   // 支持者专属（打赏后自报解锁）
   static String get supporterOnly => t('支持者专属', 'For supporters');
-  static String get supportUnlockHint =>
-      t('打赏后解锁 · 首期是一封信', 'Unlocks after a tip — the first is a letter');
-  static String get supportUnlockedHint =>
-      t('一封写给支持者的信', 'A letter to supporters');
+  static String get supportUnlockHint => t(
+      '打赏后解锁 · 一封来信与专属功能',
+      'Unlocks after a tip — a letter and supporter features');
+  static String get supportUnlockedHint => t(
+      '一封来信 · 圣诞外观 · 附加排班',
+      'A letter · Christmas look · Additional schedules');
   static String get donatePaidUnlock => t('我已完成支付', "I've paid");
   static String get donateUnlockTitle => t('已完成支付？', 'Payment complete?');
   static String get donateUnlockContent => t(
       '打赏是自愿的，未支付也不影响使用。确认你已完成支付，就能解锁支持者专属内容。',
-      'Tips are optional and nothing is locked behind them. Confirm you have paid to unlock the supporter content.');
+      'Tips are optional — everything essential works whether or not you tip. Confirm you have paid to unlock the supporter content.');
   static String get donateUnlockCancel => t('还没有', 'Not yet');
   static String get donateUnlockConfirm => t('已完成', 'Done');
   static String get donateUnlocked =>
@@ -464,17 +512,114 @@ class L10n {
   static String get supporterLetterBody => t(
       '谢谢你愿意为这个 App 花一杯奶茶的钱。\n\n'
       '倒班助手Pro 没有广告，没有会员，也没有后台。它只是把倒班的人每天要算的那几件事 —— 今天什么班、几点该起、交班要记住什么 —— 老老实实做好。\n\n'
-      '你的支持不会解锁更多功能：该有的功能本来就会给所有人。它只是让我知道，这件事值得继续做下去。\n\n'
-      '以后这里会放一些只给支持者的小东西 —— 也许是一封更新手记，也许是一个提前体验的新版本。现在先欠着。\n\n'
+      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边会多一点装饰和可选的进阶功能 —— 比如下面这套节日外观，以及附加排班（同一天再套用其他排班表）。\n\n'
+      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。附加排班是另一项支持者专属功能：打开后可在排班管理里给主排班加上最多 3 个附加排班，同一天各自显示班次、各自提醒。以后还会有更新手记、提前体验的新版本。\n\n'
       '—— Alec',
       'Thank you for spending the price of a milk tea on this app.\n\n'
       'Shift Assistant Pro has no ads, no membership and no server. It just does the few things a shift worker needs to work out every day — which shift today, when to get up, what to hand over — as plainly as it can.\n\n'
-      'Your support does not unlock more features; everything the app should do is available to everyone. It just tells me this is worth continuing.\n\n'
-      'One day there will be small things here for supporters only — a note with an update, perhaps an early look at a new version. For now, I owe you one.\n\n'
+      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters get a little extra decoration and optional extras — like the festive look below, and additional schedules (another schedule that also applies on the same day).\n\n'
+      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. Additional schedules are another supporter feature: turn it on to add up to 3 schedules alongside your main schedule in Schedule management, each showing its shifts and ringing its own alarms. More notes and early builds will follow.\n\n'
       '— Alec');
-  static String get supporterMoreComing => t(
-      '以后的支持者专属内容会继续放在这一页。',
-      'More supporter-only things will land on this page.');
+  static String get supporterLooksTitle => t('专属外观', 'Supporter looks');
+
+  // ── 支持者专属功能：附加排班 ──
+  static String get supporterFeaturesTitle =>
+      t('专属功能', 'Supporter features');
+  static String get supporterOverlaySchedulesTitle =>
+      t('附加排班', 'Additional schedules');
+  static String get supporterOverlaySchedulesHintOff => t(
+      '打开后可在「排班管理」里添加附加排班，也可给某天临时加一班：同一天生效多套班次，各自展示并各自提醒闹钟。',
+      'Turn on to add additional schedules in Schedule management or add a one-off shift to a day — multiple shifts on the same day, each shown and each with its own alarms.');
+  static String get supporterOverlaySchedulesHintOn => t(
+      '已打开，可到「我的 → 排班管理 → 附加排班」添加。',
+      'On — add them under Profile → Schedule management → Additional schedules.');
+
+  // ── 附加排班管理 ──
+  static String get overlaySchedulesTitle => t('附加排班', 'Additional schedules');
+  static String get overlaySchedulesHint => t(
+      '主排班之外，同一天还要按另一套排班表上班或上课时，在这里加一个附加排班。各自显示班次、各自提醒闹钟，最多 3 个。',
+      'Add another schedule that also applies on the same day as your main schedule — a part-time job or classes, say. Each shows its own shifts and rings its own alarms. Up to 3.');
+  static String get overlayAdd => t('添加附加排班', 'Add additional schedule');
+  static String get overlayLimitReached =>
+      t('最多添加 3 个附加排班', 'Up to 3 additional schedules');
+  static String get overlayDuplicate =>
+      t('这套排班表已经添加为附加排班了', 'That schedule is already an additional schedule');
+  static String get overlayMoveUp => t('上移', 'Move up');
+  static String get overlayMoveDown => t('下移', 'Move down');
+  static String get overlayNoSchedules =>
+      t('还没有排班表，先添加一套排班表', 'No schedules yet — add a schedule first');
+  static String get overlayDisabled => t('已停用', 'Off');
+  static String get overlayEditorAddTitle =>
+      t('添加附加排班', 'Add additional schedule');
+  static String get overlayEditorEditTitle =>
+      t('编辑附加排班', 'Edit additional schedule');
+  static String get overlayScheduleLabel => t('排班表', 'Schedule');
+  static String get overlayLabelField => t('显示名称', 'Display name');
+  static String get overlayLabelHint =>
+      t('留空用排班表名', 'Blank uses schedule name');
+  static String get overlayColorLabel => t('显示颜色', 'Display colour');
+  static String get overlayColorFollowShift =>
+      t('跟随班次颜色', 'Follow shift colours');
+  static String get deleteOverlayTitle =>
+      t('删除附加排班？', 'Delete additional schedule?');
+  static String get overlayRangeInvalid => t(
+      '结束日期不能早于开始日期', 'End date cannot be earlier than start date');
+  static String get overlayNotActiveRange => t(
+      '所选日期里，这条附加排班并非每天生效，不能批量调整',
+      'This additional schedule is not active on every selected day');
+  static String get overlaySameAsPrimary => t(
+      '所选日期里，附加排班和主排班是同一套，无需调整',
+      'The additional schedule is the same as the main schedule on these days');
+
+  // ── 手动临时加一班 ──
+  static String get manualLaneLabel => t('临时', 'Extra');
+  static String get manualShiftAdd => t('临时加一班', 'Add one-off shift');
+  static String get manualShiftEdit =>
+      t('编辑临时班次', 'Edit one-off shift');
+  static String get manualShiftName => t('班次名称', 'Shift name');
+  static String get manualShiftNameHint =>
+      t('如：临时支援', 'e.g. Cover shift');
+  static String get manualShiftAbbr => t('格子简称', 'Cell label');
+  static String get manualShiftAbbrHint =>
+      t('留空自动取首字', 'Blank uses first character');
+  static String get manualShiftColor => t('临时班次颜色', 'One-off colour');
+  static String get manualShiftNeedsName =>
+      t('请先填写班次名称', 'Enter a shift name first');
+  static String manualShiftSaved(String name) => t(
+      '已保存临时班次「$name」', 'Saved one-off shift "$name"');
+  static String get deleteManualShiftTitle =>
+      t('删除临时班次？', 'Remove one-off shift?');
+  static String deleteManualShiftContent(String name) => t(
+      '「$name」会从这一天移除，主排班与附加排班不受影响。',
+      '“$name” will be removed from this day. Main and additional schedules are untouched.');
+  static String get manualShiftDeleted =>
+      t('已删除临时班次', 'One-off shift removed');
+  static String get manualAlarmStart => t('开始提醒', 'Start reminder');
+  static String get manualAlarmEnd => t('结束提醒', 'End reminder');
+  static String get manualAlarmHint => t(
+      '提醒开关可在闹钟页按天单独设置',
+      'You can toggle this day on the alarm page');
+
+  // ── 日历排班显示筛选 / 跨排班批量调整 ──
+  static String get laneFilterTitle => t('显示哪个排班', 'Show schedule');
+  static String get laneFilterAll => t('全部', 'All');
+  static String get laneFilterPrimary => t('主排班', 'Main');
+  static String get lanePickTitle => t('调整哪个排班？', 'Adjust which schedule?');
+  static String get lanePickPrimary => t('主排班', 'Main schedule');
+  static String deleteOverlayContent(String name) => t(
+      '「$name」的附加排班会被删除，主排班不受影响。',
+      'The additional schedule “$name” will be removed. The main schedule is untouched.');
+  static String get supporterChristmasTitle =>
+      t('圣诞外观', 'Christmas look');
+  static String get supporterChristmasHintOff => t(
+      '打开后，整个应用换上圣诞配色。',
+      'Turn on to dress the whole app in Christmas colours.');
+  static String get supporterChristmasHintOn => t(
+      '已打开，整个应用都是节日外观。',
+      'On — the whole app is in the Christmas look.');
+  static String get supporterChristmasAfterSeason => t(
+      '圣诞季已过，可随时关闭。',
+      'Christmas is over — you can turn it off anytime.');
 
   // 待办（日程）
   static String get noEvents => t('还没有待办事项，点右下角添加', 'No todos yet, tap + to add');
@@ -535,10 +680,13 @@ class L10n {
       '小月没有的日期会落在当月最后一天；同一天只出现一次',
       'Days that do not exist in a month fall on its last day; never twice in a day');
 
-  /// 「按班次」一档的匹配口径 —— 用户 2026-10-22 点名要的提醒。
+  /// 「按班次」一档的匹配口径（精确到排班 · 班次）。
   static String get shiftRuleHint => t(
-      '按班次名称匹配；换排班表后，新表里有同名班次就会继续生效',
-      'Matched by shift name — switching schedules keeps it working if the new one has the same name');
+      '按「排班 · 班次」精确匹配；旧规则里的纯班次名仍按同名匹配全部排班',
+      'Matched by schedule + shift; legacy name-only rules still match that shift in every schedule');
+
+  static String shiftRuleLegacy(String name) =>
+      t('$name（全部排班）', '$name (any schedule)');
 
   static String get shiftAnchorHint => t(
       '提醒落在班次值班时间里时按那天的班次算（跨午夜的班次会落在次日）',
@@ -557,12 +705,19 @@ class L10n {
       'On ${names.join(', ')}');
 
   static String get ruleNeedsShift => t('先选一个班次', 'Pick at least one shift');
+  static String get ruleNeedsWeekday =>
+      t('先选星期几', 'Pick at least one day of the week');
   static String get ruleNeedsMonthDay => t('先选一天', 'Pick at least one day');
   static String get repeats => t('重复', 'Repeats');
   static String get startsOn => t('从这天起', 'Starts on');
   static String get skipThisOccurrence => t('只这一次不要了', 'Skip this one');
   static String get deleteWholeSeries => t('删除整个重复', 'Delete the whole repeat');
   static String get deleteRecurringTitle => t('这条待办是重复的', 'This todo repeats');
+  static String get deleteCustomAlarmTitle =>
+      t('删除这条闹钟？', 'Delete this alarm?');
+  static String deleteCustomAlarmContent(String name, String time) => t(
+      '「$time $name」会被永久删除，响铃也随之取消，无法恢复。',
+      '"$time $name" will be deleted for good and will no longer ring. This cannot be undone.');
   static String deleteRecurringContent(String name) => t(
       '「$name」会自己按周期出现。你可以只跳过这一次，也可以让它以后都不再出现。',
       '"$name" comes back on its own. You can skip just this one, or stop it for good.');
@@ -634,6 +789,13 @@ class L10n {
   // 闹钟
   static String get customAlarms => t('自定义闹钟', 'Custom alarms');
   static String get noCustomAlarms => t('还没有自定义闹钟，点下方「新建闹钟」添加。', 'No custom alarms yet, tap "New alarm" below.');
+
+  /// 横屏双排时的同一句空态：「新建闹钟」被收进了标题行右上角，不再是「下方」。
+  ///
+  /// 单列版式仍用 [noCustomAlarms] —— 那里按钮条确实在屏幕底部。
+  static String get noCustomAlarmsCorner => t(
+      '还没有自定义闹钟，点右上角「新建闹钟」添加。',
+      'No custom alarms yet, tap "New alarm" at the top right.');
   static String get upcoming30 => t('未来 30 天班次闹钟', 'Shift alarms in next 30 days');
   static String get noUpcoming30 => t('近 30 天无班次闹钟', 'No shift alarms in next 30 days');
   static String get testAlarmScheduled => t('已排定测试闹钟，10 秒后响铃', 'Test alarm set, rings in 10s');
@@ -641,6 +803,10 @@ class L10n {
 
   /// 自定义闹钟在「下一次响铃」摘要里的名字（与原生那批请求里的 label 同一个词）。
   static String get customAlarmTitle => t('自定义闹钟', 'Custom alarm');
+
+  /// 自定义闹钟标题输入框的提示语（可选字段，空着回落 [customAlarmTitle]）。
+  static String get alarmTitleHint =>
+      t('可选，如「起床」', 'Optional');
 
   /// 距下一次响铃还有多久。
   ///
@@ -797,13 +963,6 @@ class L10n {
   static String spanConflicts(String name, String range) => t(
       '与「$name」的 $range 重叠了 —— 一天只能有一套排班，改开一点或先改那一段。',
       'Overlaps “$name” ($range) — a day can only have one schedule. Adjust the dates or edit that period first.');
-  static String get noScheduleHere => t('这段时间没有排班', 'No schedule for these dates');
-  /// 指路那一层的下一句。**不提「其余时间」这个名字**：指路出现在「整月一天班都
-  /// 没有」时，而那种情形可能**根本没有任何段** —— 那时时间线上那一行写的是
-  /// 「全部日子」（见 [allDates]），照着旧文案去找「其余时间」会找不到。
-  static String get noScheduleHereHint => t(
-      '去「我的 → 排班管理 → 排班时段」里加一段，或者给这些日子挑一套班表',
-      'Add a period under Me → Schedules → Schedule timeline, or pick a schedule for these dates');
   static String get unusedSchedule => t('未使用', 'Unused');
   static String get unusedHint =>
       t('未使用 —— 去上面的「排班时段」把它排进去', 'Unused — put it on the timeline above');
@@ -844,6 +1003,14 @@ class L10n {
       'Counts towards night days in Statistics only — no effect on rotation or alarms');
   static String get alarmTime => t('响铃', 'Alarm');
 
+  /// 联动闹钟的触发锚点：固定钟点 / 上班时刻 / 下班时刻。
+  ///
+  /// 分段器只有 3 格，窄屏（200dp 小窗）里容不下长标签 —— 用两字短词，
+  /// 实际响铃钟点显示在上面的时间块里。
+  static String get alarmAnchorFixed => t('固定', 'Fixed');
+  static String get alarmAnchorStart => t('上班', 'Start');
+  static String get alarmAnchorEnd => t('下班', 'End');
+
   static String get addAlarm => t('添加闹钟', 'Add alarm');
 
   /// 闹钟名输入框的标签与提示。
@@ -873,6 +1040,14 @@ class L10n {
       return t('$shiftName提醒', '$shiftName alarm');
     }
     return '$shiftName · $name';
+  }
+
+  /// 叠加轨的班次闹钟标题：带上方案 / 叠加的展示名，和主轨区分开。
+  static String overlayShiftAlarmTitle(
+      String sourceLabel, String shiftName, String? label) {
+    final base = shiftAlarmTitle(shiftName, label);
+    final src = sourceLabel.trim();
+    return src.isEmpty ? base : '$src · $base';
   }
 
   /// 响铃时间落在上班**前一天**时的钟点写法（班次编辑的选择块 / 日历信息卡）。
@@ -1131,6 +1306,20 @@ class L10n {
       '每月 $segments 段 · $teams 个班组',
       '$segments segments a month · $teams teams');
 
+  /// 组合模板卡片：在原有副标题后补上「含 N 个附加排班」。
+  static String savedTemplateWithOverlays(String base, int count) => t(
+      '$base · 含 $count 个附加排班',
+      count == 1
+          ? '$base · 1 additional schedule'
+          : '$base · $count additional schedules');
+
+  /// 套用组合模板会把附加排班顶超上限时的提示。
+  static String savedTemplateOverlayLimit(
+          int max, int existing, int need) =>
+      t(
+          '附加排班最多 $max 个：现有 $existing 个，这套模板还需 $need 个 —— 请先到「排班管理 → 附加排班」删掉不需要的再试',
+          'Up to $max additional schedules: $existing already added and this template needs $need more — remove some under Schedule management → Additional schedules and try again');
+
   /// 排班管理页里按月方案那一行的尾巴。
   ///
   /// **替掉基准日**：按月不用它（每月 1 号恒等于第一段），印出来就是个不生效的值。
@@ -1156,8 +1345,11 @@ class L10n {
       '闹钟 $time 等 $total 个', 'Alarm $time (+${total - 1})');
   static String get otherCrews => t('其他班组', 'Other crews');
 
-  /// 信息卡那行「本月统计」的前缀，后面接 `早12 · 午8 · 夜8 · 休6`（班次简称
+  /// 「本月统计」那一行的前缀，后面接 `早12 · 午8 · 夜8 · 休6`（班次简称
   /// 直接取 `ShiftClass.shortLabel`，日历格子里已经在用那一套，中英文各自成立）。
+  ///
+  /// v0.14.7 起 App 底栏信息卡不再画这一行（统计页接管），只剩**桌面小组件的
+  /// 今日卡**在用 —— 别因为它「界面上没了」就把这个串删掉。
   static String get monthTally => t('本月', 'This month');
   static String get savedAndRescheduled => t('已保存并重排闹钟', 'Saved & alarms rescheduled');
   static String switchedTo(String name) => isEn ? 'Switched to $name' : '已切换到 $name';
@@ -1272,6 +1464,15 @@ class L10n {
   /// 信息卡上的**调班备注**行（与请假 / 加班备注并列，但各存各的）。
   static String shiftNoteLine(String note) =>
       isEn ? 'Note: $note' : '备注：$note';
+
+  /// 调班弹层里「只存备注、不改班次」那颗按钮。
+  ///
+  /// 2026-12-09 issue #18：原来备注只能随「点某个班次」一起提交，用户改完备注
+  /// 直接退出弹层就丢了。这颗按钮把「保存备注」变成一条独立的提交路径。
+  static String get saveNote => t('保存备注', 'Save note');
+
+  /// 只保存备注后弹出的提示。
+  static String get noteSaved => t('备注已保存', 'Note saved');
 
   static String dayExtraSaved(String range, String kind, String duration) => isEn
       ? 'Saved $kind $duration on $range'
@@ -1388,6 +1589,7 @@ class L10n {
 
   static String get exportFieldDate => t('日期', 'Date');
   static String get exportFieldWeekday => t('星期', 'Weekday');
+  static String get exportFieldSource => t('排班/来源', 'Source');
   static String get exportFieldStatus => t('状态', 'Status');
   static String get exportFieldShift => t('班次', 'Shift');
   static String get exportFieldTimes => t('起止时间', 'Start–end');
@@ -1406,6 +1608,19 @@ class L10n {
   static String get exportStatusUnscheduled => t('未排班', 'Unscheduled');
   static String get exportYes => t('是', 'Yes');
   static String get exportNo => t('否', 'No');
+
+  /// 统计页的排班筛选条。
+  static String get statsScopeLabel => t('统计范围', 'Scope');
+  static String get statsScopeAll => t('全部', 'All');
+  static String get statsScopePrimary => t('主排班', 'Main');
+
+  /// CSV「排班/来源」列：主排班 / 各附加排班。
+  static String statsSourcePrimary(String name) =>
+      t('主排班 · $name', 'Main · $name');
+  static String statsSourceOverlay(String name) =>
+      t('附加 · $name', 'Additional · $name');
+  /// CSV「方案/来源」列：手动临时加的一班。
+  static String statsSourceManual() => t('临时班次', 'One-off shift');
 
   /// 星期几的短名（CSV 一列用）。
   static String weekdayShort(DateTime d) {
@@ -1481,8 +1696,10 @@ class L10n {
             'The toolbar button opens the schedule-timeline overview (which schedule is in force, which period today falls in); the arrows change month'),
         t('要单独改某几天的班（请假、跟同事换班）：点底栏信息卡上那行班次，或长按格子拖选一段',
             'To change just a few days (a day off, or swapping with a colleague): tap the shift row on the info card, or long-press a cell and drag to pick a range'),
-        t('改过的那天有小圆点、信息卡写「已调班」，选择层里可一键「恢复轮转」',
-            'An overridden day carries a small dot and reads "Shift changed", and the picker offers a one-tap "Restore rotation"'),
+        t('改过的那天有小圆点、信息卡写「已调班」，在「调整班次」面板里可一键「恢复轮转」',
+            'An overridden day carries a small dot and reads "Shift changed", and the Adjust shift sheet offers a one-tap "Restore rotation"'),
+        t('写了备注的那天，格子左上角有个深蓝点；备注全文在选中那天的信息卡里',
+            'A day with a note shows a small blue dot in its top-left corner; select that day to read the full note on the info card'),
       ];
   static String get guideSchedTitle => t('排班管理', 'Schedule management');
   static List<String> get guideSchedDesc => [
@@ -1502,6 +1719,8 @@ class L10n {
             'Once it looks right, "Save as template" and pick it next time you create one'),
         t('要换哪套上场：在「排班时段」加一段，或改「其余时间」那一行；想只跟着法定节假日休班，开「跟随法定节假日（无班次）」',
             'To put another schedule in force, add a period under "Schedule timeline" or edit the "Other dates" row; turn on "Follow legal holidays (no shifts)" for a blank schedule that rests on legal holidays'),
+        t('附加排班（支持者专属）：在「我的 → 支持者 → 支持者功能」打开开关后，这里会多出「附加排班」，最多 3 个，可设显示名称、显示颜色、生效日期范围与启用开关；同一天主排班与附加排班的班次都会显示并各自提醒',
+            'Additional schedules (supporter feature): turn on the switch in Me → Supporter → Supporter features and this page gains "Additional schedules" — up to 3 alongside your main schedule, each with a display name, colour, active date range and enable switch; every shift on a day shows and rings'),
       ];
   static String get guideAlarmTitle => t('闹钟', 'Alarms');
   static List<String> get guideAlarmDesc => [
@@ -1511,12 +1730,16 @@ class L10n {
             'Each shift can carry up to 10 alarms, each with an optional name ("Wake up", "Nap")'),
         t('闹钟页列出未来 30 天，每天能单独关',
             'The alarm page lists the next 30 days, each with its own toggle'),
-        t('也能加自定义闹钟：一次性 / 每天 / 每周',
-            'Add custom alarms too: once / daily / weekly'),
+        t('也能加自定义闹钟：一次性 / 每天 / 每周 / 按班次（含休班），还能起标题',
+            'Add custom alarms too: once / daily / weekly / by shift (rest shifts included), with an optional title'),
         t('响铃落在前一天、当天还是次日，是按上班时间算出来的，班次列表里会标出来',
             'Whether an alarm lands the day before, the same day or the next day is worked out from the shift times, and the list marks which'),
+        t('每条班次闹钟还能选「固定 / 上班 / 下班」：固定照旧按设定钟点，上班或下班则跟随当天班次的实际上班 / 下班时刻',
+            'Each shift alarm can also anchor to Fixed, Start or End: Fixed keeps the set clock time, while Start or End follows that day\'s actual shift start or end time'),
         t('铃声可用内置、系统铃声、从手机里自选，或选「仅震动」只震不响',
             'Pick a built-in, system or your own ringtone — or "Vibrate only" to ring silently'),
+        t('「我的 → 闹钟 → 渐响」打开后，响铃音量会在 20 秒内从无声升到设定音量',
+            'Turn on Me → Alarm → Fade in to rise from silence to your set volume over 20 seconds'),
       ];
   static String get guideTodoTitle => t('待办', 'Todo');
   static List<String> get guideTodoDesc => [
@@ -1552,14 +1775,16 @@ class L10n {
       ];
   static String get guideAppearanceTitle => t('外观', 'Appearance');
   static List<String> get guideAppearanceDesc => [
-        t('「我的 → 外观」可切跟随系统 / 浅色 / 深色，选 5 种主色调，中英文切换',
-            'Me → Appearance: follow the system / light / dark, pick one of 5 accent colours, switch between Chinese and English'),
+        t('「我的 → 外观」可切跟随系统 / 浅色 / 深色，选 5 种主色调；进「外观设置」可切中英文、调字号、开关液态玻璃与触觉反馈',
+            'Me → Appearance switches follow system / light / dark and picks one of 5 accent colours; Appearance settings holds language, text size, liquid glass and haptic feedback'),
         t('「液态玻璃」给玻璃边缘加光、滑块与开关按下时鼓起成透镜；关掉更省电',
             '"Liquid glass" lights up the glass rim, and the slider and switch swell into a lens while you press them — turn it off to save battery'),
         t('「触觉反馈」控制开关、选中、拖选与改班时的轻微震动，默认开',
             'Haptic feedback (a light buzz when you flip a switch, pick an option, drag-select or apply a day change) is on by default and lives here too'),
         t('「字体大小」四档，App 自己管，不跟系统字号走',
             '"Text size" has four steps, managed by the app rather than by the system font setting'),
+        t('解锁支持者后，「外观设置」里还有「圣诞外观」入口（1 月 6 日后会提示圣诞季已过，不会替您自动关闭）',
+            'After unlocking Supporter, Appearance settings also offers the Christmas look (after January 6 it notes Christmas is over, but never turns it off for you)'),
       ];
   static String get guideLayoutTitle =>
       t('横屏 · 宽屏 · 小窗', 'Landscape · wide screens · small windows');
@@ -1569,8 +1794,10 @@ class L10n {
         t('正文限宽居中，不再横向拉满', 'Content is centred with a maximum width instead of stretching across'),
         t('小米小窗 / 分屏下各页同样可用',
             'Every page also works in a Xiaomi floating window or split screen'),
-        t('窗口很矮（高 < 480dp）时日历只显示今日信息卡 —— 那个尺寸下网格看不清；卡片上仍带「已调班」标记',
-            'In a very short window (under 480dp tall) the calendar shows only today\'s info card — the grid is unreadable at that size — and the card still carries the "Shift changed" marker'),
+        t('手机横屏时闹钟页也分成左右两栏：左边班次闹钟、右边自定义闹钟；「新建闹钟」在标题行右上角',
+            'In phone landscape the alarm page also splits into two columns — shift alarms on the left, custom alarms on the right — with New alarm at the top right'),
+        t('只有又窄又矮的小窗（如 200×400）日历才只显示今日信息卡 —— 那个尺寸下网格看不清；卡片上仍带「已调班」标记',
+            'Only a window that is both narrow and short (200×400, say) shows just today\'s info card — the grid is unreadable at that size — and the card still carries the "Shift changed" marker'),
       ];
   static String get guideWidgetTitle => t('桌面小组件', 'Home-screen widgets');
   static List<String> get guideWidgetDesc => [
@@ -1599,8 +1826,8 @@ class L10n {
   static List<String> get guideUpdateDesc => [
         t('「我的 → 检查更新」查看最新正式版 / 测试版',
             'Me → Check for updates shows the latest stable / beta builds'),
-        t('国内可直连官网下载；官网连不上时自动回退 GitHub',
-            'Downloads work directly from the official site in mainland China, with GitHub as a fallback'),
+        t('国内可直连官网下载；官网连不上时依次回退仓库清单与 GitHub',
+            'Downloads work directly from the official site in mainland China, falling back to the repository manifest and then GitHub'),
         t('应用内下载并自动拉起安装', 'Download and install in-app'),
       ];
 

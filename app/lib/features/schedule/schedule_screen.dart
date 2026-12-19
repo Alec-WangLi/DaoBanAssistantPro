@@ -18,10 +18,12 @@ import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_value_row.dart';
 import '../../core/widgets/glass_check.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 import '../../data/app_repository.dart';
 import '../../data/todo_archive.dart';
 import '../../domain/recurring_todo.dart';
 import '../../domain/schedule_chain.dart';
+import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
@@ -106,9 +108,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     final split = splitTodos(events, _sessionRows);
     ref.watch(appSettingsProvider.select((s) => s.language)); // 语言切换时重建（**只订阅语言** —— 全量 watch 会让拨触觉开关也白重建整页）
 
+    final bool christmas = AppTokens.christmasPalette != null;
     return Scaffold(
       body: SafeArea(
-        child: CenteredContent(child: Column(
+        // 圣诞档（v0.14.31）：页面最上沿的 8dp 雪檐（关档原样返回、不套 Stack）。
+        child: CenteredContent(child: SeasonalPageEave(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -135,6 +139,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                   // **窄窗（< 360dp）只留图标**：那一档里标题加这四个字必然放不下，
                   // 而入口又不能藏（那是唯一的管理路径）—— 于是把**文字**收掉，
                   // 与「小窗里不显示时间副标题 / 不显示待办徽章」是同一条取舍。
+                  // 圣诞档（v0.14.31）：胶囊上沿顶一小顶雪帽（只叠不占位）。
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
                   GlassPill(
                     onTap: () => showRecurringTodosDialog(context),
                     accent: true,
@@ -154,12 +162,27 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                             L10n.recurring,
                             // 压在实心主色胶囊上的白字，「前景色已定」，不归明度两档。
                             style: AppTokens.labelStrong.copyWith(
-                              color: Colors.white.withValues(alpha: 0.98),
+                              color: AppTokens.glassChipInk,
                             ),
                           ),
                         ],
                       ],
                     ),
+                  ),
+                  if (christmas)
+                    const Positioned(
+                      left: 2,
+                      right: 2,
+                      top: -5,
+                      height: 8,
+                      child: SeasonalOrnament(
+                          kind: SeasonalOrnamentKind.snowCap,
+                          stretch: true,
+                          // 36dp 高胶囊的圆角半径：两端雪包顺着圆角收薄，不再悬在
+                          // 圆角外约 6dp（v0.14.32）。
+                          cornerRadius: 18),
+                    ),
+                    ],
                   ),
                 ],
               ),
@@ -171,7 +194,21 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                   // `all(spaceLg)`，与从前那句 24 同量级；这句话在小窗（200 宽）里
                   // 比屏还宽，靠共享件的 `textAlign: center` 换行居中（Text 的横向
                   // 溢出不是 RenderFlex 溢出，工装的 failOnOverflow 抓不到，只能靠出图看）。
-                  ? EmptyState(L10n.noEvents, alignment: Alignment.center)
+                  ? (christmas
+                      // 圣诞档（v0.14.31）：整页空态上方加一枚花环（竖向居中）；
+                      // 关档仍是原来那句居中的 EmptyState。
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const SeasonalOrnament(
+                                  kind: SeasonalOrnamentKind.wreath),
+                              EmptyState(L10n.noEvents,
+                                  alignment: Alignment.center),
+                            ],
+                          ),
+                        )
+                      : EmptyState(L10n.noEvents, alignment: Alignment.center))
                   : ListView(
                       // 底部留白走 `kFloatingActionInset`：这一页的「新建」按钮是
                       // **悬浮**在列表之上的，96 那一档下最后一行会被它压住
@@ -201,7 +238,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             ),
           ],
         ),
-      )),
+      ))),
       floatingActionButtonLocation: const AboveCapsuleLocation.fab(),
       floatingActionButton: GlassPressable(
         child: GestureDetector(
@@ -210,7 +247,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           // `opaque`：让整颗 56dp 都吃点击，不只在图标那点面积上。
           behavior: HitTestBehavior.opaque,
           onTap: () => _showAddDialog(context, ref),
-          child: Container(
+          // 圣诞档（v0.14.31）：新建圆钮右上戴一顶圣诞帽（忽略指针、不扩命中区 ——
+          // Stack 的非定位子节点仍是那颗 56×56 的圆钮，点帽子外沿不触发）。
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Container(
             // 工装 / 用例量它落点的抓手（宽屏下它要跟着 720 的内容栏走）。
             key: const Key('todo-fab'),
             width: 56,
@@ -241,6 +283,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             ),
             child: const AppIcon(Icons.add_outlined,
                 color: Colors.white, size: AppTokens.iconLg),
+          ),
+              if (christmas)
+                const Positioned(
+                  right: -4,
+                  top: -20,
+                  child: SeasonalOrnament(kind: SeasonalOrnamentKind.santaHat),
+                ),
+            ],
           ),
         ),
       ),
@@ -361,7 +411,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     //   ③ 那天的班次名**在这条系列选过的名字里** —— 改排班后留在原地的旧行，
     //      排定侧根本不会给它排提醒，标了就是从无关班次算出来的谎话；
     //   ④ 有排班链（没有就查不到班次）。
-    final shift = chain?.shiftOn(e.date);
+    DayShift? matchedLane;
+    if (series != null) {
+      for (final lane in chain?.shiftsOn(e.date) ?? const <DayShift>[]) {
+        if (series.shiftNames.any((k) => shiftRefMatches(k,
+            name: lane.shift.name, scheduleId: lane.scheduleId))) {
+          matchedLane = lane;
+          break;
+        }
+      }
+    }
+    final shift = matchedLane?.shift;
     final markedClock = (e.seriesId != null &&
             series != null &&
             series.enabled &&
@@ -369,8 +429,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             series.repeat == RecurRepeat.shift &&
             series.timeMinute != null &&
             series.timeMinute == e.timeMinute &&
-            shift != null &&
-            series.shiftNames.contains(shift.name))
+            matchedLane != null)
         ? series.timeMinute
         : null;
     final timeText = e.timeMinute == null
@@ -541,7 +600,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     // （drift 流取消时的零时长定时器会让 widget 用例报 Timer still pending）。
     final active = await ref.read(appRepositoryProvider).getActiveSchedules();
     if (!context.mounted) return;
-    final choices = active?.chain.classChoicesFrom(today) ?? const <ShiftClass>[];
+    final choices =
+        active?.chain.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
     final fields = _EventFields(
       date: today,
       shiftChoices: choices,
@@ -566,12 +626,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                     child: TextField(
                       controller: titleCtrl,
                       autofocus: true,
-                      // **标题可以写好几行**（用户 2026-10-21：「想修改前面的内容
-                      // 比较费劲」）：一行时后半段被滚出视野，光标一落在末尾，
-                      // 前面写了什么就看不见了。1~3 行自动长高，长标题整段可读；
-                      // 超过 3 行在框内滚动（弹窗本身还装得下其余字段）。
+                      // **标题随文字一直长高**（用户 2026-10-21：「想修改前面的
+                      // 内容比较费劲」；2026-12-12 又要求「显示一个界面那么长，
+                      // 好定位文字位置」）：一行时后半段被滚出视野，光标一落在
+                      // 末尾，前面写了什么就看不见了。`maxLines: null` 让它写
+                      // 多少长多少；超出可用高度后由 `GlassDialog` 自己的卡内
+                      // 滚动接住，动作行仍是浮在面板里的，不会被挤出去。
                       minLines: 1,
-                      maxLines: 3,
+                      maxLines: null,
                       keyboardType: TextInputType.multiline,
                       decoration: glassInputDecoration(context),
                     ),
@@ -669,8 +731,8 @@ class _EventFields {
   /// 按班次选中的名字。
   List<String> shiftNames;
 
-  /// 当前排班链上「从今天起可选」的班次。
-  final List<ShiftClass> shiftChoices;
+  /// 当前排班链上「从今天起可选」的班次（带方案身份）。
+  final List<ShiftChoice> shiftChoices;
 
   /// 今天我们班组的班次名（切到「按班次」时默认勾它）。
   final String? fallbackShiftName;
@@ -879,7 +941,8 @@ class _EventFields {
       final today = dateOnly(appNow());
       final s = (await repo.listRecurringTodos()).firstWhere((x) => x.id == sid);
       final chain = (await repo.getActiveSchedules())?.chain;
-      final occ = occurrenceOnOrBefore(s, today, shiftOn: chain?.shiftOn);
+      final occ = occurrenceOnOrBefore(s, today,
+          shiftOn: chain?.shiftOn, lanesOn: chain?.shiftsOn);
       final notStarted =
           occ == null && daysBetween(today, dateOnly(s.startDate)) > 0;
       final live = (await repo.listEvents())
@@ -917,7 +980,7 @@ Future<void> showEditEventDialog(
 
   final active = await ref.read(appRepositoryProvider).getActiveSchedules();
   final today = dateOnly(appNow());
-  final choices = active?.chain.classChoicesFrom(today) ?? const <ShiftClass>[];
+  final choices = active?.chain.shiftChoicesFrom(today) ?? const <ShiftChoice>[];
   final todayShift = active?.chain.shiftOn(today)?.name;
   var shiftNames = series?.shiftNames ?? const <String>[];
   var monthDays = series?.monthDays ?? 0;
@@ -926,11 +989,17 @@ Future<void> showEditEventDialog(
     monthDays = 1 << (today.day - 1);
   }
   if (series?.repeat == RecurRepeat.shift && shiftNames.isEmpty) {
-    final names = {for (final c in choices) c.name};
-    if (todayShift != null && names.contains(todayShift)) {
-      shiftNames = [todayShift];
-    } else if (choices.isNotEmpty) {
-      shiftNames = [choices.first.name];
+    ShiftChoice? picked;
+    if (todayShift != null) {
+      for (final c in choices) {
+        if (c.shift.name == todayShift) {
+          picked = c;
+          break;
+        }
+      }
+    }
+    if (choices.isNotEmpty) {
+      shiftNames = [(picked ?? choices.first).refKey];
     }
   }
 
@@ -970,9 +1039,9 @@ Future<void> showEditEventDialog(
                   child: TextField(
                     controller: titleCtrl,
                     autofocus: true,
-                    // 与「添加」弹窗同一档：标题 1~3 行自动长高（理由见那边）。
+                    // 与「添加」弹窗同一档：标题随文字一直长高（理由见那边）。
                     minLines: 1,
-                    maxLines: 3,
+                    maxLines: null,
                     keyboardType: TextInputType.multiline,
                     decoration: glassInputDecoration(context),
                   ),

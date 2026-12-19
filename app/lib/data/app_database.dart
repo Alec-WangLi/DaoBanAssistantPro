@@ -134,6 +134,12 @@ class ShiftClassAlarms extends Table {
   IntColumn get minute => integer()();
   TextColumn get label => text().nullable()();
 
+  /// 触发锚点：0 = 固定钟点（[minute] 是钟面值），1 = 上班那一刻，2 = 下班那一刻。
+  ///
+  /// 老数据 / 老模板一律 0，与升级前逐条相同。用整数存而不是新表：每条闹钟
+  /// 本来就只活在这一行上，锚点只是它自己的属性。
+  IntColumn get anchor => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {classId, order};
 }
@@ -169,7 +175,7 @@ class CustomAlarms extends Table {
   IntColumn get hour => integer()();
   IntColumn get minute => integer()();
 
-  /// 0=一次性，1=每天，2=每周。
+  /// 0=一次性，1=每天，2=每周，3=按班次（看 [shiftNames]）。
   ///
   /// 这里那个默认值 1 是**建表时的**，与界面无关：界面新建时一律显式传值
   /// （v0.9.6 起新建默认 0=一次性，见 `alarm_screen.dart` 的 `_showAlarmDialog`），
@@ -183,19 +189,53 @@ class CustomAlarms extends Table {
   /// 每周重复的星期几位掩码（1<<(weekday-1)），repeatType=2 时用。
   IntColumn get weekdays => integer().withDefault(const Constant(0))();
 
+  /// 可选标题（如「起床」「大休出门」）。空串 = 没设，界面回落「自定义闹钟」。
+  ///
+  /// 与 `RecurringSeriesRows.title` 同为非空文本、默认空串：老库加列时由默认值
+  /// 兜底，读的地方不用处理 null。
+  TextColumn get title => text().withDefault(const Constant(''))();
+
+  /// 按班次重复（repeatType=3）选中的班次**名字**列表（JSON 数组，与
+  /// `RecurringSeriesRows.shiftNames` 同一格式）。
+  ///
+  /// **按名字匹配不是偷懒**：班次 id 每套方案各自的、换表就全变；用户说的
+  /// 「每次上夜班」在换了一套排班表之后仍应指同一件事，只要新表里有同名班次。
+  TextColumn get shiftNames => text().nullable()();
+
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
 }
 
-/// 班次闹钟「按天覆盖」表：用户可对某一天单独开关班次闹钟。
+/// 班次闹钟「按天覆盖」表：用户可对某一天单独开关**主轨**（主方案）的班次闹钟。
 ///
-/// [day] 为纯日期自 epoch 的天数（UTC），作主键；[enabled] 覆盖该天班次类型
+/// [day] 为纯日期自 epoch 的天数（UTC），作主键；[enabled] 覆盖该天主轨班次类型
 /// 默认的 alarmEnabled。无记录 = 跟随班次类型默认设置。
+///
+/// 叠加排班轨（slot 1..N）的按天开关存在 [ShiftOverlayAlarmOverrides]：同一天
+/// 可以有主轨 + 多条叠加轨，各自独立开关，不能共用一个「整天」口径。
 class ShiftAlarmOverrides extends Table {
   IntColumn get day => integer()();
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {day};
+}
+
+/// 叠加排班轨的「按天覆盖」表：对某条叠加轨的某一天单独开关班次闹钟。
+///
+/// 复合主键 `{overlayId, day}`：`overlayId` 指 `schedule_overlay_rows.id`
+/// （不是方案 id —— 同一天可能叠了多套方案，每条叠加各自独立）。删除叠加、
+/// 删除被叠加的方案或清空重置时连带清掉。无记录 = 跟随班次类型默认设置。
+///
+/// 为什么不复用 [ShiftAlarmOverrides] 加一列：那张表以 `day` 为唯一主键，
+/// v20 以前的用户记录只有「天」一个维度，语义上就是主轨的覆盖；另起一张表可让
+/// 老数据原样保留、旧版本升级不改变主轨行为。
+class ShiftOverlayAlarmOverrides extends Table {
+  IntColumn get overlayId => integer()();
+  IntColumn get day => integer()();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {overlayId, day};
 }
 
 /// 按天改班表：用户对某一天单独指定班次（换班 / 请假覆盖）。
@@ -218,15 +258,16 @@ class ShiftDayOverrides extends Table {
   Set<Column> get primaryKey => {scheduleId, day};
 }
 
-/// 日级「请假 / 加班」：**全局按天记，不挂在某套方案上**。
+/// 日级「请假 / 加班」：**按方案（层）记**，同一天不同方案各一份。
 ///
-/// 与 [ShiftDayOverrides] 有意不同：那条表达的是「那天上哪个班」，必须依附于
-/// 某套方案的班次定义；这条表达的是「那天我不在 / 多干了」，换班表也成立
-/// （与 [ShiftAlarmOverrides] 全局按天同一条理由）。
+/// [scheduleId] 指 `shift_schedule_rows.id`：主轨记当天所属方案的 id，叠加轨记
+/// 它自己那套方案。老库迁移时按当天解析出的主方案 id 回填；没有当前方案的夹具
+/// 落到哨兵 0（不参与任何轨道的匹配）。
 ///
-/// 主键 `{day, kind}`：一天最多一条请假 + 一条加班（上午请假、晚上加班是正常
-/// 排法）。`minutes` 是分钟数，<= 0 视为没有（写入侧直接删行）。
+/// 主键 `{scheduleId, day, kind}`：同一方案一天最多一条请假 + 一条加班（上午请假、
+/// 晚上加班是正常排法）。`minutes` 是分钟数，<= 0 视为没有（写入侧直接删行）。
 class ShiftDayExtras extends Table {
+  IntColumn get scheduleId => integer().withDefault(const Constant(0))();
   IntColumn get day => integer()();
   IntColumn get kind => integer()();
   IntColumn get minutes => integer()();
@@ -242,7 +283,7 @@ class ShiftDayExtras extends Table {
   TextColumn get note => text().nullable()();
 
   @override
-  Set<Column> get primaryKey => {day, kind};
+  Set<Column> get primaryKey => {scheduleId, day, kind};
 }
 
 /// 按天「调班备注」：给被单独调过的那一天写一句说明（「跟张三换了班」）。
@@ -250,17 +291,17 @@ class ShiftDayExtras extends Table {
 /// **独立成表，不往 [ShiftDayExtras] 里加第三种 kind**：那张表的 `minutes`
 /// 必填，而请假 / 加班分钟数要进统计口径 —— 混进来会把工时算错。
 ///
-/// 口径与 [ShiftAlarmOverrides] 相同（自 epoch 天数、全局按天），与
-/// [ShiftDayOverrides] 不同：那条表达「那天上哪个班」、必须挂在某套方案上；
-/// 这条表达「那天为什么调」，换方案也说得通。
+/// 与 [ShiftDayExtras] 一样按方案（层）记：同一天主轨与叠加轨可以各有各的调班
+/// 备注（例如只给兼职那层写「跟李四换班」）。
 class ShiftDayNotes extends Table {
+  IntColumn get scheduleId => integer().withDefault(const Constant(0))();
   IntColumn get day => integer()();
 
   /// 备注正文（已 trim；写入侧空串直接删行）。
   TextColumn get note => text()();
 
   @override
-  Set<Column> get primaryKey => {day};
+  Set<Column> get primaryKey => {scheduleId, day};
 }
 
 /// 「我的模板」表：把一套方案的**结构**（班次定义 + 周期 + 班组错位）存成快照，
@@ -295,7 +336,37 @@ class CustomTemplates extends Table {
   /// 班组的**段**偏移（逗号分隔）。与 [teamOffsets] 一样已归一化。
   TextColumn get teamSegOffsets => text().withDefault(const Constant(''))();
 
+  /// 组合模板：跟主方案一起保存的叠加排班配置（JSON，见 `encodeTemplateOverlays`）。
+  ///
+  /// v23 新增；老模板的行由默认空串兜底，读回来就是「没有叠加」的普通模板。
+  TextColumn get overlays => text().withDefault(const Constant(''))();
+
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// 手动「临时加一班」表：不挂任何周期，按天一条。
+///
+/// [day] 是自 epoch 的天数（UTC 纯日期口径，与 `dayNumber` 同），作主键；因此
+/// 同一天最多一条临时班次。整张表只在支持者「叠加排班表」功能打开时装配进
+/// 排班链（见 `assembleSchedules`），关掉开关数据保留、日历与闹钟不读。
+///
+/// 不放 `ShiftClassRows`：临时班次没有方案行也没有周期，单独一张小表让「删除
+/// 方案 / 清周期」这些操作完全不碰它；开始 / 结束提醒是两条布尔，合成单班次时
+/// 转成上下班锚点闹钟（见 `domain/schedule_chain.dart` 的 `ManualShift`）。
+class ShiftManualShiftRows extends Table {
+  IntColumn get day => integer()();
+  TextColumn get name => text()();
+  TextColumn get abbr => text().nullable()();
+  IntColumn get startMinute => integer()();
+  IntColumn get endMinute => integer()();
+  IntColumn get color => integer().withDefault(const Constant(0xFF5B7FFF))();
+  BoolColumn get isNight => boolean().withDefault(const Constant(false))();
+  BoolColumn get alarmStart => boolean().withDefault(const Constant(true))();
+  BoolColumn get alarmEnd => boolean().withDefault(const Constant(false))();
+  BoolColumn get alarmEnabled => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {day};
 }
 
 /// 重复待办表（「每周三开会」这类）。
@@ -355,9 +426,40 @@ class RecurringSeriesRows extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+/// 「叠加排班表」：在主排班链之外，某套方案在指定日期范围内**额外**生效。
+///
+/// 独立成表而不再往 [ScheduleSpanRows] 里叠：时段表的「不重叠」是一个人一天
+/// 只归一套方案的不变量（v0.9.14 用户拍板）；叠加是用户显式打开的第二层，
+/// 不会让主链解析变成多解。主链该怎么算还怎么算，[ScheduleOverlayRows]
+/// 只回答「今天还叠加了哪几套、各算第几轨」。
+///
+/// `scheduleId` 唯一：同一套方案最多叠一轨（防止自己叠自己）。其余排序靠
+/// [sortOrder]（小在前），同一时刻多条闹钟的合并顺序也按它来。
+class ScheduleOverlayRows extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get scheduleId => integer().unique()();
+
+  /// 展示名；空 = 用方案自己的名字。
+  TextColumn get label => text().nullable()();
+
+  /// 展示色（ARGB）；空 = 用班次自己的颜色。
+  IntColumn get color => integer().nullable()();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// 开关：关掉只是不参与当天的叠加（配置保留），不是删除。
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
+  /// 生效区间（**闭区间**、纯日期，`dateOnly` 口径）；null = 不限。
+  DateTimeColumn get startDate => dateTime().nullable()();
+  DateTimeColumn get endDate => dateTime().nullable()();
+}
+
 @DriftDatabase(tables: [
   ShiftScheduleRows,
   ScheduleSpanRows,
+  ScheduleOverlayRows,
+  ShiftManualShiftRows,
   ShiftClassRows,
   ShiftCycleRows,
   ScheduleMonthSegmentRows,
@@ -365,6 +467,7 @@ class RecurringSeriesRows extends Table {
   ScheduleEvents,
   CustomAlarms,
   ShiftAlarmOverrides,
+  ShiftOverlayAlarmOverrides,
   ShiftDayOverrides,
   ShiftDayExtras,
   ShiftDayNotes,
@@ -378,7 +481,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   /// 当前 schema 版本（备份导入时用来拒绝「来自更新版本」的库）。
-  static const int schemaVersionNumber = 18;
+  static const int schemaVersionNumber = 23;
 
   @override
   int get schemaVersion => schemaVersionNumber;
@@ -387,6 +490,43 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
+          if (from < 23) {
+            // 组合模板的叠加配置列（老模板由默认空串兜底）+ 手动临时班次表。
+            //
+            // ⚠️ `custom_templates` 只有 v9 及以后才有，而且这个仓库的极简
+            // 迁移夹具（v20→v21、v21→v22 等）有的只建了几张表 —— 所以既判
+            // 版本、也判表在不在（照 v22 那段 `_tableExists` 的先例）。从 v8 及
+            // 更早升上来时表由后面的 `from < 9` 按当前 schema 建，新列自带。
+            if (from >= 9 && await _tableExists('custom_templates')) {
+              await m.addColumn(customTemplates, customTemplates.overlays);
+            }
+            await m.createTable(shiftManualShiftRows);
+          }
+          if (from < 21) {
+            // 叠加排班轨的按天闹钟覆盖（纯新增一张表）：老库的主轨按天表不动。
+            await m.createTable(shiftOverlayAlarmOverrides);
+          }
+          if (from < 20) {
+            // 叠加排班表（纯新增一张表）+ 班次闹钟锚点列（默认 0 = 固定时刻）。
+            //
+            // ⚠️ `shift_class_alarms` 只有 v10 及以后才有（由 `from < 10` 那段
+            // 按当前 schema 建）—— 从 v9 及更早升上来时这里表还不存在，先判版本；
+            // 那种老库的闹钟落在新表里时自带 anchor 默认值。
+            await m.createTable(scheduleOverlayRows);
+            if (from >= 10) {
+              await m.addColumn(shiftClassAlarms, shiftClassAlarms.anchor);
+            }
+          }
+          if (from < 19) {
+            // 自定义闹钟加标题 + 按班次的班次名列表：纯新增两列，老行由默认值
+            // （title=''、shiftNames=NULL）兜底。⚠️ custom_alarms 只有 v3 及以后
+            // 才有（由 `from < 3` 那段按当前 schema 建），从 v2 及更早升上来时
+            // 这里表还不存在 —— 必须判版本（同 `from >= 16` / `from >= 6` 的先例）。
+            if (from >= 3) {
+              await m.addColumn(customAlarms, customAlarms.title);
+              await m.addColumn(customAlarms, customAlarms.shiftNames);
+            }
+          }
           if (from < 18) {
             // 按天调班备注：纯新增一张表，一行既有数据都不碰。
             await m.createTable(shiftDayNotes);
@@ -577,8 +717,120 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(shiftCycleRows);
             await _migrateRowsToTwoTier();
           }
+          // v21 → v22 放在最后跑：老的 `from < 17` / `from < 18` 分支会先给
+          // extras 补上 leave_kind / note、把 notes 建出来（按当前 schema 建的
+          // 新表已经带 schedule_id，不该再动）。只有**旧 schema 里确实存在的
+          // 表**才加列 → 回填 → 重建主键；极简迁移 fixture 缺表时跳过而不是
+          // 在 `no such table` 上崩掉。
+          if (from < 22) {
+            final migrateExtras = from >= 16 &&
+                await _tableExists('shift_day_extras');
+            final migrateNotes =
+                from >= 18 && await _tableExists('shift_day_notes');
+            if (migrateExtras) {
+              await m.addColumn(shiftDayExtras, shiftDayExtras.scheduleId);
+            }
+            if (migrateNotes) {
+              await m.addColumn(shiftDayNotes, shiftDayNotes.scheduleId);
+            }
+            if (migrateExtras || migrateNotes) {
+              await _migrateDayScopedRows(from,
+                  extras: migrateExtras, notes: migrateNotes);
+            }
+            if (migrateExtras) {
+              // ignore: experimental_member_use
+              await m.alterTable(TableMigration(shiftDayExtras));
+            }
+            if (migrateNotes) {
+              // ignore: experimental_member_use
+              await m.alterTable(TableMigration(shiftDayNotes));
+            }
+          }
         },
       );
+
+  /// v21 → v22：把日级 extras / notes 的旧行从「全局按天」挪到当天主方案名下。
+  ///
+  /// 解析规则与 `ScheduleChain._resolve` 同一套：取覆盖那天、起点最晚的段
+  /// （起点并列按 id 大者赢）；一个段都没覆盖就落到当前方案；连当前方案都没有
+  /// 时落哨兵 0（绝不抛 —— 极老夹具 / 空库升级不该因此失败）。
+  ///
+  /// 段表只在 `from >= 13` 时存在且已经是 v13 之后的结构（更老的版本由后面的
+  /// `from < 13` 分支搬到新表，那时这步已经按当前方案兜底完成回填）。
+  Future<bool> _tableExists(String name) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(name)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  Future<void> _migrateDayScopedRows(int from,
+      {required bool extras, required bool notes}) async {
+    var fallbackId = 0;
+    if (await _tableExists('shift_schedule_rows')) {
+      final currentRows = await customSelect(
+        'SELECT id FROM shift_schedule_rows WHERE is_current = 1 LIMIT 1',
+      ).get();
+      if (currentRows.isNotEmpty) fallbackId = currentRows.first.read<int>('id');
+    }
+
+    final spans = <({int id, int scheduleId, int? fromDay, int? toDay})>[];
+    if (from >= 13 && await _tableExists('schedule_span_rows')) {
+      final rows = await customSelect(
+        'SELECT id, schedule_id, start_date, end_date FROM schedule_span_rows',
+      ).get();
+      int? dayOf(int? seconds) => seconds == null
+          ? null
+          : dayNumber(DateTime.fromMillisecondsSinceEpoch(seconds * 1000,
+              isUtc: true));
+      for (final r in rows) {
+        spans.add((
+          id: r.read<int>('id'),
+          scheduleId: r.read<int>('schedule_id'),
+          fromDay: dayOf(r.read<int?>('start_date')),
+          toDay: dayOf(r.read<int?>('end_date')),
+        ));
+      }
+    }
+
+    int primaryOn(int day) {
+      ({int id, int scheduleId, int? fromDay, int? toDay})? best;
+      for (final s in spans) {
+        if (s.fromDay != null && day < s.fromDay!) continue;
+        if (s.toDay != null && day > s.toDay!) continue;
+        if (best == null) {
+          best = s;
+          continue;
+        }
+        final bf = best.fromDay;
+        final sf = s.fromDay;
+        final later = bf == null
+            ? sf != null
+            : (sf != null && (sf > bf || (sf == bf && s.id > best.id)));
+        if (later) best = s;
+      }
+      return best?.scheduleId ?? fallbackId;
+    }
+
+    Future<void> remap(String table) async {
+      final rows = await customSelect('SELECT DISTINCT day FROM $table').get();
+      for (final r in rows) {
+        final day = r.read<int>('day');
+        await customStatement(
+          'UPDATE $table SET schedule_id = ? WHERE day = ?',
+          [primaryOn(day), day],
+        );
+      }
+    }
+
+    if (extras && await _tableExists('shift_day_extras')) {
+      await remap('shift_day_extras');
+    }
+    if (notes && await _tableExists('shift_day_notes')) {
+      await remap('shift_day_notes');
+    }
+  }
 
   /// v12 → v13：把方案行上的时段两列，按**旧解析结果等价**重放成一张段表。
   ///

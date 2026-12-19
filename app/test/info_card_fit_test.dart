@@ -13,7 +13,7 @@
 // （实测 `maxScrollExtent` 见下面的用例）。**矮屏不在保证线内**：
 // 320×640 与 360×640 上，网格从**最小档 0.9 就开始滚**（320×640：0.9 → 95、
 // 1.0 → 110、1.1 → 125、1.2 → 139）—— 也就是说那**不是字号档位的问题，是高度不够**：
-// 格子有可读下限（`_minCellH = 58`），六班组那种排满的日子信息卡本身就要
+// 格子有可读下限（`_minCellH = 55`），六班组那种排满的日子信息卡本身就要
 // ~340dp，640 高的屏装不下「顶栏 + 完整网格 + 完整卡片」。
 //
 // 那条兜底是**既有的、有意的**（`calendar_screen.dart` 的网格滚动容器上写着
@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/clock.dart';
+import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
@@ -49,16 +50,22 @@ Future<void> _pump(WidgetTester tester,
   );
 }
 
-/// 这一帧里所有可滚动区域**还剩多少可滚的余量**。
+/// 这一帧里所有**纵向**可滚动区域**还剩多少可滚的余量**。
 ///
 /// `maxScrollExtent == 0` 才是「没有东西可滚」；只看 `pixels` 不行 —— 没人滚过
 /// 它也是 0。
+///
+/// 只数纵向：信息卡里那条「其他班组」色块带（v0.14.7 起）是**横向**的，它超宽
+/// 时本来就要滑（右缘有渐隐提示），不属于「内容太多、要你自己滚」。
 double _scrollRoom(WidgetTester tester) {
   var total = 0.0;
   for (final e in find.byType(Scrollable).evaluate()) {
-    total += ((e as StatefulElement).state as ScrollableState)
-        .position
-        .maxScrollExtent;
+    final ScrollableState s = (e as StatefulElement).state as ScrollableState;
+    if (s.position.axis != Axis.vertical) continue;
+    // 亚像素的浮点尘埃不算「能滚」：自适应间距会把内容填到刚好等于卡内高，
+    // 布局取整后 `maxScrollExtent` 可能是 2.8e-14 这种数。
+    if (s.position.maxScrollExtent < 0.01) continue;
+    total += s.position.maxScrollExtent;
   }
   return total;
 }
@@ -94,6 +101,21 @@ double _gridRoom(WidgetTester tester) {
       )
       .first);
   return s.position.maxScrollExtent;
+}
+
+/// 信息卡自己还剩多少纵向可滚余量 —— 定高卡片的最后一道体检：
+/// 内容顶出定高时它会在卡内静默滚动（最后一行被裁，不报错）。
+double _cardRoom(WidgetTester tester) {
+  double room = 0;
+  for (final e
+      in find.descendant(
+        of: find.byKey(const Key('info-card-box')),
+        matching: find.byType(Scrollable),
+      ).evaluate()) {
+    final ScrollableState s = (e as StatefulElement).state as ScrollableState;
+    if (s.position.axis == Axis.vertical) room += s.position.maxScrollExtent;
+  }
+  return room;
 }
 
 void main() {
@@ -137,51 +159,69 @@ void main() {
   });
 
 
-  // ── 6 行月：**装不下是已知代价**，但要滚得有界、而且差多少算得出来 ──────
+  // ── 普通日子：卡片的富余要均摊到段间距，下半截不许空一片 ──
   //
-  // 账：格子有可读下限 `_minCellH = 58`（`calendar_screen.dart:3094` —— 三行字
-  // 装得下的最小高度）。5 行月信息卡让得起，6 行月要多一整行 ≈62dp，信息卡里
-  // 再也抠不出 18dp 的富余，于是多出来的那一行只能靠滚。
+  // 卡高按当月**最满的一天**定死（点日期不抖），普通日子就会多出一截。从前那截
+  // 由「本月统计」填着；那一行 v0.14.7 下架之后改成都摊到三段间距上（v0.14.8），
+  // 内容的下沿要回到卡片底部附近。这里用视觉工装的字体量（测试字体下最满与普通
+  // 日子几乎一样高，量不出差别 —— 2026-11-30 实测）。
+  for (final font in const [AppFontSize.standard, AppFontSize.large]) {
+  testWidgets('普通日子 · ${font.name}：卡片把当天富余均摊到段间距，下半截不空一片', (tester) async {
+    _pinNow(DateTime(2026, 11, 30)); // 六行月，30 日不是最满的那天
+    tester.view.padding = FakeViewPadding(
+        top: 24 * kVisualDpr, bottom: 48 * kVisualDpr);
+    addTearDown(tester.view.resetPadding);
+    await _pump(tester, size: const Size(360, 780), font: font);
+
+    final double cardH =
+        tester.getSize(find.byKey(const Key('info-card-box'))).height;
+    final double contentH =
+        tester.getSize(find.byKey(const Key('info-card-content'))).height;
+    final double inner = cardH - (AppTokens.spaceMd * 2 + 2);
+
+    expect(inner - contentH, lessThanOrEqualTo(8),
+        reason: '当天富余没有均摊出去（卡片内高 $inner、内容 $contentH）：'
+            '下半截会空一大片，看着像少了内容。只允许几 dp 的保守余量 —— '
+            '`dayContentHeights` 给待办徽章与「已调班」胶囊留的位可能没用上');
+    await teardownVisual(tester);
+  });
+  }
+
+  // ── 6 行月 + 特大字号：卡片让高度，网格必须完整；卡片只许一丝卡内滚动 ──
   //
-  // 这是**产品取舍，不是 bug**：拿「字糊 / 卡片缺内容」换「少滑一下」不划算。
-  // 所以我们不把 18dp 说成「通过」，而是把它钉成一条**算得出来的定数** ——
-  // 哪天有人动了格高下限或卡片让步逻辑，这条会立刻报出差值变了多少。
-  testWidgets('六行月：装不下是已知代价，滚的量恰好等于格子卡在 58 上的差额',
+  // 账：格子有可读下限 `_minCellH = 55`。特大字号下信息卡自然高度会顶过「顶栏 +
+  // 六行网格 + 胶囊让位」能容下的量 —— v0.14.8 起卡片按预算截断（见
+  // `calendar_screen.dart` 的 `cardBudget`）并收紧卡内节奏，把高度还给网格。
+  // 卡片在最满的那一天仍可能差几 dp（卡内滚动兜底），但**不许差一整行**。
+  testWidgets('六行月 + 特大字号：网格完整不滚，卡片最多一丝卡内滚动',
       (tester) async {
     // 2026-03：3 月 1 日是周日、31 天 → 6 行。
     _pinNow(DateTime(2026, 3, 15));
+    // 系统栏按真机补上：状态栏 24dp、三键导航 48dp（视觉工装 dpr = 2）。
+    // 不补的话 780 全是内容区，比真机多出 72dp，测不出「装不下」这件事。
+    tester.view.padding = FakeViewPadding(
+        top: 24 * kVisualDpr, bottom: 48 * kVisualDpr);
+    addTearDown(tester.view.resetPadding);
     await _pump(tester, size: const Size(360, 780));
-    final int rows = _weekRows(tester);
-    expect(rows, 6, reason: '这条要的是 6 行的月份');
+    expect(_weekRows(tester), 6, reason: '这条要的是 6 行的月份');
 
-    // 两份数分开来：可用高度**量**，格子高度**算**（走生产那颗纯函数）。
-    // 拿量的格子高去推期望值就成了「同一份配置读两遍」，等于没测。
-    final Rect grid = tester.getRect(find.byKey(const Key('calendar-grid')));
-    final double cellW =
-        tester.getSize(find.byKey(const ValueKey('day-card-1'))).width;
-    final double cellH = calendarCellHeight(
-      cellW: cellW,
-      availHeight: grid.height,
-      weekRows: rows,
-      weekdayH: 26,
-    );
-    expect(cellH, closeTo(58, 0.01), reason: '格子应当正卡在可读下限 58 上');
-    // 真画出来的格高必须就是算出来那个（否则这条在量一个不存在的东西）。
-    expect(
-        tester.getSize(find.byKey(const ValueKey('day-card-1'))).height,
-        closeTo(cellH, 0.5),
-        reason: '画出来的格高与 calendarCellHeight 的结论对不上');
-
-    final double deficit = 26 + rows * cellH - grid.height;
-    expect(deficit, greaterThan(0), reason: '这条要的是「真的差一点」的月份');
-    expect(_gridRoom(tester), closeTo(deficit, 1),
-        reason: '网格滚的量应当恰好是缺口 ${deficit.toStringAsFixed(1)}dp'
-            '（周标题 26 + $rows × $cellH − 网格可用 ${grid.height.toStringAsFixed(1)}）');
-    // 除了网格，谁都不许滚 —— 信息卡尤其（它只是让回高度，内容一条没少）。
-    expect(_scrollRoom(tester), closeTo(_gridRoom(tester), 0.01),
-        reason: '除网格之外还有东西在滚：信息卡自己撑破了');
+    expect(_gridRoom(tester), 0,
+        reason: '卡片要被「网格优先」的预算压住，六行整月必须完整显示'
+            '（从前这里会差 27dp、最后一行停在卡片下面）');
     expect(truncatedParagraphs(tester), isEmpty,
         reason: '让高度不等于让内容：农历与班次行仍然一个字都不许省略');
+
+    // 一整月逐天点过去：卡片**任何一天都不许滚** —— 装不下那天「其他班组」
+    // 整段收掉（看起来是少一段），而不是被卡底裁掉半行（看起来是画崩了）。
+    final int days = DateTime(appNow().year, appNow().month + 1, 0).day;
+    for (var d = 1; d <= days; d++) {
+      await tester.tap(find.text('$d').first);
+      await tester.pump();
+      expect(_cardRoom(tester), 0,
+          reason: '$d 日：卡片自己在滚 —— 那天该把「其他班组」整段收掉');
+      expect(_gridRoom(tester), 0,
+          reason: '$d 日：网格高度与选中哪天无关，必须始终完整');
+    }
     await teardownVisual(tester);
   });
 

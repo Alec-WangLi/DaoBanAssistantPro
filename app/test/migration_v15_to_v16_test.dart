@@ -12,6 +12,8 @@ import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
+import 'support/migration_fixtures.dart';
+
 /// v15 形态的 `shift_class_rows` DDL（与 v15 的生成代码逐列一致）。
 ///
 /// `from < 16` 只碰这张表，所以 fixture 只建它 —— 迁移分支按倒序跑，from=15
@@ -48,6 +50,8 @@ Future<AppDatabase> _openV15() async {
     'VALUES (2, 7, 1, ?, ?, NULL, NULL, 1, ?, 0)',
     ['大休', '休', 0xFF5A5F73],
   );
+  raw.execute(v10ShiftClassAlarmsDdl);
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 15');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }
@@ -72,7 +76,7 @@ void main() {
 
     final repo = AppRepository(db);
     final day = dayNumber(DateTime.utc(2026, 11, 12));
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
-    expect((await repo.listDayExtras())[day]!.leaveMinutes, 240);
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
+    expect((await repo.listDayExtras())[day]![0]!.leaveMinutes, 240);
   });
 }

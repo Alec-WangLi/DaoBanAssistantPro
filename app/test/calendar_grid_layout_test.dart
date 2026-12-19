@@ -30,7 +30,8 @@ void main() {
 
   testWidgets('六班三倒（6 个班组）：其他班组渲染 5 个色块，不再拼成一整行',
       (tester) async {
-    // 窄屏：6 个色块必须换行，而不是把卡片撑破。
+    // 窄屏：6 个色块排成**一行**（放不下就横向滚动），不折行、也不把卡片撑高
+    // —— v0.14.7 起折行会让六行月份的网格被裁，见 `calendar_card_compact_test`。
     await pumpCalendar(tester, 'six_crew_three_shift');
 
     expect(find.text(L10n.otherCrews), findsOneWidget);
@@ -109,8 +110,8 @@ void main() {
     );
     expect(landscape, lessThan(cellW / 0.78),
         reason: '横屏必须进入压缩分支，不能仍取按宽度算出来的 160');
-    expect(landscape, greaterThanOrEqualTo(58),
-        reason: '压缩不得低于可读下限，否则要裁字');
+    expect(landscape, greaterThanOrEqualTo(55),
+        reason: '压缩不得低于可读下限（v0.14.7 起是 55），否则要裁字');
   });
 
 
@@ -131,7 +132,7 @@ void main() {
 
   test('差 2dp 就装得下时，格子吃掉差额而不是多出一条滚动条', () {
     // 2026-11-05：视觉工装的字体钉成仓库内 Noto Sans CJK 之后，360×780 特大档的
-    // 信息卡比等线高 2dp，网格可用高度 316 → 314，而 26 + 5×58 = 316，
+    // 信息卡比等线高 2dp，网格可用高度比「周标题 + 5 行下限」多出 2dp，
     // 于是探针量到 `maxScrollExtent == 2.0`。2dp 的滚动条没有意义。
     const cellW = 48.0; // (360 − 24) / 7
     final fitted = calendarCellHeight(
@@ -141,22 +142,22 @@ void main() {
       weekdayH: 26,
     );
     expect(fitted, lessThan(58),
-        reason: '让出 0.4dp，别顶在可读下限上制造 2dp 溢出');
+        reason: '让出一点，别顶在可读下限上制造 2dp 溢出');
     expect(26 + 5 * fitted, lessThanOrEqualTo(314 + 0.001),
         reason: '让完之后必须正好装进视口');
   });
 
 
   test('差得更多时仍守可读下限，交给外层滚动兜底', () {
-    // 同一个函数，差 20dp 就不该再让 —— 那是「真的装不下」，
+    // 同一个函数，差得超过「每行 1dp」的容差就不该再让 —— 那是「真的装不下」，
     // 硬让会把格子压到装不下三行字。
     final fitted = calendarCellHeight(
       cellW: 48.0,
-      availHeight: 296,
+      availHeight: 280,
       weekRows: 5,
       weekdayH: 26,
     );
-    expect(fitted, 58);
+    expect(fitted, 55);
   });
 
 
@@ -176,8 +177,8 @@ void main() {
       weekdayH: 26,
       aspectMin: 0.46, // 窄屏放开的那档
     );
-    expect(small, greaterThanOrEqualTo(58),
-        reason: '富余分支同样要守住可读下限，否则格子装不下日期/班次/农历三行');
+    expect(small, greaterThanOrEqualTo(55),
+        reason: '富余分支同样要守住可读下限（v0.14.7 起 55），否则格子装不下日期/班次/农历三行');
     expect(small, greaterThan(cellW / 0.46),
         reason: '按宽度算出来的 54 装不下三行字，下限必须把它顶上去');
   });

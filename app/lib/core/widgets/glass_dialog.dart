@@ -3,8 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
 import 'app_icon.dart';
 import 'glass_title_row.dart';
+import 'seasonal_ornament.dart';
 
 /// 抓一个「关掉本弹窗」的回调，给弹窗里的动作在 `await` 之后用。
 ///
@@ -71,6 +73,57 @@ class _GlassDialogState extends State<GlassDialog> {
     final surface = Theme.of(context).colorScheme.surface;
     final hasActions = widget.actions.isNotEmpty;
     if (hasActions) _scheduleMeasure();
+    final Widget body = Material(
+      color: Colors.transparent,
+      child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GlassTitleRow(
+          title: widget.title,
+          titleStyle: AppTokens.dialogTitle,
+          trailing: widget.showClose ? const _GlassCloseButton() : null,
+        ),
+        const SizedBox(height: _gap),
+        // 内容过长时**卡内滚动**，而不是把弹窗撑到屏幕外。
+        //
+        // 这里曾经是 `LayoutBuilder` + `ConstrainedBox(maxHeight - 100)`：
+        // 想给内容留个上限，但 Column 给子组件的是**无界高度** ——
+        // `constraints.maxHeight` 是无穷，那个上限根本不生效。于是键盘弹起、
+        // 可用高度变小时，内容把底部的操作按钮**挤出面板**：按钮还画在屏幕上，
+        // 却已经不在弹窗的可点区域内，手指点下去穿到遮罩上 ——
+        // **弹窗关闭、什么都没存**。v0.7.2 真机实测到的「待办填好了点添加 /
+        // 点保存没反应、待办也没出现」就是这个（像素采样：面板底边 y≈1486，
+        // 而按钮画在 1458~1595）。
+        //
+        // `Flexible` 让内容只吃「标题行之外剩下多少」，不够就在卡内滚动，
+        // 底部按钮因此**永远在面板里、永远点得到**。
+        Flexible(child: _body(hasActions)),
+      ],
+    ),
+    );
+    // 圣诞档挂件（v0.14.29 起；v0.14.30 改整圈框边）：面板整矩形上叠一枚静态挂饰
+    // （顶边松枝雪檐 + 双上角冬青红果金铃 + 底雪线 + 左下礼盒）。它只画在面板
+    // 20dp 内边距环里（`dialogTrim` 的墨迹不变量），不参与布局、不改 padding、
+    // 压不到标题 / 关闭钮 / 正文 / 按钮；墨迹全在面板矩形内，点到它命中的是面板
+    // 而不是遮罩，不会误关弹窗。关档时**不套 Stack**，树与像素同中性档。
+    final Widget panelChild = AppTokens.christmasPalette == null
+        ? body
+        : Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              body,
+              // 负偏移 = 把面板内边距（左 20 / 上 20 / 右 20 / 下 16，与 Container 的
+              // padding 同一个数）还原回「面板整矩形」，挂件的坐标系就是面板坐标。
+              const Positioned(
+                left: -20,
+                right: -20,
+                top: -20,
+                bottom: -16,
+                child: SeasonalOrnament(kind: SeasonalOrnamentKind.dialogTrim),
+              ),
+            ],
+          );
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
@@ -92,35 +145,7 @@ class _GlassDialogState extends State<GlassDialog> {
             ),
           ],
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GlassTitleRow(
-              title: widget.title,
-              titleStyle: AppTokens.dialogTitle,
-              trailing: widget.showClose ? const _GlassCloseButton() : null,
-            ),
-            const SizedBox(height: _gap),
-            // 内容过长时**卡内滚动**，而不是把弹窗撑到屏幕外。
-            //
-            // 这里曾经是 `LayoutBuilder` + `ConstrainedBox(maxHeight - 100)`：
-            // 想给内容留个上限，但 Column 给子组件的是**无界高度** ——
-            // `constraints.maxHeight` 是无穷，那个上限根本不生效。于是键盘弹起、
-            // 可用高度变小时，内容把底部的操作按钮**挤出面板**：按钮还画在屏幕上，
-            // 却已经不在弹窗的可点区域内，手指点下去穿到遮罩上 ——
-            // **弹窗关闭、什么都没存**。v0.7.2 真机实测到的「待办填好了点添加 /
-            // 点保存没反应、待办也没出现」就是这个（像素采样：面板底边 y≈1486，
-            // 而按钮画在 1458~1595）。
-            //
-            // `Flexible` 让内容只吃「标题行之外剩下多少」，不够就在卡内滚动，
-            // 底部按钮因此**永远在面板里、永远点得到**。
-            Flexible(child: _body(hasActions)),
-          ],
-        ),
-        ),
+        child: panelChild,
       ),
     );
   }
@@ -241,7 +266,10 @@ class _GlassCloseButton extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: AppTokens.glassTint(isDark, true),
             ),
-            border: Border.all(color: AppTokens.glassBorder(isDark)),
+            // 描边走 `navBorder`：弹窗底是纯白 `surface`，浅色下 `glassBorder`
+            // 是白色 @0.90，圆底会整个消失、只剩一个 ✕（2026-12-07 与分段器
+            // 的滑道一起修）。深色下两者都是白 @0.16，逐像素不变。
+            border: Border.all(color: NavTokens.navBorder(isDark)),
           ),
           child: AppIcon(Icons.close_outlined,
               size: AppTokens.iconMd, color: onSurface),

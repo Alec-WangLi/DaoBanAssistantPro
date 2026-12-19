@@ -10,6 +10,8 @@
 // 切换会把日期挪掉一整天。
 
 import '../core/l10n.dart';
+import 'schedule_chain.dart';
+import 'shift_ref.dart';
 import 'shift_rotation.dart';
 
 /// 重复的周期。
@@ -56,11 +58,9 @@ class RecurringTodo {
   /// （2 月同时选 30 与 31 只出现一天）。
   final int monthDays;
 
-  /// 按班次：选中的班次**名字**（`ShiftClass.name`，如「上夜班」）。多选。
+  /// 按班次：选中的班次引用键（旧纯名字或 `shiftRefKey()` 产出的「方案 · 班次」）。
   ///
-  /// **按名字匹配是有意的**：班次 id 是每套方案各自的、换表就全变；而用户说的
-  /// 「每次上夜班」在换了一套排班表之后仍然指同一件事 —— 只要新表里同名的
-  /// 班次还在。也正因为如此，界面上要常驻说明与缺名提示。
+  /// 旧纯名字按同名匹配所有轨道（兼容旧规则）；限定引用只匹配指定方案。
   final List<String> shiftNames;
 
   /// 首次生效日（纯日期）。这一天之前不产生任何发生日。
@@ -97,7 +97,7 @@ class RecurringTodo {
         return L10n.everyMonthOnDays(days);
       case RecurRepeat.shift:
         if (shiftNames.isEmpty) return L10n.repeatShift;
-        return L10n.everyShift(shiftNames);
+        return L10n.everyShift(shiftRefNames(shiftNames));
     }
   }
 
@@ -178,14 +178,46 @@ bool _matchesWeekday(int weekdays, DateTime d) =>
 /// 180 天）。
 const int _shiftScanDays = 400;
 
-/// 这天是不是这条规则要的班次。没给 resolver / 名字为空都算「不是」。
+/// 这天是不是这条规则要的班次。没给 resolver / 引用为空都算「不是」。
+///
+/// [lanesOn] 给出当天全部轨（带方案 id，叠加上线后的精确口径）；没给时退回
+/// [shiftsOn] / [shiftOn]，与加入叠加之前的行为一致（只能按纯班次名匹配）。
 bool _matchesShift(
-        RecurringTodo s, DateTime day, ShiftClass? Function(DateTime day)? on) =>
-    on != null && s.shiftNames.isNotEmpty && s.shiftNames.contains(on(day)?.name);
+    RecurringTodo s,
+    DateTime day,
+    ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+    Iterable<DayShift> Function(DateTime day)? lanesOn) {
+  if (s.shiftNames.isEmpty) return false;
+  if (lanesOn != null) {
+    for (final lane in lanesOn(day)) {
+      if (s.shiftNames.any((k) => shiftRefMatches(k,
+          name: lane.shift.name, scheduleId: lane.scheduleId))) {
+        return true;
+      }
+    }
+    return false;
+  }
+  if (shiftsOn != null) {
+    for (final sh in shiftsOn(day)) {
+      if (s.shiftNames.any(
+          (k) => shiftRefMatches(k, name: sh.name, scheduleId: null))) {
+        return true;
+      }
+    }
+    return false;
+  }
+  final shift = shiftOn?.call(day);
+  return shift != null &&
+      s.shiftNames.any(
+          (k) => shiftRefMatches(k, name: shift.name, scheduleId: null));
+}
 
 /// 不早于 [from] 的**第一次**发生日；受 `startDate` 约束，无解返回 null。
 DateTime? firstOccurrenceOnOrAfter(RecurringTodo s, DateTime from,
-    {ShiftClass? Function(DateTime day)? shiftOn}) {
+    {ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+    Iterable<DayShift> Function(DateTime day)? lanesOn}) {
   final start = dateOnly(s.startDate);
   var base = dateOnly(from);
   if (daysBetween(start, base) < 0) base = start;
@@ -214,7 +246,7 @@ DateTime? firstOccurrenceOnOrAfter(RecurringTodo s, DateTime from,
       if (s.shiftNames.isEmpty) return null;
       for (var i = 0; i <= _shiftScanDays; i++) {
         final c = _addDays(base, i);
-        if (_matchesShift(s, c, shiftOn)) return c;
+        if (_matchesShift(s, c, shiftOn, shiftsOn, lanesOn)) return c;
       }
       return null;
   }
@@ -222,7 +254,9 @@ DateTime? firstOccurrenceOnOrAfter(RecurringTodo s, DateTime from,
 
 /// 不晚于 [day] 的**最近一次**发生日；`startDate` 之前返回 null。
 DateTime? occurrenceOnOrBefore(RecurringTodo s, DateTime day,
-    {ShiftClass? Function(DateTime day)? shiftOn}) {
+    {ShiftClass? Function(DateTime day)? shiftOn,
+    Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+    Iterable<DayShift> Function(DateTime day)? lanesOn}) {
   final start = dateOnly(s.startDate);
   final d = dateOnly(day);
   if (daysBetween(start, d) < 0) return null;
@@ -254,7 +288,7 @@ DateTime? occurrenceOnOrBefore(RecurringTodo s, DateTime day,
       for (var back = 0; back <= _shiftScanDays; back++) {
         final c = _addDays(d, -back);
         if (daysBetween(start, c) < 0) return null;
-        if (_matchesShift(s, c, shiftOn)) return c;
+        if (_matchesShift(s, c, shiftOn, shiftsOn, lanesOn)) return c;
       }
       return null;
   }
@@ -262,9 +296,11 @@ DateTime? occurrenceOnOrBefore(RecurringTodo s, DateTime day,
 
 /// **严格晚于** [day] 的下一次发生日。
 DateTime? nextOccurrenceAfter(RecurringTodo s, DateTime day,
-        {ShiftClass? Function(DateTime day)? shiftOn}) =>
+        {ShiftClass? Function(DateTime day)? shiftOn,
+        Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+        Iterable<DayShift> Function(DateTime day)? lanesOn}) =>
     firstOccurrenceOnOrAfter(s, _addDays(dateOnly(day), 1),
-        shiftOn: shiftOn);
+        shiftOn: shiftOn, shiftsOn: shiftsOn, lanesOn: lanesOn);
 
 /// 某一次发生日的**触发时刻**（本地时间）。
 ///
@@ -276,18 +312,8 @@ DateTime? nextOccurrenceAfter(RecurringTodo s, DateTime day,
 /// 夜班 20:30–次日 08:30 的 00:00 落在**次日**、00:00 上班的 23:00 落在**前一天**。
 /// **提前量在落点之后减** —— 判据必须作用在用户设的钟点上，先减再判会把
 /// 00:00 变成 23:55、再落到上班前。
-DateTime _fireAt(DateTime occ, int clock, int advance, {ShiftClass? shift}) {
-  var delta = 0;
-  if (shift != null) {
-    delta = switch (alarmDayAnchor(shift, ShiftAlarm(minute: clock))) {
-      AlarmDayAnchor.prev => -1,
-      AlarmDayAnchor.same => 0,
-      AlarmDayAnchor.next => 1,
-    };
-  }
-  return DateTime(occ.year, occ.month, occ.day + delta)
-      .add(Duration(minutes: clock - advance));
-}
+DateTime _fireAt(DateTime occ, int clock, int advance, {ShiftClass? shift}) =>
+    shiftAnchoredMoment(occ, clock, shift: shift, advanceMinutes: advance);
 
 /// 旧版「行跟着提醒走」时的显示日 —— **只给一次性迁移与解绑用，新行不要用**。
 ///
@@ -343,6 +369,8 @@ List<DateTime> upcomingFireTimes(
   int days = 180,
   int cap = 200,
   ShiftClass? Function(DateTime day)? shiftOn,
+  Iterable<ShiftClass> Function(DateTime day)? shiftsOn,
+  Iterable<DayShift> Function(DateTime day)? lanesOn,
 }) {
   final advance = s.advanceRemindMinutes;
   if (advance == null || !s.enabled) return const [];
@@ -360,19 +388,51 @@ List<DateTime> upcomingFireTimes(
   // （夜班 → 次日、零点班 → 前一天），而原生只弹队首、续队尾 ——
   // 乱序队列里排在后面、时刻却更早的那条永远不会响。
   final candidates = <DateTime>[];
-  var occ = occurrenceOnOrBefore(s, start, shiftOn: shiftOn) ??
-      firstOccurrenceOnOrAfter(s, start, shiftOn: shiftOn);
+  var occ = occurrenceOnOrBefore(s, start,
+          shiftOn: shiftOn, shiftsOn: shiftsOn, lanesOn: lanesOn) ??
+      firstOccurrenceOnOrAfter(s, start,
+          shiftOn: shiftOn, shiftsOn: shiftsOn, lanesOn: lanesOn);
   while (occ != null && daysBetween(dateOnly(occ), lastOcc) >= 0) {
     // 「这一次已经了结」：打勾 / 删除都会把 skipThrough 写到发生日。
     // 生成器读它，排提醒也必须读 —— 否则勾完还会响（2026-11-09 用户反馈）。
     if (s.skipThrough != null && dayNumber(occ) <= s.skipThrough!) {
-      occ = nextOccurrenceAfter(s, occ, shiftOn: shiftOn);
+      occ = nextOccurrenceAfter(s, occ,
+          shiftOn: shiftOn, shiftsOn: shiftsOn, lanesOn: lanesOn);
       continue;
     }
-    final shift = shiftRule ? shiftOn?.call(occ) : null;
-    final fire = _fireAt(occ, clockMinute, advance, shift: shift);
-    if (!fire.isBefore(from)) candidates.add(fire);
-    occ = nextOccurrenceAfter(s, occ, shiftOn: shiftOn);
+    // 一次发生日只出一条提醒：同一天多轨都命中同名班次时，取最早落点。
+    final fires = <DateTime>[];
+    if (shiftRule) {
+      if (lanesOn != null) {
+        for (final lane in lanesOn(occ)) {
+          if (s.shiftNames.any((k) => shiftRefMatches(k,
+              name: lane.shift.name, scheduleId: lane.scheduleId))) {
+            fires.add(_fireAt(occ, clockMinute, advance, shift: lane.shift));
+          }
+        }
+      } else if (shiftsOn != null) {
+        for (final sh in shiftsOn(occ)) {
+          if (s.shiftNames.any(
+              (k) => shiftRefMatches(k, name: sh.name, scheduleId: null))) {
+            fires.add(_fireAt(occ, clockMinute, advance, shift: sh));
+          }
+        }
+      } else {
+        fires.add(_fireAt(occ, clockMinute, advance, shift: shiftOn?.call(occ)));
+      }
+    } else {
+      fires.add(_fireAt(occ, clockMinute, advance));
+    }
+    fires.sort();
+    for (final fire in fires) {
+      // 同一次只取最早的可用落点（一个发生日一条提醒的不变量）。
+      if (!fire.isBefore(from)) {
+        candidates.add(fire);
+        break;
+      }
+    }
+    occ = nextOccurrenceAfter(s, occ,
+        shiftOn: shiftOn, shiftsOn: shiftsOn, lanesOn: lanesOn);
   }
   candidates.sort();
   final out = <DateTime>[];

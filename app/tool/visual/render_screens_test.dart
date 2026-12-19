@@ -29,6 +29,7 @@ import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
 
 import 'visual_harness.dart';
 import 'visual_screens.dart';
+import 'package:shiftassistantpro/core/clock.dart';
 
 /// 渲染用例统一带超时：工装里一旦有东西卡住（比如取像没切到真实异步区），
 /// 要看到一条明确的失败，而不是一个永远不结束的进程。
@@ -106,6 +107,25 @@ void main() {
       '02_editor',
       '03_management',
       '07_profile',
+      '88_supporter_christmas_on',
+      // 外观页 Christmas 入口这一节紧跟在材质卡下面（v0.14.29）；窄屏 + 特大档
+      // 下副标题折行后会不会把这一行撑破，只有这一档看得见。
+      '98_appearance_christmas_entry',
+      // 整圈圣诞挂件在窄屏 + 特大档下的墨迹环（v0.14.30）：弹窗 / 弹层的
+      // 标题、按钮、把手都变宽变高，挂件还压不压得到它们只有这一档看得见。
+      '96_dialog_frost',
+      '97_sheet_frost',
+      '100_dialog_frost_long',
+      '101_sheet_frost_header',
+      // v0.14.31：圣诞过场 + 三页挂件 + 三档贺卡的窄屏特大字号档。
+      '102_christmas_celebration',
+      '103_alarm_frost',
+      '104_todos_frost',
+      '106_profile_frost',
+      '107_supporter_scene_frost',
+      // 备注角标这一屏在 420×900 上放得下；补进窄屏 + 特大档，是为了让
+      // 「信息卡被压住时备注还在不在」也有图可看（v0.14.17）。
+      '86_calendar_note_mark',
     ]) {
       final screen = visualScreens.firstWhere((s) => s.slug == slug,
           orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
@@ -172,6 +192,96 @@ void main() {
     }
   }
 
+  // 「工作机横屏」（780×360 + 系统栏 24/48，v0.14.10 新增）。
+  //
+  // 用户 2026-12-02 的第二、三条反馈都出在这一档：横屏闹钟两段列表上下各分到
+  // 71dp、横屏日历的今日卡被裁掉上半截。此前工装里最矮的横屏是 900×420（而且
+  // **不带系统栏**）—— 这一档结构性地看不见，与 v0.14.7 是同一个教训。
+  //
+  // `padding` 必须给：横屏手机上 24 + 48 正好把可用高从 360 压到 288，
+  // 而那 72dp 就是「装得下 / 装不下」的分界。
+  const Size workLandscape = Size(780, 360);
+  const FakeViewPadding workLandscapePadding =
+      FakeViewPadding(top: 24, bottom: 48);
+  for (final slug in const <String>[
+    '00_home_shell',
+    '01_calendar',
+    '06_alarm',
+  ]) {
+    final screen = visualScreens.firstWhere((s) => s.slug == slug,
+        orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+    visualTest('${screen.title} · work_landscape', (tester) async {
+      failOnOverflow(tester);
+      final db = await freshDb();
+      final extraPrefs = <String, Object>{
+        ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+        ...screenExtraPrefs(screen.slug),
+      };
+      if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+      await renderScreen(
+        tester,
+        name: '${screen.slug}_work_landscape',
+        home: await screen.build(db),
+        overrides: <Override>[databaseProvider.overrideWithValue(db)],
+        size: workLandscape,
+        padding: workLandscapePadding,
+        extraPrefs: extraPrefs,
+      );
+    });
+  }
+
+  // 「折叠屏 / 平板竖持」（2026-11-30 新增）。
+  //
+  // 折叠展开态（701×841）是「宽且不矮」里最极端的一档 —— 比 420×900 宽 67%、
+  // 比 1280×800 窄 45%，同时踩「两栏并排」与「内容被拉伸」两种版式风险；折叠外屏
+  // （424×820）则是「窄而长」，比 320×640 更极端；平板竖持（800×1280）与既有的
+  // wide（1280×800）是两条分支（内容区 800 vs 1280）。
+  //
+  // **不做成 `visualVariants` 的新变体**：那会给 67 屏各加四档（+268 张），而真正
+  // 需要人眼的只有这六屏 —— 与 wide/car 同一个权衡。
+  //
+  // 折叠展开另出一份**特大字号**：这一档最容易暴露信息密度问题（v0.14.7 的六行月份
+  // 正是「同一屏在两个维度同时到极限」才漏出去的）。
+  //
+  // 尺寸常量在 `visual_harness.dart`（`kFoldOpenSize` 等），与 `text_fit_guard_test`
+  // 共用同一份 —— 换口径只改那一处。
+  for (final cfg in const <({String suffix, Size size, AppFontSize font})>[
+    (suffix: 'fold_open', size: kFoldOpenSize, font: AppFontSize.standard),
+    (suffix: 'fold_open_xl', size: kFoldOpenSize, font: AppFontSize.extraLarge),
+    (suffix: 'fold_cover', size: kFoldCoverSize, font: AppFontSize.standard),
+    (suffix: 'tablet', size: kTabletSize, font: AppFontSize.standard),
+  ]) {
+    for (final slug in const <String>[
+      '00_home_shell',
+      '01_calendar',
+      '05_todos',
+      '02_editor',
+      '06_alarm',
+      '07_profile',
+    ]) {
+      final screen = visualScreens.firstWhere((s) => s.slug == slug,
+          orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+      visualTest('${screen.title} · ${cfg.suffix}', (tester) async {
+        failOnOverflow(tester);
+        final db = await freshDb();
+        final extraPrefs = <String, Object>{
+          ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+          ...screenExtraPrefs(screen.slug),
+        };
+        if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+        await renderScreen(
+          tester,
+          name: '${screen.slug}_${cfg.suffix}',
+          home: await screen.build(db),
+          overrides: <Override>[databaseProvider.overrideWithValue(db)],
+          size: cfg.size,
+          fontSize: cfg.font,
+          extraPrefs: extraPrefs,
+        );
+      });
+    }
+  }
+
   // 「向下滚动后」：首屏之下的内容（权限卡、自定义闹钟列表……）也要拍得到，
   // 清单见 `visualScrollDown`。只出浅色 / 深色两档——滚动后要看的是**版式与
   // 文案**，跟语言、横竖屏无关，每档都出一份只是把图数翻倍。
@@ -194,7 +304,10 @@ void main() {
           brightness: variant.brightness,
           language: variant.language,
           size: variant.size,
-          extraPrefs: screen.needsOnboardingPrefs ? onboardingPrefs : const {},
+          extraPrefs: <String, Object>{
+            ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+            ...screenExtraPrefs(screen.slug),
+          },
           beforeCapture: (t) async {
             // 拖主滚动区：各屏的首个 Scrollable 就是页面本身（列表 / 滚动容器）。
             await t.drag(find.byType(Scrollable).first, Offset(0, -entry.value));
@@ -240,7 +353,7 @@ void main() {
           // 起点取今天那一格（选中块默认落在今天）；不能找 `calendar-selection-block`
           // 的**位置**去按 —— 那枚块在拖动中会跟着走，而起点得是格子。
           final TestGesture g = await t.startGesture(t.getCenter(
-              find.byKey(ValueKey('day-card-${DateTime.now().day}'))));
+              find.byKey(ValueKey('day-card-${appNow().day}'))));
           for (int i = 0; i < 20; i++) {
             await t.pump(const Duration(milliseconds: 16)); // 过按住闸门
           }
@@ -265,7 +378,7 @@ void main() {
     failOnOverflow(tester);
     final db = await freshDb();
     useLiquidGlassTier();
-    final int today = DateTime.now().day;
+    final int today = appNow().day;
     final int other = today >= 15 ? today - 10 : today + 10; // 一定在 1..25 里
     await renderScreen(
       tester,
@@ -332,7 +445,7 @@ void main() {
       overrides: <Override>[databaseProvider.overrideWithValue(db)],
       beforeCapture: (t) async {
         // 选一个「非今天」的日子，日详情卡才会展开出班次与时间。
-        final day = DateTime.now().add(const Duration(days: 2));
+        final day = appNow().add(const Duration(days: 2));
         await t.tap(find.text('${day.day}').first);
       },
     );
@@ -595,6 +708,52 @@ void main() {
           }
           for (int i = 0; i < 12; i++) {
             await g.moveBy(const Offset(5, 0));
+            await t.pump(const Duration(milliseconds: 16));
+          }
+        },
+      );
+    });
+  }
+
+  // 底栏 · 液态 · 圣诞档 · 拖动中（v0.14.30 建；v0.14.32 改为全宽雪檐在透镜之下）。
+  //
+  // 圣诞三簇挂件（全宽雪檐 + 两端帽簇）在液态档走 `LiquidTrack.underlay`：画在
+  // 胶囊玻璃之上、透镜之下、不再随透镜挤压或色散。这一屏拍「手指正在走、透镜
+  // 正压过雪檐」的那一帧，核雪檐仍铺满全宽、被透镜盖住而不是盖住滑块。
+  // 时序同 41（`settleAfterCapture: false`，每步 8px）。
+  for (final ({String suffix, String label, Brightness brightness}) v
+      in const <({String suffix, String label, Brightness brightness})>[
+    (suffix: 'dark', label: '深色', brightness: Brightness.dark),
+    (suffix: 'light', label: '浅色', brightness: Brightness.light),
+  ]) {
+    visualTest('底栏 · 液态 · 圣诞 · 拖动中 · ${v.label}', (tester) async {
+      failOnOverflow(tester);
+      final db = await freshDb();
+      final extraPrefs = <String, Object>{
+        ...onboardingPrefs,
+        'liquidGlass': true,
+        'christmasTheme': true,
+      };
+      useLiquidGlassTier();
+      await renderScreen(
+        tester,
+        name: '99_nav_lens_frost_dragging_${v.suffix}',
+        home: const HomeShell(),
+        overrides: <Override>[databaseProvider.overrideWithValue(db)],
+        brightness: v.brightness,
+        size: const Size(420, 900),
+        extraPrefs: extraPrefs,
+        settleAfterCapture: false,
+        beforeCapture: (t) async {
+          final Rect nav = t.getRect(find.byKey(const Key('glass-nav-bar')));
+          final TestGesture g = await t.startGesture(
+              Offset(nav.left + nav.width * 0.2, nav.center.dy));
+          addTearDown(g.up);
+          for (int i = 0; i < 12; i++) {
+            await t.pump(const Duration(milliseconds: 30)); // 过长按闸门
+          }
+          for (int i = 0; i < 12; i++) {
+            await g.moveBy(const Offset(8, 0));
             await t.pump(const Duration(milliseconds: 16));
           }
         },

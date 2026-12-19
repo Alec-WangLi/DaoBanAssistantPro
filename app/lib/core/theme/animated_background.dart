@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import '../glass/glass.dart';
+import '../lifecycle.dart';
 import 'app_colors.dart';
+import 'christmas_snow.dart';
 
 /// 缓慢流动的中性渐变光晕背景（液态玻璃氛围感）。
 ///
@@ -21,7 +23,13 @@ import 'app_colors.dart';
 /// [freezeWhenBlurDisabled] 为真时，省电档一开（[glassBlurDisabled]）就**停下**，
 /// 只留当前这一帧。那个档的语义是「这台机器不做贵的合成」，而背景只要还在动，页面上
 /// 每一层 `BackdropFilter` 就得每帧重算 —— 模糊都关了却继续推动背景，等于把省下来的
-/// 又花回去。默认 false：响铃界面只出现几秒、光晕本来就是它的主角，没必要改它。
+/// 又花回去。现有两个调用点（日历页、响铃页）都传 true —— 响铃页从前以为它只出现几秒
+/// 不必管，可省电档本来就是「这台机器什么都不该白烧」的承诺，响铃一次亮十几分钟不算短。
+/// 默认 false 只为「不传 = 行为与从前一字不差」。
+///
+/// 它同时**跟随 App 生命周期**：退到后台（paused / hidden / detached）就停表，回前台
+/// 从原处续上。`lifecycleState == null` 一律当运行 —— flutter_test 从不设这个值，
+/// 写成「只认 resumed」会让 `glow_layer_test` 与 `calendar_liquid_test` 的时序断言全红。
 ///
 /// **驱动方式是按毫秒级的定时器，不是 `AnimationController..repeat()`** —— 这一条是
 /// 这个类最要紧的地方，别改回去：
@@ -38,11 +46,22 @@ class FlowingBackground extends StatefulWidget {
     this.intensity = 1.0,
     this.freezeWhenBlurDisabled = false,
     this.pauseWhen,
+    this.snow = false,
+    this.seasonal = true,
   });
 
   final Widget child;
   final double intensity;
   final bool freezeWhenBlurDisabled;
+
+  /// 是否接受圣诞配色。响铃页传 false：闹钟是功能不是皮肤，凌晨那一屏必须
+  /// 保持中性深色与紧急感，不能吃到圣诞暖光。
+  final bool seasonal;
+
+  /// 是否叠一层很淡的雪（只有圣诞外观打开且这处传了 true 才画）。
+  ///
+  /// 默认 false：响铃页也用这个背景，雪落在响铃界面上会抢主角。
+  final bool snow;
 
   /// 这个为真时**把光晕停住**（`_t` 不推进 ⇒ 恢复时从原处续上、不跳回）。
   ///
@@ -58,7 +77,8 @@ class FlowingBackground extends StatefulWidget {
   State<FlowingBackground> createState() => _FlowingBackgroundState();
 }
 
-class _FlowingBackgroundState extends State<FlowingBackground> {
+class _FlowingBackgroundState extends State<FlowingBackground>
+    with WidgetsBindingObserver {
   /// 一个来回的总时长（与从前 `AnimationController` 的 26 秒一致）。
   static const Duration _period = Duration(seconds: 26);
 
@@ -73,10 +93,15 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     glassBlurDisabled.addListener(_syncRun);
     widget.pauseWhen?.addListener(_syncRun);
     _syncRun();
   }
+
+  /// 退到后台就停表、回前台从原处续上（`_t` 不重置）。判据见 `appInBackground`。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _syncRun();
 
   @override
   void didUpdateWidget(FlowingBackground old) {
@@ -89,7 +114,8 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
   }
 
   void _syncRun() {
-    final frozen = (widget.freezeWhenBlurDisabled && glassBlurDisabled.value) ||
+    final frozen = appInBackground() ||
+        (widget.freezeWhenBlurDisabled && glassBlurDisabled.value) ||
         (widget.pauseWhen?.value ?? false);
     if (frozen) {
       _timer?.cancel();
@@ -107,6 +133,7 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     glassBlurDisabled.removeListener(_syncRun);
     widget.pauseWhen?.removeListener(_syncRun);
     _timer?.cancel();
@@ -129,16 +156,31 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
     // 效果：那一帧只重新录制光晕自己这一层（实测「被画过的绘制节点」139 → 个位数）。
     // 注意它省的是 **UI 线程**那份重绘录制；压在光晕上面的 `BackdropFilter` 仍然会
     // 被合成器重算（那是 GPU 的事）—— 要连那份一起省，只能让光晕别动。
+    // 圣诞档：光晕换色，另叠一层很淡的雪（雪在 child 下面，不挡内容）。
+    //
+    // ⚠️ **雪不再吃 `_t`**（v0.14.29）：那条 340ms 定时器只推光晕。雪在
+    // `ChristmasSnow` 里自己按屏幕刷新率逐帧走 —— 共用 `_t` 时雪是 3fps 的
+    // 步进，而且在 26s 回绕点会整批跳一下。见 `christmas_snow.dart` 文件头。
+    final palette = widget.seasonal ? AppTokens.christmasPalette : null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       children: <Widget>[
         Positioned.fill(
           child: RepaintBoundary(
             child: CustomPaint(
               key: const Key('flowing-background'),
-              painter: _WavePainter(_t, widget.intensity),
+              painter: _WavePainter(_t, widget.intensity, palette, isDark),
             ),
           ),
         ),
+        if (widget.snow && palette != null && palette.snowAlpha > 0)
+          Positioned.fill(
+            child: ChristmasSnow(
+              palette: palette,
+              isDark: isDark,
+              freezeWhenBlurDisabled: widget.freezeWhenBlurDisabled,
+            ),
+          ),
         widget.child,
       ],
     );
@@ -146,7 +188,7 @@ class _FlowingBackgroundState extends State<FlowingBackground> {
 }
 
 class _WavePainter extends CustomPainter {
-  _WavePainter(this.t, this.intensity);
+  _WavePainter(this.t, this.intensity, this.palette, this.isDark);
 
   final double t;
 
@@ -158,15 +200,37 @@ class _WavePainter extends CustomPainter {
   /// 光斑透明度的倍率，1.0 = 响铃界面那一档。
   final double intensity;
 
+  /// 圣诞档配色；null = 默认中性光晕。
+  final ChristmasPalette? palette;
+  final bool isDark;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final blobs = <(Offset, double, Color, double)>[
-      (Offset(size.width * 0.15, size.height * 0.12), 200, Colors.white, 0.0),
-      (Offset(size.width * 0.88, size.height * 0.32), 240, AppColors.bgBlob, 1.3),
-      (Offset(size.width * 0.55, size.height * 0.9), 280, Colors.white, 2.1),
-    ];
-    for (final b in blobs) {
-      final (base, radius, color, phase) = b;
+    final p = palette;
+    final blobs = p == null
+        ? <(Offset, double, Color, double)>[
+            (Offset(size.width * 0.15, size.height * 0.12), 200, Colors.white,
+                0.0),
+            (Offset(size.width * 0.88, size.height * 0.32), 240,
+                AppColors.bgBlob, 1.3),
+            (Offset(size.width * 0.55, size.height * 0.9), 280, Colors.white,
+                2.1),
+          ]
+        : <(Offset, double, Color, double)>[
+            (Offset(size.width * 0.15, size.height * 0.12), 210,
+                isDark ? p.blobDark : p.blobLight, 0.0),
+            (Offset(size.width * 0.88, size.height * 0.32), 250,
+                isDark ? p.blobAccentDark : p.blobAccentLight, 1.3),
+            (Offset(size.width * 0.55, size.height * 0.9), 290,
+                isDark ? p.blobDark : p.blobLight, 2.1),
+          ];
+    final peak = p == null ? 0.26 : 0.20;
+    for (var i = 0; i < blobs.length; i++) {
+      final (base, radius, color, phase) = blobs[i];
+      // 中间那团是「暖窗」：日历页还会乘 intensity≈0.65，所以它的原值要
+      // 抬到 0.34，乘完才是评审要求的 0.18–0.22 有效峰值。另外两团保持冷、
+      // 压到 0.20，避免整屏泛白。
+      final alpha = p == null ? peak : (i == 1 ? 0.34 : 0.20);
       final drift = Offset(
         math.sin((t + phase) * 2 * math.pi) * 46,
         math.cos((t + phase) * 2 * math.pi) * 34,
@@ -175,7 +239,7 @@ class _WavePainter extends CustomPainter {
       final paint = Paint()
         ..shader = RadialGradient(
           colors: [
-            color.withValues(alpha: 0.26 * intensity),
+            color.withValues(alpha: alpha * intensity),
             color.withValues(alpha: 0.0),
           ],
         ).createShader(Rect.fromCircle(center: center, radius: radius));
@@ -185,5 +249,8 @@ class _WavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WavePainter old) =>
-      old.t != t || old.intensity != intensity;
+      old.t != t ||
+      old.intensity != intensity ||
+      old.palette != palette ||
+      old.isDark != isDark;
 }

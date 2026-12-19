@@ -20,12 +20,15 @@ import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_ringing_screen.dart';
+import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_editor_screen.dart';
+import 'package:shiftassistantpro/features/calendar/schedule_management_screen.dart';
 import 'package:shiftassistantpro/features/calendar/shift_template_picker_screen.dart';
 import 'package:shiftassistantpro/features/home/home_shell.dart';
 import 'package:shiftassistantpro/features/stats/stats_screen.dart';
 
 import '../visual/visual_harness.dart';
+import 'package:shiftassistantpro/core/clock.dart';
 
 /// 一屏宣传图。`beforeCapture` 用来在装配完、抓图前做交互（切 tab 等）。
 typedef _Shot = ({
@@ -72,7 +75,7 @@ Future<void> _scrollDown(WidgetTester tester, double dy) async {
 Future<AppDatabase> promoDatabase() async {
   final db = await makeVisualDatabase();
   final repo = AppRepository(db);
-  final today = dateOnly(DateTime.now());
+  final today = dateOnly(appNow());
 
   // 换成四班两倒，且让「今天」落在白班：当天信息卡才会显示「闹钟 07:00」，
   // 否则默认那套四班三倒的今天在中班（无联动闹钟），卡片上写着「未开启」。
@@ -228,7 +231,9 @@ final List<_Shot> _shots = [
       await _tapTab(t, Icons.person_outlined);
       // 等翻页动画停下来再拖：手势发在动画中间会被 PageView 吃掉。
       await settleVisual(t);
-      await _scrollDown(t, 640);
+      // 2026-12-03「我的」页收长后权限区上移到距顶约 1050dp；滚 900 让它整张
+      // 落在底部导航胶囊之上（滚 640 时下半截会被胶囊压住）。
+      await _scrollDown(t, 900);
     },
   ),
   (
@@ -241,7 +246,54 @@ final List<_Shot> _shots = [
     size: const Size(420, 1000),
     beforeCapture: null,
   ),
+  (
+    // v0.15.0：圣诞外观（支持者）。雪与挂件只在圣诞档出现，宣传图必须有一张。
+    slug: '12_christmas',
+    title: '圣诞外观',
+    build: (db) async => const HomeShell(),
+    brightness: Brightness.light,
+    size: kVisualSize,
+    beforeCapture: null,
+  ),
+  (
+    // v0.15.0：附加排班管理页（支持者功能），展示显示名称 / 方案名 / 有效期。
+    slug: '13_additional_management',
+    title: '排班管理 · 附加排班',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const ScheduleManagementScreen();
+    },
+    brightness: Brightness.light,
+    size: kVisualSize,
+    beforeCapture: null,
+  ),
+  (
+    // v0.15.0：日历多轨（主排班 + 附加排班 + 临时班次）。
+    slug: '14_calendar_additional',
+    title: '日历 · 附加排班与临时班次',
+    build: (db) async {
+      await seedAdditionalSchedulesShowcase(db);
+      return const CalendarScreen();
+    },
+    brightness: Brightness.light,
+    size: kVisualSize,
+    beforeCapture: null,
+  ),
 ];
+
+/// 个别宣传图要额外开关（圣诞外观 / 支持者功能）；其余只用引导偏好。
+Map<String, Object> _shotExtraPrefs(String slug) => switch (slug) {
+      '12_christmas' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+        },
+      '13_additional_management' || '14_calendar_additional' =>
+        const <String, Object>{
+          'supporterUnlocked': true,
+          'overlaySchedules': true,
+        },
+      _ => const <String, Object>{},
+    };
 
 void main() {
   // 产物挪到 build/promo：kVisualOutDir 现在是变量，回归工装不受影响。
@@ -267,7 +319,7 @@ void main() {
         overrides: <Override>[databaseProvider.overrideWithValue(db)],
         brightness: shot.brightness,
         size: shot.size,
-        extraPrefs: onboardingPrefs,
+        extraPrefs: {...onboardingPrefs, ..._shotExtraPrefs(shot.slug)},
         beforeCapture: shot.beforeCapture,
       );
     });

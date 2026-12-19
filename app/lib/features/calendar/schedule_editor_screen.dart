@@ -932,14 +932,17 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
   /// （折行优先）。名字框写死 [_alarmLabelFieldWidth]、删除钮又不能压，200 宽的小窗
   /// 里卡片内宽只有 116，这一行不折就是一条溢出的横条（工装报 52px）。
   Widget _alarmRow(BuildContext context, int index, ShiftClass c, int k) {
+    final alarm = c.alarms[k];
+    final window = shiftActualWindow(c);
     final chip = Expanded(
       child: _timeChip(
         context,
         label: L10n.alarmTime,
-        minutes: c.alarms[k].minute,
-        // 不落在班次当天的那两档都带日前缀（「前一天 23:00」/
-        // 「次日 00:15」）—— 只写钟点会被读成班次当天。
-        valueText: _alarmDayLabel(c, c.alarms[k]),
+        minutes: alarm.minute,
+        // 固定钟点：不落在班次当天的那两档都带日前缀（「前一天 23:00」/
+        // 「次日 00:15」）；锚点档直接显示实际会响的钟点，由下面的锚点
+        // 分段器说明它跟着上班还是下班走。
+        valueText: _alarmChipText(c, alarm, window),
         onPick: (m) {
           // `_timeChip` 的 onPick 类型是可空 int（没选就调不到
           // 这里），但闹钟必须有个钟点，所以空值直接忽略。
@@ -948,7 +951,12 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
               _editClass(_classes[index], alarms: [
                 for (var j = 0; j < c.alarms.length; j++)
                   j == k
-                      ? ShiftAlarm(minute: m, label: c.alarms[j].label)
+                      // 改钟点意味着改成固定钟点；名字与锚点前的占位钟点之外
+                      // 的字段一并保留。
+                      ? ShiftAlarm(
+                          minute: m,
+                          label: alarm.label,
+                          anchor: ShiftAlarmAnchor.absolute)
                       : c.alarms[j],
               ]));
         },
@@ -958,12 +966,15 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
       width: _alarmLabelFieldWidth,
       child: _AlarmLabelField(
         key: Key('shift-alarm-label-$index-$k'),
-        label: c.alarms[k].label,
+        label: alarm.label,
         onChanged: (v) => setState(
             () => _classes[index] = _editClass(_classes[index], alarms: [
                   for (var j = 0; j < c.alarms.length; j++)
                     j == k
-                        ? ShiftAlarm(minute: c.alarms[j].minute, label: v)
+                        ? ShiftAlarm(
+                            minute: c.alarms[j].minute,
+                            label: v,
+                            anchor: c.alarms[j].anchor)
                         : c.alarms[j],
                 ])),
       ),
@@ -976,17 +987,61 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
               if (j != k) c.alarms[j],
           ])),
     );
+    // 锚点三选一：固定钟点 / 跟着上班时刻 / 跟着下班时刻。只在班次有有效
+    // 起止窗口时出现 —— 没有窗口时锚点会退回固定钟点，摆出来只会误导。
+    final anchorPicker = window == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: AppTokens.spaceXs),
+            child: GlassSegment(
+              key: Key('shift-alarm-anchor-$index-$k'),
+              count: 3,
+              height: 34,
+              selectedIndex: alarm.anchor.index,
+              onSelected: (i) => setState(() {
+                final next = ShiftAlarmAnchor.values[i];
+                _classes[index] = _editClass(_classes[index], alarms: [
+                  for (var j = 0; j < c.alarms.length; j++)
+                    j == k
+                        ? ShiftAlarm(
+                            minute: c.alarms[j].minute,
+                            label: c.alarms[j].label,
+                            anchor: next)
+                        : c.alarms[j],
+                ]);
+              }),
+              itemBuilder: (i, selected) => FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  switch (ShiftAlarmAnchor.values[i]) {
+                    ShiftAlarmAnchor.absolute => L10n.alarmAnchorFixed,
+                    ShiftAlarmAnchor.shiftStart => L10n.alarmAnchorStart,
+                    ShiftAlarmAnchor.shiftEnd => L10n.alarmAnchorEnd,
+                  },
+                  style: AppTokens.labelSecondary.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          );
 
     return LayoutBuilder(builder: (context, cons) {
       final rowKey = Key('shift-alarm-row-$index-$k');
       if (cons.maxWidth >= _alarmRowStackBelow) {
-        return Row(key: rowKey, children: [
-          chip,
-          const SizedBox(width: AppTokens.spaceSm),
-          labelField,
-          const SizedBox(width: AppTokens.spaceXs),
-          del,
-        ]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(key: rowKey, children: [
+              chip,
+              const SizedBox(width: AppTokens.spaceSm),
+              labelField,
+              const SizedBox(width: AppTokens.spaceXs),
+              del,
+            ]),
+            if (anchorPicker != null) anchorPicker,
+          ],
+        );
       }
       return Column(children: [
         Row(key: rowKey, children: [
@@ -996,6 +1051,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
         ]),
         const SizedBox(height: AppTokens.spaceXs),
         Align(alignment: Alignment.centerRight, child: labelField),
+        if (anchorPicker != null) anchorPicker,
       ]);
     });
   }
@@ -2222,10 +2278,38 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
     // 空名字当没存：模板名是选择页卡片上唯一的识别信息，留空比不存更糟。
     if (name == null || name.isEmpty || !mounted) return;
 
-    await ref
-        .read(appRepositoryProvider)
-        .saveTemplate(ScheduleTemplate.fromSchedule(_draftSchedule(),
-            name: name));
+    // 组合模板：当前这套方案若是叠加层的主方案，把叠加配置一起收进模板。
+    // 功能开关关着时叠加层本来就不生效，不收；叠加的日期范围不进模板（那属于
+    // 一次实例的生效区间，与基准日同性质 —— 套用后默认不限日期）。
+    //
+    // 叠加行是全局的（行上的 scheduleId 指**被叠上去的那套方案**，不指主方案），
+    // 所以「编辑的是哪套」要靠两件事判断：自己若正是别人的叠加目标，那这套是
+    // 副方案，存模板时不该把别的叠加拼进来；否则把除去自己的现有叠加都收下。
+    var overlays = const <TemplateOverlay>[];
+    final scheduleId = widget.scheduleId;
+    if (scheduleId != null && ref.read(overlayFeatureActiveProvider)) {
+      final repo = ref.read(appRepositoryProvider);
+      final rows = await repo.listScheduleOverlays();
+      final editingOverlayTarget = rows.any((r) => r.scheduleId == scheduleId);
+      final captured = <TemplateOverlay>[];
+      if (!editingOverlayTarget) {
+        for (final row in rows) {
+          if (row.scheduleId == scheduleId) continue;
+          final os = await repo.getScheduleDomain(row.scheduleId);
+          if (os == null || os.isBlank || os.classes.isEmpty) continue;
+          captured.add(TemplateOverlay.fromSchedule(
+            os,
+            label: row.label,
+            color: row.color,
+            enabled: row.enabled,
+          ));
+        }
+      }
+      overlays = captured;
+    }
+    await ref.read(appRepositoryProvider).saveTemplate(
+        ScheduleTemplate.fromSchedule(_draftSchedule(),
+            name: name, overlays: overlays));
     // 存完立刻作废选择页那份缓存：用户很可能在这一趟里先开过「新建排班」，
     // 不作废的话他回去看不到刚存的那条（见 savedTemplatesProvider 的说明）。
     ref.invalidate(savedTemplatesProvider);
@@ -2536,10 +2620,29 @@ const double _monthRowDeleteWidth = 36;
 /// 「00:15」，看着就像上班前的那个凌晨（比上班早 16 小时），而那正是用户报的
 /// 「看不到有这个选项」。
 String? _alarmDayLabel(ShiftClass c, ShiftAlarm a) {
+  if (a.anchor != ShiftAlarmAnchor.absolute) return null;
   final clock = formatClock(a.minute);
   return switch (alarmDayAnchor(c, a)) {
     AlarmDayAnchor.prev => L10n.clockPrevDay(clock),
     AlarmDayAnchor.next => L10n.clockNextDay(clock),
     AlarmDayAnchor.same => null,
   };
+}
+
+/// 闹钟时间块里显示的值：固定钟点沿用日前缀；锚点档显示实际落点钟点
+/// （上班锚点 = 上班时刻；下班锚点 = 下班时刻，落到次日时带日前缀）。
+///
+/// 起止时间没填或无效时锚点会退回固定钟点（见 `shiftAlarmFireAt`），
+/// 这里也按固定钟点显示。
+String? _alarmChipText(
+    ShiftClass c, ShiftAlarm a, ({int start, int end})? window) {
+  if (a.anchor == ShiftAlarmAnchor.absolute || window == null) {
+    return _alarmDayLabel(c, a);
+  }
+  if (a.anchor == ShiftAlarmAnchor.shiftStart) {
+    return formatClock(window.start);
+  }
+  final end = window.end;
+  if (end >= 1440) return L10n.clockNextDay(formatClock(end % 1440));
+  return formatClock(end);
 }

@@ -32,8 +32,10 @@ void main() {
   final bootRaw = read('BootReceiver.kt');
   final serviceRaw =
       File('lib/features/alarm/alarm_service.dart').readAsStringSync();
-  final profileRaw =
-      File('lib/features/profile/profile_screen.dart').readAsStringSync();
+  // 权限行 2026-12-03 从「我的」页搬进了 `permission_status.dart`（明细在
+  // `permission_screen.dart`）—— 护栏跟着搬，扫的仍然是那一行声明与动作。
+  final permissionRaw =
+      File('lib/features/profile/permission_status.dart').readAsStringSync();
   final bundleRaw =
       File('lib/features/profile/diagnostic_bundle.dart').readAsStringSync();
 
@@ -102,9 +104,9 @@ void main() {
     expect(serviceRaw.contains("'checkColorOsStartupPage'"), isTrue,
         reason: 'Dart 侧没有对应的通道调用，原生写了也调不到');
     expect(serviceRaw.contains("'openColorOsStartupPage'"), isTrue);
-    expect(profileRaw.contains('permColorOsStartup'), isTrue,
+    expect(permissionRaw.contains('permColorOsStartup'), isTrue,
         reason: '「我的 → 权限」里没有这一行，一加用户看不到该开什么');
-    expect(blankNonCode(profileRaw).contains('_openColorOsStartup'), isTrue,
+    expect(blankNonCode(permissionRaw).contains('openColorOsStartupPage'), isTrue,
         reason: '那一行没有点击动作');
   });
 

@@ -29,6 +29,7 @@ Future<void> _pumpHost(
   WidgetTester tester, {
   required void Function(ShiftOverrideChoice?) onResult,
   Size size = const Size(420, 900),
+  String? initialNote,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -45,6 +46,7 @@ Future<void> _pumpHost(
               schedule: _schedule,
               from: DateTime(2026, 11, 12),
               to: DateTime(2026, 11, 12),
+              initialNote: initialNote,
             );
             onResult(r);
           },
@@ -97,6 +99,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(result!.intent, ShiftOverrideIntent.change);
     expect(result!.shift!.name, '白班');
+  });
+
+  testWidgets('改过备注才出现「保存备注」，返回 noteOnly 且已 trim', (tester) async {
+    ShiftOverrideChoice? result;
+    await _pumpHost(tester, onResult: (r) => result = r);
+
+    expect(find.byKey(const Key('shift-override-save-note')), findsNothing,
+        reason: '没动备注就不该出现保存按钮');
+
+    await tester.enterText(
+        find.byKey(const Key('shift-override-note')), '  跟张三换了班  ');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shift-override-save-note')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('shift-override-save-note')));
+    await tester.pumpAndSettle();
+
+    expect(result!.intent, ShiftOverrideIntent.noteOnly);
+    expect(result!.shift, isNull);
+    expect(result!.restore, isFalse);
+    expect(result!.note, '跟张三换了班');
+  });
+
+  testWidgets('清空已有备注后保存，返回 null 备注（等于删除）', (tester) async {
+    ShiftOverrideChoice? result;
+    await _pumpHost(tester, onResult: (r) => result = r, initialNote: '渣油学习');
+
+    expect(find.byKey(const Key('shift-override-save-note')), findsNothing,
+        reason: '预填值原样不动时不算改动');
+
+    await tester.enterText(find.byKey(const Key('shift-override-note')), '');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shift-override-save-note')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('shift-override-save-note')));
+    await tester.pumpAndSettle();
+    expect(result!.intent, ShiftOverrideIntent.noteOnly);
+    expect(result!.note, isNull);
   });
 
   testWidgets('320 宽：弹层不溢出', (tester) async {

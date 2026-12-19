@@ -4,7 +4,8 @@
 //
 // 口径与统计页**同源**（`shift_stats.dart`）：逐天判「上班 / 休息 / 整天请假 /
 // 无班次 / 未排班」，工时 = 班次时长 − 请假；跨午夜的夜班整段算在上班开始那天。
-// 差别只有一个：这里逐日出行，统计页是汇总。
+// 一天有多轨（主方案 + 叠加）时**每轨一行**，`方案/来源` 列标明来自主方案还是
+// 哪条叠加；请假 / 加班按该轨所属方案读。
 //
 // 表头与枚举顺序固定：字段勾选只决定**出现哪几列**，不改变列序 —— 同一个 App
 // 导出的两份 CSV 永远能拼在一起。
@@ -19,6 +20,7 @@ import 'shift_stats.dart';
 enum StatsExportField {
   date,
   weekday,
+  source,
   status,
   shift,
   times,
@@ -47,6 +49,7 @@ class StatsCsvResult {
 String statsExportHeader(StatsExportField f) => switch (f) {
       StatsExportField.date => L10n.exportFieldDate,
       StatsExportField.weekday => L10n.exportFieldWeekday,
+      StatsExportField.source => L10n.exportFieldSource,
       StatsExportField.status => L10n.exportFieldStatus,
       StatsExportField.shift => L10n.exportFieldShift,
       StatsExportField.times => L10n.exportFieldTimes,
@@ -67,6 +70,7 @@ String statsExportHeader(StatsExportField f) => switch (f) {
 String statsExportChipHeader(StatsExportField f) => switch (f) {
       StatsExportField.date => L10n.t('日期', 'Date'),
       StatsExportField.weekday => L10n.t('星期', 'Weekday'),
+      StatsExportField.source => L10n.t('排班', 'Source'),
       StatsExportField.status => L10n.t('状态', 'Status'),
       StatsExportField.shift => L10n.t('班次', 'Shift'),
       StatsExportField.times => L10n.t('时间', 'Times'),
@@ -79,15 +83,16 @@ String statsExportChipHeader(StatsExportField f) => switch (f) {
       StatsExportField.note => L10n.t('备注', 'Note'),
     };
 
-/// 生成 [from]..[to]（闭区间）的逐日 CSV。
+/// 生成 [from]..[to]（闭区间）的逐日逐轨 CSV。
 ///
 /// 空字段集仍会写表头：调用方禁止「一列都不选」（界面层拦），这里只做兜底。
 StatsCsvResult buildStatsCsv({
   required ScheduleChain? chain,
-  required Map<int, DayExtra> extras,
+  required DayExtrasByDay extras,
   required DateTime from,
   required DateTime to,
   required Set<StatsExportField> fields,
+  StatsScope scope = StatsScope.all,
 }) {
   final start = dayNumber(from);
   final end = dayNumber(to);
@@ -100,56 +105,157 @@ StatsCsvResult buildStatsCsv({
   ];
   var count = 0;
 
-  for (var n = start; n <= end; n++) {
-    final date = DateTime.fromMillisecondsSinceEpoch(
-      n * Duration.millisecondsPerDay,
-      isUtc: true,
-    );
-    final extra = extras[n];
-    final leave = extra?.leaveMinutes ?? 0;
-    final overtime = extra?.overtimeMinutes ?? 0;
-    final shift = chain?.shiftOn(date);
-
-    String status;
-    int? worked;
-    if (shift == null) {
-      status = (chain?.hasScheduleOn(date) ?? false)
-          ? L10n.exportStatusBlank
-          : L10n.exportStatusUnscheduled;
-    } else if (shift.isRest) {
-      status = L10n.exportStatusRest;
-    } else {
-      final duration = shiftDurationMinutes(shift);
-      final attended = duration == null || leave < duration;
-      status =
-          attended ? L10n.exportStatusWork : L10n.exportStatusFullLeave;
-      if (attended && duration != null) {
-        final w = duration - leave;
-        worked = w > 0 ? w : 0;
+  ScheduleOverlay? overlay;
+  if (scope.isOverlay) {
+    for (final o in chain?.overlays ?? const <ScheduleOverlay>[]) {
+      if (o.id == scope.overlayId) {
+        overlay = o;
+        break;
       }
     }
+  }
 
+  void writeRow({
+    required DateTime date,
+    required int day,
+    required String source,
+    required String status,
+    required String shiftNames,
+    required String times,
+    required int? worked,
+    required DayExtra? extra,
+    required String nightText,
+  }) {
+    final leave = extra?.leaveMinutes ?? 0;
+    final overtime = extra?.overtimeMinutes ?? 0;
     final values = <StatsExportField, String>{
       StatsExportField.date: L10n.isoDate(date),
       StatsExportField.weekday: L10n.weekdayShort(date),
+      StatsExportField.source: source,
       StatsExportField.status: status,
-      StatsExportField.shift: shift?.name ?? '',
-      StatsExportField.times: _timeRange(shift),
+      StatsExportField.shift: shiftNames,
+      StatsExportField.times: times,
       StatsExportField.hours: worked == null ? '' : _hours(worked),
       StatsExportField.leaveKind:
           leave > 0 ? (L10n.leaveKindLabel(extra?.leaveKind) ?? '') : '',
       StatsExportField.leave: leave > 0 ? _hours(leave) : '',
       StatsExportField.overtime: overtime > 0 ? _hours(overtime) : '',
-      StatsExportField.night: shift == null
-          ? ''
-          : (shift.isNight ? L10n.exportYes : L10n.exportNo),
+      StatsExportField.night: nightText,
       StatsExportField.holiday: holidayNameOf(date) ?? '',
       StatsExportField.note:
           L10n.dayExtraNoteLine(extra?.leaveNote, extra?.overtimeNote) ?? '',
     };
-
     rows.add(ordered.map((f) => _cell(values[f] ?? '')).join(','));
     count++;
+  }
+
+  DayExtra? mergedAll(int day) {
+    final map = extras[day];
+    if (map == null || map.isEmpty) return null;
+    final list = map.values.where((e) => !e.isEmpty).toList();
+    return list.isEmpty ? null : mergeDayExtras(list);
+  }
+
+  for (var n = start; n <= end; n++) {
+    final date = DateTime.fromMillisecondsSinceEpoch(
+      n * Duration.millisecondsPerDay,
+      isUtc: true,
+    );
+    final day = n;
+    final primary = chain?.scheduleOn(date);
+    final primaryId = chain?.scheduleIdOn(date);
+    final allLanes = chain?.shiftsOn(date) ?? const <DayShift>[];
+    var lanes = allLanes;
+    if (scope.isOverlay) {
+      final o = overlay;
+      if (o == null || !o.activeOn(date)) continue;
+      if (primaryId != null && primaryId == o.scheduleId) continue;
+      lanes = [
+        for (final e in allLanes)
+          if (e.isOverlay && e.overlayId == o.id) e,
+      ];
+    } else if (scope.isPrimary) {
+      lanes = [
+        for (final e in allLanes)
+          if (!e.isOverlay && !e.isManual) e,
+      ];
+    }
+
+    if (lanes.isEmpty) {
+      final status = scope.isOverlay || scope.isPrimary
+          ? ((scope.isOverlay ? true : primary != null)
+              ? L10n.exportStatusBlank
+              : L10n.exportStatusUnscheduled)
+          : ((chain?.hasScheduleOn(date) ?? false)
+              ? L10n.exportStatusBlank
+              : L10n.exportStatusUnscheduled);
+      final extra = scope.isOverlay
+          ? dayExtraOn(extras, day, overlay?.scheduleId)
+          : scope.isPrimary
+              ? (primaryId != null
+                  ? dayExtraOn(extras, day, primaryId)
+                  : mergedAll(day))
+              : mergedAll(day);
+      final source = overlay != null
+          ? L10n.statsSourceOverlay(overlay.displayLabel)
+          : (primary != null ? L10n.statsSourcePrimary(primary.name) : '');
+      writeRow(
+        date: date,
+        day: day,
+        source: source,
+        status: status,
+        shiftNames: '',
+        times: '',
+        worked: null,
+        extra: extra,
+        nightText: '',
+      );
+      continue;
+    }
+
+    for (final lane in lanes) {
+      final DayExtra? extra = lane.isManual
+          ? null
+          : lane.scheduleId != null
+              ? dayExtraOn(extras, day, lane.scheduleId)
+              : mergedAll(day);
+      final c = lane.shift;
+      String status;
+      int? worked;
+      if (c.isRest) {
+        status = L10n.exportStatusRest;
+      } else {
+        final d = shiftDurationMinutes(c);
+        if (d == null) {
+          status = L10n.exportStatusWork;
+          worked = null;
+        } else {
+          final leave = extra?.leaveMinutes ?? 0;
+          if (leave >= d) {
+            status = L10n.exportStatusFullLeave;
+            worked = null;
+          } else {
+            status = L10n.exportStatusWork;
+            worked = d - leave > 0 ? d - leave : 0;
+          }
+        }
+      }
+      writeRow(
+        date: date,
+        day: day,
+        source: lane.isManual
+            ? L10n.statsSourceManual()
+            : lane.isOverlay
+                ? L10n.statsSourceOverlay(lane.sourceLabel)
+                : L10n.statsSourcePrimary(lane.sourceLabel),
+        status: status,
+        shiftNames: c.name,
+        times: _timeRange(c),
+        worked: worked,
+        extra: extra,
+        nightText: c.isNight ? L10n.exportYes : L10n.exportNo,
+      );
+    }
   }
 
   // UTF-8 BOM：Windows 版 Excel 双击打开不认无 BOM 的 UTF-8 中文。

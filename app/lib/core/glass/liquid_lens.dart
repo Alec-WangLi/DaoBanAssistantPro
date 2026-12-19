@@ -1291,6 +1291,24 @@ class CapsuleRimPainter extends CustomPainter {
       old.compact != compact;
 }
 
+/// 「这一点离透镜边缘有多近」的钟形权重（峰值在 t = 1，也就是透镜轮廓上）。
+///
+/// 从 [lensIconWarp] 里抽出来给挂件共用：两处必须同一条钟形，否则图标和挂在
+/// 同一处的铃会出现「一个被挤、一个不挤」的错位。权重 < 0.01 一律当 0（看不见的
+/// 值不配造一个矩阵）。半宽非正返回 0 —— 调用点不用判。
+double lensRimWeight({
+  required double centerX,
+  required double lensCenterX,
+  required double lensHalfWidth,
+}) {
+  if (lensHalfWidth <= 0) return 0.0;
+  // t = 到透镜中心的距离 ÷ 半宽。**t = 1 就是透镜的边缘。**
+  final double t = (centerX - lensCenterX).abs() / lensHalfWidth;
+  final double u = (t - 1) / AppTokens.lensIconRingSigma;
+  final double w = math.exp(-u * u);
+  return w < 0.01 ? 0.0 : w;
+}
+
 /// 一枚图标（连同它下面那行文字）被**透镜边缘**影响的那一帧。
 ///
 /// **峰值在边缘、不在中心**（用户 2026-10-01 指出的）：厚透镜**中间是平的**、
@@ -1306,14 +1324,10 @@ class CapsuleRimPainter extends CustomPainter {
   required double lensCenterX,
   required double lensHalfWidth,
 }) {
-  // 半宽非正（还没布局 / 退化档）就什么都不做 —— 别让调用点去判。
-  if (lensHalfWidth <= 0) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
-  // t = 到透镜中心的距离 ÷ 半宽。**t = 1 就是透镜的边缘。**
-  final double t = (iconCenterX - lensCenterX).abs() / lensHalfWidth;
-  final double u = (t - 1) / AppTokens.lensIconRingSigma;
-  final double w = math.exp(-u * u);
+  final double w =
+      lensRimWeight(centerX: iconCenterX, lensCenterX: lensCenterX, lensHalfWidth: lensHalfWidth);
   // 权重小到看不见就别造一个几乎恒等的矩阵 —— 那会让这个图标每帧都重绘。
-  if (w < 0.01) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
+  if (w <= 0) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
   final double pinch = AppTokens.lensIconPinch * w;
   return (
     scaleX: 1 - pinch,

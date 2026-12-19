@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../nav_tokens.dart';
+import '../capsule_edge_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens.dart';
 import '../glass/liquid_lens_controller.dart';
@@ -16,6 +18,7 @@ import '../glass/liquid_lens_metrics.dart';
 /// ```
 /// ①  胶囊          ClipRRect + GlassBlur + navFill / navBorder
 /// ①b 边光           CapsuleRimPainter（静止的，不跟 controller 重建）
+/// ①d 可选装饰层      underlay（v0.14.32；默认 null 不插节点），裁在胶囊圆角里
 /// ②  玻璃滴         LiquidLens（内部还有浮起阴影与外溢光晕两层）
 /// ③  内容 + 手势    裁在胶囊里、按 pad 内缩
 /// ```
@@ -41,6 +44,7 @@ class LiquidTrack extends StatelessWidget {
     this.trackTint,
     this.spectral = true,
     this.refract = false,
+    this.underlay,
     double? contentPad,
   }) : _contentPad = contentPad;
 
@@ -99,6 +103,12 @@ class LiquidTrack extends StatelessWidget {
   ///
   /// 返回 `null`（或全透明）表示这一帧不画。
   final Color? Function(double progress)? trackTint;
+
+  /// 可选装饰层（v0.14.32）：插在胶囊玻璃 / 边光之后、透镜与内容之前，并裁进胶囊
+  /// 圆角里。底栏圣诞档用它把雪檐与两端挂件放在滑块 / 透镜**下面**；`null`（默认）
+  /// 不插任何节点 ⇒ 分段器 / 开关 / 底栏关档的树与像素不变。共享件不认识装饰类型、
+  /// 也不读档位。
+  final Widget? underlay;
 
   /// 内容层的内缩。不给 = 与几何用同一个 [pad]。
   ///
@@ -209,6 +219,17 @@ class LiquidTrack extends StatelessWidget {
                     ),
                   ),
                 ),
+              // ①d 可选装饰层（v0.14.32）：胶囊玻璃与边光之上、透镜之下，裁进胶囊圆角。
+              // null（默认）不插节点。
+              if (underlay != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(capsuleH / 2),
+                      child: underlay,
+                    ),
+                  ),
+                ),
               // ② 透镜。
               Positioned.fill(
                 child: IgnorePointer(
@@ -284,11 +305,11 @@ class LiquidTrack extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(capsuleH / 2),
-          border: Border.all(color: AppTokens.navBorder(isDark)),
+          border: Border.all(color: NavTokens.navBorder(isDark)),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: AppTokens.navFill(isDark),
+            colors: NavTokens.navFill(isDark),
           ),
         ),
       ),
@@ -325,7 +346,7 @@ class _CapsuleEdgePainter extends CustomPainter {
     final Shader light = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: AppTokens.capsuleEdgeRim(isDark),
+      colors: CapsuleEdgeTokens.capsuleEdgeRim(isDark),
     ).createShader(rect);
 
     Path ring(double depth) => Path()
@@ -338,52 +359,52 @@ class _CapsuleEdgePainter extends CustomPainter {
 
     // ① 厚度：内圈一道很淡的暗边，把「玻璃有厚度」压出来
     canvas.drawPath(
-      ring(AppTokens.capsuleEdgeShadowDepth),
+      ring(CapsuleEdgeTokens.capsuleEdgeShadowDepth),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.capsuleEdgeShadowWidth
-        ..color = AppTokens.capsuleEdgeShadow(isDark)
+        ..strokeWidth = CapsuleEdgeTokens.capsuleEdgeShadowWidth
+        ..color = CapsuleEdgeTokens.capsuleEdgeShadow(isDark)
         ..maskFilter = const MaskFilter.blur(
           BlurStyle.normal,
-          AppTokens.capsuleEdgeShadowBlur,
+          CapsuleEdgeTokens.capsuleEdgeShadowBlur,
         ),
     );
 
     // ② 主边光：上沿最亮，下沿几乎看不见
     canvas.drawPath(
-      ring(AppTokens.capsuleEdgeRimDepth),
+      ring(CapsuleEdgeTokens.capsuleEdgeRimDepth),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.capsuleEdgeRimWidth
+        ..strokeWidth = CapsuleEdgeTokens.capsuleEdgeRimWidth
         ..shader = light,
     );
     // ②b 光晕：同一条边再模糊一层 —— 玻璃的边才有厚度，而不是一根线
     canvas.drawPath(
-      ring(AppTokens.capsuleEdgeRimDepth),
+      ring(CapsuleEdgeTokens.capsuleEdgeRimDepth),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.capsuleEdgeGlowWidth
+        ..strokeWidth = CapsuleEdgeTokens.capsuleEdgeGlowWidth
         ..shader = light
         ..maskFilter = const MaskFilter.blur(
           BlurStyle.normal,
-          AppTokens.capsuleEdgeGlowBlur,
+          CapsuleEdgeTokens.capsuleEdgeGlowBlur,
         ),
     );
 
     // ③ 色散：冷暖两道细边错开半像素
     canvas.drawPath(
-      ring(AppTokens.capsuleEdgeWarmDepth),
+      ring(CapsuleEdgeTokens.capsuleEdgeWarmDepth),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.capsuleEdgeFringeWidth
-        ..color = AppTokens.capsuleEdgeWarm(isDark),
+        ..strokeWidth = CapsuleEdgeTokens.capsuleEdgeFringeWidth
+        ..color = CapsuleEdgeTokens.capsuleEdgeWarm(isDark),
     );
     canvas.drawPath(
-      ring(AppTokens.capsuleEdgeCoolDepth),
+      ring(CapsuleEdgeTokens.capsuleEdgeCoolDepth),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.capsuleEdgeFringeWidth
-        ..color = AppTokens.capsuleEdgeCool(isDark),
+        ..strokeWidth = CapsuleEdgeTokens.capsuleEdgeFringeWidth
+        ..color = CapsuleEdgeTokens.capsuleEdgeCool(isDark),
     );
   }
 

@@ -24,34 +24,34 @@ void main() {
   final day = dayNumber(DateTime.utc(2026, 11, 12));
 
   test('写入 / 覆盖 / 清除，请假与加班可以并存', () async {
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
-    expect((await repo.listDayExtras())[day]!.leaveMinutes, 240);
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
+    expect((await repo.listDayExtras())[day]![0]!.leaveMinutes, 240);
 
     // 同一天再写一次是更新，不是插第二条。
-    await repo.setDayExtra(day, DayExtraKind.leave, 480);
-    expect((await repo.listDayExtras())[day]!.leaveMinutes, 480);
+    await repo.setDayExtra(day, DayExtraKind.leave, 480, scheduleId: 0);
+    expect((await repo.listDayExtras())[day]![0]!.leaveMinutes, 480);
 
-    await repo.setDayExtra(day, DayExtraKind.overtime, 120);
-    final both = (await repo.listDayExtras())[day]!;
+    await repo.setDayExtra(day, DayExtraKind.overtime, 120, scheduleId: 0);
+    final both = (await repo.listDayExtras())[day]![0]!;
     expect(both.leaveMinutes, 480);
     expect(both.overtimeMinutes, 120);
 
-    await repo.clearDayExtra(day, DayExtraKind.leave);
-    final after = (await repo.listDayExtras())[day]!;
+    await repo.clearDayExtra(day, DayExtraKind.leave, scheduleId: 0);
+    final after = (await repo.listDayExtras())[day]![0]!;
     expect(after.leaveMinutes, 0);
     expect(after.overtimeMinutes, 120);
   });
 
   test('minutes <= 0 等于清除', () async {
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
-    await repo.setDayExtra(day, DayExtraKind.leave, 0);
-    expect((await repo.listDayExtras())[day], isNull);
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
+    await repo.setDayExtra(day, DayExtraKind.leave, 0, scheduleId: 0);
+    expect((await repo.listDayExtras())[day]?[0], isNull);
   });
 
   test('clearAll 清掉 extras', () async {
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
     await repo.clearAll();
-    expect((await repo.listDayExtras())[day], isNull);
+    expect((await repo.listDayExtras())[day]?[0], isNull);
   });
 
   test('表格变化会推给 watch', () async {
@@ -60,7 +60,7 @@ void main() {
     addTearDown(sub.cancel);
 
     await Future<void>.delayed(Duration.zero);
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
     await Future<void>.delayed(const Duration(milliseconds: 50));
 
     expect(values.last.single.minutes, 240);
@@ -72,6 +72,7 @@ void main() {
       day,
       DayExtraKind.leave,
       240,
+      scheduleId: 0,
       leaveKind: 'sick',
       note: '发烧',
     );
@@ -79,10 +80,11 @@ void main() {
       day,
       DayExtraKind.overtime,
       120,
+      scheduleId: 0,
       note: '替班',
     );
 
-    final both = (await repo.listDayExtras())[day]!;
+    final both = (await repo.listDayExtras())[day]![0]!;
     expect(both.leaveKind, 'sick');
     expect(both.leaveNote, '发烧');
     expect(both.overtimeNote, '替班');
@@ -93,14 +95,15 @@ void main() {
       day,
       DayExtraKind.overtime,
       120,
+      scheduleId: 0,
       leaveKind: 'annual',
     );
-    final overwritten = (await repo.listDayExtras())[day]!;
+    final overwritten = (await repo.listDayExtras())[day]![0]!;
     expect(overwritten.leaveKind, 'sick');
     expect(overwritten.overtimeNote, isNull);
 
-    await repo.setDayExtra(day, DayExtraKind.leave, 240);
-    final cleared = (await repo.listDayExtras())[day]!;
+    await repo.setDayExtra(day, DayExtraKind.leave, 240, scheduleId: 0);
+    final cleared = (await repo.listDayExtras())[day]![0]!;
     expect(cleared.leaveKind, isNull);
     expect(cleared.leaveNote, isNull);
     expect(cleared.overtimeMinutes, 120);
@@ -108,9 +111,10 @@ void main() {
 
   test('自定义类型：键里带着名字，历史记录读得回来', () async {
     final key = customLeaveKindKey('育儿假');
-    await repo.setDayExtra(day, DayExtraKind.leave, 480, leaveKind: key);
+    await repo.setDayExtra(day, DayExtraKind.leave, 480,
+        scheduleId: 0, leaveKind: key);
 
-    final row = (await repo.listDayExtras())[day]!;
+    final row = (await repo.listDayExtras())[day]![0]!;
     expect(row.leaveKind, key);
     expect(customLeaveKindName(row.leaveKind), '育儿假');
     expect(isBuiltInLeaveKind(row.leaveKind), isFalse);

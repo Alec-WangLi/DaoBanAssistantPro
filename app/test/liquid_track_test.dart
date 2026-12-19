@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens_controller.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens_metrics.dart';
 import 'package:shiftassistantpro/core/widgets/liquid_track.dart';
@@ -26,6 +27,7 @@ void main() {
     // 「跟随滑块」那条亮带在**浅色下是白压白、结构性地看不见**（实测整个上沿
     // 235~237 一条平的）—— 要量它必须切到深色。
     bool dark = false,
+    Widget? underlay,
   }) async {
     const int n = 3;
     tester.view.physicalSize = Size(width, 120);
@@ -59,6 +61,7 @@ void main() {
                 controller: c,
                 metrics: LiquidLensMetrics.forCapsule(capsuleH),
                 showRefractedEdge: showRefractedEdge,
+                underlay: underlay,
                 fill: fillWhite
                     ? const <Color>[Colors.white, Colors.white]
                     : null,
@@ -154,5 +157,88 @@ void main() {
     final int x0 = (pad + itemW / 2).round();
     final int d = (red(tinted, w, x0, 52) - red(white, w, x0, 52)).abs();
     expect(d, greaterThan(10), reason: '换了 fill 本体却没变（差 $d）—— 参数没透下去');
+  });
+
+  testWidgets('underlay（v0.14.32）：null 不插节点、像素与原来逐字节相同', (tester) async {
+    const int w = 300;
+    final List<int> off = await shot(tester, width: w.toDouble());
+    final List<int> nulled =
+        await shot(tester, width: w.toDouble(), underlay: null);
+    expect(nulled, off, reason: 'underlay 缺省不给，整条轨道必须一个像素都不变');
+  });
+
+  testWidgets('underlay：画在胶囊里、裁进胶囊圆角（角外不染色、内侧染色）', (tester) async {
+    const int w = 300;
+    final List<int> base = await shot(tester, width: w.toDouble());
+    final List<int> painted = await shot(
+        tester,
+        width: w.toDouble(),
+        underlay: const ColoredBox(color: Color(0xFFFF0000), key: Key('probe')));
+    int green(List<int> px, int x, int y) => px[(y * w + x) * 4 + 1];
+    // 胶囊竖直居中在 y 40..80，圆角半径 20：点 (1,41) 在圆角外；(250,70) 在胶囊内、
+    // 且远离第一格那枚透镜（透镜只罩住第一格），能直接看到装饰层本色。
+    expect(green(painted, 1, 41), green(base, 1, 41),
+        reason: '圆角外不该被 underlay 染红');
+    expect(green(base, 250, 70) - green(painted, 250, 70), greaterThan(40),
+        reason: '胶囊内侧应看到 underlay 的红色（绿通道被压低）');
+  });
+
+  testWidgets('underlay 在透镜之下：先画装饰层、后画玻璃滴', (tester) async {
+    const double capsuleH = 40;
+    const int n = 3;
+    tester.view.physicalSize = const Size(300, 120);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final LiquidLensController c = LiquidLensController(
+      slots: n,
+      pad: pad,
+      liftWidth: 6,
+      vsync: const TestVSync(),
+    );
+    addTearDown(c.dispose);
+    c.setItemW((300 - 2 * pad) / n);
+    await tester.pumpWidget(MaterialApp(
+      home: Material(
+        child: SizedBox(
+          width: 300,
+          height: capsuleH,
+          child: LiquidTrack(
+            slots: n,
+            capsuleH: capsuleH,
+            pad: pad,
+            controller: c,
+            metrics: LiquidLensMetrics.forCapsule(capsuleH),
+            underlay: const SizedBox(key: Key('probe')),
+            contentBuilder: (BuildContext ctx, double itemW) =>
+                const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('probe')), findsOneWidget);
+    final Element track = tester.element(find.byType(LiquidTrack));
+    final Element probe = tester.element(find.byKey(const Key('probe')));
+    final Element lens =
+        tester.element(find.descendant(of: find.byType(LiquidTrack), matching: find.byType(LiquidLens)));
+    final List<Element> order = <Element>[];
+    void walk(Element e) {
+      order.add(e);
+      e.visitChildren(walk);
+    }
+
+    walk(track);
+    expect(order.indexOf(probe), lessThan(order.indexOf(lens)),
+        reason: '装饰层先画（在胶囊之上、透镜之下）');
+    // 裁在胶囊圆角里：underlay 外面包着一层 ClipRRect(radius = capsuleH / 2)。
+    final Finder clips = find.ancestor(
+        of: find.byKey(const Key('probe')), matching: find.byType(ClipRRect));
+    expect(
+      clips.evaluate().any((Element e) =>
+          (e.widget as ClipRRect).borderRadius ==
+          BorderRadius.circular(capsuleH / 2)),
+      isTrue,
+    );
   });
 }

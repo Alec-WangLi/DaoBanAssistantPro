@@ -72,6 +72,8 @@ Future<AppDatabase> _openV14() async {
     ['每周一', _sec(DateTime.utc(2026, 3, 1)), 0, _sec(DateTime.utc(2026, 1, 3))],
   );
 
+  raw.execute(v10ShiftClassAlarmsDdl);
+  raw.execute(v3CustomAlarmsDdl);
   raw.execute('PRAGMA user_version = 14');
   return AppDatabase.forTesting(NativeDatabase.opened(raw));
 }

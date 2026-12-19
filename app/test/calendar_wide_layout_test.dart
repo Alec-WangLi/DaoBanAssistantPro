@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/layout.dart';
+import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/core/clock.dart';
 import 'support/fixed_clock.dart';
@@ -60,6 +61,52 @@ void main() {
     // ⚠️ 末格按**当月天数**取，不写死 31：2 月只有 28 天，写死的那版在 2 月必红。
     final int lastDay = DateTime(appNow().year, appNow().month + 1, 0).day;
     expect(find.byKey(ValueKey('day-card-$lastDay')), findsOneWidget);
+    await disposeCalendar(tester);
+  });
+
+  // ── 工作机横屏（v0.14.10）──────────────────────────────────────────
+  //
+  // 工作机是 360×780，横过来 780×360、系统栏 24/48 → 可用高 **288dp**。
+  // 顶栏 60 + 底部胶囊让位 96 之后，网格与右栏只剩 ~132dp —— 完整信息卡
+  // （200dp 起）被贴底裁掉上半截，用户 2026-12-02 报的「横屏还不适配」就是它。
+
+  testWidgets('工作机横屏（780×360 + 系统栏）：网格还在，今日卡整张露在右栏里',
+      (tester) async {
+    // 系统栏按那台机器实测：状态栏 24、导航栏 48。
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    await pumpCalendar(tester, 'six_crew_three_shift',
+        width: 780, height: 360);
+
+    // ① 宽且矮这一支仍然画格子（两支宽屏共用的那一棵）。
+    final int lastDay = DateTime(appNow().year, appNow().month + 1, 0).day;
+    expect(find.byKey(ValueKey('day-card-$lastDay')), findsOneWidget);
+
+    // ② 右栏的卡片必须**整张**落在栏里。改之前它走非 compact 版，130dp 的
+    // 栏装不下 200dp 的卡 —— 贴底之后上半截被裁在栏外，界面上看不出报错。
+    final rail = tester.getRect(find.byKey(const Key('info-rail')));
+    final card = tester.getRect(find
+        .descendant(
+            of: find.byKey(const Key('info-rail')),
+            matching: find.byType(GlassTile))
+        .first);
+    expect(card.top, greaterThanOrEqualTo(rail.top - 0.5),
+        reason: '卡片顶边被裁在栏外（rail.top=${rail.top}, card.top=${card.top}）');
+    expect(card.bottom, lessThanOrEqualTo(rail.bottom + 0.5),
+        reason: '卡片底边被裁在栏外（rail.bottom=${rail.bottom}, card.bottom=${card.bottom}）');
+
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('宽 700 的横屏：网格不再整块消失', (tester) async {
+    // ⚠️ **回归用例**：700 < `isWide` 的 720，会落进竖屏那一支；旧判据
+    // `showGrid = !isShort` 在这种「宽但没到 720」的横屏上把整个月网格删掉，
+    // 只剩一张信息卡 —— 不报错，只是少一块（工作机稍窄一点或开着侧边栏
+    // 就会命中）。现在只有「又窄又矮」的小窗才不画。
+    await pumpCalendar(tester, 'six_crew_three_shift',
+        width: 700, height: 360);
+    expect(find.byKey(const ValueKey('day-card-1')), findsOneWidget,
+        reason: '700×360 是横屏，不是小窗 —— 网格必须还在');
     await disposeCalendar(tester);
   });
 

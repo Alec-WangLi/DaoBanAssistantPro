@@ -11,4 +11,9 @@
 
     <!-- The one line shown in the fallback state (see layout/widget_placeholder.xml). -->
     <string name="widget_placeholder_hint">Open the app to sync</string>
+
+    <!-- Fallback copy for the alarm foreground notification (system language). -->
+    <string name="alarm_channel_name">Alarm ringing</string>
+    <string name="alarm_default_label">Alarm</string>
+    <string name="alarm_ring_fallback">Alarm is ringing — tap to stop</string>
 </resources>

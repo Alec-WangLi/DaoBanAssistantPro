@@ -58,15 +58,11 @@
 ### E5. 日期/时钟走 appNow() + kAnchor
 - **原则**：一切"现在几点/今天几号"走 `core/clock.dart` 的 `appNow()`；用例里再叠
   `test/support/fixed_clock.dart` 的 `kAnchor`（`2026-10-15`），不直接 `DateTime.now()` / `TimeOfDay.now()`。
-- **落到哪**：`core/clock.dart:24`（`appNow`，lib 内 45 次 / 14 文件）+
-  `test/support/fixed_clock.dart:29`（`kAnchor`）。
-- **谁守门**：`clock_guard_test`（`:63` lib 除 `clock.dart` 无 `DateTime.now`、`:72` 剥壳自证、`:82` 接缝仍在）+
-  `time_of_day_guard_test`（`:63`/`:74`/`:84`）——**半机器：两个都只扫 `lib/`**。
-- **例外与豁免**：`features/alarm/alarm_ringing_screen.dart:196` 的 `TimeOfDay.now()` 是刻意豁免
-  （响铃页时钟必须真实时间，`time_of_day_guard_test` 守）；`lib` 里 `DateTime.now` 的 4 处全是注释。
+- **落到哪**：`core/clock.dart`（`appNow`）+ `test/support/fixed_clock.dart`（`kAnchor` / `useFixedNow`）。
+- **谁守门**：`clock_guard_test`（扫 `lib` + `test` + `tool`；放行 `appNow = DateTime.now` 这条还原写法）
+  + `time_of_day_guard_test`（只管 `lib`）——机器拦。盲区：字符串插值里的调用会被剥壳器一起清掉。
+- **例外与豁免**：`alarm_ringing_screen.dart` 的 `TimeOfDay.now()` 是刻意豁免（响铃页时钟必须真实时间）。
 - **反模式**：直接 `DateTime.now()`——用例随真实月份漂移（2026-11-05 一次红 10 条）。
-  **现状风险**：扫描网外实测 `app/test` **22 处 / 10 文件**、`app/tool/visual` **21 处 / 5 文件**真实时钟
-（复核：`work/verify_numbers.py`；见 `README.md` §6 待办 1）。
 
 ### E6. 开工先报技能；收尾过 verification-before-completion
 - **原则**：动第一行代码前说「这次用 X、Y，因为……」；说「好了/全绿」前必须有**本回合原始输出**作证据
@@ -161,7 +157,7 @@
 - **原则（异常）**：插件/HTTP/原生回调这类**副作用调用允许静默降级**：抓住 → 返安全默认值 → 写原生日志，
   **不 rethrow、不弹窗**。但 `catch` 里必须写清"为什么静默"——实测 `lib` 内 `catch (_)` **52 处**、
   其中 **33 处是空块**、`rethrow` **0** 处；新代码要求带注释（复核脚本：`work/verify_numbers.py`）。
-- **落到哪**：正例 `profile_screen.dart:750/:812/:891`、`schedule_management_screen.dart:182/192`；
+- **落到哪**：正例 `profile_screen.dart:307/:610/:746`、`schedule_management_screen.dart:182/192`；
   反例 `alarm_screen.dart:421-424`（`await showGlassTimePicker` 后直接 `setState`）、`schedule_screen.dart:590-596`、`:930-938`；
   静默降级范本 `features/alarm/alarm_service.dart`（实测 24 处空 catch，原生侧在部分机型必抛，噪音日志会淹没真故障）。
 - **谁守门**：**自守**（无护栏；`unawaited(` 全库仅 `core/haptics.dart:52` 一处，说明"有意不等待"本就少见）。
@@ -173,17 +169,21 @@
   "为什么先不拆 + 拆法"。**台账只减不增**：新增超限文件必须在同一个提交里说明理由，否则评审驳回。
 - **落到哪**：`app/lib`（生成物 `data/app_database.g.dart` 不受限，它跟表定义走）。
 - **谁守门**：**自守**（没有行数护栏；`wc -l` 一眼可见，评审时点名）。
-- **例外与豁免（既存台账，2026-11-08 实测 **8 件**，只减不增）**：
-  | 文件 | 行数 | 已知拆法 |
+- **例外与豁免（既存台账，8 件，只减不增）**：
+  | 文件 | 行数（2026-11-26 实测） | 已知拆法 |
   |---|---|---|
-  | `features/calendar/calendar_screen.dart` | 3196 | ①`_infoCard`（`:2398-2930`，单方法 532 行）抽 `info_card_view.dart` ②`_syncBlockFlight/_onFlightTick/_stopFlight`（`:670-760`）抽 `block_flight.dart` ③网格/日格抽 `calendar_grid.dart` |
-  | `features/calendar/schedule_editor_screen.dart` | 2532 | 按卡拆：`_classesCard` / `_cycleCard`+`_monthlyBody` / `_crewCard`+`_followHolidayCard`，控制器留壳 |
-  | `data/app_repository.dart` | 1468 | 按聚合拆（schedule / todo / alarm / override） |
+  | `features/calendar/calendar_screen.dart` | 3342 | ①`_infoCard`（单方法 500+ 行）抽 `info_card_view.dart` ②`_syncBlockFlight/_onFlightTick/_stopFlight` 抽 `block_flight.dart` ③网格/日格抽 `calendar_grid.dart` |
+  | `features/calendar/schedule_editor_screen.dart` | 2545 | 按卡拆：`_classesCard` / `_cycleCard`+`_monthlyBody` / `_crewCard`+`_followHolidayCard`，控制器留壳 |
+  | `data/app_repository.dart` | 1717 | 按聚合拆（schedule / todo / alarm / override） |
+  | `features/alarm/alarm_service.dart` | 1776 | 调度决策与原生通道分家 |
+  | `core/l10n.dart` | 1688 | 纯静态表：按族拆文件（`l10n_perm.dart` / `l10n_widget.dart` / `l10n_help.dart`），零风险 |
   | `core/glass/liquid_lens.dart` | 1390 | 已按绘制/物理分层，暂不动 |
-  | `features/alarm/alarm_service.dart` | 1200 | 调度决策与原生通道分家 |
-  | `core/l10n.dart` | 1147 | 纯静态表：按族拆文件（`l10n_perm.dart` / `l10n_widget.dart` / `l10n_help.dart`），零风险 |
-  | `features/profile/profile_screen.dart` | 1096 | 许可证/帮助页外链内容抽 `*_content.dart` |
-  | `features/schedule/schedule_screen.dart` | 986 | 编辑器与列表分离 |
+  | `features/schedule/schedule_screen.dart` | 1051 | 编辑器与列表分离 |
+
+  **行数是实测快照，不是契约**（§5.2）。判据只有两条：「是否 >800」与「台账件数只减不增」。
+  2026-11-08 → 2026-11-26 期间件数没变，但 `alarm_service`（1200→1776）、`l10n`（1147→1688）、
+  `app_repository`（1468→1717）三件涨了 30%~48% —— 说明「登记完就没人回来看」。
+  下次动工时先做 `l10n` 拆族（零风险），再处理另外两件。
 - **反模式**：往已经 3000 行的文件里再塞一个特性（`calendar_screen.dart` 已有两条 banner 在往里加）。
 
 > `core/design_tokens.dart` 757 行（非空 683）**未超线**，故不在台账里；但 `:431-669` 那 238 行是底栏胶囊边光的

@@ -40,6 +40,9 @@ SHOTS = [
     ('08_calendar_dark', 'shot-calendar-dark.png', '深色'),
     ('07_profile', 'shot-profile.png', '外观'),
     ('09_calendar_wide', 'shot-wide.png', '横屏分栏'),
+    ('14_calendar_additional', 'shot-calendar-additional.png', '附加排班'),
+    ('13_additional_management', 'shot-additional-management.png', '排班管理'),
+    ('12_christmas', 'shot-christmas.png', '圣诞外观'),
 ]
 
 
