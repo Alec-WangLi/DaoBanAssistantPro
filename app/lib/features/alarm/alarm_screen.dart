@@ -19,6 +19,7 @@ import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../data/app_repository.dart';
 import '../../domain/custom_alarm_rule.dart';
@@ -186,7 +187,8 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             shiftChoices);
 
     return Scaffold(
-      body: SafeArea(child: CenteredContent(child: body)),
+      // 圣诞档（v0.14.31）：页面最上沿的 8dp 雪檐（关档原样返回、不套 Stack）。
+      body: SafeArea(child: CenteredContent(child: SeasonalPageEave(child: body))),
       floatingActionButtonLocation: const AboveCapsuleLocation.bar(),
       // 双排时两颗动作收进标题行（见 [_titleRow]）：底部按钮条横跨两列，而横屏
       // 可用高只有 ~288dp —— 它从胶囊再往上占 148dp，两列都会只剩一条缝。
@@ -210,12 +212,16 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     // chain == null 是还在加载（转圈），不能当成「没有班次闹钟」把加载区收掉。
     final bool shiftEmpty = chain != null && shiftAlarms.isEmpty;
     final bool customEmpty = alarms.isEmpty;
+    // 圣诞档（v0.14.31）：空态上方加一枚花环；极小窗（又矮又窄）不加 —— 那里
+    // 连摘要都要让位，空态只能留文字（200×400 特大字号由 `text_fit_guard` 盯着）。
+    final bool wreathAllowed = AppTokens.christmasPalette != null && !tiny;
     // 班次闹钟区收起时，自定义闹钟直接接在小节标题下面；未收起时保持原来的
     // 「班次列表吃剩余空间 + 自定义区」两段式。
-    final Widget shiftSection =
-        _shiftAlarmSection(context, chain, shiftAlarms);
+    final Widget shiftSection = _shiftAlarmSection(context, chain, shiftAlarms,
+        wreath: wreathAllowed);
     final Widget customSection = _customAlarmSection(context, alarms,
-        shiftChoices: shiftChoices);
+        shiftChoices: shiftChoices,
+        wreath: wreathAllowed && shiftAlarms.isNotEmpty);
     return Column(
       children: [
         _titleRow(context, withActions: false),
@@ -301,7 +307,8 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
                     _sectionTitleRow(L10n.upcoming30),
                     Expanded(
                       child: _shiftAlarmSection(context, chain, shiftAlarms,
-                          bottomInset: kNavCapsuleInset),
+                          bottomInset: kNavCapsuleInset,
+                          wreath: AppTokens.christmasPalette != null),
                     ),
                   ],
                 ),
@@ -316,7 +323,9 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
                       child: _customAlarmSection(context, alarms,
                           bottomInset: kNavCapsuleInset,
                           emptyHint: L10n.noCustomAlarmsCorner,
-                          shiftChoices: shiftChoices),
+                          shiftChoices: shiftChoices,
+                          wreath: AppTokens.christmasPalette != null &&
+                              shiftAlarms.isNotEmpty),
                     ),
                   ],
                 ),
@@ -335,7 +344,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   /// 单列版式必须与从前逐像素相同：仍然是 `Padding` + `Align` + 裸标题。
   Widget _titleRow(BuildContext context, {required bool withActions}) {
     final title = Text(L10n.titleAlarm, style: AppTokens.bigNumber);
-    return Padding(
+    final Widget base = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: withActions
           ? Row(
@@ -366,6 +375,21 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
             )
           : Align(alignment: Alignment.centerLeft, child: title),
     );
+    // 圣诞档（v0.14.31）：单列档标题行右侧本来是空的 —— 右上角挂一簇松枝金铃；
+    // 双排横屏档右侧那两颗胶囊要留着，不挂。关档直接返回 base（不套 Stack）。
+    if (withActions || AppTokens.christmasPalette == null) return base;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        base,
+        const Positioned(
+          right: 6,
+          top: -2,
+          child: SeasonalOrnament(kind: SeasonalOrnamentKind.titleCluster),
+        ),
+      ],
+    );
   }
 
   /// 小窗（又矮又窄，如 200×400）：这一屏的固定内容放不下，摘要让位给空态。
@@ -390,8 +414,12 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       child: Row(
         key: const Key('alarm-next-summary'),
         children: [
-          AppIcon(Icons.alarm_on_outlined,
-              size: AppTokens.iconSm, color: primary),
+          // 圣诞档（v0.14.31）：行首图标换成一只小金铃（同样的 12–14dp 小件）。
+          if (AppTokens.christmasPalette != null)
+            const SeasonalOrnament(kind: SeasonalOrnamentKind.miniBell)
+          else
+            AppIcon(Icons.alarm_on_outlined,
+                size: AppTokens.iconSm, color: primary),
           const SizedBox(width: AppTokens.gapIconText),
           Expanded(
             child: FittedBox(
@@ -429,14 +457,29 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     );
   }
 
+  /// 空态（v0.14.31 圣诞档）：[wreath] 为真且开着圣诞外观时，文字上方加一枚花环；
+  /// 否则原样返回 [empty]（关档零变化）。花环不挡点击（挂件自带 IgnorePointer）。
+  Widget _withWreath(Widget empty, {required bool wreath}) {
+    if (!wreath || AppTokens.christmasPalette == null) return empty;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const SeasonalOrnament(kind: SeasonalOrnamentKind.wreath),
+        empty,
+      ],
+    );
+  }
+
   Widget _shiftAlarmSection(BuildContext context, ShiftSource? chain,
-      List<_ShiftAlarmEntry> shiftAlarms, {double bottomInset = 0}) {
+      List<_ShiftAlarmEntry> shiftAlarms,
+      {double bottomInset = 0, bool wreath = false}) {
     if (chain == null) {
       return const GlassLoading();
     }
     if (shiftAlarms.isEmpty) {
-      return EmptyState(L10n.noUpcoming30,
-          key: const Key('alarm-shift-empty'));
+      return _withWreath(
+          EmptyState(L10n.noUpcoming30, key: const Key('alarm-shift-empty')),
+          wreath: wreath);
     }
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
@@ -449,7 +492,8 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   Widget _customAlarmSection(BuildContext context, List<CustomAlarm> alarms,
       {double bottomInset = kFloatingActionInset,
       String? emptyHint,
-      List<ShiftChoice> shiftChoices = const []}) {
+      List<ShiftChoice> shiftChoices = const [],
+      bool wreath = false}) {
     if (alarms.isEmpty) {
       // 与上面「班次闹钟」那处同一个角色、同一种形状 —— 收进同一个共享件，
       // 两处同时为空时留白一致（原先这里是 `fromLTRB(16,16,16,8)`、上面是
@@ -457,8 +501,10 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       //
       // [emptyHint] 给横屏双排用：那档的「新建闹钟」在标题行右上角，
       // 原句「点下方」会指错地方。
-      return EmptyState(emptyHint ?? L10n.noCustomAlarms,
-          key: const Key('alarm-custom-empty'));
+      return _withWreath(
+          EmptyState(emptyHint ?? L10n.noCustomAlarms,
+              key: const Key('alarm-custom-empty')),
+          wreath: wreath);
     }
     return ListView.builder(
       // 这是页面上最下面那段列表，而底部按钮条**悬浮**在它上面：不留底部空白

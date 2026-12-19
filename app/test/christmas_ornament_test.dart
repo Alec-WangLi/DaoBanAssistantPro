@@ -156,6 +156,8 @@ List<Rect> _inkOf(WidgetTester tester, Finder finder) {
     overhang: o.overhang,
     isDark: Theme.of(tester.element(finder)).brightness == Brightness.dark,
     look: AppTokens.christmasLook,
+    contentInset: o.contentInset,
+    barWidth: o.barWidth,
   );
   return local.map((Rect r) => r.shift(box.topLeft)).toList();
 }
@@ -184,10 +186,11 @@ Future<void> _pumpCalendarChristmas(
   required double width,
   required double height,
   double textScale = 1,
+  bool christmas = true,
 }) async {
   SharedPreferences.setMockInitialValues(
-      <String, Object>{'christmasTheme': true});
-  AppTokens.christmasLook = ChristmasLook.frost;
+      <String, Object>{'christmasTheme': christmas});
+  AppTokens.christmasLook = christmas ? ChristmasLook.frost : ChristmasLook.off;
   _setView(tester, width, height);
   final raw = sqlite3.sqlite3.openInMemory();
   final db = AppDatabase.forTesting(NativeDatabase.opened(raw));
@@ -696,13 +699,16 @@ void main() {
     await _pumpCalendarChristmas(tester, width: 420, height: 1600);
 
     expect(find.byKey(const Key('header-single-row')), findsOneWidget);
-    expect(find.byType(SeasonalOrnament), findsOneWidget);
-    final SeasonalOrnament o =
-        tester.widget<SeasonalOrnament>(find.byType(SeasonalOrnament));
+    expect(find.byType(SeasonalOrnament), findsNWidgets(2),
+        reason: '两行档以外：年月胶囊 monthTrim + 信息卡 cardTrim 各一枚');
+    expect(_ornamentOfKind(SeasonalOrnamentKind.cardTrim), findsOneWidget,
+        reason: '信息卡在圣诞档挂 cardTrim（v0.14.31）');
+    final SeasonalOrnament o = tester
+        .widget<SeasonalOrnament>(_ornamentOfKind(SeasonalOrnamentKind.monthTrim));
     expect(o.kind, SeasonalOrnamentKind.monthTrim);
     expect(o.overhang, 12, reason: '普通档：胶囊上沿之上留 12（= 顶栏上留白）');
 
-    final Finder orn = find.byType(SeasonalOrnament);
+    final Finder orn = _ornamentOfKind(SeasonalOrnamentKind.monthTrim);
     final Rect box = tester.getRect(orn);
     final String ym = L10n.yearMonth(appNow());
     final Finder monthText = find.text(ym);
@@ -739,8 +745,175 @@ void main() {
         width: 320, height: 640, textScale: 1.2);
     expect(find.byKey(const Key('header-two-row')), findsOneWidget,
         reason: '320 宽 + 放大字号应走两行档');
-    expect(find.byType(SeasonalOrnament), findsNothing,
-        reason: '两行档年月胶囊已塞满整行，不挂挂件');
+    expect(_ornamentOfKind(SeasonalOrnamentKind.monthTrim), findsNothing,
+        reason: '两行档年月胶囊已塞满整行，不挂月胶囊挂件');
+    await _disposeCalendar(tester);
+  });
+
+  test('v0.14.31 新挂件：浅深两档都有墨迹且全在自身盒内', () {
+    for (final bool isDark in <bool>[true, false]) {
+      final String mode = isDark ? '深色' : '浅色';
+      final Map<SeasonalOrnamentKind, Size> boxes = <SeasonalOrnamentKind, Size>{
+        SeasonalOrnamentKind.titleCluster: const Size(48, 48),
+        SeasonalOrnamentKind.pageEave: const Size(420, 8),
+        SeasonalOrnamentKind.wreath: const Size(88, 88),
+        SeasonalOrnamentKind.santaHat: const Size(44, 36),
+        SeasonalOrnamentKind.miniBell: const Size(16, 16),
+      };
+      boxes.forEach((SeasonalOrnamentKind kind, Size size) {
+        final List<Rect> ink = SeasonalOrnament.debugInkRects(kind, size,
+            isDark: isDark);
+        expect(ink, isNotEmpty, reason: '$mode $kind 没画出任何墨迹');
+        final int minParts = switch (kind) {
+          SeasonalOrnamentKind.titleCluster => 10,
+          SeasonalOrnamentKind.pageEave => 3,
+          SeasonalOrnamentKind.wreath => 10,
+          SeasonalOrnamentKind.santaHat => 1,
+          SeasonalOrnamentKind.miniBell => 1,
+          _ => 1,
+        };
+        expect(ink.length, greaterThanOrEqualTo(minParts),
+            reason: '$mode $kind 画件太少（只有 ${ink.length} 段）');
+        for (final Rect r in ink) {
+          expect(r.left, greaterThanOrEqualTo(-0.01),
+              reason: '$mode $kind 墨迹 $r 越过盒子左沿');
+          expect(r.top, greaterThanOrEqualTo(-0.01),
+              reason: '$mode $kind 墨迹 $r 越过盒子上沿');
+          expect(r.right, lessThanOrEqualTo(size.width + 0.01),
+              reason: '$mode $kind 墨迹 $r 越过盒子右沿');
+          expect(r.bottom, lessThanOrEqualTo(size.height + 0.01),
+              reason: '$mode $kind 墨迹 $r 越过盒子下沿');
+        }
+      });
+      final Rect wreathUnion = SeasonalOrnament.debugInkRects(
+              SeasonalOrnamentKind.wreath, const Size(88, 88),
+              isDark: isDark)
+          .reduce((Rect a, Rect b) => a.expandToInclude(b));
+      expect(wreathUnion.width, greaterThan(60),
+          reason: '$mode 花环只有 ${wreathUnion.width} 宽（不够饱满）');
+      final Rect clusterUnion = SeasonalOrnament.debugInkRects(
+              SeasonalOrnamentKind.titleCluster, const Size(48, 48),
+              isDark: isDark)
+          .reduce((Rect a, Rect b) => a.expandToInclude(b));
+      expect(clusterUnion.width, greaterThan(30),
+          reason: '$mode 标题角簇只有 ${clusterUnion.width} 宽');
+    }
+  });
+
+  testWidgets('日历信息卡（圣诞档）：cardTrim 只画在留白环里，定高与内容一字不动',
+      (tester) async {
+    for (final (double w, double h, double scale) in <(double, double, double)>[
+      (420, 1600, 1),
+      (320, 640, 1.6),
+    ]) {
+      await _pumpCalendarChristmas(tester,
+          width: w, height: h, textScale: scale, christmas: false);
+      final Rect offBox =
+          tester.getRect(find.byKey(const Key('info-card-box')));
+      final Rect offContent =
+          tester.getRect(find.byKey(const Key('info-card-content')));
+      final Rect offPanel =
+          tester.getRect(find.byKey(const Key('info-card-panel')));
+      await _disposeCalendar(tester);
+
+      await _pumpCalendarChristmas(tester,
+          width: w, height: h, textScale: scale);
+      final Finder orn = _ornamentOfKind(SeasonalOrnamentKind.cardTrim);
+      expect(orn, findsOneWidget, reason: '$w×$h：信息卡应挂 cardTrim');
+      final SeasonalOrnament o = tester.widget<SeasonalOrnament>(orn);
+      expect(o.barWidth, 6, reason: '底栏完整卡左侧有 6dp 装饰色条');
+      expect(
+        find.descendant(of: orn, matching: find.byType(IgnorePointer)),
+        findsOneWidget,
+        reason: '挂件必须 IgnorePointer，不抢命中区',
+      );
+      expect(tester.getRect(find.byKey(const Key('info-card-box'))), offBox,
+          reason: '$w×$h：盒子尺寸与关档一致');
+      expect(tester.getRect(find.byKey(const Key('info-card-content'))),
+          offContent,
+          reason: '$w×$h：内容矩形与关档一致');
+      final Rect panelRect =
+          tester.getRect(find.byKey(const Key('info-card-panel')));
+      expect(panelRect, offPanel, reason: '$w×$h：面板与关档一致（没被压扁）');
+      final Rect box = tester.getRect(orn);
+      expect(box, panelRect, reason: '$w×$h：挂件盒子 = 面板整矩形');
+
+      final List<Rect> ink = _inkOf(tester, orn);
+      _expectRichInk(ink, '$w×$h 信息卡');
+      final Rect contentRect = Rect.fromLTRB(
+          box.left + o.contentInset.left,
+          box.top + o.contentInset.top,
+          box.right - o.contentInset.right,
+          box.bottom - o.contentInset.bottom);
+      final Rect barRect =
+          tester.getRect(find.byKey(const Key('info-card-accent-bar')));
+      for (final Rect r in ink) {
+        expect(r.overlaps(contentRect), isFalse,
+            reason: '$w×$h：墨迹 $r 进了内容矩形 $contentRect');
+        expect(r.overlaps(barRect), isFalse,
+            reason: '$w×$h：墨迹 $r 压到了左侧色条 $barRect');
+        expect(r.left, greaterThanOrEqualTo(box.left - 0.01));
+        expect(r.top, greaterThanOrEqualTo(box.top - 0.01));
+        expect(r.right, lessThanOrEqualTo(box.right + 0.01));
+        expect(r.bottom, lessThanOrEqualTo(box.bottom + 0.01));
+      }
+      // 卡片内容里的每段文字都不与墨迹相交（不论选中了哪一天）。
+      final Finder texts = find.descendant(
+          of: find.byKey(const Key('info-card-content')),
+          matching: find.byType(Text));
+      expect(texts, findsWidgets);
+      for (final Element e in texts.evaluate()) {
+        final RenderBox rb = e.renderObject! as RenderBox;
+        final Rect tr = MatrixUtils.transformRect(
+            rb.getTransformTo(null), Offset.zero & rb.size);
+        for (final Rect r in ink) {
+          expect(r.overlaps(tr), isFalse,
+              reason: '$w×$h：墨迹 $r 压到文字「${(e.widget as Text).data}」$tr');
+        }
+      }
+      await _disposeCalendar(tester);
+    }
+  });
+
+  testWidgets('日历信息卡小窗紧凑档（200×400）：cardTrim 同样只在留白环里', (tester) async {
+    await _pumpCalendarChristmas(tester, width: 200, height: 400);
+    final Finder orn = _ornamentOfKind(SeasonalOrnamentKind.cardTrim);
+    expect(orn, findsOneWidget, reason: '紧凑卡（小窗）也要挂 cardTrim');
+    final SeasonalOrnament o = tester.widget<SeasonalOrnament>(orn);
+    expect(o.barWidth, 0, reason: '紧凑卡没有左侧色条');
+    final Rect box = tester.getRect(orn);
+    final List<Rect> ink = _inkOf(tester, orn);
+    final Rect contentRect = Rect.fromLTRB(
+        box.left + o.contentInset.left,
+        box.top + o.contentInset.top,
+        box.right - o.contentInset.right,
+        box.bottom - o.contentInset.bottom);
+    for (final Rect r in ink) {
+      expect(r.overlaps(contentRect), isFalse,
+          reason: '紧凑卡墨迹 $r 进了内容矩形 $contentRect');
+      expect(r.left, greaterThanOrEqualTo(box.left - 0.01));
+      expect(r.top, greaterThanOrEqualTo(box.top - 0.01));
+      expect(r.right, lessThanOrEqualTo(box.right + 0.01));
+      expect(r.bottom, lessThanOrEqualTo(box.bottom + 0.01));
+    }
+    final Rect panelBox =
+        tester.getRect(find.byKey(const Key('info-card-compact-panel')));
+    expect(box, panelBox, reason: '紧凑卡：挂件盒子 = 面板整矩形');
+    // 紧凑卡里至少有一段文字，且不与墨迹相交。
+    final Finder texts = find.descendant(
+        of: find.byKey(const Key('info-card-compact-panel')),
+        matching: find.byType(Text));
+    expect(texts, findsWidgets, reason: '紧凑卡里应能找到文字');
+    for (final Element e in texts.evaluate()) {
+      final RenderBox rb = e.renderObject! as RenderBox;
+      final Rect tr = MatrixUtils.transformRect(
+          rb.getTransformTo(null), Offset.zero & rb.size);
+      if (tr.width <= 0 || tr.height <= 0) continue;
+      for (final Rect r in ink) {
+        expect(r.overlaps(tr), isFalse,
+            reason: '紧凑卡墨迹 $r 压到文字「${(e.widget as Text).data}」$tr');
+      }
+    }
     await _disposeCalendar(tester);
   });
 }

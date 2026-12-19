@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
+import 'package:shiftassistantpro/core/widgets/christmas_celebration.dart';
 import 'package:shiftassistantpro/core/widgets/section_heading.dart';
 import 'package:shiftassistantpro/core/widgets/glass_action_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
@@ -102,6 +103,25 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       '98_appearance_christmas_entry' => const <String, Object>{
           'supporterUnlocked': true,
           'christmasTheme': true,
+        },
+      // v0.14.31：圣诞过场 + 闹钟 / 待办 / 我的三页挂件 + 重做的三档贺卡。
+      '102_christmas_celebration' ||
+      '103_alarm_frost' ||
+      '104_todos_frost' ||
+      '105_todos_frost_empty' ||
+      '106_profile_frost' ||
+      '107_supporter_scene_frost' ||
+      '110_alarm_frost_empty' =>
+        const <String, Object>{'christmasTheme': true},
+      '108_supporter_scene_festive' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+          'christmasLook': 2, // ChristmasLook.festive
+        },
+      '109_supporter_scene_playful' => const <String, Object>{
+          'supporterUnlocked': true,
+          'christmasTheme': true,
+          'christmasLook': 3, // ChristmasLook.playful
         },
       _ => const <String, Object>{},
     };
@@ -842,6 +862,75 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 切圣诞外观那一刻的过场（v0.14.31）：烟花 + 弹性入场「圣诞快乐」贺卡 + 彩纸。
+    // 取 0.34 这一帧：前三发正爆开、贺卡完全显形、右上日期胶囊已落位。
+    slug: '102_christmas_celebration',
+    title: '圣诞过场 · 烟花与圣诞快乐',
+    build: (db) async => const _CelebrationHost(progress: 0.34),
+    needsOnboardingPrefs: true,
+  ),
+  (
+    // 闹钟页 · 圣诞档（v0.14.31）：页顶雪檐、标题右上角簇、下一次响铃金铃。
+    slug: '103_alarm_frost',
+    title: '闹钟 · 圣诞外观',
+    build: (db) async => const AlarmScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 闹钟页空态 · 圣诞档（v0.14.31）：空态上方那枚花环（整页空态只挂一枚）。
+    slug: '110_alarm_frost_empty',
+    title: '闹钟 · 圣诞外观 · 空态',
+    build: (db) async {
+      await seedEmptyStates(db);
+      return const AlarmScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 待办页 · 圣诞档（v0.14.31）：雪檐、重复待办胶囊雪帽、FAB 圣诞帽。
+    slug: '104_todos_frost',
+    title: '待办 · 圣诞外观',
+    build: (db) async => const ScheduleScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 待办页空态 · 圣诞档（v0.14.31）：整页空态花环 + FAB 圣诞帽。
+    slug: '105_todos_frost_empty',
+    title: '待办 · 圣诞外观 · 空态',
+    build: (db) async {
+      await seedEmptyStates(db);
+      return const ScheduleScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 我的页 · 圣诞档（v0.14.31）：雪檐、标题右上角簇、「外观」卡环带。
+    slug: '106_profile_frost',
+    title: '我的 · 圣诞外观',
+    build: (db) async => const ProfileScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 支持者页贺卡 · frost（v0.14.31 重做 264dp 夜景卡）。贺卡在折线下方，靠
+    // `visualScrollDown` 拍滚下去后的样子；三档各出浅深两张并排看。
+    slug: '107_supporter_scene_frost',
+    title: '支持者专属 · 圣诞贺卡（霜夜）',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    slug: '108_supporter_scene_festive',
+    title: '支持者专属 · 圣诞贺卡（松绿）',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    slug: '109_supporter_scene_playful',
+    title: '支持者专属 · 圣诞贺卡（莓红）',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 「我的 → 支持」的已解锁态（默认那张 70 是锁定态）。
     slug: '73_support_unlocked',
     title: '我的 · 支持者已解锁',
@@ -1550,7 +1639,11 @@ const Map<String, double> visualScrollDown = {
   '57_editor_monthly': 1500,
   // 支持者页打开圣诞外观后，场景卡在开关下面、超出首屏 —— 不滚这张卡等于
   // 从没被拍过（v0.14.15 时的 88 号图就只有开关那一块）。
+  // v0.14.31：贺卡重做为 264dp 夜景卡，三档各出一屏并排看。
   '88_supporter_christmas_on': 640,
+  '107_supporter_scene_frost': 640,
+  '108_supporter_scene_festive': 640,
+  '109_supporter_scene_playful': 640,
   // 选择页那两张「从零开始」的卡在 20 来个模板之后，滚到底才看得到。
   '58_template_picker_monthly': 4000,
   // 班组卡在周期表下面；滚到底靠钳位把展开的四行露出来。
@@ -1699,4 +1792,20 @@ class _SupportUnlockedHost extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 圣诞过场（v0.14.31）：主壳之上叠一层指定进度的过场画面（只取固定帧，不跑动画）。
+class _CelebrationHost extends StatelessWidget {
+  const _CelebrationHost({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const HomeShell(),
+          ChristmasCelebrationView(progress: progress),
+        ],
+      );
 }

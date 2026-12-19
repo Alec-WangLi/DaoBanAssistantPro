@@ -91,7 +91,7 @@ features/calendar/           月历（+ info_card_metrics：底栏信息卡高�
 features/alarm/              闹钟页 + AlarmService（原生联动）+ 响铃界面
 features/schedule/           待办/日程
 features/home/               底部导航壳（PageView + 悬浮玻璃胶囊）
-features/profile/            我的页 + 权限卡 + app_dialogs（更新日志/使用引导）
+features/profile/            我的页 + 权限卡 + app_dialogs（更新日志/使用引导）+ supporter 页 / 圣诞贺卡 / 过场入口
 features/widget/            桌面小组件的快照生成与投递（原生侧见 android/.../ShiftWidgetBase.kt + 三张 `*WidgetProvider.kt`）
 ```
 
@@ -104,7 +104,8 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 - `glass_pickers.dart` `showGlassTimePicker` / `showGlassDatePicker` / `showGlassMonthPicker`（底部玻璃弹层，已用 `solid:true`）
 - `glass_snackbar.dart` `showGlassSnack(context, msg, {icon, iconColor})`（提示条玻璃化）
 - `glass_input.dart` `glassInputDecoration(context, label)`
-- `seasonal_ornament.dart` `SeasonalOrnament`（**圣诞档静态挂件** v0.14.30 六款：整圈框边 `dialogTrim` / `sheetTrim` / `monthTrim`，雪帽 `snowCap`，底栏两簇 `navLeftCluster` / `navRightCluster`；造型在 `seasonal_ornament_art.dart`（motif 原语 + `OrnamentColors`）与 `seasonal_ornament_frames.dart`（框边排版）；调色板为 null 时零节点；宿主白名单只 5 文件，由 `christmas_ornament_scope_guard_test` 守；墨迹不变量 `SeasonalOrnament.debugInkRects` 供测试查「不压字不越界」）。底栏三件走 `lens_warped_cell.dart` 的 `LensWarpedOrnament`（`ornamentLensWarp`：挤压 / 顶起 / 冷暖色散，强度 `ornamentLensStrength` 0.85、`ornamentLensLift` 1.5、`ornamentLensDispersion` 2.4，只在液态档且透镜边缘扫过时生效）。落雪在 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`（独立 Ticker + 144×64 三格图集：圆点 / 六角星 / 六臂晶体，中近景缓慢自转）。边界与调色板（berry 圣诞红 / pine 松绿只上挂件）见 `docs/decisions/ui-rules.md` 圣诞条、`docs/decisions/glass.md`。
+- `seasonal_ornament.dart` `SeasonalOrnament`（**圣诞档静态挂件** v0.14.30 六款：整圈框边 `dialogTrim` / `sheetTrim` / `monthTrim`，雪帽 `snowCap`，底栏两簇 `navLeftCluster` / `navRightCluster`；**v0.14.31 再六款**：`cardTrim`（日历今日信息卡整圈，`contentInset` + `barWidth`，只画留白环）、`pageEave`（闹钟/待办/我的页顶雪檐，`SeasonalPageEave`）、`titleCluster`（48×48 标题右上角簇）、`wreath`（88×88 空态花环）、`santaHat`（44×36，斜搭待办 FAB 不扩命中区）、`miniBell`（16×16，「下一次响铃」行首，与 `AppIcon` 同高）；待办「重复待办」胶囊 `snowCap(stretch:true)`；造型在 `seasonal_ornament_art.dart`（motif 原语 + `OrnamentColors`）与 `seasonal_ornament_frames.dart`（框边排版）；调色板为 null 时零节点；宿主白名单 8 文件（`glass_dialog` / `glass_sheet_panel` / `seasonal_ornament` / `alarm_screen` / `calendar_screen` / `glass_nav_bar` / `profile_screen` / `schedule_screen`），由 `christmas_ornament_scope_guard_test` 守；墨迹不变量 `SeasonalOrnament.debugInkRects` 供测试查「不压字不越界」）。底栏三件走 `lens_warped_cell.dart` 的 `LensWarpedOrnament`（`ornamentLensWarp`：挤压 / 顶起 / 冷暖色散，强度 `ornamentLensStrength` 0.85、`ornamentLensLift` 1.5、`ornamentLensDispersion` 2.4，只在液态档且透镜边缘扫过时生效）。落雪在 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`（独立 Ticker + 144×64 三格图集：圆点 / 六角星 / 六臂晶体，中近景缓慢自转）。边界与调色板（berry 圣诞红 / pine 松绿只上挂件）见 `docs/decisions/ui-rules.md` 圣诞条、`docs/decisions/glass.md`。
+- `christmas_celebration.dart`（v0.14.31）：打开「圣诞外观」那一刻的全屏过场（烟花 + 弹性入场「圣诞快乐」卡 + 金尘彩纸，`AppTokens.durCelebration` 2600ms）。`ChristmasCelebrationLayer` 常驻 `app.dart` 根部 `Stack`（idle 零节点、`IgnorePointer`、不新增路由），`SupporterScreen` 关→开时递增 `christmasCelebrationTickProvider` 触发，播完自动卸载；`ChristmasCelebrationView` / `ChristmasCelebrationPainter` 是 `progress` 纯函数；`disableAnimations` / 关档不播；第一发上天 `Haptics.commit()` 一次。**过场层无 `Material` 祖先**：`ChristmasCelebrationView` 必须自带 `DefaultTextStyle`（否则黄色下划线兜底 + 字体族丢）。支持者页贺卡 `features/profile/christmas_scene.dart` + `christmas_scene_art.dart`（v0.14.31 重做 264dp 夜景卡，三档 frost 小木屋 / festive 雪人 / playful 玻璃雪球，卡内复用 `ChristmasSnow`，标题 `sectionTitle`；该页**不能 `pumpAndSettle`**）。
 
 ## 关键决策与坑（索引）
 
@@ -156,6 +157,7 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 | 「我的界面太长」/ 页面要滚好几屏 | `docs/decisions/ui-rules.md`（先量占比；折叠低频块的底线，v0.14.11） |
 | 「圣诞外观的雪花一卡一卡」/ 想加节日小挂件 / 「圣诞外观怎么关、过季还开着」 | `docs/decisions/ui-rules.md`（圣诞条：独立 Ticker 落雪 + 静态挂件宿主白名单 + 外观页入口与节后提示，v0.14.29） |
 | 「雪花不像雪花、好模糊」/「小挂件太小、不够喜庆」/「底栏挂件没有扭曲折射」 | `docs/decisions/ui-rules.md`（圣诞条 v0.14.30：三格图集自转雪花 + 整圈框边饱满满挂件 + 圣诞红松绿）+ `docs/decisions/glass.md`（底栏挂件透镜挤压 `ornamentLensWarp`） |
+| 「信息卡 / 闹钟 / 待办 / 我的也加圣诞装饰」/「圣诞快乐贺卡太简陋」/「切外观要有烟花过场」/ 过场字变成方块 | `docs/decisions/ui-rules.md`（圣诞条 ③c / ⑤b / ⑤c，v0.14.31：cardTrim + 三页挂件 + 264dp 三档贺卡 + `ChristmasCelebrationLayer` 过场 + `DefaultTextStyle` 坑） |
 
 ## 构建 / 测试 / 发布
 
@@ -199,9 +201,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.14.31(+246) 测试版**：**圣诞限定 2.0**（用户 2026-12-19：信息卡加挂件 / 闹钟·待办·我的进一步美化 / 「圣诞快乐」贺卡太简陋 / 切外观要有烟花过场）。① 挂件 +6 kind：`cardTrim`（日历今日信息卡整圈、`contentInset`+`barWidth`、只画留白环，完整卡与小窗紧凑卡共用、定高不变）、`pageEave`（三页页顶雪檐 `SeasonalPageEave`）、`titleCluster`（48 角簇）、`wreath`（88 花环，闹钟极小窗不挂）、`santaHat`（44×36 待办 FAB，不扩 56 命中区）、`miniBell`（16×16 下一次响铃行首，与 `AppIcon` 同高）；待办「重复待办」胶囊 `snowCap(stretch:true)`；宿主白名单 5 → **8** 文件。② 支持者贺卡重做 264dp 夜景卡（`christmas_scene.dart` + `christmas_scene_art.dart`，三档 frost 小木屋 / festive 雪人 / playful 玻璃雪球，卡内 `ChristmasSnow`，右上「12·25」金胶囊，标题 `sectionTitle`）。③ 过场 `core/widgets/christmas_celebration.dart`：`ChristmasCelebrationLayer` 挂 `app.dart` 根部（idle 零节点、`IgnorePointer`），`SupporterScreen` 关→开递增 `christmasCelebrationTickProvider`；`ChristmasCelebrationPainter`/`View` 是 `progress` 纯函数（六发烟花 + 弹性贺卡 + 金尘 + 彩纸），`durCelebration` 2600ms，播完卸载；`disableAnimations`/关档不播；首发 `Haptics.commit()` 一次；过场层无 `Material` 祖先必须自带 `DefaultTextStyle`。新用例 24 条（pages 6 / scene 7 / celebration 11；ornament +3），全量 1686 → **1714**；视觉工装 +3035 全过、重写 618 张（新屏 102–110）；`supporter_screen_test` / `christmas_appearance_entry_test` 改有界推进。决策见 `docs/decisions/ui-rules.md` 圣诞条 ③c/⑤b/⑤c。
 - **v0.14.30(+245) 测试版**：**圣诞外观二改**（用户 2026-12-19 真机反馈：雪花不像雪花、好模糊 / 小挂件太小 / 底栏挂件没有扭曲折射 / 该用红色就用，不能因简约啥都不用）。① 落雪换 144×64 三格图集（圆点 / 六角星 / 六臂晶体，硬芯无宽晕），三层对应贴图、中近景 `RSTransform` 缓慢自转，`snowAlpha` 0.55、浅色 `snowLight #6F5124`。② 挂件六 kind：`dialogTrim` / `sheetTrim` 整圈框边、`monthTrim` 月胶囊雪顶冬青双铃、`snowCap` + `navLeftCluster` / `navRightCluster` 底栏三簇；造型拆 `seasonal_ornament_art.dart` + `seasonal_ornament_frames.dart`；palette 新增 `berry / pine`（圣诞红 / 松绿只上挂件）；墨迹不变量 `debugInkRects`。③ 底栏三件走 `LensWarpedOrnament`（`ornamentLensWarp`：挤压 / 顶起 / 色散，`ornamentLensStrength` 0.85、`ornamentLensLift` 1.5、`ornamentLensDispersion` 2.4，仅液态档）。新用例 16 条（snow +1 / ornament 5→15 / liquid_lens +5），全量 1670 → **1686**；视觉工装 +2740 全过、新写入 557 张（新增 99 拖动两档、100 长正文弹窗、101 带副标题弹层，另进 xl320/xl360）；决策修订见 `docs/decisions/ui-rules.md` 圣诞条与 `glass.md`。
 - **v0.14.29(+244) 测试版**：**圣诞外观优化**（用户 2026-12-18：雪花一帧一帧卡顿 / 主界面与弹窗想加小挂件 / 还有好建议）。① 落雪拆成 `core/theme/christmas_snow.dart` 的 `ChristmasSnow`：独立原始 `Ticker` 逐帧、`_SnowClock` 单调累计、18 颗三层景深预烘雪片一次 `drawRawAtlas`、独立 `RepaintBoundary`；`disableAnimations` 画静止雪、退后台 / `TickerMode` 关 / 省电档 `glassBlurDisabled` 停表，拖动只停光晕。② 静态挂件 `core/widgets/seasonal_ornament.dart`（`pineBell` / `hollyBerry` / `snowCap`，`IgnorePointer` 无 Ticker，palette null 零节点）落底栏胶囊、`GlassDialog` 右上角、`GlassSheetPanel` 右上角、日历年月胶囊单行档；宿主白名单由 `christmas_ornament_scope_guard_test` 守。③ 外观页对已解锁支持者加「圣诞外观」入口行；`christmasSeasonOver(now)`（12 月与 1/1–1/6 之外）且开着时提示「圣诞季已过，可随时关闭」（不自动关）。新用例 18 条（snow 6 / ornament 5 / scope 2 / entry 5），全量 1652 → **1670**；视觉工装加 96/97/98 三屏（558 → 575）；决策修订见 `docs/decisions/ui-rules.md` 圣诞条。
-- **v0.14.28(+243) 测试版**：**桌面月历小组件相邻月整格变淡**（用户 2026-12-18 反馈「胶囊颜色跟本月一样，分不出上月/当月/下月」）。`WidgetRenderer.monthCard`：相邻月格胶囊位图走视图 alpha `ADJACENT_PILL_ALPHA = 0.45f`（描边 45%×0.45≈20%、淡染 14%×0.45≈6%，不另烤位图）、简称字色走 `muted`；本月保持 `1f` / `ink`；两个方向都显式 `setFloat(..., "setAlpha", ...)`（防 reapply 残留）。`widget_cell_block_guard_test` 新增护栏；全量 1651 → **1652**。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

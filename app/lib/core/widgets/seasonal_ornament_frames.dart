@@ -396,3 +396,428 @@ void paintNavCluster(Canvas canvas, Size size, OrnamentColors c,
   drawWarmDot(canvas, const Offset(4.0, 18.2), 2.6, c, ink: base);
   canvas.restore();
 }
+
+// ── v0.14.31：信息卡 / 页面 / 空态 / 按钮的新宿主 ───────────────────────────
+
+/// 把画布变换（`translate(tx,ty)` + `scale(sx,sy)`）下的本地墨迹矩形换算回盒子坐标。
+/// [sx] 为负时左右会对调 —— 先取 min/max 再回报。
+InkSink? _xformInk(InkSink? sink, double sx, double sy, double tx, double ty) {
+  if (sink == null) return null;
+  return (Rect r) {
+    final double x1 = tx + sx * r.left;
+    final double x2 = tx + sx * r.right;
+    final double y1 = ty + sy * r.top;
+    final double y2 = ty + sy * r.bottom;
+    sink(Rect.fromLTRB(
+        math.min(x1, x2), math.min(y1, y2), math.max(x1, x2), math.max(y1, y2)));
+  };
+}
+
+/// 左上 / 右上 / 右下的「冬青两叶 + 两莓」本地簇（设计盒 26×11；y∈[1.8,10.6]）。
+/// 调用方先设好平移 / 缩放（以及需要时水平镜像），并传入换算后的 [ink]。
+void _hollyCluster(Canvas canvas, OrnamentColors c, InkSink? ink) {
+  drawHollyLeaf(canvas, const Offset(8.5, 9.6), const Offset(25.0, 2.6), 2.7, c,
+      ink: ink);
+  drawHollyLeaf(canvas, const Offset(11.5, 9.8), const Offset(10.2, 1.8), 2.6, c,
+      dark: true, ink: ink);
+  drawBerry(canvas, const Offset(8.8, 8.4), 2.2, c, ink: ink);
+  drawBerry(canvas, const Offset(13.6, 8.1), 1.9, c, ink: ink);
+}
+
+/// 卡片整圈环带（v0.14.31）：给**定高信息卡**与「我的 → 外观」卡用。
+///
+/// 盒子 = 卡片整矩形；[contentInset] = 内容矩形相对盒子四边的内缩（含 GlassPanel 的
+/// 1dp 描边）；[barWidth] > 0 时左侧那条装饰色条占据 `x∈[0,barWidth]`、
+/// `y∈[top−1, H−bottom+1]`，本画法绕开它。**所有墨迹只在留白环里** ——
+/// 不进入内容矩形，也不碰色条 ⇒ 定高、网格高度、命中区一律不变。
+void paintCardTrim(Canvas canvas, Size size, OrnamentColors c,
+    {required EdgeInsets contentInset,
+    double barWidth = 0,
+    InkSink? ink}) {
+  final double w = size.width;
+  final double h = size.height;
+  if (w <= 0 || h <= 0) return;
+  final double t = contentInset.top;
+  final double b = contentInset.bottom;
+  final double l = contentInset.left;
+  final double r = contentInset.right;
+  if (t <= 2 || b <= 2 || l <= 2 || r <= 2) return;
+  canvas.save();
+  canvas.clipRRect(RRect.fromRectAndRadius(
+      Offset.zero & size, const Radius.circular(AppTokens.radiusL)));
+
+  // 1. 顶沿雪檐（贴卡片上沿；最低下探 base+dripMax，恒小于 t）。
+  final double eaveBase = math.min(3.0, t * 0.30);
+  final double eaveDripMax = math.max(1.8, math.min(4.6, t - eaveBase - 0.6));
+  drawSnowEave(
+    canvas,
+    main: c.frost.withValues(alpha: 0.94),
+    shade: c.snowShade.withValues(alpha: 0.45),
+    left: 0,
+    right: w,
+    top: 0,
+    base: eaveBase,
+    segs: (w / 26).round().clamp(4, 16),
+    dripMin: eaveDripMax * 0.52,
+    dripMax: eaveDripMax,
+    phase: 0.7,
+    ink: null,
+  );
+  // 雪檐的 `Path.getBounds` 会把二次贝塞尔的控制点算进去（偏深）：直接报精确外框。
+  ink?.call(Rect.fromLTRB(0, 0, w, eaveBase + eaveDripMax));
+
+  // 2. 底沿薄雪线（翻转画布）。
+  final double lineBase = math.min(1.6, b * 0.18);
+  final double lineDripMax = math.max(1.4, math.min(3.2, b - lineBase - 1.2));
+  canvas.save();
+  canvas.translate(0, h);
+  canvas.scale(1, -1);
+  drawSnowEave(
+    canvas,
+    main: c.frost.withValues(alpha: 0.90),
+    shade: c.snowShade.withValues(alpha: 0.40),
+    left: 0,
+    right: w,
+    top: 0,
+    base: lineBase,
+    segs: (w / 30).round().clamp(4, 14),
+    dripMin: lineDripMax * 0.50,
+    dripMax: lineDripMax,
+    phase: 2.2,
+    ink: null,
+  );
+  canvas.restore();
+  ink?.call(Rect.fromLTRB(0, h - (lineBase + lineDripMax), w, h));
+
+  // 3. 左上 / 右上冬青簇（缩放进顶带）。有色条时左上簇只能到色条上沿为止
+  //    （色条从 y = contentInset.top − 1 起；紧档 9 的顶带里两者差 1dp）。
+  final double topMax = (barWidth > 0
+          ? math.min(t, contentInset.top - 1.0)
+          : t) -
+      0.4;
+  final double k = (topMax - 0.6) / 10.6;
+  if (k > 0.4) {
+    canvas.save();
+    canvas.translate(0, 0.6);
+    canvas.scale(k, k);
+    _hollyCluster(canvas, c, _xformInk(ink, k, k, 0, 0.6));
+    canvas.restore();
+    canvas.save();
+    canvas.translate(w, 0.6);
+    canvas.scale(-k, k);
+    _hollyCluster(canvas, c, _xformInk(ink, -k, k, w, 0.6));
+    canvas.restore();
+  }
+
+  // 4. 顶带中央小星 + 暖光点（窄卡只留星）。
+  if (w >= 120) {
+    final double sr = math.min(4.2, t * 0.5 - 0.5);
+    final double sy = t * 0.52;
+    if (sr > 1.6) drawStar(canvas, Offset(w / 2, sy), sr, c, ink: ink);
+    if (w >= 190) {
+      final double dr = math.min(3.0, t * 0.5 - 0.8);
+      drawWarmDot(canvas, Offset(w / 2 - 24, sy + 0.4), dr, c, ink: ink);
+      drawWarmDot(canvas, Offset(w / 2 + 24, sy + 0.4), dr, c, ink: ink);
+    }
+  }
+
+  // 5. 右沿竖带：挂线 + 金铃 + 垂吊彩球（整件在内容矩形右侧之外）。
+  final double bx = w - r + r / 2;
+  final double bw = math.min(10.0, r - 2.6);
+  if (bw >= 6.0) {
+    final double bh = bw * 1.28;
+    final double lineTop = t - 1.0;
+    final double bellCy = lineTop + 2.4 + bh * 0.54;
+    canvas.drawLine(Offset(bx, lineTop), Offset(bx, bellCy - bh * 0.52),
+        strokePaint(c.gold, 1.1));
+    drawBell(canvas, Offset(bx, bellCy), bw, bh, c, ink: ink);
+    final double bellBottom = bellCy + bh * 0.54;
+    final double bd = math.min(8.2, r - 3.0);
+    if (bd >= 5.0) {
+      final double bcy = bellBottom + 2.4 + bd * 0.84;
+      final double inkBottom = bcy + bd * 0.51;
+      if (inkBottom <= h - 4.0) {
+        canvas.drawLine(Offset(bx, bellBottom + 0.2), Offset(bx, bcy - bd * 0.84),
+            strokePaint(c.gold, 1.1));
+        drawBauble(canvas, Offset(bx, bcy), bd, c, ink: ink);
+      }
+    }
+  }
+
+  // 6. 左沿竖带（色条右侧那条缝）：竖直松枝 + 小彩球。
+  final double lx = barWidth > 0 ? (barWidth + l) / 2 : l / 2;
+  final double leftFree = barWidth > 0 ? l - barWidth : l;
+  final double needle = math.min(4.2, leftFree / 2 - 1.1);
+  final double y0 = t + 3.0;
+  final double y1 = h - b - 3.0;
+  if (needle >= 2.2 && y1 - y0 >= 14) {
+    drawPineBough(
+        canvas, Offset(lx, y0), Offset(lx, y1), c,
+        needleLen: needle,
+        needleWidth: 1.0,
+        pairs: ((y1 - y0) / 9).round().clamp(3, 6),
+        stemWidth: 1.1,
+        ink: ink);
+    final double bd = math.min(7.2, leftFree - 4.0);
+    if (bd >= 4.6) {
+      final double bcy = y1 + 2.6 + bd * 0.84;
+      if (bcy + bd * 0.51 <= h - b - 2.4) {
+        canvas.drawLine(Offset(lx, y1 + 0.2), Offset(lx, bcy - bd * 0.84),
+            strokePaint(c.gold, 1.0));
+        drawBauble(canvas, Offset(lx, bcy), bd, c, ink: ink);
+      }
+    }
+  }
+
+  // 7. 左下小礼盒（在底带里；从色条右侧 2dp 起，避开色条）。
+  final double giftS = ((b - 3.0) / 1.2712).clamp(4.0, 8.6);
+  if (b >= 8.0) {
+    final double gx = (barWidth > 0 ? barWidth + 2.0 : 2.4) + giftS * 0.57;
+    drawGift(canvas, Offset(gx, h - 2.0 - 0.48 * giftS), giftS, c, ink: ink);
+  }
+
+  // 8. 右下冬青小枝（放进底带，与左下礼盒呼应）。
+  final double kb = (b - 1.0) / 11.0;
+  if (kb > 0.4 && w >= 120) {
+    canvas.save();
+    canvas.translate(w - 2.0, h - b + 0.6);
+    canvas.scale(-kb, kb);
+    // 本地簇在 x∈[6.6,25.4] → 盒内 x ∈ [w−2−25.4kb, w−2−6.6kb]。
+    _hollyCluster(canvas, c, _xformInk(ink, -kb, kb, w - 2.0, h - b + 0.6));
+    canvas.restore();
+  }
+  canvas.restore();
+}
+
+/// 页面标题行右上角的松枝金铃角簇（48×48 基准盒，按 size 等比缩放）：
+/// 松枝 + 大小金铃 + 冬青红果 + 小星 + 暖光点 + 垂挂彩球。墨迹全在基准盒内。
+void paintTitleCluster(Canvas canvas, Size size, OrnamentColors c,
+    {InkSink? ink}) {
+  final double w = size.width;
+  final double h = size.height;
+  if (w <= 0 || h <= 0) return;
+  const double base = 48.0;
+  final double k = math.min(w / base, h / base);
+  canvas.save();
+  canvas.scale(k, k);
+  final InkSink? bi = _xformInk(ink, k, k, 0, 0);
+
+  // 松枝：左下 → 右上。
+  drawPineBough(canvas, const Offset(8, 44), const Offset(30, 12), c,
+      needleLen: 6.2,
+      needleWidth: 1.25,
+      pairs: 6,
+      stemWidth: 1.5,
+      curvature: -0.06,
+      ink: bi);
+  // 挂线与两只金铃。
+  canvas.drawLine(
+      const Offset(14, 2.4), const Offset(14, 7.6), strokePaint(c.gold, 1.15));
+  drawBell(canvas, const Offset(14, 14.6), 11.6, 13.8, c, ink: bi);
+  canvas.drawLine(
+      const Offset(26, 3.2), const Offset(26, 12.4), strokePaint(c.gold, 1.15));
+  drawBell(canvas, const Offset(26, 22.6), 15.2, 18.6, c, ink: bi);
+  // 冬青两叶 + 两粒红果。
+  drawHollyLeaf(canvas, const Offset(20, 40.5), const Offset(41.0, 31.5), 3.8,
+      c,
+      ink: bi);
+  drawHollyLeaf(canvas, const Offset(21.5, 41.5), const Offset(36.0, 46.4), 3.4,
+      c,
+      dark: true, ink: bi);
+  drawBerry(canvas, const Offset(22.0, 41.2), 3.2, c, ink: bi);
+  drawBerry(canvas, const Offset(29.0, 42.6), 2.8, c, ink: bi);
+  // 小星 + 暖光点 + 彩球。
+  drawStar(canvas, const Offset(41.0, 12.0), 4.8, c, ink: bi);
+  drawWarmDot(canvas, const Offset(43.0, 25.0), 3.2, c, ink: bi);
+  drawBauble(canvas, const Offset(43.2, 35.8), 7.2, c, ink: bi);
+  canvas.restore();
+}
+
+/// 空态上方的圣诞花环（88×88 基准盒，按 size 等比缩放）：松枝环 + 四组冬青红果
+/// + 底端红蝴蝶结 + 顶星 + 暖光点。墨迹全在基准盒内。
+void paintWreath(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
+  final double w = size.width;
+  final double h = size.height;
+  if (w <= 0 || h <= 0) return;
+  const double base = 88.0;
+  final double k = math.min(w / base, h / base);
+  canvas.save();
+  canvas.scale(k, k);
+  final InkSink? bi = _xformInk(ink, k, k, 0, 0);
+  const Offset center = Offset(44, 44);
+
+  // 两圈松枝环（错开半步，饱满）。
+  for (var pass = 0; pass < 2; pass++) {
+    final double rad = pass == 0 ? 31.5 : 29.0;
+    const int segs = 12;
+    final double off = pass == 0 ? 0.0 : math.pi / segs;
+    for (var i = 0; i < segs; i++) {
+      final double a0 = off + i * 2 * math.pi / segs;
+      final double a1 = a0 + 2 * math.pi / segs * 1.18;
+      final Offset p0 = center + Offset(math.cos(a0), math.sin(a0)) * rad;
+      final Offset p1 = center + Offset(math.cos(a1), math.sin(a1)) * rad;
+      drawPineBough(canvas, p0, p1, c,
+          needleLen: pass == 0 ? 4.8 : 4.4,
+          needleWidth: 1.2,
+          pairs: 3,
+          stemWidth: 1.35,
+          curvature: (i.isEven ? 1 : -1) * 0.10,
+          ink: bi);
+    }
+  }
+
+  // 四组冬青叶 + 红果（沿对角方向伸出环外）。
+  for (final double a in <double>[-2.36, -0.78, 0.78, 2.36]) {
+    final Offset dir = Offset(math.cos(a), math.sin(a));
+    final Offset n = Offset(-dir.dy, dir.dx);
+    final Offset b0 = center + dir * 28.0;
+    drawHollyLeaf(canvas, b0, center + dir * 40.0 + n * 2.6, 3.4, c, ink: bi);
+    drawHollyLeaf(canvas, b0 + n * 1.4, center + dir * 38.2 - n * 3.2, 3.0, c,
+        dark: true, ink: bi);
+    drawBerry(canvas, center + dir * 33.0 + n * 3.4, 2.6, c, ink: bi);
+    drawBerry(canvas, center + dir * 35.2 - n * 2.6, 2.2, c, ink: bi);
+  }
+
+  // 底端的红蝴蝶结（两环 + 两飘带 + 金结）。
+  final Path loops = Path()
+    ..moveTo(44, 73)
+    ..cubicTo(34, 62, 22, 66, 25, 74)
+    ..cubicTo(27, 80, 38, 78, 44, 73)
+    ..moveTo(44, 73)
+    ..cubicTo(54, 62, 66, 66, 63, 74)
+    ..cubicTo(61, 80, 50, 78, 44, 73)
+    ..close();
+  canvas.drawPath(loops, fillPaint(c.berry));
+  canvas.drawPath(loops, strokePaint(c.berryDeep, 1.4));
+  final Path tails = Path()
+    ..moveTo(42, 75)
+    ..lineTo(33, 86)
+    ..lineTo(39, 86)
+    ..lineTo(44, 77)
+    ..moveTo(46, 75)
+    ..lineTo(55, 86)
+    ..lineTo(49, 86)
+    ..lineTo(44, 77);
+  canvas.drawPath(tails, fillPaint(c.berryHi));
+  canvas.drawCircle(const Offset(44, 74), 3.4, fillPaint(c.gold));
+  canvas.drawCircle(const Offset(44, 74), 3.4, strokePaint(c.goldDeep, 1.0));
+  bi?.call(const Rect.fromLTRB(24, 62, 64, 86));
+
+  // 顶星 + 两粒暖光点。
+  drawStar(canvas, const Offset(44, 10.5), 6.0, c, ink: bi);
+  drawWarmDot(canvas, const Offset(29, 20), 3.0, c, ink: bi);
+  drawWarmDot(canvas, const Offset(59, 20), 3.0, c, ink: bi);
+  canvas.restore();
+}
+
+/// 待办「新建」按钮上的圣诞帽（44×36 基准盒，等比缩放）：红帽 + 白绒球 + 白帽檐
+/// + 金边。墨迹全在基准盒内。
+void paintSantaHat(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
+  final double w = size.width;
+  final double h = size.height;
+  if (w <= 0 || h <= 0) return;
+  const double baseW = 44.0;
+  const double baseH = 36.0;
+  final double k = math.min(w / baseW, h / baseH);
+  canvas.save();
+  canvas.scale(k, k);
+  final InkSink? bi = _xformInk(ink, k, k, 0, 0);
+
+  // 帽身（红）：从左下帽檐爬向右上的帽尖。
+  final Path cone = Path()
+    ..moveTo(9.0, 26.0)
+    ..cubicTo(10.0, 15.0, 19.5, 6.2, 33.0, 5.4)
+    ..cubicTo(32.2, 13.2, 34.4, 19.5, 35.6, 26.0)
+    ..close();
+  canvas.drawPath(
+    cone,
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.bottomLeft,
+        end: Alignment.topRight,
+        colors: <Color>[c.berryDeep, c.berry, c.berryHi],
+        stops: const <double>[0.0, 0.55, 1.0],
+      ).createShader(const Rect.fromLTRB(8, 5, 36, 26)),
+  );
+  // 摺痕阴影 + 金边。
+  final Path fold = Path()
+    ..moveTo(30.5, 7.4)
+    ..cubicTo(28.6, 13.0, 29.2, 18.6, 31.6, 24.6);
+  canvas.drawPath(fold, strokePaint(c.berryDeep.withValues(alpha: 0.55), 1.4));
+  final Path trim = Path()
+    ..moveTo(10.2, 22.6)
+    ..quadraticBezierTo(22.5, 20.6, 35.0, 22.6);
+  canvas.drawPath(trim, strokePaint(c.gold, 1.6));
+  // 帽檐（白毛边）：上沿一排绒球 + 圆角底带。
+  canvas.drawRRect(
+    RRect.fromLTRBR(3.4, 26.2, 38.6, 34.6, const Radius.circular(AppTokens.spaceXs)),
+    fillPaint(c.frost),
+  );
+  for (final double x in <double>[8.2, 14.6, 21.0, 27.4, 33.8]) {
+    canvas.drawCircle(Offset(x, 26.8), 3.2, fillPaint(c.frost));
+  }
+  canvas.drawRRect(
+    RRect.fromLTRBR(5.0, 32.6, 37.0, 34.6, const Radius.circular(AppTokens.radiusHair)),
+    fillPaint(c.snowShade.withValues(alpha: 0.55)),
+  );
+  // 帽尖白绒球。
+  canvas.drawCircle(const Offset(35.6, 6.2), 5.4, fillPaint(c.snowShade));
+  canvas.drawCircle(const Offset(35.2, 5.6), 4.9, fillPaint(c.frost));
+  canvas.drawCircle(const Offset(33.8, 4.4), 1.6,
+      fillPaint(c.snowHi.withValues(alpha: 0.9)));
+  // 分件回报（帽身 / 帽檐 / 绒球），让宿主能精确断言不压到 ＋ 号。
+  bi?.call(const Rect.fromLTRB(8.0, 4.6, 36.0, 26.0));
+  bi?.call(const Rect.fromLTRB(3.4, 23.6, 38.6, 34.6));
+  bi?.call(const Rect.fromLTRB(30.2, 0.7, 41.0, 11.6));
+  canvas.restore();
+}
+
+/// 页面顶部的雪檐（铺满宽度、高 8）：雪包 + 顶沿小星与暖光点。
+/// 盒子 `width × height`（高度由宿主给 8）；墨迹全在盒子内且 ≤ 顶端留白。
+void paintPageEave(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
+  final double w = size.width;
+  final double h = size.height;
+  if (w <= 0 || h <= 0) return;
+  final double base = h * 0.40;
+  final double dripMax = math.max(1.6, h - base - 0.4);
+  drawSnowEave(
+    canvas,
+    main: c.frost.withValues(alpha: 0.92),
+    shade: c.snowShade.withValues(alpha: 0.42),
+    left: 0,
+    right: w,
+    top: 0,
+    base: base,
+    segs: (w / 28).round().clamp(5, 18),
+    dripMin: dripMax * 0.50,
+    dripMax: dripMax,
+    phase: 1.1,
+    ink: null,
+  );
+  ink?.call(Rect.fromLTRB(0, 0, w, base + dripMax));
+  if (w >= 120) {
+    final double sr = math.min(2.6, base * 0.85);
+    drawStar(canvas, Offset(w / 2, base * 0.85), sr, c, ink: ink);
+    if (w >= 150) {
+      final double dr = math.min(2.2, base * 0.70);
+      drawWarmDot(canvas, Offset(w / 2 - 18, base * 0.95), dr, c, ink: ink);
+      drawWarmDot(canvas, Offset(w / 2 + 18, base * 0.95), dr, c, ink: ink);
+    }
+  }
+}
+
+/// 「下一次响铃」行首的小金铃（16×16 基准盒 —— 与行首 `AppIcon(iconSm=16)` 同尺寸，
+/// 摘要在圣诞档的高度/位置一个像素都不变）。
+void paintMiniBell(Canvas canvas, Size size, OrnamentColors c, {InkSink? ink}) {
+  final double w = size.width;
+  final double h = size.height;
+  if (w <= 0 || h <= 0) return;
+  const double baseW = 16.0;
+  const double baseH = 16.0;
+  final double k = math.min(w / baseW, h / baseH);
+  canvas.save();
+  canvas.scale(k, k);
+  drawBell(canvas, const Offset(8, 8.9), 10.4, 12.6, c,
+      ink: _xformInk(ink, k, k, 0, 0));
+  canvas.restore();
+}

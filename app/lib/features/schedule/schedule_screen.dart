@@ -18,6 +18,7 @@ import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_value_row.dart';
 import '../../core/widgets/glass_check.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 import '../../data/app_repository.dart';
 import '../../data/todo_archive.dart';
 import '../../domain/recurring_todo.dart';
@@ -107,9 +108,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     final split = splitTodos(events, _sessionRows);
     ref.watch(appSettingsProvider.select((s) => s.language)); // 语言切换时重建（**只订阅语言** —— 全量 watch 会让拨触觉开关也白重建整页）
 
+    final bool christmas = AppTokens.christmasPalette != null;
     return Scaffold(
       body: SafeArea(
-        child: CenteredContent(child: Column(
+        // 圣诞档（v0.14.31）：页面最上沿的 8dp 雪檐（关档原样返回、不套 Stack）。
+        child: CenteredContent(child: SeasonalPageEave(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -136,6 +139,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                   // **窄窗（< 360dp）只留图标**：那一档里标题加这四个字必然放不下，
                   // 而入口又不能藏（那是唯一的管理路径）—— 于是把**文字**收掉，
                   // 与「小窗里不显示时间副标题 / 不显示待办徽章」是同一条取舍。
+                  // 圣诞档（v0.14.31）：胶囊上沿顶一小顶雪帽（只叠不占位）。
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
                   GlassPill(
                     onTap: () => showRecurringTodosDialog(context),
                     accent: true,
@@ -162,6 +169,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                       ],
                     ),
                   ),
+                  if (christmas)
+                    const Positioned(
+                      left: 2,
+                      right: 2,
+                      top: -5,
+                      height: 8,
+                      child: SeasonalOrnament(
+                          kind: SeasonalOrnamentKind.snowCap, stretch: true),
+                    ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -172,7 +190,21 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                   // `all(spaceLg)`，与从前那句 24 同量级；这句话在小窗（200 宽）里
                   // 比屏还宽，靠共享件的 `textAlign: center` 换行居中（Text 的横向
                   // 溢出不是 RenderFlex 溢出，工装的 failOnOverflow 抓不到，只能靠出图看）。
-                  ? EmptyState(L10n.noEvents, alignment: Alignment.center)
+                  ? (christmas
+                      // 圣诞档（v0.14.31）：整页空态上方加一枚花环（竖向居中）；
+                      // 关档仍是原来那句居中的 EmptyState。
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const SeasonalOrnament(
+                                  kind: SeasonalOrnamentKind.wreath),
+                              EmptyState(L10n.noEvents,
+                                  alignment: Alignment.center),
+                            ],
+                          ),
+                        )
+                      : EmptyState(L10n.noEvents, alignment: Alignment.center))
                   : ListView(
                       // 底部留白走 `kFloatingActionInset`：这一页的「新建」按钮是
                       // **悬浮**在列表之上的，96 那一档下最后一行会被它压住
@@ -202,7 +234,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             ),
           ],
         ),
-      )),
+      ))),
       floatingActionButtonLocation: const AboveCapsuleLocation.fab(),
       floatingActionButton: GlassPressable(
         child: GestureDetector(
@@ -211,7 +243,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           // `opaque`：让整颗 56dp 都吃点击，不只在图标那点面积上。
           behavior: HitTestBehavior.opaque,
           onTap: () => _showAddDialog(context, ref),
-          child: Container(
+          // 圣诞档（v0.14.31）：新建圆钮右上戴一顶圣诞帽（忽略指针、不扩命中区 ——
+          // Stack 的非定位子节点仍是那颗 56×56 的圆钮，点帽子外沿不触发）。
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Container(
             // 工装 / 用例量它落点的抓手（宽屏下它要跟着 720 的内容栏走）。
             key: const Key('todo-fab'),
             width: 56,
@@ -242,6 +279,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             ),
             child: const AppIcon(Icons.add_outlined,
                 color: Colors.white, size: AppTokens.iconLg),
+          ),
+              if (christmas)
+                const Positioned(
+                  right: -4,
+                  top: -20,
+                  child: SeasonalOrnament(kind: SeasonalOrnamentKind.santaHat),
+                ),
+            ],
           ),
         ),
       ),

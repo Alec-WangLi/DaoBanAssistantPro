@@ -151,6 +151,12 @@ class AppTokens {
   /// 由 `christmas_scene.dart` 自己判，不在这里分叉。
   static const Duration durSceneLight = Duration(milliseconds: 720);
 
+  /// 打开「圣诞外观」那一刻的**一次性过场**（烟花 + 「圣诞快乐」，v0.14.31）：
+  /// 全屏 `IgnorePointer` 叠层，总时长一条令牌。`disableAnimations` 时整层不播
+  /// （不是压成静止帧 —— 过场没有信息量，直接切主题）。`christmas_celebration.dart`
+  /// 按 0..1 的进度画，不在这里分叉。
+  static const Duration durCelebration = Duration(milliseconds: 2600);
+
   // ── Q 弹弹簧 + 缩放 ──
   static const SpringDescription qSpring =
       SpringDescription(mass: 1, stiffness: 400, damping: 16);

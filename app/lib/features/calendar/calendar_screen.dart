@@ -2952,7 +2952,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 : () => entries.first.isManual
                     ? _editManualShift(_selected)
                     : adjustDays(_selected, _selected, lane: entries.first),
-            child: GlassTile(
+            child: _cardTrimmed(
+              padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
+                  AppTokens.spaceMd, AppTokens.spaceMd, AppTokens.spaceMd),
+              barWidth: 0,
+              panel: GlassTile(
+              key: const Key('info-card-compact-panel'),
               padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
                   AppTokens.spaceMd, AppTokens.spaceMd, AppTokens.spaceMd),
               // 小窗这一档**同时**意味着「不画网格」（见 build 里那条 `isShort`），
@@ -3188,6 +3193,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                   ],
                 ],
               ),
+            ),
             ),
           ),
         ),
@@ -3508,7 +3514,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           //
           // 右栏那份反过来要贴内容高度：那边没有「撑满」的必要，也就没有空档，
           // 所以不套这层（`metrics` 为 null → 高度交给内容），色条跟着面板走本来就是对的。
-          final panel = GlassTile(
+          final Widget panel = GlassTile(
             key: const Key('info-card-panel'),
             padding: EdgeInsets.fromLTRB(
                 AppTokens.spaceXl, vPad, AppTokens.spaceLg, vPad),
@@ -3519,13 +3525,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 // 不产生任何滚动。
                 : SingleChildScrollView(child: content),
           );
+          // v0.14.31：圣诞档在面板外再叠一层整圈环带（`cardTrim`）。
+          final Widget trimmed = _cardTrimmed(
+            panel: panel,
+            padding: EdgeInsets.fromLTRB(
+                AppTokens.spaceXl, vPad, AppTokens.spaceLg, vPad),
+            barWidth: 6,
+          );
 
           return Stack(
             children: [
               SizedBox(
                 key: const Key('info-card-box'),
                 height: cardHeight,
-                child: panel,
+                child: trimmed,
               ),
               Positioned(
                 left: 0,
@@ -3550,6 +3563,35 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     );
   }
 
+
+  /// 圣诞档（v0.14.31）：给信息卡套一层整圈环带 `cardTrim`（只在留白环里画）。
+  ///
+  /// 内容内缩 = GlassPanel 的 1dp 描边 + 卡片内边距；`StackFit.passthrough` 让
+  /// 面板继续拿到与原来完全相同的约束（定高档仍撑满定高），关档直接返回面板 ——
+  /// 不插节点、不套 `Stack`、逐像素不变。
+  Widget _cardTrimmed({
+    required Widget panel,
+    required EdgeInsets padding,
+    required double barWidth,
+  }) {
+    if (AppTokens.christmasPalette == null) return panel;
+    final EdgeInsets inset = EdgeInsets.fromLTRB(padding.left + 1,
+        padding.top + 1, padding.right + 1, padding.bottom + 1);
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        panel,
+        Positioned.fill(
+          child: SeasonalOrnament(
+            kind: SeasonalOrnamentKind.cardTrim,
+            contentInset: inset,
+            barWidth: barWidth,
+          ),
+        ),
+      ],
+    );
+  }
 
   /// 其他班组当天班次：色点 + 组名 + 简称，横向换行，6 个班组也放得下。
   List<Widget> _otherCrewChips(ShiftSchedule schedule, DateTime date) {

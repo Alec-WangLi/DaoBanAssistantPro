@@ -529,6 +529,8 @@ void main() {
         reason: 'durGlassOut —— 玻璃浮层的退场（比进场快，免得挡路）');
     expect(AppTokens.durSceneLight, const Duration(milliseconds: 720),
         reason: 'durSceneLight —— 圣诞卡暖窗的一次性点亮（只跑一遍，不循环）');
+    expect(AppTokens.durCelebration, const Duration(milliseconds: 2600),
+        reason: 'durCelebration —— 打开圣诞外观的一次性过场（disableAnimations 不播）');
 
     expect(AppTokens.inkMutedAlpha, 0.62,
         reason: '浅色最坏底 #F5F6FA 上 0.62 才到 4.70:1 过 AA（0.60 只有 4.33:1）');

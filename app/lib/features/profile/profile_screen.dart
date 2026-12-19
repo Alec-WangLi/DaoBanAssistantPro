@@ -16,6 +16,7 @@ import '../../core/widgets/glass_sheet_header.dart';
 import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
+import '../../core/widgets/seasonal_ornament.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/app_repository.dart';
@@ -47,16 +48,37 @@ class ProfileScreen extends ConsumerWidget {
           accentIndex: s.accentIndex,
         )));
 
+    final bool christmas = AppTokens.christmasPalette != null;
+    final Widget title = Text(L10n.titleProfile, style: AppTokens.pageTitle);
     return Scaffold(
       body: SafeArea(
-        child: CenteredContent(child: ListView(
+        // 圣诞档（v0.14.31）：页面最上沿的 8dp 雪檐（关档原样返回、不套 Stack）。
+        child: CenteredContent(child: SeasonalPageEave(child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
           physics: const BouncingScrollPhysics(),
           children: [
-            Text(L10n.titleProfile, style: AppTokens.pageTitle),
+            // 圣诞档：标题右上角挂一簇松枝金铃（Stack 里 `Positioned` 叠在右侧
+            // 留白里；墨迹不压标题字）。
+            christmas
+                ? Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      title,
+                      const Positioned(
+                        right: 4,
+                        top: -4,
+                        child: SeasonalOrnament(
+                            kind: SeasonalOrnamentKind.titleCluster),
+                      ),
+                    ],
+                  )
+                : title,
             const SizedBox(height: 16),
             SectionHeading(L10n.sectionAppearance),
-            GlassTile(
+            _withCardTrim(
+              christmas,
+              GlassTile(
+              key: const Key('profile-appearance-card'),
               translucentFill: false,
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -111,6 +133,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
             ),
             const SizedBox(height: 8),
             // 语言 / 字号 / 液态玻璃 / 触觉搬进子页（2026-12-03）：这四项都是
@@ -246,7 +269,28 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ],
         ),
-      )),
+      ))),
+    );
+  }
+
+  /// 圣诞档（v0.14.31）：「外观」卡套一层整圈环带 `cardTrim`（只在留白环里画）。
+  ///
+  /// 内容内缩 = GlassPanel 的 1dp 描边 + `EdgeInsets.all(16)` = 17；`StackFit.passthrough`
+  /// 让卡片拿到与原来相同的约束（尺寸不变）；[christmas] 为假直接返回原卡。
+  Widget _withCardTrim(bool christmas, Widget tile) {
+    if (!christmas) return tile;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        tile,
+        const Positioned.fill(
+          child: SeasonalOrnament(
+            kind: SeasonalOrnamentKind.cardTrim,
+            contentInset: EdgeInsets.all(AppTokens.spaceLg + 1),
+          ),
+        ),
+      ],
     );
   }
 

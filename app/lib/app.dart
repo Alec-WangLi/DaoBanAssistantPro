@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n.dart';
 import 'core/layout.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/christmas_celebration.dart';
 import 'features/home/home_shell.dart';
 import 'state/app_settings.dart';
 
@@ -57,7 +58,16 @@ class ShiftAssistantApp extends ConsumerWidget {
             .copyWith(textScaler: TextScaler.linear(settings.fontSize.scale)),
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: statusBarStyleFor(Theme.of(context).brightness),
-          child: child!,
+          // 圣诞过场层常驻根部、盖在 Navigator 之上：idle 时零节点；打开圣诞
+          // 外观那一刻播一遍烟花 + 「圣诞快乐」（`IgnorePointer` 不挡点击、
+          // 不新增路由）。`AnnotatedRegion` 仍在最外，任何页离开后样式照旧顶回来。
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              child!,
+              const ChristmasCelebrationLayer(),
+            ],
+          ),
         ),
       ),
       locale: Locale(settings.language),

@@ -13,6 +13,7 @@ import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
 import 'christmas_scene.dart';
+import '../../core/widgets/christmas_celebration.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../state/app_settings.dart';
@@ -97,7 +98,14 @@ class SupporterScreen extends ConsumerWidget {
                   GlassSwitch(
                     key: const Key('supporter-christmas-switch'),
                     value: christmas,
-                    onChanged: notifier.setChristmasTheme,
+                    onChanged: (bool v) {
+                      notifier.setChristmasTheme(v);
+                      // 关 → 开那一刻在根部播一遍「烟花 + 圣诞快乐」过场（v0.14.31）。
+                      // 层自己判 disableAnimations / palette == null；开 → 关不播。
+                      if (v) {
+                        ref.read(christmasCelebrationTickProvider.notifier).state++;
+                      }
+                    },
                   ),
                 ],
               ),

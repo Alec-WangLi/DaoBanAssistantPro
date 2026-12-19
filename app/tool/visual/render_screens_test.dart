@@ -117,6 +117,12 @@ void main() {
       '97_sheet_frost',
       '100_dialog_frost_long',
       '101_sheet_frost_header',
+      // v0.14.31：圣诞过场 + 三页挂件 + 三档贺卡的窄屏特大字号档。
+      '102_christmas_celebration',
+      '103_alarm_frost',
+      '104_todos_frost',
+      '106_profile_frost',
+      '107_supporter_scene_frost',
       // 备注角标这一屏在 420×900 上放得下；补进窄屏 + 特大档，是为了让
       // 「信息卡被压住时备注还在不在」也有图可看（v0.14.17）。
       '86_calendar_note_mark',

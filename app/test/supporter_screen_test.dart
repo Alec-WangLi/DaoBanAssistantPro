@@ -43,7 +43,11 @@ void main() {
 
     await tester
         .tap(find.byKey(const Key('supporter-christmas-switch')));
-    await tester.pumpAndSettle();
+    // v0.14.31 起贺卡自带常驻落雪（独立 Ticker），ListView 预取范围里一构建
+    // 出来 pumpAndSettle 就永远等不到停 —— 有界推进。
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
 
     expect(
         tester
@@ -54,7 +58,11 @@ void main() {
         reason: '打开后说明文案要换成「已打开」');
     // 场景卡在开关下面，超出首屏，要滚下去才会被构建。
     await tester.drag(find.byType(ListView), const Offset(0, -600));
-    await tester.pumpAndSettle();
+    // v0.14.31 起贺卡里有常驻落雪（独立 Ticker），不能 pumpAndSettle：
+    // 有界推进到暖窗点亮（durSceneLight）跑完即可。
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
     expect(find.byType(ChristmasScene), findsOneWidget,
         reason: '打开后场景卡出现，而且只出现一次');
     final sp = await SharedPreferences.getInstance();

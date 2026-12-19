@@ -63,7 +63,11 @@ void main() {
     expect(find.text(L10n.supporterChristmasHintOn), findsOneWidget);
 
     await tester.tap(find.text(L10n.supporterChristmasTitle));
-    await tester.pumpAndSettle();
+    // v0.14.31 起支持者页贺卡自带常驻落雪（独立 Ticker）：不能 pumpAndSettle。
+    // 有界推进把路由转场推完。
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
     expect(find.byType(SupporterScreen), findsOneWidget);
   });
 

@@ -48,6 +48,26 @@ enum SeasonalOrnamentKind {
 
   /// 底栏胶囊右端帽簇（与左端镜像）。
   navRightCluster,
+
+  /// 定高信息卡 / 「我的」外观卡的整圈环带（v0.14.31）：只在 `contentInset`
+  /// 之外的留白环里画 —— 雪檐 / 双上角冬青 / 右沿垂铃彩球 / 左沿竖松枝 / 底雪线
+  /// / 左下礼盒 / 右下山枝。不碰内容矩形，也不碰左侧装饰色条。
+  cardTrim,
+
+  /// 页面标题行右上角的松枝金铃角簇（48×48 基准盒，v0.14.31）。
+  titleCluster,
+
+  /// 页面顶部的雪檐（铺满宽度、高 8，v0.14.31）。
+  pageEave,
+
+  /// 空态上方的圣诞花环（88×88 基准盒，v0.14.31）。
+  wreath,
+
+  /// 待办新建按钮上的圣诞帽（44×36 基准盒，v0.14.31）。
+  santaHat,
+
+  /// 「下一次响铃」行首的小金铃（12×14 基准盒，v0.14.31）。
+  miniBell,
 }
 
 class SeasonalOrnament extends StatelessWidget {
@@ -58,6 +78,9 @@ class SeasonalOrnament extends StatelessWidget {
     this.width,
     this.overhang = 0,
     this.lens,
+    this.contentInset = EdgeInsets.zero,
+    this.barWidth = 0,
+    this.stretch = false,
   });
 
   final SeasonalOrnamentKind kind;
@@ -74,6 +97,18 @@ class SeasonalOrnament extends StatelessWidget {
   /// 仅底栏三簇：透镜边缘权重与色散方向（由 `LensWarpedOrnament` 每帧给）。
   final OrnamentLensOptics? lens;
 
+  /// 仅 [SeasonalOrnamentKind.cardTrim] 用：卡片内容矩形相对盒子四边的内缩
+  /// （含 GlassPanel 的 1dp 描边）—— 墨迹只画在这个矩形之外。
+  final EdgeInsets contentInset;
+
+  /// 仅 [SeasonalOrnamentKind.cardTrim] 用：左侧装饰色条宽（0 = 没有色条）；
+  /// 色条占据 `x∈[0,barWidth]`，挂件绕开它。
+  final double barWidth;
+
+  /// 仅 [SeasonalOrnamentKind.snowCap] 用：不按固有宽度、拉伸铺满宿主给的盒子
+  /// （待办标题行「重复待办」胶囊顶上的小雪帽）。
+  final bool stretch;
+
   /// 雪帽基准高（正常档 10、矮屏档 × 0.8 = 8）。
   static const double snowCapHeight = 10;
 
@@ -81,21 +116,42 @@ class SeasonalOrnament extends StatelessWidget {
   static const double navClusterW = 26;
   static const double navClusterH = 34;
 
-  /// 有固有尺寸的挂件返回盒子尺寸；整圈 / 月胶囊三种铺满宿主给的矩形，返回 null。
+  /// 标题角簇 / 花环 / 圣诞帽 / 小金铃基准盒（v0.14.31）。
+  static const double titleClusterSize = 48;
+  static const double wreathSize = 88;
+  static const double santaHatW = 44;
+  static const double santaHatH = 36;
+  static const double miniBellW = 16;
+  static const double miniBellH = 16;
+
+  /// 有固有尺寸的挂件返回盒子尺寸；整圈 / 环带 / 雪檐拉伸几种铺满宿主给的矩形，
+  /// 返回 null。
   static Size? sizeOf(
     SeasonalOrnamentKind kind, {
     double scale = 1,
     double? width,
+    bool stretch = false,
   }) {
     switch (kind) {
       case SeasonalOrnamentKind.snowCap:
+        if (stretch) return null;
         return Size(width ?? 140, snowCapHeight * scale);
       case SeasonalOrnamentKind.navLeftCluster:
       case SeasonalOrnamentKind.navRightCluster:
         return Size(navClusterW * scale, navClusterH * scale);
+      case SeasonalOrnamentKind.titleCluster:
+        return Size(titleClusterSize * scale, titleClusterSize * scale);
+      case SeasonalOrnamentKind.wreath:
+        return Size(wreathSize * scale, wreathSize * scale);
+      case SeasonalOrnamentKind.santaHat:
+        return Size(santaHatW * scale, santaHatH * scale);
+      case SeasonalOrnamentKind.miniBell:
+        return Size(miniBellW * scale, miniBellH * scale);
       case SeasonalOrnamentKind.dialogTrim:
       case SeasonalOrnamentKind.sheetTrim:
       case SeasonalOrnamentKind.monthTrim:
+      case SeasonalOrnamentKind.cardTrim:
+      case SeasonalOrnamentKind.pageEave:
         return null;
     }
   }
@@ -111,6 +167,8 @@ class SeasonalOrnament extends StatelessWidget {
     double overhang = 0,
     ChristmasLook look = ChristmasLook.frost,
     bool isDark = true,
+    EdgeInsets contentInset = EdgeInsets.zero,
+    double barWidth = 0,
   }) {
     final ChristmasPalette palette = christmasPaletteFor(look)!;
     final List<Rect> out = <Rect>[];
@@ -122,6 +180,8 @@ class SeasonalOrnament extends StatelessWidget {
       size,
       OrnamentColors(palette, isDark: isDark),
       overhang: overhang,
+      contentInset: contentInset,
+      barWidth: barWidth,
       ink: out.add,
     );
     recorder.endRecording().dispose();
@@ -133,13 +193,16 @@ class SeasonalOrnament extends StatelessWidget {
     final ChristmasPalette? palette = AppTokens.christmasPalette;
     if (palette == null) return const SizedBox.shrink();
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Size? fixed = sizeOf(kind, scale: scale, width: width);
+    final Size? fixed =
+        sizeOf(kind, scale: scale, width: width, stretch: stretch);
     final CustomPainter painter = _OrnamentPainter(
       kind: kind,
       palette: palette,
       isDark: isDark,
       overhang: overhang,
       lens: lens,
+      contentInset: contentInset,
+      barWidth: barWidth,
     );
     final Widget paint = fixed == null
         ? CustomPaint(painter: painter, child: const SizedBox.expand())
@@ -150,6 +213,35 @@ class SeasonalOrnament extends StatelessWidget {
   }
 }
 
+/// 页面最上沿的雪檐（v0.14.31）：`palette == null` 时**原样返回** [child]（不加
+/// Stack、不插节点）；开档时在页面顶部的 12dp 顶留白里叠一条 8dp 雪檐。
+///
+/// `StackFit.passthrough` 让页面继续拿到与原来完全相同的约束；雪檐是 `Positioned`
+/// 的定位子节点，不参与布局 ⇒ 页面尺寸与内容位置一字不动。
+class SeasonalPageEave extends StatelessWidget {
+  const SeasonalPageEave({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppTokens.christmasPalette == null) return child;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        child,
+        const Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 8,
+          child: SeasonalOrnament(kind: SeasonalOrnamentKind.pageEave),
+        ),
+      ],
+    );
+  }
+}
+
 /// 按 [kind] 分发到对应框边画法，并叠加底栏三簇的透镜色散鬼影 + 镜面高光。
 void paintOrnament(
   Canvas canvas,
@@ -157,6 +249,8 @@ void paintOrnament(
   Size size,
   OrnamentColors colors, {
   double overhang = 0,
+  EdgeInsets contentInset = EdgeInsets.zero,
+  double barWidth = 0,
   OrnamentLensOptics? lens,
   InkSink? ink,
 }) {
@@ -174,6 +268,19 @@ void paintOrnament(
         paintNavCluster(canvas, size, c, right: false, ink: sink);
       case SeasonalOrnamentKind.navRightCluster:
         paintNavCluster(canvas, size, c, right: true, ink: sink);
+      case SeasonalOrnamentKind.cardTrim:
+        paintCardTrim(canvas, size, c,
+            contentInset: contentInset, barWidth: barWidth, ink: sink);
+      case SeasonalOrnamentKind.titleCluster:
+        paintTitleCluster(canvas, size, c, ink: sink);
+      case SeasonalOrnamentKind.pageEave:
+        paintPageEave(canvas, size, c, ink: sink);
+      case SeasonalOrnamentKind.wreath:
+        paintWreath(canvas, size, c, ink: sink);
+      case SeasonalOrnamentKind.santaHat:
+        paintSantaHat(canvas, size, c, ink: sink);
+      case SeasonalOrnamentKind.miniBell:
+        paintMiniBell(canvas, size, c, ink: sink);
     }
   }
 
@@ -225,6 +332,8 @@ class _OrnamentPainter extends CustomPainter {
     required this.isDark,
     required this.overhang,
     required this.lens,
+    required this.contentInset,
+    required this.barWidth,
   });
 
   final SeasonalOrnamentKind kind;
@@ -232,6 +341,8 @@ class _OrnamentPainter extends CustomPainter {
   final bool isDark;
   final double overhang;
   final OrnamentLensOptics? lens;
+  final EdgeInsets contentInset;
+  final double barWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -242,6 +353,8 @@ class _OrnamentPainter extends CustomPainter {
       size,
       OrnamentColors(palette, isDark: isDark),
       overhang: overhang,
+      contentInset: contentInset,
+      barWidth: barWidth,
       lens: lens,
     );
   }
@@ -252,6 +365,8 @@ class _OrnamentPainter extends CustomPainter {
       old.palette != palette ||
       old.isDark != isDark ||
       old.overhang != overhang ||
+      old.contentInset != contentInset ||
+      old.barWidth != barWidth ||
       old.lens?.weight != lens?.weight ||
       old.lens?.dir != lens?.dir;
 }

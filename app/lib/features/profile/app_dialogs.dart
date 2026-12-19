@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.14.31\n'
+    '· 日历「今日」信息卡围上一圈圣诞边饰：顶雪檐、底雪线、四角冬青红果、两侧松枝彩球金铃与礼盒、顶星暖光点 —— 只画在留白边框里，卡片高度与内容一点不变（小窗紧凑卡也同款）\n'
+    '· 闹钟、待办、我的三页也有了节日装饰：页顶一道雪檐，标题右上松枝金铃角簇；闹钟页「下一次响铃」行首换上小金铃，空列表上方挂一只蝴蝶结花环（极小窗让位）；待办「重复待办」胶囊戴雪帽、新建按钮右上斜搭一顶圣诞帽、空页也挂花环；我的「外观」卡套上雪檐冬青环带\n'
+    '· 支持者页的「圣诞快乐」贺卡重做成一张 264 高的夜景卡：霜夜档是亮窗小木屋、两盏路灯、圣诞树与礼盒；松绿档是戴圣诞帽的雪人与金丝带圣诞树；莓红档是一只装着圣诞树的玻璃雪球与糖果拐杖 —— 卡里还飘着雪，右上「12·25」金胶囊\n'
+    '· 打开圣诞外观那一刻会放一场 2.6 秒的过场：六发烟花错峰绽放，弹性弹入「圣诞快乐」贺卡，雪花金尘与彩纸散开；不挡任何点击，系统关闭动画时不播放\n'
+    '\n'
         'v0.14.30\n'
     '· 雪花不再糊成一团：换成六臂晶体、六角星与小圆点三套清晰贴图，中近景的雪花缓缓自转，雪也比以前更亮更清楚\n'
     '· 圣诞外观的挂件更大、更满了：弹窗与底部弹层换成一整圈框边 —— 顶边松枝雪檐、垂挂的金铃、冬青红果、彩球、星星、暖光点与左下角小礼盒，底边一道雪线；底栏是一顶加宽的雪帽加左右两簇铃铛松枝；日历年月胶囊也换上雪顶、冬青与双铃\n'
@@ -97,13 +103,15 @@ const String _changelogZh =
     '· 自定义闹钟多了「按班次」重复：选一个或几个班次（含休班），到这些班次那天按统一的三档落点规则响（跨午夜班次落在次日）—— 想「每次大休 07:00 出门提醒」直接建一条即可\n'
     '· 顺手修的：切「每周」默认选中今天；规则不完整时保存会在弹窗里写明原因，不再没反应；删除前先确认；列表与响铃的规则文案统一；英文界面通知不再冒出中文\n'
     '\n'
-        'v0.14.21\n'
-    '· 开源上游的探测收紧了频率：下一年的放假通知通常 10 月后才发布，之前不再去问上游；上游一次没拿到也会隔 7 天再试 —— 以前停更年份每天都会把整条镜像链试一遍\n'
-    '· 自家放假数据照旧每天查一次，体积很小、不耗流量\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.14.31\n'
+    '· The calendar info card gets a Christmas border: a snow eave on top, a snow line below, holly berries in the corners, pine sprigs with baubles, bells and gift boxes along the sides, a star and warm lights - drawn only in the padding, so the card height and content stay exactly the same (the compact card in small windows too)\n'
+    '· The Alarm, To-do and Me pages join in: a snow eave at the top of each page and a pine-and-bells cluster beside the title; the next-alarm line on Alarm opens with a little golden bell, empty lists sit under a ribboned wreath (hidden in very small windows); the Recurring to-dos pill wears a snow cap, the new-item button gets a Santa hat resting on its corner, the empty to-do page shows a wreath, and the Appearance card on Me gets a snow-eave and holly trim\n'
+    '· The Merry Christmas card on the Supporter page is now a 264-tall night scene: the frost look shows a lit-window cabin, two lampposts, a decorated tree and gift boxes; the festive look a snowman in a Santa hat beside a gold-ribboned tree; the playful look a glass snow globe with a tree inside and a candy cane - snow falls inside the card and a gold 12·25 pill sits top right\n'
+    '· Turning the Christmas look on now plays a 2.6-second celebration: six fireworks in staggered bursts, a bouncy Merry Christmas card, a burst of snow and gold dust and confetti; it never blocks taps and is skipped when system animations are turned off\n'
+    '\n'
             'v0.14.30\n'
     '· Snowflakes no longer blur into blobs: they now use crisp three-tile sprites - six-armed crystals, six-point stars and small dots - the mid and near flakes slowly rotate, and the snow is brighter and clearer\n'
     '· Christmas ornaments are bigger and fuller: dialogs and bottom sheets get a full decorative frame - pine boughs and a snow eave along the top, hanging golden bells, holly with red berries, baubles, stars, warm lights and a small gift box at the bottom left, plus a snow line along the bottom; the bottom nav wears a wider snow cap with a cluster of bells and pine at each end; the calendar month pill gets a snow crest, holly and twin bells\n'
@@ -152,11 +160,6 @@ const String _changelogEn =
     '· Custom alarms gain a By shift repeat: pick one or more shifts (rest shifts included) and it rings on those days with the same three-tier timing rule as shift alarms (cross-midnight shifts land on the next day)\n'
     '· Also fixed: switching to Weekly preselects today; an incomplete rule shows a reason in the dialog instead of doing nothing; deleting asks first; rule wording is shared between list and ringing screen; the English notification fallback is no longer Chinese\n'
     '\n'
-            'v0.14.21\n'
-    '· Upstream probes are less frequent: next year schedule notices usually arrive after October, so upstreams are not asked before then, and after a miss the app waits 7 days before trying again - previously an unmaintained year hit the whole mirror chain every day\n'
-    '· The app own holiday data is still checked once a day; it is tiny and costs almost no traffic\n'
-    '\n'
-
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
