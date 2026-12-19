@@ -95,7 +95,7 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // FileProvider（更新 APK 应用内安装需要）
-    implementation("androidx.core:core:1.13.1")
+    implementation("androidx.core:core:1.20.0")
 }
