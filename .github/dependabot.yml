@@ -18,6 +18,13 @@ updates:
       pub-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    # flutter_riverpod 3.x 是破坏性大版本：valueOrNull 被删、StateProvider /
+    # StateNotifierProvider 挪到 legacy.dart、Override 不再从主入口导出，
+    # 合并 PR #24 时 165 个 analyze error、40 个文件要改（2026-12-20 关闭）。
+    # 迁移要单独立项，先别让机器人每月再开一次必红的 PR。
+    ignore:
+      - dependency-name: "flutter_riverpod"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "gradle"
     directory: "/app/android"
