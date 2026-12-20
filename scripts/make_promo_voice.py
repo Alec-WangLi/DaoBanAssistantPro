@@ -13,6 +13,8 @@
 # 而 Azure 要订阅、火山/阿里云要实名和计费、GPT-SoVITS 一类本地模型要 GPU 和几十 GB。
 # 代价是它走 Edge「大声朗读」的公开接口，不保证长期可用 —— 换引擎只改 `_synth`。
 import asyncio
+import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,7 +30,7 @@ VIDEO_DIR = ROOT / 'dist' / 'video'
 WORK = ROOT / 'app' / 'build' / 'promo-video' / 'voice'
 
 INTRO = 2.0
-OUTRO = 4.0
+OUTRO = 3.0  # make_promo_video.py 的 --outro 默认值；改它要两处一起改
 
 # 口播稿：键是场次名，值是 [(相对本场开头的秒数, 文本)]。
 #
@@ -47,8 +49,10 @@ VOICEOVER = {
     's6_todos': [(0.95, '交班开会，按班次自动出现。')],
     's7_override': [(0.35, '长按拖一段，就换好班了。')],
     's9_font': [(0.35, '字号四档，日历当场重排。')],
+    's10_additional': [(0.25, '主业之外，还能再排一套班。')],
+    's11_christmas': [(0.25, '圣诞外观，支持者专属。')],
 }
-OUTRO_LINE = (40.9, '无账号，无广告，纯本地。')
+OUTRO_LINE = '无账号，无广告，纯本地。'
 
 VOICES = {
     'yunxi': ('zh-CN-YunxiNeural', '云希 · 男声，阳光'),
@@ -63,6 +67,33 @@ def _probe(path):
          '-of', 'default=nw=1:nk=1', str(path)],
         capture_output=True, text=True, check=True)
     return float(out.stdout.strip())
+
+
+def _version():
+    text = (ROOT / 'app' / 'pubspec.yaml').read_text(encoding='utf-8')
+    m = re.search(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)', text, re.M)
+    return m.group(1) if m else 'dev'
+
+
+def _speech_end(path):
+    """音频里人声结束的秒数（edge-tts 每条末尾会带 0.5~0.9s 静音，不算进时长）。"""
+    out = subprocess.run(
+        ['ffmpeg', '-hide_banner', '-i', str(path), '-af',
+         'silencedetect=noise=-45dB:d=0.15', '-f', 'null', '-'],
+        capture_output=True, text=True, errors='replace')
+    dur = _probe(path)
+    starts, ends = [], []
+    for line in out.stderr.splitlines():
+        if 'silence_start:' in line:
+            starts.append(float(line.split('silence_start:')[1].split()[0]))
+        elif 'silence_end:' in line:
+            ends.append(float(line.split('silence_end:')[1].split()[0]))
+    # 末尾那段静音才是尾巴：它要么没有 silence_end，要么在文件结尾才结束
+    if len(starts) > len(ends):
+        return max(0.0, starts[-1])
+    if starts and ends and abs(ends[-1] - dur) < 0.06 and ends[-1] - starts[-1] >= 0.15:
+        return max(0.0, starts[-1])
+    return dur
 
 
 def _synth(text, voice, out):
@@ -81,29 +112,34 @@ def timeline():
     return starts, t + OUTRO
 
 
-def build(voice_key, voice_id, total):
-    clips = []  # (开始秒, 文件)
+def _clips(voice_key, voice_id):
+    """[(开始秒, 音频路径, 文本)]；op 时按文本合成并缓存。"""
+    clips = []
+    starts, total = timeline()
     for scene, lines in VOICEOVER.items():
-        starts, _ = timeline()
+        if scene not in starts:
+            raise SystemExit(f'口播稿有、时间线没有的场次：{scene}')
         for i, (off, text) in enumerate(lines):
             path = WORK / voice_key / f'{scene}_{i}.mp3'
             path.parent.mkdir(parents=True, exist_ok=True)
             if not path.exists():
                 _synth(text, voice_id, path)
             clips.append((starts[scene] + off, path, text))
-
     outro = WORK / voice_key / 'outro.mp3'
     if not outro.exists():
-        _synth(OUTRO_LINE[1], voice_id, outro)
-    clips.append((OUTRO_LINE[0], outro, OUTRO_LINE[1]))
-
+        _synth(OUTRO_LINE, voice_id, outro)
+    # 片尾句贴着片尾卡开头说（旧版写死 40.9s，加场次后会错位）
+    clips.append((total - OUTRO + 0.1, outro, OUTRO_LINE))
     clips.sort(key=lambda c: c[0])
+    return clips, total
 
-    # 逐条报「说到哪儿」，一条压到下一条头上就说明稿子太长，要改的是稿子不是速度。
+
+def build(voice_key, voice_id, total):
+    # 重新合成前先让 _clips 把缺的音频补齐；这里只报时间轴冲突
+    clips, _ = _clips(voice_key, voice_id)
     prev_end = 0.0
     for start, path, text in clips:
-        dur = _probe(path)
-        end = start + dur
+        end = start + _speech_end(path)
         flag = ' ⚠️ 压到下一句' if start < prev_end - 0.05 else ''
         if end > total + 0.3:
             flag += f' ⚠️ 超出成片结尾 {end - total:.2f}s'
@@ -112,35 +148,51 @@ def build(voice_key, voice_id, total):
 
 
 def mix(voice_key, voice_id, video, total):
-    clips = []
-    starts, _ = timeline()
-    for scene, lines in VOICEOVER.items():
-        for i, (off, text) in enumerate(lines):
-            clips.append((starts[scene] + off, WORK / voice_key / f'{scene}_{i}.mp3'))
-    clips.append((OUTRO_LINE[0], WORK / voice_key / 'outro.mp3'))
-    clips.sort(key=lambda c: c[0])
+    clips, _ = _clips(voice_key, voice_id)
 
     inputs = ['-i', str(video)]
-    for _, p in clips:
+    for _, p, _ in clips:
         inputs += ['-i', str(p)]
 
     parts, labels = [], []
-    for idx, (start, _) in enumerate(clips, start=1):
+    for idx, (start, _, _) in enumerate(clips, start=1):
         ms = int(round(start * 1000))
         parts.append(f'[{idx}:a]adelay={ms}|{ms},volume=1.0[a{idx}]')
         labels.append(f'[a{idx}]')
     chain = ';'.join(parts) + ';' + ''.join(labels) + \
-        f'amix=inputs={len(labels)}:normalize=0,alimiter=limit=0.95[a]'
+        f'amix=inputs={len(labels)}:normalize=0[a]'
+
+    # 响度归一（-14 LUFS / 峰值 ≤ -1 dBTP，平台通用目标）分两步：
+    # 先把人声混成临时 wav，再用 loudnorm 的「实测值 + 单遍」模式只做一次线性增益。
+    # 不能把 loudnorm 直接挂在 amix 后面 —— 它拿不到完整时长，会退化成动态压缩，
+    # 实测只到 -17 LUFS。
+    raw = WORK / voice_key / '_mix.wav'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', *inputs,
+                    '-filter_complex', chain, '-map', '[a]',
+                    '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', str(raw)],
+                   check=True)
+    m = subprocess.run(['ffmpeg', '-hide_banner', '-nostdin', '-i', str(raw),
+                        '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json',
+                        '-f', 'null', '-'],
+                       capture_output=True, text=True, errors='replace', check=True)
+    info = json.loads(re.search(r'\{[^{}]*"input_i"[^{}]*\}', m.stderr, re.S).group(0))
+    af = ('loudnorm=I=-14:TP=-1:LRA=11'
+          f":measured_I={info['input_i']}:measured_TP={info['input_tp']}"
+          f":measured_LRA={info['input_lra']}:measured_thresh={info['input_thresh']}"
+          f":offset={info['target_offset']}:linear=true,aresample=48000")
 
     out = VIDEO_DIR / f'{video.stem}-{voice_key}.mp4'
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', *inputs,
-                    '-filter_complex', chain,
-                    '-map', '0:v', '-map', '[a]',
-                    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
-                    # 不加 -shortest：句尾比画面短，加它会把片尾卡按最后一句截断，
-                    # 三个音色出来的时长还各不相同。让画面长度说了算。
+    # 用 -t 把成片锁在画面长度：-shortest 会把片尾卡按最后一句截断，
+    # 不用它又会在人声尾巴比画面长时多出一截定格。画面长度说了算。
+    vdur = _probe(video)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(video), '-i', str(raw),
+                    '-af', af,
+                    '-map', '0:v', '-map', '1:a',
+                    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-ar', '48000',
+                    '-t', f'{vdur:.3f}',
                     '-movflags', '+faststart', str(out)],
                    check=True)
+    raw.unlink(missing_ok=True)
     return out
 
 
@@ -150,9 +202,10 @@ def main():
             print(f'{k:10s} {vid:26s} {desc}')
         return
 
-    video = next(VIDEO_DIR.glob('*demo-1080x1920.mp4'), None)
-    if not video:
-        sys.exit('找不到成片，先跑 python scripts/make_promo_video.py')
+    version = _version()
+    video = VIDEO_DIR / f'daoban-shiftassistantpro-v{version}-demo-1080x1920.mp4'
+    if not video.exists():
+        sys.exit(f'找不到成片：{video}，先跑 python scripts/make_promo_video.py')
 
     _, total = timeline()
 
