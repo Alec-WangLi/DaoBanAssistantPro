@@ -112,7 +112,7 @@ artifact（留 7 天），job summary 里写出图张数、体积、耗时和日
 前置：
 1. Flutter SDK（stable）加入 PATH
 2. JDK 17（设置 `JAVA_HOME`）
-3. Android SDK（`ANDROID_HOME`；含 platform-tools、platforms;android-35、build-tools;35.0.0）
+3. Android SDK（`ANDROID_HOME`；含 platform-tools、platforms;android-37.0、build-tools;36.0.0）
 4. **Windows 开启「开发者模式」**（设置 → 隐私和安全性 → 开发者选项）——否则带插件的构建会因符号链接失败
 
 步骤：
