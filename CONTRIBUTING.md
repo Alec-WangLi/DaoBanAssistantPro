@@ -24,7 +24,7 @@
 |---|---|---|
 | Flutter | **3.47.2 stable**（Dart 3.13.2） | 别换版本。视觉工装里那些「某字号下不截断」的断言是按这一版量的字体度量 |
 | JDK | 17 | 只有出 APK 才要 |
-| Android SDK | `platforms;android-35` + `build-tools;35.0.0` | 只有出 APK 才要 |
+| Android SDK | `platforms;android-37.0` + `build-tools;36.0.0` | 只有出 APK 才要 |
 
 **跑测试不需要 Android SDK，也不需要 JDK。** 详细步骤、Windows 上的符号链接坑、
 以及六条最贵的踩坑记录，都在 [BUILD.md](../BUILD.md) 的「第一次跑测试」一节。
