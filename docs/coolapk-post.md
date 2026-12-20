@@ -6,9 +6,14 @@
 > 实况图由 `python scripts/make_live_photos.py --raw` 生成，格式为 Android Motion Photo
 > （`MVIMG_*_MP.jpg`，小米相册 / 酷安 App 选图页 Live Photo 徽标 / 小红书「实况图」均可识别）。
 >
-> ⚠️ **酷安桌面桥接的限制**：`coolapk_update_feed` 改图文长文需要官方 ArticleModel JSON，此前实测 502；
-> 且桥接的 `imagePaths` 只收 JPEG/PNG/WebP，**传不了实况图**。因此主帖的修改（含实况图）需在酷安 App 内手动完成：
+> ⚠️ **酷安桌面桥接的限制（2026-12-20 复核，桥接 v1.51.3-beta.1）**：`coolapk_publish_feed` 与 `coolapk_update_feed`
+> 对 `message` 都有 **5000 字硬上限**（`400 动态正文不能超过 5000 字`，在桥接层拦截）；本稿的完整 ArticleModel
+> 是 8025 字符（21 张图 URL 3066 + 正文 4574），发不进去也更新不进去。`update_feed` 改图文长文还要求传回的
+> ArticleModel 与原帖 raw 模型逐字一致（否则 `502 图文正文图片必须保存在正文模型中`）；带 `clearImages:true`
+> 传改动后的模型会返回 200 但把帖子从图文降成普通动态、正文断点被重插、`<a class="feed-link-url">` 被双重转义
+> （私有探针实测）。**因此主帖 73734620 的修改（文案 + 21 张图 + 封面 + 6 张实况图）只能在酷安 App / 桌面端手动完成**：
 > 按本稿正文替换、按图序依次上传 `dist/coolapk/v0150-post/` 里的静态图与 `live/` 里的实况图（选图页带「Live Photo」徽标的即是）。
+> 22 张素材（21 张正文图 + 1400×629 封面裁图）已上传到酷安 CDN，https 地址在 `work/tmp/v0150_uploads.json`。
 >
 > 图序（与正文里的【图 N】一一对应）：
 > 1. `01-cover.png` —— 封面

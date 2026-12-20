@@ -2,7 +2,7 @@
 """拼一支**版本更新视频**（抖音 / 小红书）—— 只讲这一版新增了什么。
 
 与 make_promo_video.py 的分工：那个是「App 能干什么」的完整演示（52 秒）；
-这支是「vX.Y.Z 更新了什么」的短版（约 21 秒），片头写版本号，片尾列出
+这支是「vX.Y.Z 更新了什么」的短版（约 25 秒），片头写版本号，片尾列出
 其余更新点。同样**无音轨**（BGM 用户上传时自己配），1080×1920 30fps。
 
 用法：
@@ -110,9 +110,9 @@ def main() -> int:
     parts: list[Path] = []
     intro = intro_card(version)
     intro.save(cards / 'intro.png')
-    mpv._encode_image(cards / 'intro.png', 2.4, segs / '00_intro.mp4')
+    mpv._encode_image(cards / 'intro.png', 3.0, segs / '00_intro.mp4')
     parts.append(segs / '00_intro.mp4')
-    total = 2.4
+    total = 3.0
     for idx, (scene, title) in enumerate(SCENES, start=1):
         out = segs / f'{idx:02d}_{scene}.mp4'
         mpv._encode_frames(scene, out, captions=True)
@@ -122,9 +122,9 @@ def main() -> int:
         print(f'  {scene:14s} {mpv._frame_count(scene):5d} 帧  {secs:5.2f}s  {title}')
     outro = outro_card()
     outro.save(cards / 'outro.png')
-    mpv._encode_image(cards / 'outro.png', 3.4, segs / '99_outro.mp4')
+    mpv._encode_image(cards / 'outro.png', 4.2, segs / '99_outro.mp4')
     parts.append(segs / '99_outro.mp4')
-    total += 3.4
+    total += 4.2
 
     lst = segs / 'concat.txt'
     lst.write_text(''.join(f"file '{p.as_posix()}'\n" for p in parts), encoding='utf-8')
