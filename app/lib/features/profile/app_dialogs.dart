@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.1\n'
+    '· 这一版没有新功能，是一次例行月度升级：通知引擎、数据库引擎与 Android 构建链都换到当前维护版本，更稳定也更安全；已在真机上覆盖安装验证，原有排班、待办、设置与闹钟保持原样\n'
+    '\n'
         'v0.15.0\n'
     '· 「附加排班」上线（支持者专属）：在「我的 → 支持者 → 支持者功能」打开后，可在「排班管理」给主排班最多添加 3 个附加排班（可设显示名称、显示颜色、生效日期、单独停用）；同一天多个班次一起显示、各自响闹钟，还能临时加一班，存模板时一并带走\n'
     '· 班次闹钟可设「固定 / 上班 / 下班」时刻锚点：上班或下班会跟着当天班次的实际时间走，改班次、改时间后自动跟着变\n'
@@ -101,17 +104,12 @@ const String _changelogZh =
     '· 「我的模板」现在可以把当前方案的叠加排班表一起存下来：用这套模板新建排班时，主方案与各张叠加表（名称、颜色、结构与启用状态）会一起恢复；叠加表的生效日期范围不随模板保存，建好后按需再设\n'
     '· 顺手修的：叠加排班表编辑页里「标识色」的取色弹窗标题现在正确显示「标识色」，不再写通用的「班次颜色」\n'
     '\n'
-        'v0.14.24\n'
-    '· 叠加排班二期补齐：请假、加班与调班备注现在按方案各自记录 —— 有叠加表时，信息卡里每一轨显示各自那一套，点哪一轨就只改那套方案；整天请假也只压那一轨的班次闹钟\n'
-    '· 「未来 30 天」里叠加轨的每一条闹钟都有独立开关，同一天可以只关其中一轨；叠加排班表可改绑方案、上下移动调整先后顺序\n'
-    '· 日历顶栏可「只看某层」：把某一层暂时隐起来只是视图筛选，不改数据也不动闹钟\n'
-    '· 长按拖选批量调班时可选择改主方案还是某条叠加层；所选日期里叠加表没生效、或叠加与主方案是同一套时，会直接提示原因\n'
-    '· 统计页有叠加表时可切换统计范围（全部 / 主方案 / 某条叠加）；导出的 CSV 每条轨一行，多一列「方案/来源」\n'
-    '· 「按班次」的闹钟与重复待办现在能精确选「方案 · 班次」；旧规则里只写了班次名的仍按同名匹配全部方案\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.1\n'
+    '· No new features this time - a routine monthly upgrade: the notification engine, database engine and Android build chain move to their current maintained versions for better stability and security; verified with an in-place install on a real device, so existing schedules, to-dos, settings and alarms stay exactly as they were\n'
+    '\n'
             'v0.15.0\n'
     '· Additional schedules arrive (supporter feature): turn the switch on under Me > Supporter > Supporter features, then add up to 3 additional schedules to your main schedule under Schedule management (display name, colour, active dates, enable/disable each). Every shift on a day shows and rings its own alarms; you can also add a one-off shift, and templates now carry additional schedules along\n'
     '· Shift alarms can anchor to Fixed, Start or End: Start and End follow that day\'s actual shift times and update automatically when the shift or its time changes\n'
@@ -163,14 +161,6 @@ const String _changelogEn =
     '· Overlay schedules are now complete with a one-off shift: on a selected day, tap the shift row or the single-day adjust entry to add a shift just for that day, with no schedule or rotation needed; set its name, start and end times, colour, night flag and start/end reminders, and it takes effect alongside the main schedule and any overlays - tap it on the card to edit or delete it anytime\n'
     '· My templates can now save a schedule together with its overlay schedules: creating a schedule from that template restores the main schedule and each overlay (name, colour, structure and enabled state); overlay date ranges are not stored in the template and can be set after creation\n'
     '· Fixed: the colour picker title opened from the overlay schedule editor now reads Accent colour instead of the generic Shift colour\n'
-    '\n'
-            'v0.14.24\n'
-    '· Overlay schedules, part two: leave, overtime and schedule notes are now stored per schedule - with overlays active, each lane on the info card shows its own record and tapping a lane edits only that schedule; a full-day leave suppresses only that lane\'s shift alarms\n'
-    '· In the 30-day preview, each overlay lane alarm has its own switch, so you can turn off one lane without affecting the other; overlays can be rebound to another schedule and reordered up or down\n'
-    '· The calendar top bar adds an Only this layer view filter: hiding a layer changes the view only, never data or alarms\n'
-    '· Long-press drag to batch-adjust days now asks which layer to edit (main or an overlay) and explains when the selected dates are outside that overlay\'s range or point at the same schedule as the main one\n'
-    '· With overlays active, stats can be scoped to All, Main or a single overlay; CSV export writes one row per lane and adds a Source column\n'
-    '· By-shift custom alarms and recurring todos can now pick an exact schedule and shift; old rules that only name a shift still match that shift on every schedule\n'
     '\n'
     ;
 
