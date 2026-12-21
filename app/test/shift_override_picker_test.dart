@@ -30,6 +30,7 @@ Future<void> _pumpHost(
   required void Function(ShiftOverrideChoice?) onResult,
   Size size = const Size(420, 900),
   String? initialNote,
+  bool showPieceAction = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -47,6 +48,7 @@ Future<void> _pumpHost(
               from: DateTime(2026, 11, 12),
               to: DateTime(2026, 11, 12),
               initialNote: initialNote,
+              showPieceAction: showPieceAction,
             );
             onResult(r);
           },
@@ -137,6 +139,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(result!.intent, ShiftOverrideIntent.noteOnly);
     expect(result!.note, isNull);
+  });
+
+  testWidgets('未开计件入口：不出现「记一件」行', (tester) async {
+    await _pumpHost(tester, onResult: (_) {});
+    expect(find.byKey(const Key('shift-override-piece')), findsNothing);
+  });
+
+  testWidgets('计件入口打开时出现「记一件」行，点击返回 piece intent',
+      (tester) async {
+    ShiftOverrideChoice? result;
+    await _pumpHost(tester,
+        onResult: (r) => result = r, showPieceAction: true);
+
+    expect(find.byKey(const Key('shift-override-piece')), findsOneWidget);
+    expect(find.text(L10n.salaryAddPiece), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('shift-override-piece')));
+    await tester.pumpAndSettle();
+    expect(result!.intent, ShiftOverrideIntent.piece);
+    expect(result!.shift, isNull);
+    expect(result!.restore, isFalse);
   });
 
   testWidgets('320 宽：弹层不溢出', (tester) async {

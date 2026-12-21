@@ -25,11 +25,14 @@ import '../../data/app_repository.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/day_summary.dart';
 import '../../domain/lunar_info.dart';
+import '../../domain/piece_work.dart';
+import '../../domain/salary_config.dart';
 import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import '../../domain/shift_stats.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
+import '../salary/salary_sheets.dart';
 import '../widget/widget_service.dart';
 import 'info_card_metrics.dart';
 import 'calendar_lane_view.dart';
@@ -1529,12 +1532,26 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       showManualAction:
           days.length == 1 && ref.read(overlayFeatureActiveProvider),
       hasManualShift: days.length == 1 && chain.manualShiftOn(days.single) != null,
+      // 工资计算二期：计件模式的「记一件」快捷入口。只给单日 —— 计件记录
+      // 属于某一天，多天区间落到哪一天没有明确答案。功能开关与计薪方式
+      // 都从当前设置读；关着 / 非计件时面板与原来一模一样。
+      showPieceAction: days.length == 1 &&
+          ref.read(salaryFeatureActiveProvider) &&
+          parseSalaryConfig(ref.read(appSettingsProvider).salaryConfigJson)
+                  .mode ==
+              SalaryPayMode.piece,
     );
     if (choice == null || !mounted) return;
 
     // 「临时加一班」：只属于这一天，不是对某套方案的覆盖，另走自己的弹窗。
     if (choice.intent == ShiftOverrideIntent.manual) {
       await _editManualShift(days.single);
+      return;
+    }
+
+    // 计件「记一件」：只补记一条计件记录，不改班次，也不碰闹钟。
+    if (choice.intent == ShiftOverrideIntent.piece) {
+      await _addPieceEntry(days.single);
       return;
     }
 
@@ -1609,6 +1626,40 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           ? L10n.restoredRotation(days.length)
           : L10n.adjustedDays(days.length, choice.shift!.name),
     );
+  }
+
+  /// 弹计件录入弹层，把一条计件记录写到 [day]（日历「调整班次」面板的「记一件」）。
+  ///
+  /// 与工资页 `_addPieceRecord` 同口径：没有工序时只提示 `salaryProcessEmpty`；
+  /// 写库后 `Haptics.commit()` + 「已记录」提示条。不重排闹钟 —— 计件记录
+  /// 不影响「今天归哪套」排班（E2 只管排班结构变化）。
+  Future<void> _addPieceEntry(DateTime day) async {
+    final processes = await ref.read(pieceProcessesProvider.future);
+    if (!mounted) return;
+    if (processes.isEmpty) {
+      showGlassSnack(context, L10n.salaryProcessEmpty,
+          icon: Icons.info_outline);
+      return;
+    }
+    final res = await showSalaryPieceSheet(
+      context,
+      initialDay: day,
+      processes: processes,
+    );
+    if (!mounted || res == null) return;
+    final p = res.process!;
+    await ref.read(appRepositoryProvider).addPieceEntry(PieceEntry(
+          processId: p.id,
+          day: dayNumber(res.day),
+          processName: p.name,
+          unitPriceCents: p.unitPriceCents,
+          count: res.count,
+          note: res.note,
+        ));
+    Haptics.commit();
+    if (!mounted) return;
+    showGlassSnack(context, L10n.salaryRecordSaved,
+        icon: Icons.check_circle_outline);
   }
 
   /// 写某段日子的请假 / 加班记录（按方案存）。

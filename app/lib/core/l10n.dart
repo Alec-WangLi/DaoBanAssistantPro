@@ -2046,6 +2046,7 @@ class L10n {
   static String get salaryEmptyPeriod => t('这段时间没有可计算的数据', 'Nothing to calculate in this period');
   static String get salaryRecords => t('计薪记录', 'Records');
   static String get salaryAddEntry => t('记一笔', 'Add entry');
+  static String get salaryAddPiece => t('记一件', 'Add piece');
   static String get salaryAddRecord => t('记一条记录', 'Add record');
   static String get salaryNoRecords => t('这段时间还没有记录', 'No records in this period');
   static String get salaryRecordSaved => t('已记录', 'Saved');

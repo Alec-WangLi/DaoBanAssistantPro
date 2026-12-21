@@ -22,7 +22,7 @@ import '../../domain/shift_rotation.dart';
 ///
 /// `noteOnly` 是 2026-12-09（issue #18）补的第五条：用户只想改备注、不动班次。
 /// 在这之前备注只有「点某个班次」一条提交路径，改完直接退出弹层就丢了。
-enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly, manual }
+enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly, manual, piece }
 
 class ShiftOverrideChoice {
   const ShiftOverrideChoice.change(ShiftClass this.shift,
@@ -62,6 +62,14 @@ class ShiftOverrideChoice {
         note = null,
         noteChanged = false,
         intent = ShiftOverrideIntent.manual;
+
+  /// 打开计件录入弹层记一件（工资计算 · 计件模式的快捷入口）。
+  const ShiftOverrideChoice.piece()
+      : shift = null,
+        restore = false,
+        note = null,
+        noteChanged = false,
+        intent = ShiftOverrideIntent.piece;
 
   final ShiftClass? shift;
   final bool restore;
@@ -118,6 +126,7 @@ String _defaultTimeRange(ShiftClass c) {
 /// 有一天已经被覆盖过才有意义。
 /// [currentClass] 是当前值，命中的那一项打勾；传 null 则都不打勾。
 /// [initialNote] 是这一天已有的**调班备注**（多天区间里不一致时传 null）。
+/// [showPieceAction] 为真时底部多一行「记一件」（计件录入快捷入口）。
 ///
 /// **必须传 `schedule.classes` 里的那个实例** —— 也就是 `ShiftSchedule.shiftOn`
 /// 之类从同一份 [schedule] 取出来的对象。判等走 `identical` 而不是 `==`：
@@ -134,6 +143,7 @@ Future<ShiftOverrideChoice?> showShiftOverridePicker(
   String Function(ShiftClass) timeRangeOf = _defaultTimeRange,
   bool showManualAction = false,
   bool hasManualShift = false,
+  bool showPieceAction = false,
 }) {
   final days = daysBetween(from, to) + 1;
   return showGlassSheet<ShiftOverrideChoice>(
@@ -155,6 +165,7 @@ Future<ShiftOverrideChoice?> showShiftOverridePicker(
       timeRangeOf: timeRangeOf,
       showManualAction: showManualAction,
       hasManualShift: hasManualShift,
+      showPieceAction: showPieceAction,
     ),
   );
 }
@@ -173,6 +184,7 @@ class _ShiftOverrideSheet extends StatefulWidget {
     required this.timeRangeOf,
     required this.showManualAction,
     required this.hasManualShift,
+    required this.showPieceAction,
   });
 
   final ShiftSchedule schedule;
@@ -183,6 +195,10 @@ class _ShiftOverrideSheet extends StatefulWidget {
   final String Function(ShiftClass) timeRangeOf;
   final bool showManualAction;
   final bool hasManualShift;
+
+  /// 工资计算已启用且计薪方式是计件、并且这次只改一天时，多给一行「记一件」。
+  /// 多天区间不显示：计件记录是某一天的，落到哪一天有歧义。
+  final bool showPieceAction;
 
   @override
   State<_ShiftOverrideSheet> createState() => _ShiftOverrideSheetState();
@@ -381,6 +397,14 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                 label: L10n.overtime,
                 choice: const ShiftOverrideChoice.overtime(),
               ),
+              if (widget.showPieceAction)
+                _extraAction(
+                  context,
+                  key: 'shift-override-piece',
+                  icon: Icons.inventory_2_outlined,
+                  label: L10n.salaryAddPiece,
+                  choice: const ShiftOverrideChoice.piece(),
+                ),
               if (widget.showManualAction)
                 _extraAction(
                   context,
