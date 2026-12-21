@@ -18,15 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git commit*)",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/scripts/verify-done.sh\" --full",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/scripts/pretooluse-gate.sh\"",
             "timeout": 300
-          },
-          {
-            "type": "command",
-            "if": "Bash(git tag*)",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/scripts/consolidate-memory.sh\"",
-            "timeout": 30
           }
         ]
       }

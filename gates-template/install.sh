@@ -15,7 +15,8 @@ if [ ! -d "$target" ]; then
 fi
 
 mkdir -p "$target/scripts" "$target/.claude"
-cp "$here/onboard.sh" "$here/verify-done.sh" "$here/consolidate-memory.sh" "$target/scripts/"
+cp "$here/onboard.sh" "$here/verify-done.sh" "$here/consolidate-memory.sh" \
+   "$here/pretooluse-gate.sh" "$here/pretooluse_gate.py" "$target/scripts/"
 
 if [ -f "$target/.claude/settings.json" ]; then
   echo "⚠️  $target/.claude/settings.json 已存在，不覆盖——请手动合并 hooks 段。"

@@ -59,7 +59,10 @@ release 用独立 keystore `app/android/keystore/release.jks`，口令在 `app/a
 
 现在 `release.ps1` 的一致性校验里多一条**签名校验**：① `app/android/key.properties` 必须存在；
 ② 用 `apksigner verify --print-certs` 取 APK 的证书 SHA-256，与 `keytool -list -v -keystore release.jks`
-那一枚**逐位比**（不拿 DN 比 —— DN 是人填的、可以重名；实测 release 那枚是 `265d09b2…ce893`）。
+那一枚**逐位比**（不拿 DN 比 —— DN 是人填的、可以重名）；③ APK 摘要还必须等于脚本里钉死的常量
+`$expectedCertSha256 = '265d09b28fd06b1985b7a091adebd7ae978ee5763e7708b5afac71efcedce893'`
+（2026-12-21 B 批补：只比 jks 与 apk 一致，换掉整套 keystore 时两者会「自洽」地一起变；常量闸才对得上
+AGENTS.md 里「必须等于 `265d09b2…ce893`」的说法）。`scripts/test_release_gates.ps1` 守着这个常量与第 8 步退出码。
 
 ⚠️ **2026-11-05 起默认硬拦（v0.12.10）**：工具不全 / 吐不出摘要 → 默认 `throw`，要跳过必须显式
 `-SkipSignCheck`；摘要对不上**任何情况都不放行**（无口子）。这一节还搬出了 `if (-not $SkipVerify)` ——

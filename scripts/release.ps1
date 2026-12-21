@@ -183,8 +183,12 @@ if (-not $SkipVerify) {
 # 版本号 / 资产 / latest.json 全对，用户一装就报「Conflicting app signatures」
 # （`Couldn't install (-7)`），只能卸载重装。**签名不对，上面那几条校验一条都照不出来。**
 #
-# 判据：APK 的签名证书必须与 `release.jks` 里那一枚**逐位相同**。
+# 判据：APK 的签名证书必须与 `release.jks` 里那一枚**逐位相同**，并且必须等于
+# 下面钉死的正式签名证书指纹（小写十六进制、无冒号）。
 # 不拿 DN 比（DN 是人填的、可以重名），拿 SHA-256。
+# 只比 jks 与 apk 一致还不够：key.properties / release.jks 若被换成另一套，
+# 两者会「自洽」地一起变 —— 钉死常量才能守住「发出去的包必须能被老用户覆盖安装」。
+$expectedCertSha256 = '265d09b28fd06b1985b7a091adebd7ae978ee5763e7708b5afac71efcedce893'
 $kpPath = Join-Path $root 'app\android\key.properties'
 if (-not (Test-Path $kpPath)) {
     throw "app\android\key.properties 不存在 —— 这样构建出来的 APK 会用 **debug 证书**签名，用户装不上（Conflicting app signatures）。请从备份恢复 key.properties 与 keystore\release.jks，然后重新构建。"
@@ -252,8 +256,15 @@ APK 的签名证书与 release.jks 对不上 —— 用户会看到「Conflictin
   这个 APK    : $($apkDigest.ToLower())
 多半是在一个**没有 key.properties 的地方**构建的（比如 git worktree —— 它和 release.jks 都是 gitignore 的）。请在本仓库根目录下重新构建。
 "@
+    } elseif ($apkDigest.ToLowerInvariant() -ne $expectedCertSha256) {
+        throw @"
+APK 的签名证书不是正式签名那枚（与钉死的指纹对不上）—— 用户会看到「Conflicting app signatures」而装不上（Couldn't install (-7)）。
+  期望（$expectedCertSha256）
+  这个 APK    : $($apkDigest.ToLower())
+即使 release.jks 与 APK 彼此一致也不算数：key.properties / release.jks 可能被换成了另一套证书。请确认用的是正式签名密钥后重新构建。
+"@
     } else {
-        Write-Host "      ✅ 签名证书与 release.jks 一致（$($apkDigest.Substring(0, 16).ToLower())…）"
+        Write-Host "      ✅ 签名证书与 release.jks 一致，且等于钉死的正式签名指纹（$($apkDigest.Substring(0, 16).ToLower())…）"
     }
 }
 
@@ -430,9 +441,18 @@ if ($repo) {
 
     $dirty = @(git status --porcelain -- latest.json)
     if ($dirty.Count -gt 0) {
+        # 第 8 步的 add/commit/push 每一步都要查退出码 —— v0.15.1 发布时 SSH push 实际失败，
+        # 这里没查 $LASTEXITCODE，照样打印了「已提交并推送」。照 8b 段 :554-558 的规矩办。
         git add latest.json | Out-Null
-        git commit -m "chore(release): 更新发布清单至 v$Version" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "git add latest.json 失败（exit $LASTEXITCODE）" }
+        # 只有暂存区真有改动才提交（git status 看到脏但内容一致时 commit 会返回非零）
+        git diff --cached --quiet -- latest.json
+        if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(release): 更新发布清单至 v$Version" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "提交 latest.json 失败（exit $LASTEXITCODE）" }
+        }
         git push origin HEAD
+        if ($LASTEXITCODE -ne 0) { throw "推送 latest.json 到 origin 失败（exit $LASTEXITCODE）" }
         Write-Host "      ✅ latest.json 已提交并推送"
     } else {
         Write-Host "      latest.json 无变化，跳过提交"

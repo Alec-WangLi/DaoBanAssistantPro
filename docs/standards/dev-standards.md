@@ -69,14 +69,13 @@
   （测试尾行 `+N`、analyze 的 issues 计数、`curl` 回来的 JSON）。
 - **落到哪**：每轮开工/收尾（`AGENTS.md` 技能纪律）；`scripts/verify-done.sh`（commit 前 analyze 必绿，
   `--full` 加全套测试）。
-- **谁守门**：`scripts/verify-done.sh` 由 `.claude/settings.json` 的 PreToolUse 钩子挂在 `git commit*` 上——**半机器**：
-  钩子过滤键写成 `"if": "Bash(git commit*)"`，这不在 hooks handler 的公开 schema 内（只有
-  `type`/`command`/`timeout`），**是否真按命令过滤尚未实机验证**；被忽略的话每次 Bash 都会跑一次 `--full`。
-  「报技能」**自守**。
+- **谁守门**：`scripts/verify-done.sh` 由 `.claude/settings.json` 的 PreToolUse 钩子经 `scripts/pretooluse-gate.sh` 触发——**半机器**：
+  包装脚本读 stdin JSON 的 `tool_input.command`，只在真执行 `git commit`/`git tag` 时跑 `--full`（`"if"` 键被忽略，已删）；
+  失败 `exit 2` 才真拦截；`git tag` 过闸后再跑 `scripts/consolidate-memory.sh`。「报技能」**自守**。
 - **例外与豁免**：`gates-template/verify-done.sh` 是**参数化模板**（`ANALYZE_CMD`/`TEST_CMD`/`WORKDIR`/
   `CODE_DIRS`/`DOC_DIRS`），`scripts/verify-done.sh` 是**硬编码实装**（`toolchain/PUB_CACHE/TMP/遥测`）——
-  两者分化是**有意设计**（`gates-template/README.md:4,21-23,35-36`），不是漂移，别去"对齐"它。
-  **陷阱**：`gates-template/install.sh:16` 会无条件 `cp`，在别的项目里跑会覆盖实装版。
+  两者分化是**有意设计**（`gates-template/README.md:4,22-24,36-37`），不是漂移，别去"对齐"它。
+  **陷阱**：`gates-template/install.sh:18-19` 会无条件 `cp`，在别的项目里跑会覆盖实装版。
 - **反模式**：「我记得跑过了」当证据；该用 TDD/系统化排障却没触发 skill（v0.12.8~0.12.10 三轮 skill 调用 0 次）。
 
 ### E7. 扫源码/扫文档的断言，先剥注释与代码块
@@ -102,20 +101,20 @@
 ### E9. 发布分支纪律 + latest.json 只同步本次通道
 - **原则**：测试版只在 `beta` 做/发，`main` 只在发正式版时 `--no-ff` 合并；发完只把「本次发布那个通道」
   写回 main 的 `latest.json`（+`updatedAt`），**别整份覆盖**。
-- **落到哪**：`scripts/release.ps1`——第 8 步 `:394-429`、**第 8b 步 `:431`**（latest.json）、
-  通道判定 `:448`、`Add-Member -Force` `:487`（另一通道原样保留，`:438-444` 记着 v0.11.0 事故）。
-- **谁守门**：脚本自做（签名是硬拦：`:188`、`:204-211`、`:237-243`、`:248` 全部 `throw`，只有 `-SkipSignCheck`
-  放行；`:172-176` 已把签名段移出 `-SkipVerify` 之外）；发完 `curl main/latest.json` 核对 **自守**。
-- **例外与豁免**：`2>&1` 只在 `git`/`gh` 的**结果判定**处禁用；`release.ps1` 里 `:465/:475/:477/:513` 的 `2>&1`
-  是有意例外（`:462-463` 用 `Continue` + 查 `$LASTEXITCODE`）。步骤号 `[4/6]`(`:172`) 与 `[8/8]`(`:419`) 自相矛盾，
-  是待修的文案漂移，不影响流程。
+- **落到哪**：`scripts/release.ps1`——第 8 步 `:415-459`（latest.json，add/commit/push 查 `$LASTEXITCODE`）、
+  **第 8b 步 `:461`**、通道判定 `:478`、`Add-Member -Force` `:517`（另一通道原样保留，`:468` 记 v0.11.0 事故）。
+- **谁守门**：脚本自做（签名硬拦：`:194`/`:214`/`:247`/`:253`/`:260` 全部 `throw`，`:259` 是
+  `$expectedCertSha256` 常量闸，只有 `-SkipSignCheck` 放行；`:178` 已把签名段移出 `-SkipVerify` 之外）；
+  发完 `curl main/latest.json` 核对 **自守**。
+- **例外与豁免**：`2>&1` 只在 `git`/`gh` 的**结果判定**处禁用；`release.ps1` 里 `:495/:505/:507/:592` 的 `2>&1`
+  是有意例外（`:493` 用 `Continue`）。步骤号 `[4/6]`(`:151`) 与 `[8/8]`(`:440`) 自相矛盾（待修文案，不影响流程）。
 - **反模式**：整份覆盖 main 的清单（v0.11.0 的 stable 被 beta 旧值打回 0.10.0）。
 
 ### E10. 不跑 dart format；不并发跑 flutter test
 - **原则**：不要 `dart format`（工具链 tall style，一跑重排整文件、几百行无关 diff）；
   同一台机器不许同时跑两份 `flutter test`（抢 `build/test_cache/`，不是报错而是某几条莫名红）。
 - **落到哪**：全仓库（无 `.editorconfig`、`analysis_options.yaml` 无 `formatter` 段、CI 0 处 format 检查）。
-- **谁守门**：**自守**。`tools/flutter-test.sh:14-23` 只设 `PATH`/`PUB_CACHE`/`TMP`，**没有锁**。
+- **谁守门**：**自守**。本地包装脚本（`tools/` 已 gitignore）只设 `PATH`/`PUB_CACHE`/`TMP`，**没有锁**。
 - **例外与豁免**：手工对齐单行的缩进可以；`app/lib/features/calendar/schedule_management_screen.dart:383-384`
   与 `:532-533` 就是"两种缩进被有意保留"的证据（没跑过格式化）。
 - **反模式**：收尾前 `dart format`「顺手格式化」；起测试前不清点 `dart.exe`/`flutter_tester` 进程
@@ -146,7 +145,7 @@
   如 `calendar_screen.dart:59`、`info_card_metrics.dart`）；③双语数据表本身（`L10nText`）。
   **真漏（2026-11-08 复核后只剩 1 处）**：`app.dart:31` 的品牌名。旧清单里的 `calendar_screen.dart:1928/:2938`、
   `widget_service.dart:119/:149`、`lunar_info.dart:9-19` 已被种子用例收敛，**别再按旧清单排活**；
-  复核用 `work/audit/scan_literals.py`（复刻守门的剥注释判据）。
+  复核用本地脚本（`work/` 已 gitignore，复刻守门剥注释判据）。
 - **反模式**：写「先这样，回头统一国际化」——回头就是永远（现状 278 处、零护栏）。
 
 ### E13. await 之后还要碰 context/setState 才检 mounted；静默降级必须写明理由
@@ -156,7 +155,7 @@
   —— 全库 `mounted` 33 处 vs `await` 496 处，逐 await 加会全线误报。
 - **原则（异常）**：插件/HTTP/原生回调这类**副作用调用允许静默降级**：抓住 → 返安全默认值 → 写原生日志，
   **不 rethrow、不弹窗**。但 `catch` 里必须写清"为什么静默"——实测 `lib` 内 `catch (_)` **52 处**、
-  其中 **33 处是空块**、`rethrow` **0** 处；新代码要求带注释（复核脚本：`work/verify_numbers.py`）。
+  其中 **33 处是空块**、`rethrow` **0** 处；新代码要求带注释（复核脚本本地一次性，不入库）。
 - **落到哪**：正例 `profile_screen.dart:307/:610/:746`、`schedule_management_screen.dart:182/192`；
   反例 `alarm_screen.dart:421-424`（`await showGlassTimePicker` 后直接 `setState`）、`schedule_screen.dart:590-596`、`:930-938`；
   静默降级范本 `features/alarm/alarm_service.dart`（实测 24 处空 catch，原生侧在部分机型必抛，噪音日志会淹没真故障）。
@@ -238,7 +237,7 @@
   （两个 otf，`ui-rules.md:38` 刻意入库）。现状：被跟踪的 >300 KB 文件 **31 个 / 30.2 MB**（`docs/images` 15、
   `docs/release` 14、`app/test/fonts` 2，最大 `docs/images/v0120-archive.gif` 4.7 MB），全在这三类；新增当次写理由。
 - **同一脚本只许一份**：`gates-template/` 与 `scripts/` 下的同名脚本必须**字节一致**。现在只有
-  `consolidate-memory.sh` 全等，`onboard.sh` 与 `verify-done.sh` 已漂 —— 漂掉的正是 E6 的守门段（1023 B）。
+  `consolidate-memory.sh`、`pretooluse-gate.sh`、`pretooluse_gate.py` 全等，`onboard.sh` 与 `verify-done.sh` 已漂（E6 守门段 1023 B）。
 - **反模式**：当前实例——`.claude/worktrees/ecstatic-gates-be8970`（分支 `beta-0.11.16`，提交 `5b54852`）**764.4 MB**
   在仓库里躺了几周，里面还有 `app/build/` 与 `visual-baseline-*`。
 

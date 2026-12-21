@@ -131,6 +131,11 @@ jobs:
       - name: 文档断链
         run: python3 scripts/link_check.py
 
+      # 规范层自检：docs/standards/ 里写的路径必须真的存在（且不是 gitignore 的），
+      # 守门矩阵与 D/E 条目一一对应。纯 stdlib。
+      - name: 规范层自检
+        run: python3 scripts/standards_check.py
+
   test:
     name: flutter test（用例数守卫）
     runs-on: ubuntu-latest

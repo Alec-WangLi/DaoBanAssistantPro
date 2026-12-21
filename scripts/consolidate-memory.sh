@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 瘦身检查：AGENTS.md 体积预警 + 找出最该归档的段落。
 # 只报告、不动文件 —— 自动改 AGENTS.md 容易改坏，归档由 AI 照这份报告做。
-# 由 .claude/settings.json 的 PreToolUse(git tag*) 在每次打版本标签时提醒一次。
+# 由 .claude/settings.json 的 PreToolUse(Bash) → scripts/pretooluse-gate.sh 在 git tag 时提醒一次。
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"

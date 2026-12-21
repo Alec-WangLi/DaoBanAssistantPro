@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -43,11 +44,25 @@ def strip_fences(text: str) -> str:
     return "\n".join(out)
 
 
-def resolve(p: str) -> bool:
-    for base in (ROOT, ROOT / "app", ROOT / "app" / "lib", ROOT / "app" / "test", ROOT / "app" / "tool"):
+def resolve(p: str, root: Path = ROOT) -> bool:
+    for base in (root, root / "app", root / "app" / "lib", root / "app" / "test", root / "app" / "tool"):
         if (base / p).exists():
             return True
     return False
+
+
+def is_gitignored(p: str, root: Path = ROOT) -> bool:
+    """本地盘上有、但被 .gitignore 排除的路径（tools/、work/ 等）等于不存在：
+    全新 clone 上没有它们，规范层不能引用。"""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "-q", "--", p],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        return False
+    return r.returncode == 0
 
 
 def check_paths() -> list[str]:
@@ -65,6 +80,8 @@ def check_paths() -> list[str]:
                     p = m.group(1)
                     if not resolve(p):
                         bad.append(f"{name}:{i} 指向不存在的路径 {p}")
+                    elif is_gitignored(p):
+                        bad.append(f"{name}:{i} 指向被 gitignore 的路径 {p}（全新 clone 上没有它）")
                     break
     return bad
 

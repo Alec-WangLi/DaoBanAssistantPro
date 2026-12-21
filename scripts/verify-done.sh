@@ -6,7 +6,7 @@
 #   bash scripts/verify-done.sh          # 轻量：analyze + 写回提醒（Stop hook 用）
 #   bash scripts/verify-done.sh --full   # 全量：analyze + test + 写回提醒（commit/tag 前用）
 #
-# 设计原则：analyze/test 是硬门禁（不绿就 exit 1 拦住），
+# 设计原则：analyze/test 是硬门禁（不绿就 exit 1；PreToolUse 包装脚本 pretooluse-gate.sh 会把它转成 exit 2 真拦截），
 # 写回检查是软提醒（只喊话、不硬拦）—— 硬拦会逼 AI 为过门禁硬凑废话，
 # 是否升级成硬拦，跑几轮后你拍板。
 set -uo pipefail
