@@ -36,12 +36,15 @@ void main() {
         reason: '英文帮助里不该再写中文标签');
   });
 
-  test('调整班次帮助：恢复轮转在面板底部，不在最上面', () {
+  test('调整班次帮助：恢复轮转在面板底部，不在最上面，且写明只恢复班次、备注保留', () {
     final item = _itemByQuestion('改错了想改回去');
     expect(item.answer.zh, contains('最下面'));
     expect(item.answer.zh, isNot(contains('最上面')));
+    expect(item.answer.zh, contains('备注'));
+    expect(item.answer.zh, contains('保留'));
     expect(item.answer.en.toLowerCase(), contains('bottom'));
     expect(item.answer.en.toLowerCase(), isNot(contains('at the top')));
+    expect(item.answer.en.toLowerCase(), contains('keeps the note'));
   });
 
   test('查看日志的帮助文案：入口是「我的 → 关于倒班助手Pro → 查看日志」', () {

@@ -247,6 +247,43 @@ void main() {
     await disposeCalendar(tester);
   });
 
+  testWidgets('叠加轨恢复轮转：只清叠加覆盖，两轨的调班备注都保留', (tester) async {
+    final f = await _pumpOverlayCalendar(tester);
+    final day = dateOnly(kAnchor);
+    final n = dayNumber(day);
+    final overlayClasses = await (f.db.select(f.db.shiftClassRows)
+          ..where((t) => t.scheduleId.equals(f.overlayScheduleId)))
+        .get();
+    final mainClasses = await (f.db.select(f.db.shiftClassRows)
+          ..where((t) => t.scheduleId.equals(f.mainId)))
+        .get();
+    await f.repo.setDayOverridesForSchedule(f.overlayScheduleId, [day],
+        classId: overlayClasses.last.id);
+    await f.repo.setDayOverridesForSchedule(f.mainId, [day],
+        classId: mainClasses.last.id);
+    await f.repo.setDayNote(n, '副调班备注', scheduleId: f.overlayScheduleId);
+    await f.repo.setDayNote(n, '主调班备注', scheduleId: f.mainId);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('info-card-shift-entry-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.restoreRotation), findsOneWidget);
+    await tester.tap(find.text(L10n.restoreRotation));
+    await tester.pumpAndSettle();
+
+    expect(await f.repo.dayOverrideCountFor(f.overlayScheduleId), 0,
+        reason: '叠加轨的覆盖要撤掉');
+    expect(await f.repo.dayOverrideCountFor(f.mainId), 1,
+        reason: '恢复叠加轨不能动主方案的覆盖');
+    final notes = await f.repo.listDayNotes();
+    expect(notes[n]?[f.overlayScheduleId], '副调班备注',
+        reason: '恢复轮转不该清掉叠加轨的调班备注');
+    expect(notes[n]?[f.mainId], '主调班备注',
+        reason: '另一轨的备注更不能动');
+
+    await disposeCalendar(tester);
+  });
+
   testWidgets('点叠加行请假：整天按叠加班次时长写入它自己的方案记录', (tester) async {
     final f = await _pumpOverlayCalendar(tester);
     final day = dateOnly(kAnchor);

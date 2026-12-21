@@ -1705,8 +1705,8 @@ class L10n {
             'The pie-chart button in the toolbar opens Statistics (hours worked and attendance, by month or year); the arrows change month'),
         t('要单独改某几天的班（请假、跟同事换班）：点底栏信息卡上那行班次，或长按格子拖选一段',
             'To change just a few days (a day off, or swapping with a colleague): tap the shift row on the info card, or long-press a cell and drag to pick a range'),
-        t('改过的那天有小圆点、信息卡写「已调班」，在「调整班次」面板里可一键「恢复轮转」',
-            'An overridden day carries a small dot and reads "Shift changed", and the Adjust shift sheet offers a one-tap "Restore rotation"'),
+        t('改过的那天有小圆点、信息卡写「已调班」，在「调整班次」面板里可一键「恢复轮转」（只恢复班次，当天备注保留）',
+            'An overridden day carries a small dot and reads "Shift changed", and the Adjust shift sheet offers a one-tap "Restore rotation" (it only restores the shift and keeps the day\'s note)'),
         t('写了备注的那天，格子左上角有个深蓝点；备注全文在选中那天的信息卡里',
             'A day with a note shows a small blue dot in its top-left corner; select that day to read the full note on the info card'),
       ];

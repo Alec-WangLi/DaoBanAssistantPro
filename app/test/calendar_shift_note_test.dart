@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 
@@ -127,6 +128,77 @@ void main() {
     final n = tester.getRect(note);
     expect(a.overlaps(n), isFalse,
         reason: '「已调整」在胶囊右上角、备注点在格卡左上角，不该叠在一起');
+
+    await disposeCalendar(tester);
+  });
+
+  // ── 「恢复轮转」只撤班次覆盖，不动当天的调班备注（v0.15.3） ──
+  //
+  // v0.13.20 最初实现时「恢复轮转」把备注连带删了；2026-12-21 用户指出不该清：
+  // 恢复的是班次，备注是用户自己写的说明。下面两条钉住单日（信息卡入口）与
+  // 多日（长按拖选入口）两条恢复路径。
+  testWidgets('恢复轮转只撤班次覆盖，当天的调班备注保留', (tester) async {
+    final db = await pumpCalendar(tester, 'day_night_rest_rest');
+    final day = DateTime(2026, 10, 15);
+    final repo = AppRepository(db);
+    final classes = await db.select(db.shiftClassRows).get();
+    final sid = await repo.currentScheduleId() ?? 0;
+
+    await repo.setDayOverrides([day], classId: classes.first.id);
+    await repo.setDayNote(dayNumber(day), '渣油学习', scheduleId: sid);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('info-card-adjusted')), findsOneWidget);
+    expect(find.byKey(const Key('info-card-shift-note')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('info-card-shift-entry')));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.restoreRotation), findsOneWidget);
+    await tester.tap(find.text(L10n.restoreRotation));
+    await tester.pumpAndSettle();
+
+    expect(await db.select(db.shiftDayOverrides).get(), isEmpty,
+        reason: '班次覆盖要撤干净');
+    expect((await repo.listDayNotes())[dayNumber(day)]?[sid], '渣油学习',
+        reason: '恢复轮转不该把当天写的调班备注一起清掉');
+    expect(find.byKey(const Key('info-card-adjusted')), findsNothing,
+        reason: '覆盖没了，「已调班」标记跟着消失');
+    expect(find.byKey(const Key('info-card-shift-note')), findsOneWidget,
+        reason: '备注还在，信息卡那行备注就该照常显示');
+    expect(find.textContaining('渣油学习'), findsWidgets);
+    expect(find.byKey(ValueKey('day-note-${day.day}')), findsOneWidget,
+        reason: '格子上的备注深蓝点也跟着保留');
+
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('多日区间恢复轮转：覆盖全清，每天的备注逐天保留', (tester) async {
+    final db = await pumpCalendar(tester, 'day_night_rest_rest');
+    final repo = AppRepository(db);
+    final classes = await db.select(db.shiftClassRows).get();
+    final sid = await repo.currentScheduleId() ?? 0;
+    final days = [
+      for (var d = rangeFirstDay; d <= rangeLastDay; d++) DateTime(2026, 10, d),
+    ];
+    await repo.setDayOverrides(days, classId: classes.first.id);
+    for (var i = 0; i < days.length; i++) {
+      await repo.setDayNote(dayNumber(days[i]), '备注${i + 1}', scheduleId: sid);
+    }
+    await tester.pumpAndSettle();
+
+    await longPressDragCell(tester, rangeFirstDay, 1);
+    expect(find.text(L10n.restoreRotation), findsOneWidget,
+        reason: '区间里有覆盖，弹层才给「恢复轮转」');
+    await tester.tap(find.text(L10n.restoreRotation));
+    await tester.pumpAndSettle();
+
+    expect(await db.select(db.shiftDayOverrides).get(), isEmpty,
+        reason: '圈住的 $rangeSpan 天覆盖要全部撤掉');
+    final notes = await repo.listDayNotes();
+    for (var i = 0; i < days.length; i++) {
+      expect(notes[dayNumber(days[i])]?[sid], '备注${i + 1}',
+          reason: '${days[i].day} 号的备注要保留');
+    }
 
     await disposeCalendar(tester);
   });

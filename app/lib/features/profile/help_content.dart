@@ -119,8 +119,8 @@ const List<HelpFaqGroup> helpFaqGroups = [
           (
             question: L10nText('改错了想改回去', 'I changed the wrong day and want it back'),
             answer: L10nText(
-              '再点一次那几天，在「调整班次」面板最下面点「恢复轮转」。',
-              'Tap those days again — "Restore rotation" is at the bottom of the Adjust shift sheet.',
+              '再点一次那几天，在「调整班次」面板最下面点「恢复轮转」——只恢复班次，当天写的备注会保留；要删备注，把备注清空后点「保存备注」。',
+              'Tap those days again — "Restore rotation" is at the bottom of the Adjust shift sheet. It only restores the shift and keeps the note for that day; to delete a note, clear it and tap Save note.',
             ),
           ),
           (

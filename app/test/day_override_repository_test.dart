@@ -334,6 +334,20 @@ void main() {
         reason: '不在清理列表里的那天要保持原样');
   });
 
+  test('clearDayOverrides 只删覆盖行，不动同一天的调班备注', () async {
+    final (scheduleId, restId) = await seed();
+    final day = DateTime(2026, 9, 18);
+    await repo.setDayOverrides([day], classId: restId);
+    await repo.setDayNote(dayNumber(day), '跟张三换了班', scheduleId: scheduleId);
+
+    await repo.clearDayOverrides([day]);
+
+    expect(await repo.dayOverrideCount(), 0);
+    expect((await repo.listDayNotes())[dayNumber(day)]?[scheduleId],
+        '跟张三换了班',
+        reason: '恢复轮转只撤班次覆盖，不该顺带删掉当天的调班备注');
+  });
+
   test('setDayOverrides 覆盖已有的同一天（幂等更新，不报主键冲突）', () async {
     final (_, restId) = await seed();
     final day = DateTime(2026, 9, 18);

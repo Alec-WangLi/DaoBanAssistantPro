@@ -70,8 +70,8 @@ class ShiftOverrideChoice {
   ///
   /// 两条路径带它：**改班次时顺带写**（`change`），以及**只写备注**
   /// （`noteOnly`，2026-12-09 issue #18 补的独立入口）。请假 / 加班各有自己的
-  /// 备注（存 `shift_day_extras`），不从这里走；恢复轮转则要把这条备注一起清掉。
-  /// 见 `ShiftDayNotes`。
+  /// 备注（存 `shift_day_extras`），不从这里走；**恢复轮转不动备注**
+  /// （2026-12-21 用户拍板：只撤班次覆盖，当天写的旁注保留）。见 `ShiftDayNotes`。
   final String? note;
 
   /// 用户**动过备注框**没有。

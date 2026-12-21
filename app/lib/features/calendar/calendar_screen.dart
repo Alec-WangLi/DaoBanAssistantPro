@@ -1578,11 +1578,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       } else {
         await repo.clearDayOverrides(days);
       }
-      // 班都恢复成轮转了，那天「为什么调班」的备注就没有意义了 —— 一并清掉。
-      for (final d in days) {
-        await repo.setDayNote(dayNumber(d), null,
-            scheduleId: noteScheduleIdFor(d));
-      }
+      // **只撤班次覆盖，不动当天的调班备注**（2026-12-21 用户拍板）：
+      // 备注是用户自己写的一句旁注（「渣油学习」「跟张三换了班」），恢复轮转
+      // 只该把班次还回轮转表；v0.13.20 最初实现时连带清掉备注，用户指出不该清。
+      // 要删备注走弹层里「只改备注 → 清空 → 保存备注」那条路。
     } else {
       if (explicitLane && targetScheduleId != null) {
         await repo.setDayOverridesForSchedule(targetScheduleId, days,

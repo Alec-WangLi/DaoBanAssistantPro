@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.3\n'
+    '· 「恢复轮转」现在只恢复班次，不再把当天写的调班备注一起清掉 —— 想删备注，在「调整班次」面板里把备注清空后点「保存备注」\n'
+    '\n'
         'v0.15.2\n'
     '· 检查更新和下载安装包更稳了：网络卡住时会按超时给出结果，不再一直转圈；下载中断会清掉半截文件；「关于」页连点「检查更新」只会查一次\n'
     '· 英文界面里日历格子的调休 / 加班标记、取色弹层的小样字和测试闹钟标题不再显示中文（调休上班日 W、加班 OT、小样 S）\n'
@@ -101,13 +104,12 @@ const String _changelogZh =
     '· 排班名称更好懂了：原来的「主方案 / 叠加排班表」统一改称「主排班 / 附加排班」，临时加的班叫「临时班次」；排班管理里的「显示名称」「显示颜色」一眼就明白，日历筛选与批量调班也跟着改名\n'
     '· 附加排班管理行重新排版：窄屏下日期范围与上下移按钮自动换到第二行，字号放大或小窗里不再挤成一团\n'
     '· 闹钟页自适应：「未来 30 天」没有班次闹钟时，上半屏不再空一大块，自定义闹钟紧跟在提示下方；两边都有内容时仍各占一半独立滚动\n'
-    '\n'
-        'v0.14.26\n'
-    '· 修：已有 3 张叠加排班表时用组合模板新建排班，之前会悄悄留下一两套没挂上叠加的「未使用」排班且没有任何提示；现在会在建任何东西之前先拦下并说明现有几套、模板还需几套，腾出名额再试即可，原有排班一条不动\n'
-    '· 顺带：组合模板恢复的叠加排班表现在排在现有叠加表后面，不会打乱已有的先后顺序\n'
     ;
 
 const String _changelogEn =
+            'v0.15.3\n'
+    '· Restore rotation now only restores the shift and no longer clears the note you wrote for that day - to delete a note, clear it in the Adjust shift sheet and tap Save note\n'
+    '\n'
             'v0.15.2\n'
     '· Update checks and APK downloads are more reliable: a stalled network now times out with a clear result instead of spinning forever, interrupted downloads remove the partial file, and tapping Check for updates repeatedly on the About page only runs it once\n'
     '· English UI no longer shows Chinese for the calendar makeup / overtime tags, the colour picker sample letter or the test alarm title (makeup workday W, overtime OT, sample S)\n'
@@ -160,10 +162,6 @@ const String _changelogEn =
     '· Clearer schedule names: Main / overlay schedules are now Main schedule / Additional schedules, and a one-off shift is a Manual shift; the overlay editor labels are Display name and Display colour, and the calendar filters and batch-adjust picker follow the same wording\n'
     '· Overlay schedule rows have a new responsive layout: on narrow screens the date range and reorder arrows move to a second line, so they no longer crowd together with large fonts or in small windows\n'
     '· The alarm page now adapts: when the upcoming 30-day shift alarms list is empty, custom alarms move up right below the notice instead of being pushed down by a large empty half-screen; when both lists have content they still split the screen and scroll independently\n'
-    '\n'
-            'v0.14.26\n'
-    '· Fix: creating a schedule from a combo template when 3 overlay schedules already exist could silently leave one or two unused schedule entries with no overlays attached and no message; now it stops before writing anything and explains how many overlays exist and how many the template needs, so free a slot and try again - existing schedules stay untouched\n'
-    '· Also: overlays restored by a combo template are now appended after existing overlays, keeping your current order intact\n'
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
