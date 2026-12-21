@@ -6593,6 +6593,647 @@ class RecurringSeriesRowsCompanion extends UpdateCompanion<RecurringSeriesRow> {
   }
 }
 
+class $SalaryProcessesTable extends SalaryProcesses
+    with TableInfo<$SalaryProcessesTable, SalaryProcessesData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SalaryProcessesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _unitPriceCentsMeta =
+      const VerificationMeta('unitPriceCents');
+  @override
+  late final GeneratedColumn<int> unitPriceCents = GeneratedColumn<int>(
+      'unit_price_cents', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _sortOrderMeta =
+      const VerificationMeta('sortOrder');
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+      'sort_order', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns => [id, name, unitPriceCents, sortOrder];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'salary_processes';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<SalaryProcessesData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('unit_price_cents')) {
+      context.handle(
+          _unitPriceCentsMeta,
+          unitPriceCents.isAcceptableOrUnknown(
+              data['unit_price_cents']!, _unitPriceCentsMeta));
+    } else if (isInserting) {
+      context.missing(_unitPriceCentsMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(_sortOrderMeta,
+          sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SalaryProcessesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SalaryProcessesData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      unitPriceCents: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}unit_price_cents'])!,
+      sortOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
+    );
+  }
+
+  @override
+  $SalaryProcessesTable createAlias(String alias) {
+    return $SalaryProcessesTable(attachedDatabase, alias);
+  }
+}
+
+class SalaryProcessesData extends DataClass
+    implements Insertable<SalaryProcessesData> {
+  final int id;
+  final String name;
+  final int unitPriceCents;
+  final int sortOrder;
+  const SalaryProcessesData(
+      {required this.id,
+      required this.name,
+      required this.unitPriceCents,
+      required this.sortOrder});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['unit_price_cents'] = Variable<int>(unitPriceCents);
+    map['sort_order'] = Variable<int>(sortOrder);
+    return map;
+  }
+
+  SalaryProcessesCompanion toCompanion(bool nullToAbsent) {
+    return SalaryProcessesCompanion(
+      id: Value(id),
+      name: Value(name),
+      unitPriceCents: Value(unitPriceCents),
+      sortOrder: Value(sortOrder),
+    );
+  }
+
+  factory SalaryProcessesData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SalaryProcessesData(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      unitPriceCents: serializer.fromJson<int>(json['unitPriceCents']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'unitPriceCents': serializer.toJson<int>(unitPriceCents),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+    };
+  }
+
+  SalaryProcessesData copyWith(
+          {int? id, String? name, int? unitPriceCents, int? sortOrder}) =>
+      SalaryProcessesData(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        unitPriceCents: unitPriceCents ?? this.unitPriceCents,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+  SalaryProcessesData copyWithCompanion(SalaryProcessesCompanion data) {
+    return SalaryProcessesData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      unitPriceCents: data.unitPriceCents.present
+          ? data.unitPriceCents.value
+          : this.unitPriceCents,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SalaryProcessesData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('unitPriceCents: $unitPriceCents, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, unitPriceCents, sortOrder);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SalaryProcessesData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.unitPriceCents == this.unitPriceCents &&
+          other.sortOrder == this.sortOrder);
+}
+
+class SalaryProcessesCompanion extends UpdateCompanion<SalaryProcessesData> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> unitPriceCents;
+  final Value<int> sortOrder;
+  const SalaryProcessesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.unitPriceCents = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+  });
+  SalaryProcessesCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required int unitPriceCents,
+    this.sortOrder = const Value.absent(),
+  })  : name = Value(name),
+        unitPriceCents = Value(unitPriceCents);
+  static Insertable<SalaryProcessesData> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? unitPriceCents,
+    Expression<int>? sortOrder,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (unitPriceCents != null) 'unit_price_cents': unitPriceCents,
+      if (sortOrder != null) 'sort_order': sortOrder,
+    });
+  }
+
+  SalaryProcessesCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? name,
+      Value<int>? unitPriceCents,
+      Value<int>? sortOrder}) {
+    return SalaryProcessesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      unitPriceCents: unitPriceCents ?? this.unitPriceCents,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (unitPriceCents.present) {
+      map['unit_price_cents'] = Variable<int>(unitPriceCents.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SalaryProcessesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('unitPriceCents: $unitPriceCents, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SalaryPieceEntriesTable extends SalaryPieceEntries
+    with TableInfo<$SalaryPieceEntriesTable, SalaryPieceEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SalaryPieceEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _processIdMeta =
+      const VerificationMeta('processId');
+  @override
+  late final GeneratedColumn<int> processId = GeneratedColumn<int>(
+      'process_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+      'day', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _processNameMeta =
+      const VerificationMeta('processName');
+  @override
+  late final GeneratedColumn<String> processName = GeneratedColumn<String>(
+      'process_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _unitPriceCentsMeta =
+      const VerificationMeta('unitPriceCents');
+  @override
+  late final GeneratedColumn<int> unitPriceCents = GeneratedColumn<int>(
+      'unit_price_cents', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _countMeta = const VerificationMeta('count');
+  @override
+  late final GeneratedColumn<int> count = GeneratedColumn<int>(
+      'count', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, processId, day, processName, unitPriceCents, count, note];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'salary_piece_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<SalaryPieceEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('process_id')) {
+      context.handle(_processIdMeta,
+          processId.isAcceptableOrUnknown(data['process_id']!, _processIdMeta));
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+          _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('process_name')) {
+      context.handle(
+          _processNameMeta,
+          processName.isAcceptableOrUnknown(
+              data['process_name']!, _processNameMeta));
+    } else if (isInserting) {
+      context.missing(_processNameMeta);
+    }
+    if (data.containsKey('unit_price_cents')) {
+      context.handle(
+          _unitPriceCentsMeta,
+          unitPriceCents.isAcceptableOrUnknown(
+              data['unit_price_cents']!, _unitPriceCentsMeta));
+    } else if (isInserting) {
+      context.missing(_unitPriceCentsMeta);
+    }
+    if (data.containsKey('count')) {
+      context.handle(
+          _countMeta, count.isAcceptableOrUnknown(data['count']!, _countMeta));
+    } else if (isInserting) {
+      context.missing(_countMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SalaryPieceEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SalaryPieceEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      processId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}process_id']),
+      day: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}day'])!,
+      processName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}process_name'])!,
+      unitPriceCents: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}unit_price_cents'])!,
+      count: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}count'])!,
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
+    );
+  }
+
+  @override
+  $SalaryPieceEntriesTable createAlias(String alias) {
+    return $SalaryPieceEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class SalaryPieceEntry extends DataClass
+    implements Insertable<SalaryPieceEntry> {
+  final int id;
+  final int? processId;
+  final int day;
+  final String processName;
+  final int unitPriceCents;
+  final int count;
+  final String? note;
+  const SalaryPieceEntry(
+      {required this.id,
+      this.processId,
+      required this.day,
+      required this.processName,
+      required this.unitPriceCents,
+      required this.count,
+      this.note});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || processId != null) {
+      map['process_id'] = Variable<int>(processId);
+    }
+    map['day'] = Variable<int>(day);
+    map['process_name'] = Variable<String>(processName);
+    map['unit_price_cents'] = Variable<int>(unitPriceCents);
+    map['count'] = Variable<int>(count);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    return map;
+  }
+
+  SalaryPieceEntriesCompanion toCompanion(bool nullToAbsent) {
+    return SalaryPieceEntriesCompanion(
+      id: Value(id),
+      processId: processId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(processId),
+      day: Value(day),
+      processName: Value(processName),
+      unitPriceCents: Value(unitPriceCents),
+      count: Value(count),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+    );
+  }
+
+  factory SalaryPieceEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SalaryPieceEntry(
+      id: serializer.fromJson<int>(json['id']),
+      processId: serializer.fromJson<int?>(json['processId']),
+      day: serializer.fromJson<int>(json['day']),
+      processName: serializer.fromJson<String>(json['processName']),
+      unitPriceCents: serializer.fromJson<int>(json['unitPriceCents']),
+      count: serializer.fromJson<int>(json['count']),
+      note: serializer.fromJson<String?>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'processId': serializer.toJson<int?>(processId),
+      'day': serializer.toJson<int>(day),
+      'processName': serializer.toJson<String>(processName),
+      'unitPriceCents': serializer.toJson<int>(unitPriceCents),
+      'count': serializer.toJson<int>(count),
+      'note': serializer.toJson<String?>(note),
+    };
+  }
+
+  SalaryPieceEntry copyWith(
+          {int? id,
+          Value<int?> processId = const Value.absent(),
+          int? day,
+          String? processName,
+          int? unitPriceCents,
+          int? count,
+          Value<String?> note = const Value.absent()}) =>
+      SalaryPieceEntry(
+        id: id ?? this.id,
+        processId: processId.present ? processId.value : this.processId,
+        day: day ?? this.day,
+        processName: processName ?? this.processName,
+        unitPriceCents: unitPriceCents ?? this.unitPriceCents,
+        count: count ?? this.count,
+        note: note.present ? note.value : this.note,
+      );
+  SalaryPieceEntry copyWithCompanion(SalaryPieceEntriesCompanion data) {
+    return SalaryPieceEntry(
+      id: data.id.present ? data.id.value : this.id,
+      processId: data.processId.present ? data.processId.value : this.processId,
+      day: data.day.present ? data.day.value : this.day,
+      processName:
+          data.processName.present ? data.processName.value : this.processName,
+      unitPriceCents: data.unitPriceCents.present
+          ? data.unitPriceCents.value
+          : this.unitPriceCents,
+      count: data.count.present ? data.count.value : this.count,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SalaryPieceEntry(')
+          ..write('id: $id, ')
+          ..write('processId: $processId, ')
+          ..write('day: $day, ')
+          ..write('processName: $processName, ')
+          ..write('unitPriceCents: $unitPriceCents, ')
+          ..write('count: $count, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, processId, day, processName, unitPriceCents, count, note);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SalaryPieceEntry &&
+          other.id == this.id &&
+          other.processId == this.processId &&
+          other.day == this.day &&
+          other.processName == this.processName &&
+          other.unitPriceCents == this.unitPriceCents &&
+          other.count == this.count &&
+          other.note == this.note);
+}
+
+class SalaryPieceEntriesCompanion extends UpdateCompanion<SalaryPieceEntry> {
+  final Value<int> id;
+  final Value<int?> processId;
+  final Value<int> day;
+  final Value<String> processName;
+  final Value<int> unitPriceCents;
+  final Value<int> count;
+  final Value<String?> note;
+  const SalaryPieceEntriesCompanion({
+    this.id = const Value.absent(),
+    this.processId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.processName = const Value.absent(),
+    this.unitPriceCents = const Value.absent(),
+    this.count = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  SalaryPieceEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    this.processId = const Value.absent(),
+    required int day,
+    required String processName,
+    required int unitPriceCents,
+    required int count,
+    this.note = const Value.absent(),
+  })  : day = Value(day),
+        processName = Value(processName),
+        unitPriceCents = Value(unitPriceCents),
+        count = Value(count);
+  static Insertable<SalaryPieceEntry> custom({
+    Expression<int>? id,
+    Expression<int>? processId,
+    Expression<int>? day,
+    Expression<String>? processName,
+    Expression<int>? unitPriceCents,
+    Expression<int>? count,
+    Expression<String>? note,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (processId != null) 'process_id': processId,
+      if (day != null) 'day': day,
+      if (processName != null) 'process_name': processName,
+      if (unitPriceCents != null) 'unit_price_cents': unitPriceCents,
+      if (count != null) 'count': count,
+      if (note != null) 'note': note,
+    });
+  }
+
+  SalaryPieceEntriesCompanion copyWith(
+      {Value<int>? id,
+      Value<int?>? processId,
+      Value<int>? day,
+      Value<String>? processName,
+      Value<int>? unitPriceCents,
+      Value<int>? count,
+      Value<String?>? note}) {
+    return SalaryPieceEntriesCompanion(
+      id: id ?? this.id,
+      processId: processId ?? this.processId,
+      day: day ?? this.day,
+      processName: processName ?? this.processName,
+      unitPriceCents: unitPriceCents ?? this.unitPriceCents,
+      count: count ?? this.count,
+      note: note ?? this.note,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (processId.present) {
+      map['process_id'] = Variable<int>(processId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (processName.present) {
+      map['process_name'] = Variable<String>(processName.value);
+    }
+    if (unitPriceCents.present) {
+      map['unit_price_cents'] = Variable<int>(unitPriceCents.value);
+    }
+    if (count.present) {
+      map['count'] = Variable<int>(count.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SalaryPieceEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('processId: $processId, ')
+          ..write('day: $day, ')
+          ..write('processName: $processName, ')
+          ..write('unitPriceCents: $unitPriceCents, ')
+          ..write('count: $count, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6624,6 +7265,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $CustomTemplatesTable(this);
   late final $RecurringSeriesRowsTable recurringSeriesRows =
       $RecurringSeriesRowsTable(this);
+  late final $SalaryProcessesTable salaryProcesses =
+      $SalaryProcessesTable(this);
+  late final $SalaryPieceEntriesTable salaryPieceEntries =
+      $SalaryPieceEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6645,7 +7290,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         shiftDayExtras,
         shiftDayNotes,
         customTemplates,
-        recurringSeriesRows
+        recurringSeriesRows,
+        salaryProcesses,
+        salaryPieceEntries
       ];
 }
 
@@ -10123,6 +10770,372 @@ typedef $$RecurringSeriesRowsTableProcessedTableManager = ProcessedTableManager<
     ),
     RecurringSeriesRow,
     PrefetchHooks Function()>;
+typedef $$SalaryProcessesTableCreateCompanionBuilder = SalaryProcessesCompanion
+    Function({
+  Value<int> id,
+  required String name,
+  required int unitPriceCents,
+  Value<int> sortOrder,
+});
+typedef $$SalaryProcessesTableUpdateCompanionBuilder = SalaryProcessesCompanion
+    Function({
+  Value<int> id,
+  Value<String> name,
+  Value<int> unitPriceCents,
+  Value<int> sortOrder,
+});
+
+class $$SalaryProcessesTableFilterComposer
+    extends Composer<_$AppDatabase, $SalaryProcessesTable> {
+  $$SalaryProcessesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get unitPriceCents => $composableBuilder(
+      column: $table.unitPriceCents,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnFilters(column));
+}
+
+class $$SalaryProcessesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SalaryProcessesTable> {
+  $$SalaryProcessesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get unitPriceCents => $composableBuilder(
+      column: $table.unitPriceCents,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SalaryProcessesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SalaryProcessesTable> {
+  $$SalaryProcessesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get unitPriceCents => $composableBuilder(
+      column: $table.unitPriceCents, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+}
+
+class $$SalaryProcessesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SalaryProcessesTable,
+    SalaryProcessesData,
+    $$SalaryProcessesTableFilterComposer,
+    $$SalaryProcessesTableOrderingComposer,
+    $$SalaryProcessesTableAnnotationComposer,
+    $$SalaryProcessesTableCreateCompanionBuilder,
+    $$SalaryProcessesTableUpdateCompanionBuilder,
+    (
+      SalaryProcessesData,
+      BaseReferences<_$AppDatabase, $SalaryProcessesTable, SalaryProcessesData>
+    ),
+    SalaryProcessesData,
+    PrefetchHooks Function()> {
+  $$SalaryProcessesTableTableManager(
+      _$AppDatabase db, $SalaryProcessesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SalaryProcessesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SalaryProcessesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SalaryProcessesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<int> unitPriceCents = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
+          }) =>
+              SalaryProcessesCompanion(
+            id: id,
+            name: name,
+            unitPriceCents: unitPriceCents,
+            sortOrder: sortOrder,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String name,
+            required int unitPriceCents,
+            Value<int> sortOrder = const Value.absent(),
+          }) =>
+              SalaryProcessesCompanion.insert(
+            id: id,
+            name: name,
+            unitPriceCents: unitPriceCents,
+            sortOrder: sortOrder,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$SalaryProcessesTable, SalaryProcessesData>(
+                        table),
+                    BaseReferences<_$AppDatabase, $SalaryProcessesTable,
+                        SalaryProcessesData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SalaryProcessesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SalaryProcessesTable,
+    SalaryProcessesData,
+    $$SalaryProcessesTableFilterComposer,
+    $$SalaryProcessesTableOrderingComposer,
+    $$SalaryProcessesTableAnnotationComposer,
+    $$SalaryProcessesTableCreateCompanionBuilder,
+    $$SalaryProcessesTableUpdateCompanionBuilder,
+    (
+      SalaryProcessesData,
+      BaseReferences<_$AppDatabase, $SalaryProcessesTable, SalaryProcessesData>
+    ),
+    SalaryProcessesData,
+    PrefetchHooks Function()>;
+typedef $$SalaryPieceEntriesTableCreateCompanionBuilder
+    = SalaryPieceEntriesCompanion Function({
+  Value<int> id,
+  Value<int?> processId,
+  required int day,
+  required String processName,
+  required int unitPriceCents,
+  required int count,
+  Value<String?> note,
+});
+typedef $$SalaryPieceEntriesTableUpdateCompanionBuilder
+    = SalaryPieceEntriesCompanion Function({
+  Value<int> id,
+  Value<int?> processId,
+  Value<int> day,
+  Value<String> processName,
+  Value<int> unitPriceCents,
+  Value<int> count,
+  Value<String?> note,
+});
+
+class $$SalaryPieceEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $SalaryPieceEntriesTable> {
+  $$SalaryPieceEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get processId => $composableBuilder(
+      column: $table.processId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get processName => $composableBuilder(
+      column: $table.processName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get unitPriceCents => $composableBuilder(
+      column: $table.unitPriceCents,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get count => $composableBuilder(
+      column: $table.count, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
+}
+
+class $$SalaryPieceEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SalaryPieceEntriesTable> {
+  $$SalaryPieceEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get processId => $composableBuilder(
+      column: $table.processId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get processName => $composableBuilder(
+      column: $table.processName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get unitPriceCents => $composableBuilder(
+      column: $table.unitPriceCents,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get count => $composableBuilder(
+      column: $table.count, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SalaryPieceEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SalaryPieceEntriesTable> {
+  $$SalaryPieceEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get processId =>
+      $composableBuilder(column: $table.processId, builder: (column) => column);
+
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get processName => $composableBuilder(
+      column: $table.processName, builder: (column) => column);
+
+  GeneratedColumn<int> get unitPriceCents => $composableBuilder(
+      column: $table.unitPriceCents, builder: (column) => column);
+
+  GeneratedColumn<int> get count =>
+      $composableBuilder(column: $table.count, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+}
+
+class $$SalaryPieceEntriesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SalaryPieceEntriesTable,
+    SalaryPieceEntry,
+    $$SalaryPieceEntriesTableFilterComposer,
+    $$SalaryPieceEntriesTableOrderingComposer,
+    $$SalaryPieceEntriesTableAnnotationComposer,
+    $$SalaryPieceEntriesTableCreateCompanionBuilder,
+    $$SalaryPieceEntriesTableUpdateCompanionBuilder,
+    (
+      SalaryPieceEntry,
+      BaseReferences<_$AppDatabase, $SalaryPieceEntriesTable, SalaryPieceEntry>
+    ),
+    SalaryPieceEntry,
+    PrefetchHooks Function()> {
+  $$SalaryPieceEntriesTableTableManager(
+      _$AppDatabase db, $SalaryPieceEntriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SalaryPieceEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SalaryPieceEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SalaryPieceEntriesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int?> processId = const Value.absent(),
+            Value<int> day = const Value.absent(),
+            Value<String> processName = const Value.absent(),
+            Value<int> unitPriceCents = const Value.absent(),
+            Value<int> count = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+          }) =>
+              SalaryPieceEntriesCompanion(
+            id: id,
+            processId: processId,
+            day: day,
+            processName: processName,
+            unitPriceCents: unitPriceCents,
+            count: count,
+            note: note,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int?> processId = const Value.absent(),
+            required int day,
+            required String processName,
+            required int unitPriceCents,
+            required int count,
+            Value<String?> note = const Value.absent(),
+          }) =>
+              SalaryPieceEntriesCompanion.insert(
+            id: id,
+            processId: processId,
+            day: day,
+            processName: processName,
+            unitPriceCents: unitPriceCents,
+            count: count,
+            note: note,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$SalaryPieceEntriesTable, SalaryPieceEntry>(
+                        table),
+                    BaseReferences<_$AppDatabase, $SalaryPieceEntriesTable,
+                        SalaryPieceEntry>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SalaryPieceEntriesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SalaryPieceEntriesTable,
+    SalaryPieceEntry,
+    $$SalaryPieceEntriesTableFilterComposer,
+    $$SalaryPieceEntriesTableOrderingComposer,
+    $$SalaryPieceEntriesTableAnnotationComposer,
+    $$SalaryPieceEntriesTableCreateCompanionBuilder,
+    $$SalaryPieceEntriesTableUpdateCompanionBuilder,
+    (
+      SalaryPieceEntry,
+      BaseReferences<_$AppDatabase, $SalaryPieceEntriesTable, SalaryPieceEntry>
+    ),
+    SalaryPieceEntry,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10164,4 +11177,8 @@ class $AppDatabaseManager {
       $$CustomTemplatesTableTableManager(_db, _db.customTemplates);
   $$RecurringSeriesRowsTableTableManager get recurringSeriesRows =>
       $$RecurringSeriesRowsTableTableManager(_db, _db.recurringSeriesRows);
+  $$SalaryProcessesTableTableManager get salaryProcesses =>
+      $$SalaryProcessesTableTableManager(_db, _db.salaryProcesses);
+  $$SalaryPieceEntriesTableTableManager get salaryPieceEntries =>
+      $$SalaryPieceEntriesTableTableManager(_db, _db.salaryPieceEntries);
 }

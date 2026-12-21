@@ -14,11 +14,13 @@ import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
 import 'christmas_scene.dart';
 import '../../core/widgets/christmas_celebration.dart';
+import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
 import '../../data/app_repository.dart';
+import '../salary/salary_screen.dart';
 
 class SupporterScreen extends ConsumerWidget {
   const SupporterScreen({super.key});
@@ -30,6 +32,8 @@ class SupporterScreen extends ConsumerWidget {
         ref.watch(appSettingsProvider.select((s) => s.christmasTheme));
     final overlaySchedules =
         ref.watch(appSettingsProvider.select((s) => s.overlaySchedules));
+    final salaryEnabled =
+        ref.watch(appSettingsProvider.select((s) => s.salaryEnabled));
     final notifier = ref.read(appSettingsProvider.notifier);
     return Scaffold(
       appBar: AppBar(
@@ -152,6 +156,64 @@ class SupporterScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppTokens.spaceSm),
+            // 工资计算（v0.15.4）：同款开关卡。不动排班 / 闹钟，拨动只落盘，
+            // 不需要重排闹钟；关掉只隐藏入口，配置保留。
+            GlassTile(
+              translucentFill: false,
+              padding: const EdgeInsets.all(AppTokens.spaceLg),
+              child: Row(
+                children: [
+                  Icon(Icons.receipt_long_outlined,
+                      size: AppTokens.iconMd, color: primary),
+                  const SizedBox(width: AppTokens.spaceMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(L10n.salarySupporterTitle,
+                            style: AppTokens.labelStrong),
+                        const SizedBox(height: AppTokens.gapHair),
+                        Text(
+                          salaryEnabled
+                              ? L10n.salarySupporterHintOn
+                              : L10n.salarySupporterHintOff,
+                          style: AppTokens.microText.copyWith(
+                              color: AppTokens.inkMuted(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.spaceSm),
+                  GlassSwitch(
+                    key: const Key('supporter-salary-switch'),
+                    value: salaryEnabled,
+                    onChanged: (bool v) => notifier.setSalaryEnabled(v),
+                  ),
+                ],
+              ),
+            ),
+            if (salaryEnabled) ...[
+              const SizedBox(height: AppTokens.spaceSm),
+              GlassTile(
+                translucentFill: false,
+                padding: EdgeInsets.zero,
+                child: GlassPressable(
+                  child: ListTile(
+                    key: const Key('supporter-salary-open'),
+                    leading: Icon(Icons.receipt_long_outlined,
+                        size: AppTokens.iconMd, color: primary),
+                    title: Text(L10n.salaryOpen,
+                        style: AppTokens.labelStrong),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const SalaryScreen()),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             // 开关打开后，下半屏不再空着：一张静止的圣诞卡，三档各画一种。
             if (christmas) ...<Widget>[
               const SizedBox(height: AppTokens.space2xl),

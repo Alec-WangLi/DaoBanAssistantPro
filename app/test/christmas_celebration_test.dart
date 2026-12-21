@@ -504,6 +504,10 @@ void main() {
       expect(find.byType(ChristmasCelebration), findsNothing);
       final Finder sw = find.byKey(const Key('supporter-christmas-switch'));
       expect(sw, findsOneWidget);
+      // v0.15.4 起工资计算开关卡插在来信与圣诞外观之间，先滚到圣诞开关。
+      await tester.scrollUntilVisible(sw, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
 
       // ① 关 → 开：播。
       await tester.tap(sw);

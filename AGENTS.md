@@ -22,6 +22,7 @@
 | 颜色 / 布局 / 弹窗 / 触觉 / 字号 / 视觉工装 | `docs/decisions/ui-rules.md` |
 | 性能测量 / 装测试包 / 动包名 | `docs/decisions/perf-testing.md` |
 | 发版 / 分支 / 签名 / 官网部署 | `docs/decisions/release.md` |
+| 工资计算 / 计件 / 法定节假日核算 | `docs/decisions/salary.md` |
 
 ## 技能纪律（2026-11-06 用户拍板；此前多次「该用没用」，靠记忆汇报）
 
@@ -85,6 +86,7 @@ core/haptics.dart            触觉词汇表：三档 `Haptics.select()/commit()
 core/widgets/                共享玻璃组件（见下）
 domain/shift_rotation.dart   轮换引擎（纯 Dart 可单测）+ dayNumber()/dateOnly()
 domain/lunar_info.dart       农历（lunar_plus）
+domain/salary_*.dart         工资计算域层（salary_config/salary_model/salary_modes/salary_tax/salary_calc/salary_export + piece_work + statutory_holiday，纯 Dart 可单测）
 data/                        Drift 表 + app_repository + Riverpod providers + seed
 state/app_settings.dart      主题/主色调/语言（Riverpod StateNotifier）
 features/calendar/           月历（+ info_card_metrics：底栏信息卡高度的测算） + 排班编辑器 + 排班管理
@@ -93,6 +95,7 @@ features/schedule/           待办/日程
 features/home/               底部导航壳（PageView + 悬浮玻璃胶囊）
 features/profile/            我的页 + 权限卡 + app_dialogs（更新日志/使用引导）+ supporter 页 / 圣诞贺卡 / 过场入口
 features/widget/            桌面小组件的快照生成与投递（原生侧见 android/.../ShiftWidgetBase.kt + 三张 `*WidgetProvider.kt`）
+features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v0.15.4，支持者专属开关，口径见 docs/decisions/salary.md）
 ```
 
 ## 共享玻璃组件（core/widgets/）
@@ -201,9 +204,9 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.4(+252) 测试版**：**工资计算上线（支持者专属功能开关）**。入口两处：统计页顶部「本月预计工资」入口卡（仅 `salaryFeatureActiveProvider` 为真时渲染）与支持者页开关卡 + 「打开工资计算」行；`salaryEnabled` 默认关，关掉不清配置。四种计薪：月薪（21.75 天、150/200/300%、法定另付/合计、综合工时 165h20m、调休抵扣、每班扣休息、请假扣款比例）、时薪 / 日薪（逐天补记工时复用 `ShiftDayExtras`）、计件（工序 + 单价快照，新表 `SalaryProcesses` / `SalaryPieceEntries`，schema **24**）；社保公积金 8/2/0.5/12% 可改、个税累计预扣 7 级、夜班按班/按小时、逐日日期性质覆盖、反推时薪、年视图合并、每笔算式、CSV 导出（BOM + CRLF + RFC4180，走 `BackupIo.saveTempFile`）。域层 `domain/salary_*.dart`、`piece_work.dart`、`statutory_holiday.dart`；页面 `features/salary/`（E14 拆成 screen / cards / widgets / sheets / piece_reverse_sheets / settings_screen / settings_form / settings_sections）；口径与坑见 `docs/decisions/salary.md`。新增 61 条用例（单测 1740 → **1801**，`ci.yml` `EXPECTED_TESTS` 同步），analyze 0 issue；视觉工装新增六屏（111~116），`text_fit_guard` / `contrast_audit` / `render_screens` 全绿。顺手修：月薪明细补「基本工资 / 固定补贴」两行、反推时薪弹层自读 provider、设置表单控制器 `late final` → `late` + `didUpdateWidget` 回填。
 - **v0.15.3(+251) 测试版**：**「恢复轮转」不再清掉当天的调班备注**（2026-12-21 用户拍板）。`calendar_screen.dart` 的 `adjustDays` 里 `choice.restore` 分支只调 `clearDayOverrides` / `clearDayOverridesForSchedule`，不再顺手 `setDayNote(..., null)`（单日 / 多日 / 叠加轨共用）；要删备注走弹层「清空备注 → 保存备注」。帮助文案、`README.md`、`PRODUCT_SPEC.md`、`docs/decisions/todo.md` 与 `schedule.md` 同步；新增 4 条用例（单日 / 多日 / 叠加轨 / 仓库层），单测 1736 → **1740**；analyze 0 issue；无 UI 布局改动未重跑视觉工装。
 - **v0.15.2(+250) 测试版**：**审计收口（三批由三个子会话执行：`85ab9f9` A / `94e7294` B / `4d40e54` C）**。① A 用户可感知修复：检查更新/下载 APK 外层与空闲超时 + 失败删半截文件、关于页防连点；英文格子标签（班/W、加/OT、小样 S）与测试闹钟标题走 L10n，i18n 守门补 `TextSpan(text:)` 与具名参数盲区；帮助文案入口更正（统计 / 面板底部 / 关于）、「专属功能」→「支持者功能」；信息卡缓存键纳入 `holidayDataRevision`；诊断包与 CSV 导出 `finally` 删临时文件。② B 发布与门禁：`release.ps1` 第 8 步查退出码、内置证书 SHA-256 常量；PreToolUse 改 `scripts/pretooluse-gate.sh` + `pretooluse_gate.py`（只对真 `git commit` / `git tag` 跑 `verify-done --full`，失败 `exit 2`），settings 去掉 `if` 键并同步 `gates-template/`；`standards_check.py` 进 CI 并对 gitignored 路径报红。③ C 文档漂移：`CONTRIBUTING` / issue 模板死链 + `link_check.py` 扩范围；`schedule.md` 主键、`data.md` schemaVersion 23；README Dart ≥ 3.13、`BUILD.md`、`PRODUCT_SPEC.md` 依赖与三通道、规范层标题 D1–D17 / E1–E19 与守门矩阵（55.8 KB）。单测 1717 → **1736**（A 批 +19，`ci.yml` 同步）；analyze 0 issue；无 UI 布局改动未重跑视觉工装。
-- **v0.15.1(+249) 测试版**：**依赖例行月度升级 + 真机覆盖安装验证**（无 UI / 功能改动）。① pub：`drift` / `drift_dev` 2.36.0、`flutter_local_notifications` 23.2.0、`build_runner` 2.17.2、`sqlite3` 3.9.3（APK 内 SQLite 3.54.0）；按固定 Flutter 3.47.2 重新解析 `pubspec.lock`（移除 `listen 1.0.1`、`test_api` 回 0.7.12）。② Gradle：AGP 9.5.3 / Kotlin 2.5.0 / Gradle 9.9.4 / desugar_jdk_libs 2.1.5 / androidx.core 1.20.0。③ CI：`subosito/flutter-action` 2.24.0。④ `flutter_riverpod` 3.5.0 为破坏性大版本（`valueOrNull` 删、`StateProvider`/`StateNotifierProvider` 挪 `legacy.dart`、`Override` 不再从主入口导出；165 处 analyze error），PR #24 已关并在 `.github/dependabot.yml` 忽略该包 major（beta 与 main 同步）。⑤ `BUILD.md` / `CONTRIBUTING.md` 的 SDK 要求改 `android-37.0` / `build-tools 36.0.0`。真机 25102RKBEC（Android 17 / SDK 37）覆盖安装验证：数据保留（DB md5 前后一致）、冷启动、四主页面、关于页、版本更新弹窗、检查更新、2027 节假日、测试闹钟响铃、桌面小组件、系统闹钟 14 条均正常，logcat 无 FATAL。单测 1717（未增）；analyze 0 issue；无 UI 改动未重跑视觉工装。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

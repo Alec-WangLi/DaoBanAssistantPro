@@ -3,6 +3,8 @@
 // 「要渲染/审计哪些界面、各出哪些变体」只有一份定义，出图与对比度审计共用。
 // 两边各写一份清单的话，迟早会有一边漏掉某屏，而漏掉是不会报错的。
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
@@ -19,6 +21,8 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/custom_alarm_rule.dart';
 import 'package:shiftassistantpro/domain/recurring_todo.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
+import 'package:shiftassistantpro/domain/piece_work.dart';
+import 'package:shiftassistantpro/domain/salary_config.dart';
 import 'package:shiftassistantpro/domain/shift_ref.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_ringing_screen.dart';
@@ -47,6 +51,8 @@ import 'package:shiftassistantpro/features/profile/supporter_screen.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_panel.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_series_editor.dart';
+import 'package:shiftassistantpro/features/salary/salary_screen.dart';
+import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
 import 'package:shiftassistantpro/features/stats/export_sheet.dart';
 import 'package:shiftassistantpro/features/stats/stats_screen.dart';
@@ -123,8 +129,64 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
           'christmasTheme': true,
           'christmasLook': 3, // ChristmasLook.playful
         },
+      // 工资计算（v0.15.4）：支持者专属开关 + 配置。
+      '111_salary_empty' => const <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+        },
+      '112_salary_month' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualConfigJson,
+        },
+      '113_salary_hourly' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualHourlyJson,
+        },
+      '114_salary_piece' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualPieceJson,
+        },
+      '115_salary_settings' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualConfigJson,
+        },
+      '116_supporter_salary_on' => const <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+        },
       _ => const <String, Object>{},
     };
+
+/// 月薪配置样本：基本工资 4350、固定补贴 300、夜班按班 30、社保个税都开。
+final String _salaryVisualConfigJson = jsonEncode(const SalaryConfig(
+  mode: SalaryPayMode.monthly,
+  name: '张三',
+  basicCents: 435000,
+  fixedCents: 30000,
+  nightAllowanceCents: 3000,
+  breakMinutesPerShift: 60,
+  socialEnabled: true,
+  taxEnabled: true,
+  taxSpecialMonthlyCents: 100000,
+).toJson());
+
+/// 时薪配置样本：30 元/小时，夜班按班 30。
+final String _salaryVisualHourlyJson = jsonEncode(const SalaryConfig(
+  mode: SalaryPayMode.hourly,
+  name: '李四',
+  hourlyRateCents: 3000,
+  nightAllowanceCents: 3000,
+).toJson());
+
+/// 计件配置样本。
+final String _salaryVisualPieceJson = jsonEncode(const SalaryConfig(
+  mode: SalaryPayMode.piece,
+  name: '王五',
+).toJson());
 
 final List<VisualScreen> visualScreens = [
   (
@@ -1043,6 +1105,57 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 工资计算 · 未配置（v0.15.4）：空状态引导卡。
+    slug: '111_salary_empty',
+    title: '工资 · 未配置',
+    build: (db) async => const SalaryScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资计算 · 月薪：大数字、明细、工时、计薪记录、口径卡。
+    slug: '112_salary_month',
+    title: '工资 · 月薪',
+    build: (db) async {
+      await seedTodayDayExtra(db);
+      return const SalaryScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资计算 · 时薪：计薪记录卡（补记工时的行）。
+    slug: '113_salary_hourly',
+    title: '工资 · 时薪',
+    build: (db) async {
+      await seedTodayDayExtra(db);
+      return const SalaryScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资计算 · 计件：工序 chips + 件数步进 + 记录列表。
+    slug: '114_salary_piece',
+    title: '工资 · 计件',
+    build: (db) async {
+      await seedSalaryPieceSample(db);
+      return const SalaryScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资设置页（v0.15.4）：分组表单。
+    slug: '115_salary_settings',
+    title: '工资 · 设置',
+    build: (db) async => const SalarySettingsScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 支持者页 · 工资计算开关已打开：开关卡 + 「打开工资计算 ›」入口行。
+    slug: '116_supporter_salary_on',
+    title: '支持者专属 · 工资计算已开',
+    build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
     // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
     // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
@@ -1055,6 +1168,29 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
 ];
+
+/// 给「今天」记两笔计件（两条工序）—— 计件视图与设置页的工序表出图样本。
+Future<void> seedSalaryPieceSample(AppDatabase db) async {
+  final repo = AppRepository(db);
+  final today = dayNumber(dateOnly(appNow()));
+  final p1 = await repo.savePieceProcess(const PieceProcess(
+      name: '车缝', unitPriceCents: 250, order: 0));
+  final p2 = await repo.savePieceProcess(const PieceProcess(
+      name: '包装', unitPriceCents: 100, order: 1));
+  await repo.addPieceEntry(PieceEntry(
+      processId: p1,
+      day: today,
+      processName: '车缝',
+      unitPriceCents: 250,
+      count: 42,
+      note: 'A 线'));
+  await repo.addPieceEntry(PieceEntry(
+      processId: p2,
+      day: today,
+      processName: '包装',
+      unitPriceCents: 100,
+      count: 30));
+}
 
 /// 「请假 / 加班时长」弹层的宿主 —— **只为工装存在，不进 `lib/`**。
 ///
@@ -1653,6 +1789,12 @@ const Map<String, double> visualScrollDown = {
   // 大数字卡。环图/柱图是这一版的主视觉，必须真的被眼睛看过（2026-11-23）。
   '74_stats_month': 900,
   '75_stats_year': 1400,
+  // 工资页（v0.15.4）：月薪明细 / 工时 / 计薪记录 / 覆盖 / 口径卡都在首屏之下。
+  '112_salary_month': 700,
+  '113_salary_hourly': 700,
+  '114_salary_piece': 500,
+  // 支持者页的工资开关卡在来信与圣诞外观之间；入口行在开关下方。
+  '116_supporter_salary_on': 320,
 };
 
 /// 打赏弹层的宿主 —— **只为工装存在，不进 `lib/`**。

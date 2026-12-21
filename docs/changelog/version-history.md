@@ -51,3 +51,4 @@
 → 0.15.1(+249) 测试版（依赖例行月度升级：drift 2.36.0 / flutter_local_notifications 23.2.0 / sqlite3 3.9.3；AGP 9.5.3 / Kotlin 2.5.0 / Gradle 9.9.4 / androidx.core 1.20.0；flutter-action 2.24.0；riverpod 3.5.0 major 已忽略；真机覆盖安装验证通过；详见 `docs/changelog/v0.15.md`）
 → 0.15.2(+250) 测试版（审计收口：更新检查/下载超时与防重入、英文漏中文、帮助文案指错入口、节假日信息卡缓存、临时文件清理；发布脚本退出码、PreToolUse 钩子过滤并真拦截、规范守门进 CI、签名指纹常量；死链 / 数据模型 / 版本与目录 / 产品规格 / 规范层漂移收口；详见 `docs/changelog/v0.15.md`）
 → 0.15.3(+251) 测试版（「恢复轮转」只恢复班次、不再清掉当天的调班备注；帮助文案同步写明；详见 `docs/changelog/v0.15.md`）
+→ 0.15.4(+252) 测试版（工资计算上线（支持者专属功能开关）：月薪 / 时薪 / 日薪 / 计件四种计薪、社保公积金与个税累计预扣、夜班津贴、逐日日期性质覆盖、反推时薪、年视图、CSV 导出；新表 salary_processes / salary_piece_entries，schema 24；详见 `docs/changelog/v0.15.md`）

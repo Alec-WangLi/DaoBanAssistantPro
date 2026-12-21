@@ -41,6 +41,11 @@ void main() {
         isFalse,
         reason: '默认关，不能替用户静默打开一个还没上线的外观');
 
+    // v0.15.4 起工资计算开关卡插在来信与圣诞外观之间，圣诞开关落到首屏外。
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('supporter-christmas-switch')), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester
         .tap(find.byKey(const Key('supporter-christmas-switch')));
     // v0.14.31 起贺卡自带常驻落雪（独立 Ticker），ListView 预取范围里一构建

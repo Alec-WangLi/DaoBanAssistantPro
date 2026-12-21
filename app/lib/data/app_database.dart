@@ -455,6 +455,33 @@ class ScheduleOverlayRows extends Table {
   DateTimeColumn get endDate => dateTime().nullable()();
 }
 
+/// 计件工序表（v24）：名称 + 单价（分/件）+ 排序。计件制的「工序 × 单价」。
+///
+/// 单价改了对历史记录不生效 —— 计件记录里存的是**写入时的快照**
+/// （见 `PieceEntry` / [SalaryPieceEntries]），所以改价只影响之后的记录。
+/// 表名带 `Rows` 后缀与全库同一条约定（drift 行类叫 `SalaryProcessRow`）。
+class SalaryProcesses extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get unitPriceCents => integer()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+/// 计件记录表（v24）：「某天、某工序、多少件」一条。
+///
+/// 和 `ShiftDayExtras` 分家的理由：那张表一天一条、分钟数是主键的一部分；计件
+/// 要「一天多条不同工序」且单价存快照。`day` 走 `dayNumber` 口径；`processId`
+/// 只作溯源用（工序删了记录仍在，展示靠 `processName`）。
+class SalaryPieceEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get processId => integer().nullable()();
+  IntColumn get day => integer()();
+  TextColumn get processName => text()();
+  IntColumn get unitPriceCents => integer()();
+  IntColumn get count => integer()();
+  TextColumn get note => text().nullable()();
+}
+
 @DriftDatabase(tables: [
   ShiftScheduleRows,
   ScheduleSpanRows,
@@ -473,6 +500,8 @@ class ScheduleOverlayRows extends Table {
   ShiftDayNotes,
   CustomTemplates,
   RecurringSeriesRows,
+  SalaryProcesses,
+  SalaryPieceEntries,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'shiftassistantpro'));
@@ -481,7 +510,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   /// 当前 schema 版本（备份导入时用来拒绝「来自更新版本」的库）。
-  static const int schemaVersionNumber = 23;
+  static const int schemaVersionNumber = 24;
 
   @override
   int get schemaVersion => schemaVersionNumber;
@@ -490,6 +519,11 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
+          if (from < 24) {
+            // 工资计算 · 计件：工序表 + 件数记录表（纯新增两张表，一行既有数据都不碰）。
+            await m.createTable(salaryProcesses);
+            await m.createTable(salaryPieceEntries);
+          }
           if (from < 23) {
             // 组合模板的叠加配置列（老模板由默认空串兜底）+ 手动临时班次表。
             //

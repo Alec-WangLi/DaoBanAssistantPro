@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.4\n'
+    '· 「工资计算」上线（支持者专属功能开关）：在「我的 → 支持者 → 支持者功能」打开后，统计页顶部会出现本月预计工资入口，支持者页也有「打开工资计算」入口；关闭开关不会清掉已填配置\n'
+    '· 支持月薪 / 时薪 / 日薪 / 计件四种计薪方式：月薪按排班自动算工作日加班 150%、休息日 200%、法定节假日 300%（另付 / 合计可切）、综合工时超额、请假扣款与调休抵扣；时薪 / 日薪可逐天补记工时；计件可维护工序单价并逐笔记件数\n'
+    '· 社保公积金（养老 / 医疗 / 失业 / 公积金比例与基数上下限）、个税累计预扣（每月减除 5000、专项附加扣除、可填此前已预扣）、夜班津贴按班或按小时，全部可调\n'
+    '· 每笔金额旁写明算式（如「3小时 × ¥25 × 150%」）；还能手动覆盖某天的日期性质、反推时薪、导出工资明细 CSV\n'
+    '\n'
         'v0.15.3\n'
     '· 「恢复轮转」现在只恢复班次，不再把当天写的调班备注一起清掉 —— 想删备注，在「调整班次」面板里把备注清空后点「保存备注」\n'
     '\n'
@@ -99,14 +105,15 @@ const String _changelogZh =
     '\n'
         'v0.14.28\n'
     '· 桌面小组件月历分清月份：上个月、下个月那几格整体再淡一档 —— 日期变灰之外，班次胶囊也一起变淡、简称字改灰，本月保持原样，一眼就能看出哪几格属于本月\n'
-    '\n'
-        'v0.14.27\n'
-    '· 排班名称更好懂了：原来的「主方案 / 叠加排班表」统一改称「主排班 / 附加排班」，临时加的班叫「临时班次」；排班管理里的「显示名称」「显示颜色」一眼就明白，日历筛选与批量调班也跟着改名\n'
-    '· 附加排班管理行重新排版：窄屏下日期范围与上下移按钮自动换到第二行，字号放大或小窗里不再挤成一团\n'
-    '· 闹钟页自适应：「未来 30 天」没有班次闹钟时，上半屏不再空一大块，自定义闹钟紧跟在提示下方；两边都有内容时仍各占一半独立滚动\n'
     ;
 
 const String _changelogEn =
+            'v0.15.4\n'
+    '· Pay calculator arrives (a supporter feature switch): turn it on under Me > Supporter > Supporter features and a monthly estimated pay entry appears at the top of Statistics, plus an Open pay calculator row on the Supporter page; switching it off keeps your settings\n'
+    '· Four pay modes: monthly, hourly, daily and piece work. Monthly follows your schedule: weekday overtime 150%, rest-day 200%, statutory holidays 300% (in addition or total), comprehensive hours, leave deductions and time-off offset; hourly / daily let you log hours per day; piece work keeps a process list with unit prices and per-entry piece counts\n'
+    '· Social insurance and housing fund (pension / medical / unemployment / housing fund rates plus base floor and cap), cumulative income tax (5000 monthly allowance, special deductions, prior withholding), night allowance per shift or per hour - all adjustable\n'
+    '· Every amount shows its formula (e.g. 3h x 25 x 150%); you can also override a day\'s type, derive an hourly rate from paid overtime, and export a pay breakdown as CSV\n'
+    '\n'
             'v0.15.3\n'
     '· Restore rotation now only restores the shift and no longer clears the note you wrote for that day - to delete a note, clear it in the Adjust shift sheet and tap Save note\n'
     '\n'
@@ -157,11 +164,6 @@ const String _changelogEn =
     '\n'
             'v0.14.28\n'
     '· Home widget month view: days from the previous and next months now fade as a whole - the shift pills fade and their labels turn grey along with the grey date numbers, while the current month stays crisp, so the month boundaries are clear at a glance\n'
-    '\n'
-            'v0.14.27\n'
-    '· Clearer schedule names: Main / overlay schedules are now Main schedule / Additional schedules, and a one-off shift is a Manual shift; the overlay editor labels are Display name and Display colour, and the calendar filters and batch-adjust picker follow the same wording\n'
-    '· Overlay schedule rows have a new responsive layout: on narrow screens the date range and reorder arrows move to a second line, so they no longer crowd together with large fonts or in small windows\n'
-    '· The alarm page now adapts: when the upcoming 30-day shift alarms list is empty, custom alarms move up right below the notice instead of being pushed down by a large empty half-screen; when both lists have content they still split the screen and scroll independently\n'
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

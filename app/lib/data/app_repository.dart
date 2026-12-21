@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/day_extra.dart';
 import '../domain/custom_alarm_rule.dart';
 import '../domain/monthly_pattern.dart';
+import '../domain/piece_work.dart';
 import '../domain/recurring_todo.dart';
 import '../domain/schedule_chain.dart';
 import '../domain/schedule_template.dart';
@@ -27,6 +28,16 @@ export 'app_database.dart';
 /// 上限来自原生 id 空间与提醒密度：每轨 600 个号，加了叠加之后界面格子、
 /// 信息卡与同刻合并都按 4 轨设计；再多一天里的事排不开。
 const int kMaxOverlaySchedules = 3;
+
+PieceEntry pieceEntryFromRow(SalaryPieceEntry r) => PieceEntry(
+      id: r.id,
+      processId: r.processId,
+      day: r.day,
+      processName: r.processName,
+      unitPriceCents: r.unitPriceCents,
+      count: r.count,
+      note: r.note,
+    );
 
 List<String> parseTeamNames(String s) => s.split(',');
 
@@ -522,6 +533,9 @@ class AppRepository {
       // 攒的模板还在「新建排班」里，会当成 bug（2026-10-01 反馈）。
       await db.delete(db.customAlarms).go();
       await db.delete(db.customTemplates).go();
+      // 工资计算 · 计件（v24）：回到第一次安装时，工序与件数记录一并清掉。
+      await db.delete(db.salaryPieceEntries).go();
+      await db.delete(db.salaryProcesses).go();
     });
     await seedIfEmpty(db);
   }
@@ -1844,6 +1858,92 @@ class AppRepository {
     return out;
   }
 
+  // ── 工资计算 · 计件（v24）──────────────────────────────────────────────
+
+  /// 全部计件工序（按排序 → id 升序）。
+  Future<List<PieceProcess>> listPieceProcesses() async {
+    final rows = await (db.select(db.salaryProcesses)
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.sortOrder),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+    return [
+      for (final r in rows)
+        PieceProcess(
+          id: r.id,
+          name: r.name,
+          unitPriceCents: r.unitPriceCents,
+          order: r.sortOrder,
+        ),
+    ];
+  }
+
+  /// 新增或更新一个工序；返回它的行 id。
+  Future<int> savePieceProcess(PieceProcess p) async {
+    if (p.id == null) {
+      return db.into(db.salaryProcesses).insert(
+            SalaryProcessesCompanion.insert(
+              name: p.name,
+              unitPriceCents: p.unitPriceCents,
+              sortOrder: Value(p.order),
+            ),
+          );
+    }
+    await (db.update(db.salaryProcesses)..where((t) => t.id.equals(p.id!)))
+        .write(SalaryProcessesCompanion(
+      name: Value(p.name),
+      unitPriceCents: Value(p.unitPriceCents),
+      sortOrder: Value(p.order),
+    ));
+    return p.id!;
+  }
+
+  /// 删除一个工序。历史计件记录**保留**（单价与名称是写入时的快照）。
+  Future<void> deletePieceProcess(int id) async {
+    await (db.delete(db.salaryProcesses)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// 全部计件记录（按天 → id 升序）。
+  Future<List<PieceEntry>> listPieceEntries() async {
+    final rows = await (db.select(db.salaryPieceEntries)
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.day),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+    return [for (final r in rows) pieceEntryFromRow(r)];
+  }
+
+  /// 新增一条计件记录；返回行 id。
+  Future<int> addPieceEntry(PieceEntry e) {
+    return db.into(db.salaryPieceEntries).insert(
+          SalaryPieceEntriesCompanion.insert(
+            processId: Value(e.processId),
+            day: e.day,
+            processName: e.processName,
+            unitPriceCents: e.unitPriceCents,
+            count: e.count,
+            note: Value(e.note),
+          ),
+        );
+  }
+
+  /// 改件数 / 备注（单价与名称保持写入时的快照，不改）。
+  Future<void> updatePieceEntry(PieceEntry e) async {
+    if (e.id == null) return;
+    await (db.update(db.salaryPieceEntries)..where((t) => t.id.equals(e.id!)))
+        .write(SalaryPieceEntriesCompanion(
+      count: Value(e.count),
+      note: Value(e.note),
+    ));
+  }
+
+  Future<void> deletePieceEntry(int id) async {
+    await (db.delete(db.salaryPieceEntries)..where((t) => t.id.equals(id)))
+        .go();
+  }
+
   /// 当前方案的行 id；没有当前方案时返回 null。
   Future<int?> currentScheduleId() async {
     final row = await (db.select(db.shiftScheduleRows)
@@ -1987,6 +2087,10 @@ final appRepositoryProvider = Provider<AppRepository>((ref) {
 /// 当前设置下叠加排班功能是否生效（支持者解锁 && 开关打开）。
 final overlayFeatureActiveProvider =
     Provider<bool>((ref) => ref.watch(appSettingsProvider.select((s) => s.overlayFeatureActive)));
+
+/// 当前设置下工资计算功能是否生效（支持者解锁 && 开关打开）。
+final salaryFeatureActiveProvider =
+    Provider<bool>((ref) => ref.watch(appSettingsProvider.select((s) => s.salaryFeatureActive)));
 
 final activeScheduleProvider =
     StreamProvider<ActiveSchedules?>((ref) async* {
@@ -2150,4 +2254,36 @@ final dayNotesProvider = StreamProvider<DayNotesByDay>((ref) {
     }
     return out;
   });
+});
+
+/// 计件工序（工资计算 · 计件制用）。
+final pieceProcessesProvider = StreamProvider<List<PieceProcess>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.salaryProcesses)
+        ..orderBy([
+          (t) => OrderingTerm.asc(t.sortOrder),
+          (t) => OrderingTerm.asc(t.id),
+        ]))
+      .watch()
+      .map((rows) => [
+            for (final r in rows)
+              PieceProcess(
+                id: r.id,
+                name: r.name,
+                unitPriceCents: r.unitPriceCents,
+                order: r.sortOrder,
+              ),
+          ]);
+});
+
+/// 计件记录（按天 → id 升序）。
+final pieceEntriesProvider = StreamProvider<List<PieceEntry>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.salaryPieceEntries)
+        ..orderBy([
+          (t) => OrderingTerm.asc(t.day),
+          (t) => OrderingTerm.asc(t.id),
+        ]))
+      .watch()
+      .map((rows) => [for (final r in rows) pieceEntryFromRow(r)]);
 });

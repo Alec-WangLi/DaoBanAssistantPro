@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:intl/intl.dart';
 
 import '../domain/day_extra.dart';
+import '../domain/salary_model.dart' show formatYuan;
 
 /// 一段双语文案的持有者。
 ///
@@ -493,8 +494,8 @@ class L10n {
       '打赏后解锁 · 一封来信与支持者功能',
       'Unlocks after a tip — a letter and supporter features');
   static String get supportUnlockedHint => t(
-      '一封来信 · 圣诞外观 · 附加排班',
-      'A letter · Christmas look · Additional schedules');
+      '一封来信 · 圣诞外观 · 附加排班 · 工资计算',
+      'A letter · Christmas look · Additional schedules · Pay calculator');
   static String get donatePaidUnlock => t('我已完成支付', "I've paid");
   static String get donateUnlockTitle => t('已完成支付？', 'Payment complete?');
   static String get donateUnlockContent => t(
@@ -512,13 +513,13 @@ class L10n {
   static String get supporterLetterBody => t(
       '谢谢你愿意为这个 App 花一杯奶茶的钱。\n\n'
       '倒班助手Pro 没有广告，没有会员，也没有后台。它只是把倒班的人每天要算的那几件事 —— 今天什么班、几点该起、交班要记住什么 —— 老老实实做好。\n\n'
-      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边会多一点装饰和可选的进阶功能 —— 比如下面这套节日外观，以及附加排班（同一天再套用其他排班表）。\n\n'
-      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。附加排班是另一项支持者专属功能：打开后可在排班管理里给主排班加上最多 3 个附加排班，同一天各自显示班次、各自提醒。以后还会有更新手记、提前体验的新版本。\n\n'
+      '你的支持不会解锁必需的功能：排班、闹钟、待办，这些永远对所有人开放。支持者这边会多一点装饰和可选的进阶功能 —— 比如下面这套节日外观，附加排班（同一天再套用其他排班表），以及按排班、请假加班与节假日估算工资的「工资计算」。\n\n'
+      '作为第一件，下面放了一套圣诞外观 —— 打开后，日历、导航和玻璃都会换上节日配色。附加排班是另一项支持者专属功能：打开后可在排班管理里给主排班加上最多 3 个附加排班，同一天各自显示班次、各自提醒。工资计算是第三项：在「支持者功能」里打开后，可从统计页顶部或本页进入，支持月薪 / 时薪 / 日薪 / 计件，口径全部可调，还能导出 CSV。以后还会有更新手记、提前体验的新版本。\n\n'
       '—— Alec',
       'Thank you for spending the price of a milk tea on this app.\n\n'
       'Shift Assistant Pro has no ads, no membership and no server. It just does the few things a shift worker needs to work out every day — which shift today, when to get up, what to hand over — as plainly as it can.\n\n'
-      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters get a little extra decoration and optional extras — like the festive look below, and additional schedules (another schedule that also applies on the same day).\n\n'
-      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. Additional schedules are another supporter feature: turn it on to add up to 3 schedules alongside your main schedule in Schedule management, each showing its shifts and ringing its own alarms. More notes and early builds will follow.\n\n'
+      'Your support does not unlock essential features: scheduling, alarms and todos stay open to everyone. Supporters get a little extra decoration and optional extras — like the festive look below, additional schedules (another schedule that also applies on the same day), and a pay calculator that estimates monthly, hourly, daily and piecework pay from your schedule, leave, overtime and holidays.\n\n'
+      'The first one is a Christmas look below — turn it on and the calendar, navigation and glass take on festive colours. Additional schedules are another supporter feature: turn it on to add up to 3 schedules alongside your main schedule in Schedule management, each showing its shifts and ringing its own alarms. The pay calculator is a third one: turn it on under Supporter features and open it from the top of Statistics or from this page; all rules are adjustable and it exports CSV. More notes and early builds will follow.\n\n'
       '— Alec');
   static String get supporterLooksTitle => t('专属外观', 'Supporter looks');
 
@@ -1921,4 +1922,345 @@ class L10n {
   /// 还是旧的」。也不写「请重试」—— 下一次改排班或回前台会自动再推。
   static String get widgetSyncFailed =>
       t('桌面小组件没同步上，下次打开会自动再试', 'Widget out of sync — it will retry next time');
+
+  // ── 工资计算（v0.15.4，支持者功能）────────────────────────────────────────
+  //
+  // 工资页的明细行、公式说明与提示。口诀：金额一律经 `formatYuan` 格式化后再
+  // 传进来（带 ¥ 与千分位），时长经 `durationText` / `salaryDurationHours` ——
+  // 这里不再各自拼数字格式。
+  static String get salaryTitle => t('工资计算', 'Pay calculator');
+  static String get salaryEntryTitle => t('本月预计工资', 'This month\'s pay');
+  static String get salaryEntryHint => t('按排班、请假加班与节假日自动估算', 'Estimated from your schedule, leave, overtime and holidays');
+  static String get salarySupporterTitle => t('工资计算', 'Pay calculator');
+  static String get salarySupporterHintOn => t(
+      '已打开，可在「统计」页顶部或「支持者」页进入。',
+      'On — open it from the top of Statistics or from this page.');
+  static String get salarySupporterHintOff => t(
+      '打开后按排班、请假加班与节假日自动估算工资，支持月薪 / 时薪 / 日薪 / 计件四种计薪方式，口径可调，可导出明细。',
+      'Turn on to estimate pay from your schedule, leave, overtime and holidays — monthly, hourly, daily or piecework, with adjustable rules and CSV export.');
+  static String get salaryOpen => t('打开工资计算', 'Open pay calculator');
+  static String get salaryLineOvertimeComprehensive =>
+      t('综合工时加班', 'Overtime (comprehensive)');
+  static String get salaryLineOvertimeWorkday => t('工作日加班', 'Weekday overtime');
+  static String get salaryLineOvertimeRest => t('休息日加班', 'Rest-day overtime');
+  static String get salaryLineOvertimeHoliday =>
+      t('法定节假日加班', 'Holiday overtime');
+  static String salaryOvertimeDetail(int mins, String hourly, int pct) => t(
+      '${durationText(mins)} × $hourly × $pct%',
+      '${durationText(mins)} × $hourly × $pct%');
+  static String get salaryLineNightAllowance => t('夜班津贴', 'Night allowance');
+  static String salaryNightDetailHour(String duration, String rate) =>
+      t('$duration × $rate/小时', '$duration × $rate/h');
+  static String salaryNightDetailShift(int shifts, String rate) =>
+      t('$shifts 班 × $rate/班', '$shifts shift(s) × $rate');
+  static String get salaryLineOtherAllowance => t('其他月度补贴', 'Other allowance');
+  static String get salaryLineOtherAdd => t('其他加项', 'Other additions');
+  static String get salaryLineLeaveDeduct => t('请假扣款', 'Leave deduction');
+  static String salaryLeaveDetail(int leaveMinutes) =>
+      t('请假 ${durationText(leaveMinutes)}', 'Leave ${durationText(leaveMinutes)}');
+  static String get salaryLineCompOffset => t('调休抵扣', 'Time off in lieu');
+  static String salaryCompDetail(int mins) =>
+      t('抵掉加班 ${durationText(mins)}', 'Offset ${durationText(mins)} of overtime');
+  static String salaryWarnCompUncovered(int mins) => t(
+      '调休还有 ${durationText(mins)} 没抵完（法定节假日加班不能用调休抵）',
+      '${durationText(mins)} of time off in lieu is left uncovered (holiday overtime cannot be offset)');
+  static String get salaryHoursWork => t('工作时间', 'Hours worked');
+  static String salaryDurationHours(int mins) =>
+      '${(mins / 60).toStringAsFixed(1)} h';
+  static String get salaryFactsNight => t('夜班', 'Night shifts');
+  static String get salaryFactsStatutory => t('法定节假日上班', 'Holidays worked');
+  static String get salaryFactsWorkDays => t('出勤天数', 'Days worked');
+  static String salaryDays(int n) => isEn ? '$n day(s)' : '$n天';
+  static String get salaryLineHourlyPay => t('工时工资', 'Hourly pay');
+  static String salaryHourlyDetail(String duration, String rate) =>
+      t('$duration × $rate/小时', '$duration × $rate/h');
+  static String get salaryLineDailyPay => t('日薪合计', 'Daily pay total');
+  static String salaryDailyDetail(int days, String rate) =>
+      t('$days 天 × $rate/天', '$days day(s) × $rate');
+  static String salaryDailyHolidayDetail(int days, String rate, int pct) => t(
+      '$days 天 × $rate × （$pct% − 100%）',
+      '$days day(s) × $rate × ($pct% − 100%)');
+  static String get salaryLineSocial => t('社保（个人）', 'Social insurance');
+  static String get salaryLineHousingFund => t('公积金（个人）', 'Housing fund');
+  static String salarySocialDetail(int baseCents) =>
+      t('缴费基数 ${formatYuan(baseCents)}', 'Base ${formatYuan(baseCents)}');
+  static String get salaryLineTax => t('个人所得税', 'Income tax');
+  static String salaryTaxDetail(int taxableCents) => t(
+      '累计应纳税所得额 ${formatYuan(taxableCents)}',
+      'Cumulative taxable ${formatYuan(taxableCents)}');
+  static String get salaryLineOtherDeduct => t('其他扣项', 'Other deductions');
+  static String salaryPieceDetail(int count, String amount) =>
+      t('$count 件 · $amount', '$count pcs · $amount');
+  static String get salaryWarnNoHours =>
+      t('这段时间没有工时记录', 'No hours recorded in this period');
+  static String get salaryWarnNoPieces =>
+      t('这段时间还没有计件记录', 'No piecework entries in this period');
+  static String get salaryWarnNoDays =>
+      t('这段时间没有出勤记录', 'No attendance in this period');
+  static String get salaryWarnNoBasic =>
+      t('还没填基本工资，先到设置里填上', 'Basic salary is not set yet — fill it in Settings');
+  static String get salaryWarnNoHourly =>
+      t('还没填时薪，先到设置里填上', 'Hourly rate is not set yet — fill it in Settings');
+  static String get salaryWarnNoDaily =>
+      t('还没填日薪，先到设置里填上', 'Daily rate is not set yet — fill it in Settings');
+  static String salaryWarnMissingTime(int n) => t(
+      '$n 天班次没设时间，按 0 工时算', '$n shift(s) have no times set and count as 0 h');
+
+  // ── 工资 CSV 导出的列名与标签 ─────────────────────────────────────────────
+  static String get salaryCsvItem => t('项目', 'Item');
+  static String get salaryCsvAmount => t('金额（元）', 'Amount (CNY)');
+  static String get salaryCsvNote => t('说明', 'Note');
+  static String get salaryCsvName => t('姓名', 'Name');
+  static String get salaryCsvPeriod => t('期间', 'Period');
+  static String get salaryCsvGross => t('应发合计', 'Gross');
+  static String get salaryCsvNet => t('预计到手', 'Estimated net');
+  static String get salaryCsvDate => t('日期', 'Date');
+  static String get salaryCsvKind => t('类型', 'Type');
+  static String get salaryCsvQuantity => t('数量', 'Quantity');
+  static String get salaryCsvUnitPrice => t('单价', 'Unit price');
+  static String get salaryCsvPieceUnit => t('件', 'pcs');
+  static String get salaryCsvWorkday => t('工作日', 'Workday');
+  static String get salaryCsvRestday => t('休息日', 'Rest day');
+  static String get salaryCsvHoliday => t('法定节假日', 'Statutory holiday');
+  static String get salaryCsvHourUnit => t('小时', 'h');
+  static String get salaryCsvDayUnit => t('天', 'day');
+
+  // ── 工资页（v0.15.4）──────────────────────────────────────────────────────
+  static String get salaryGrossTotal => t('应发合计', 'Gross');
+  static String get salaryNetLabel => t('预计到手', 'Estimated net');
+  static String get salaryBreakdown => t('工资明细', 'Breakdown');
+  static String get salaryHoursOverview => t('工时概览', 'Hours');
+  static String get salaryMethodTitle => t('计算口径', 'How it is calculated');
+  static String get salarySettingsTitle => t('工资设置', 'Pay settings');
+  static String get salaryExportTitle => t('导出 CSV', 'Export CSV');
+  static String get salaryExportEmpty =>
+      t('这段时间还没有可导出的明细', 'Nothing to export in this period');
+  static String get salaryNoConfigTitle =>
+      t('先填一下您的工资信息', 'Set up your pay first');
+  static String get salaryNoConfigBody => t(
+      '月薪、时薪、日薪、计件都支持；填一次，之后按排班、请假加班与节假日自动估算。',
+      'Monthly, hourly, daily and piecework pay are all supported. Fill it in once and it estimates from your schedule, leave, overtime and holidays.');
+  static String get salaryNoConfigAction =>
+      t('打开工资设置', 'Open pay settings');
+  static String get salaryForPeriod => t('按时段查看', 'View by period');
+  static String get salaryEmptyPeriod => t('这段时间没有可计算的数据', 'Nothing to calculate in this period');
+  static String get salaryRecords => t('计薪记录', 'Records');
+  static String get salaryAddEntry => t('记一笔', 'Add entry');
+  static String get salaryAddRecord => t('记一条记录', 'Add record');
+  static String get salaryNoRecords => t('这段时间还没有记录', 'No records in this period');
+  static String get salaryRecordSaved => t('已记录', 'Saved');
+  static String get salaryRecordDeleted => t('已删除', 'Deleted');
+  static String get salaryDeleteRecordTitle => t('删除这条记录？', 'Delete this record?');
+  static String get salaryDeleteRecordBody =>
+      t('删除后不能恢复。', 'This cannot be undone.');
+  static String get salaryEditRecord => t('修改记录', 'Edit record');
+  static String get salaryProcess => t('工序', 'Process');
+  static String get salaryProcessName => t('工序名称', 'Process name');
+  static String get salaryProcessPrice =>
+      t('单价（元/件）', 'Unit price (CNY/piece)');
+  static String get salaryProcessAdd => t('添加工序', 'Add process');
+  static String get salaryProcessEdit => t('编辑工序', 'Edit process');
+  static String get salaryProcessDeleteTitle => t('删除这个工序？', 'Delete this process?');
+  static String get salaryProcessDeleteBody => t(
+      '已经记下的件数不受影响（按当时的价格算），之后就不能再选这个工序了。',
+      'Existing entries keep their recorded price; the process will no longer be selectable.');
+  static String get salaryProcessEmpty =>
+      t('还没有工序，先在设置里加一个', 'No processes yet — add one in settings');
+  static String salaryCount(int n) => isEn ? '$n pcs' : '$n 件';
+  static String get salaryAmountPreview => t('金额', 'Amount');
+  static String get salaryNoteOptional => t('备注（可选）', 'Note (optional)');
+  static String get salaryDate => t('日期', 'Date');
+  static String get salaryDayKindWorkday => t('工作日', 'Workday');
+  static String get salaryDayKindRest => t('休息日', 'Rest day');
+  static String get salaryDayKindStatutory => t('法定节假日', 'Statutory holiday');
+  static String get salaryDayKindOverrideHint => t(
+      '只影响这一天：换班、公司特殊安排时手动指定日期性质。',
+      'Applies to this day only — override the day type for a swap or a special arrangement.');
+  static String get salaryDayKindAuto => t('自动', 'Auto');
+  static String get salaryDayKindSaved => t('日期性质已更新', 'Day type updated');
+  static String get salaryOverrideSaved => t('日期性质已更新', 'Day type updated');
+  static String get salaryHoursStepMinute => t('1 分钟', '1 min');
+  static String get salaryHoursStepTen => t('10 分钟', '10 min');
+  static String get salaryHoursStepHalfHour => t('半小时', '30 min');
+  static String get salaryMinutesLabel => t('时长', 'Duration');
+  static String get salaryHoursQuickAdd => t('点一天补记时长', 'Tap a day to add hours');
+  static String get salaryUncoveredComp => t(
+      '调休只抵扣工作日 / 休息日加班，法定节假日加班不抵扣。',
+      'Time off in lieu offsets weekday and rest-day overtime only, never statutory holiday overtime.');
+  static String get salaryMethodDisclaimer => t(
+      '以上按您填写的口径估算，仅供参考；实际以单位工资条与当地社保、税务规定为准。',
+      'Estimated from the rules you entered — for reference only. Your employer\'s payslip and local rules prevail.');
+  static String get salaryMethodLines => t(
+      '月薪：基本工资 + 固定补贴 + 夜班津贴 + 加班费 + 其他补贴 / 加项 − 请假扣款；社保、公积金、个税、其他扣项从应发里再扣。\n'
+          '加班费 = 小时工资 × 加班时长 × 倍率；小时工资 = 加班基数 ÷ 月计薪天数 ÷ 日标准工时（默认 21.75 天、8 小时）。\n'
+          '工作日超出日标准工时的部分按工作日倍率；休息日出勤按休息日倍率；法定节假日当天上班另按法定倍率（「合计」口径则只补差额）。\n'
+          '调休（请假类型选「调休」）先抵工作日加班、再抵休息日加班，法定节假日不抵。\n'
+          '综合工时制：工作日与休息日工时合并，超过月标准工时的部分按工作日倍率，法定节假日单独算。\n'
+          '每班扣休息分钟：从每个上班班次的时长里先扣掉。\n'
+          '时薪制：工时 × 时薪，工作日超出日标准部分按工作日倍率，休息日 / 法定按对应倍率；没填时薪时按加班基数折算。\n'
+          '日薪制：出勤天数 × 日薪，工作日超时按（日薪 ÷ 日标准工时）折小时另算，法定节假日按倍率补差。\n'
+          '计件制：Σ 件数 × 工序单价（按录入时的单价快照）。\n'
+          '社保公积金：缴费基数（当月应发或手填，夹在上下限内）× 各比例；个税按累计预扣法（5000 元/月减除、专项附加扣除、7 级超额累进）。',
+      'Monthly: basic + fixed + night allowance + overtime + other allowances − leave deduction; social insurance, housing fund, tax and other deductions come off gross.\n'
+          'Overtime = hourly rate × overtime hours × multiplier; hourly rate = overtime base ÷ paid days per month ÷ standard daily hours (default 21.75 days, 8 h).\n'
+          'Weekday hours above the daily standard use the weekday multiplier; rest-day work uses the rest-day multiplier; statutory holidays use the holiday multiplier ("total" mode only adds the difference).\n'
+          'Time off in lieu offsets weekday overtime first, then rest-day overtime; never statutory holiday overtime.\n'
+          'Comprehensive working hours: weekday and rest-day hours are pooled; hours above the monthly standard use the weekday multiplier; statutory holidays are calculated separately.\n'
+          'Break per shift: deducted from each working shift before anything else.\n'
+          'Hourly: hours × rate, weekday excess at the weekday multiplier, rest days and holidays at their multipliers; falls back to the overtime base when no rate is set.\n'
+          'Daily: days worked × daily rate; weekday overtime uses daily rate ÷ standard daily hours, statutory holidays add the multiplier difference.\n'
+          'Piecework: Σ quantity × process unit price (snapshot at entry time).\n'
+          'Social insurance & housing fund: contribution base (gross or manual, clamped to min/max) × rates; income tax uses cumulative withholding (5,000/month allowance, special deductions, 7 progressive brackets).');
+
+  // ── 工资设置页（v0.15.4）──────────────────────────────────────────────────
+  static String get salaryModeTitle => t('计薪方式', 'Pay type');
+  static String get salaryModeMonthly => t('月薪', 'Monthly');
+  static String get salaryModeHourly => t('时薪', 'Hourly');
+  static String get salaryModeDaily => t('日薪', 'Daily');
+  static String get salaryModePiece => t('计件', 'Piecework');
+  static String get salaryModeHintMonthly =>
+      t('按排班、请假加班和节假日自动算', 'From schedule, leave, overtime and holidays');
+  static String get salaryModeHintHourly =>
+      t('按工时 × 时薪算', 'Hours × hourly rate');
+  static String get salaryModeHintDaily =>
+      t('按出勤天数 × 日薪算', 'Days worked × daily rate');
+  static String get salaryModeHintPiece =>
+      t('按工序 × 件数算', 'Processes × pieces');
+  static String get salaryNameLabel => t('姓名（可选）', 'Name (optional)');
+  static String get salaryNameHint =>
+      t('只显示在导出的表头里', 'Shown in the export header');
+  static String get salaryUnitHour => t('小时', 'h');
+  static String get salaryUnitDay => t('天', 'day');
+  static String get salaryUnitMin => t('分钟', 'min');
+  static String get salaryGroupIncome => t('工资构成', 'Pay components');
+  static String get salaryBasicSalary => t('基本工资', 'Basic salary');
+  static String get salaryFixedAllowance =>
+      t('固定补贴', 'Fixed allowance');
+  static String get salaryOtherAllowance =>
+      t('其他月度补贴', 'Other allowance');
+  static String get salaryOtherAdd => t('其他加项', 'Other additions');
+  static String get salaryOtherDeduct =>
+      t('其他扣项', 'Other deductions');
+  static String get salaryGroupNight => t('夜班津贴', 'Night allowance');
+  static String get salaryNightModeLabel => t('计算方式', 'Method');
+  static String get salaryNightPerShift => t('按班', 'Per shift');
+  static String get salaryNightPerHour => t('按小时', 'Per hour');
+  static String get salaryNightAmountShift =>
+      t('每班金额', 'Per shift');
+  static String get salaryNightAmountHour =>
+      t('每小时金额', 'Per hour');
+  static String get salaryGroupOvertime => t('加班', 'Overtime');
+  static String get salaryOvertimeBaseLabel => t('加班基数', 'Overtime base');
+  static String get salaryOvertimeBaseBasic => t('基本工资', 'Basic salary');
+  static String get salaryOvertimeBasePlus => t('基本 + 固定补贴', 'Basic + fixed');
+  static String get salaryOvertimeBaseCustom => t('自定义', 'Custom');
+  static String get salaryOvertimeBaseCustomLabel =>
+      t('自定义基数', 'Custom base');
+  static String get salaryOvertimeRatesLabel => t('加班倍率', 'Multipliers');
+  static String get salaryRateWeekday => t('工作日 %', 'Weekday %');
+  static String get salaryRateRest => t('休息日 %', 'Rest day %');
+  static String get salaryRateHoliday => t('法定 %', 'Holiday %');
+  static String get salaryHolidayModeLabel =>
+      t('法定节假日倍率口径', 'Statutory holiday multiplier');
+  static String get salaryHolidayModeExtra => t('另付（正常工资照发）', 'In addition (normal pay stays)');
+  static String get salaryHolidayModeTotal => t('合计（含当天工资）', 'Total (includes the day)');
+  static String get salaryHourlyWageHintLabel =>
+      t('折算小时工资', 'Hourly rate from base');
+  static String salaryHourlyWagePreview(int cents) =>
+      t('${formatYuan(cents)}/小时', '${formatYuan(cents)}/h');
+  static String get salaryGroupHours => t('工时', 'Working time');
+  static String get salaryDailyStandardLabel =>
+      t('日标准工时', 'Hours per day');
+  static String get salaryMonthPaidDaysLabel =>
+      t('月计薪天数', 'Paid days/month');
+  static String get salaryMonthlyStandardLabel =>
+      t('月标准工时', 'Hours per month');
+  static String get salaryComprehensive => t('综合计算工时制', 'Comprehensive working hours');
+  static String get salaryComprehensiveHint => t(
+      '工作日与休息日工时合并，超过月标准工时的部分按工作日倍率；法定节假日单独算。',
+      'Pools weekday and rest-day hours; only hours above the monthly standard get the weekday multiplier; holidays are separate.');
+  static String get salaryBreakMinutesLabel =>
+      t('每班扣休息', 'Break per shift');
+  static String get salaryGroupLeave => t('请假扣款比例', 'Leave deduction %');
+  static String get salaryLeaveAnnual => t('年假 %', 'Annual leave %');
+  static String get salaryLeavePersonal => t('事假 %', 'Personal leave %');
+  static String get salaryLeaveSick => t('病假 %', 'Sick leave %');
+  static String get salaryLeaveOther => t('其他假 %', 'Other leave %');
+  static String get salaryLeaveCompHint =>
+      t('调休抵扣加班，不扣工资（固定）。', 'Time off in lieu offsets overtime instead of pay.');
+  static String get salaryGroupSocial => t('社保公积金', 'Social insurance & housing fund');
+  static String get salarySocialEnabled => t('扣个人部分', 'Deduct employee share');
+  static String get salarySocialBaseLabel => t('缴费基数', 'Contribution base');
+  static String get salarySocialBaseGross => t('按当月应发', 'Use monthly gross');
+  static String get salarySocialBaseManual => t('手动填写', 'Manual');
+  static String get salarySocialBaseManualLabel =>
+      t('缴费基数（元）', 'Contribution base (CNY)');
+  static String get salaryPensionLabel => t('养老 %', 'Pension %');
+  static String get salaryMedicalLabel => t('医疗 %', 'Medical %');
+  static String get salaryUnemploymentLabel => t('失业 %', 'Unemployment %');
+  static String get salaryHousingFundLabel => t('公积金 %', 'Housing fund %');
+  static String get salarySocialMinLabel =>
+      t('基数下限（0 不限）', 'Base floor (0=off)');
+  static String get salarySocialMaxLabel =>
+      t('基数上限（0 不限）', 'Base cap (0=off)');
+  static String get salaryGroupTax => t('个人所得税', 'Income tax');
+  static String get salaryTaxEnabled => t('估算个税（累计预扣）', 'Estimate tax (cumulative)');
+  static String get salaryTaxSpecialLabel =>
+      t('专项附加扣除（元/月）', 'Special deductions (CNY)');
+  static String get salaryTaxPriorLabel =>
+      t('此前已预扣税额（元）', 'Tax withheld YTD (CNY)');
+  static String get salaryTaxPriorHint => t(
+      '年中开始使用本 App 时填写，用来修正累计预扣。',
+      'Fill in if you started using the app mid-year to correct cumulative withholding.');
+  static String get salaryGroupHourlyRate => t('时薪', 'Hourly rate');
+  static String get salaryHourlyRateLabel => t('时薪（元/小时）', 'Hourly rate (CNY/hour)');
+  static String get salaryHourlyRateHint => t(
+      '不填则按加班基数 ÷ 月计薪天数 ÷ 日标准工时折算。',
+      'Leave empty to derive it from the overtime base.');
+  static String get salaryReverseTitle => t('反推时薪', 'Derive hourly rate');
+  static String get salaryReverseHint => t(
+      '已知已发的加班费，反推时薪：已发 ÷ Σ(加班时长 × 倍率)。',
+      'Work back from paid overtime: paid ÷ Σ(hours × multiplier).');
+  static String get salaryReverseOvertimePaid =>
+      t('已发加班费（元）', 'Overtime paid (CNY)');
+  static String get salaryReverseHoursLabel =>
+      t('本周期的加班时长', 'Overtime hours in this period');
+  static String get salaryReverseResult => t('反推时薪', 'Derived hourly rate');
+  static String get salaryReverseApply => t('写回时薪', 'Use as hourly rate');
+  static String get salaryReverseInvalid =>
+      t('请填金额，并至少记一笔工作日加班时长', 'Enter an amount and at least one weekday overtime entry');
+  static String get salaryReverseNeedPeriod => t(
+      '需要已配置月薪或时薪，并在本周期有工作日加班记录',
+      'Needs a monthly or hourly setup with weekday overtime in this period');
+  static String get salaryGroupDailyRate => t('日薪', 'Daily rate');
+  static String get salaryDailyRateLabel => t('日薪（元/天）', 'Daily rate (CNY/day)');
+  static String get salaryDailyRateHint => t(
+      '加班时薪按 日薪 ÷ 日标准工时 折算。',
+      'Overtime uses daily rate ÷ standard hours per day.');
+  static String get salaryGroupPiece => t('工序表', 'Processes');
+  static String get salaryGroupOther => t('其他加项 / 扣项', 'Other additions / deductions');
+  static String get salarySaveFailed => t('保存失败，请重试', 'Could not save — try again');
+  static String salaryInvalidNumber(String field) =>
+      t('「$field」请填不小于 0 的数字', '"$field" must be a number ≥ 0');
+  static String get salaryLineBasic => t('基本工资', 'Basic salary');
+  static String get salaryLineFixed => t('固定补贴', 'Fixed allowance');
+  static String get salaryOverridesTitle => t('日期性质覆盖', 'Day type overrides');
+  static String get salaryOverridesEmpty => t(
+      '没有手动覆盖的日期：默认按法定节假日、调休与排班判定。',
+      'No overrides — day types follow statutory holidays, make-up days and your schedule.');
+  static String get salaryOverrideAdd => t('添加覆盖', 'Add override');
+  static String get salaryOverrideDayKind => t('日期性质', 'Day type');
+  static String get salaryOverrideCleared => t('已清除日期性质覆盖', 'Override removed');
+  static String get salaryTimeHint => t(
+      '没有排班时，这里填的就是当天工时；有排班时按排班工时计算，这里另记加班。',
+      'Without a schedule this is the hours worked that day; with a schedule it is added as overtime on top.');
+  static String get salaryDaysLabel => t('出勤一天', 'One day worked');
+  static String get salaryResetDefaults => t('恢复默认设置', 'Reset to defaults');
+  static String get salaryResetTitle => t('恢复默认工资设置？', 'Reset pay settings?');
+  static String get salaryResetBody => t(
+      '基本工资、倍率、社保比例、个税选项都会回到默认值；工序表保留。',
+      'Basic salary, multipliers, rates and tax options go back to defaults; processes are kept.');
+  static String get salaryResetDone => t('已恢复默认设置', 'Settings reset');
+  static String get salarySaved => t('已保存', 'Saved');
+  static String get salaryResetConfirm => t('恢复默认', 'Reset');
 }

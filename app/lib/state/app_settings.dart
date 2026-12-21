@@ -14,6 +14,23 @@ import '../features/profile/supporter_store.dart';
 /// 叠加排班表开关的 SharedPreferences 键（只在支持者解锁后才有效）。
 const String kOverlaySchedulesKey = 'overlaySchedules';
 
+/// 支持者专属「工资计算」开关的 prefs 键（只在解锁后才有效）。
+const String kSalaryEnabledKey = 'salaryEnabled';
+
+/// 工资配置（JSON，见 `SalaryConfig.toJson`）。独立一个键：关掉功能 / 清空重置
+/// 不清配置以外的其它东西，备份时随 prefs.json 一起走。
+const String kSalaryConfigKey = 'salaryConfig';
+
+/// 工资计算的逐日日期性质覆盖（JSON，见 `salaryDayOverridesToJson`）。
+/// 与配置分开放：模板 / 备份 / 清空重置各自独立，不会互相带走。
+const String kSalaryDayOverridesKey = 'salaryDayOverrides';
+
+/// 当前进程里「工资计算」是否真的生效（支持者解锁 && 开关打开）。
+///
+/// 与 [overlayFeatureActive] 同一条模式：非 Riverpod 路径读模块级标志，界面走
+/// [AppSettings.salaryFeatureActive]。
+bool salaryFeatureActive = false;
+
 /// 当前进程里「叠加排班表」是否真的生效（支持者解锁 && 开关打开）。
 ///
 /// 与 `liquidGlassEnabled` 同一条模式：非 Riverpod 的路径（闹钟重排、仓库装配、
@@ -63,6 +80,9 @@ class AppSettings {
     this.christmasTheme = false,
     this.supporterUnlocked = false,
     this.overlaySchedules = false,
+    this.salaryEnabled = false,
+    this.salaryConfigJson = '',
+    this.salaryDayOverridesJson = '',
     this.fontSize = AppFontSize.standard,
     this.customLeaveTypes = const <String>[],
   });
@@ -104,6 +124,21 @@ class AppSettings {
   /// 真正生效的叠加排班 = 已解锁支持者 && 用户打开了开关。
   bool get overlayFeatureActive => supporterUnlocked && overlaySchedules;
 
+  /// 支持者专属的「工资计算」功能开关（prefs 键 [kSalaryEnabledKey]）。
+  /// 默认关；关掉只隐藏入口，**配置保留**。
+  final bool salaryEnabled;
+
+  /// 工资配置的 JSON 原文（prefs 键 [kSalaryConfigKey]）；空串 = 默认配置。
+  /// 存原文而不是解析后的对象：`AppSettings` 保持纯数据、copyWith 不动它，
+  /// 解析与容错交给 `SalaryConfig.fromJson`。
+  final String salaryConfigJson;
+
+  /// 逐日日期性质覆盖的 JSON 原文（prefs 键 [kSalaryDayOverridesKey]）。
+  final String salaryDayOverridesJson;
+
+  /// 真正生效的工资计算 = 已解锁支持者 && 用户打开了开关。
+  bool get salaryFeatureActive => supporterUnlocked && salaryEnabled;
+
   /// 字号档位（见 [AppFontSize]）。**系统字号不参与换算。**
   final AppFontSize fontSize;
 
@@ -126,6 +161,9 @@ class AppSettings {
     bool? christmasTheme,
     bool? supporterUnlocked,
     bool? overlaySchedules,
+    bool? salaryEnabled,
+    String? salaryConfigJson,
+    String? salaryDayOverridesJson,
     AppFontSize? fontSize,
     List<String>? customLeaveTypes,
   }) {
@@ -138,6 +176,10 @@ class AppSettings {
       christmasTheme: christmasTheme ?? this.christmasTheme,
       supporterUnlocked: supporterUnlocked ?? this.supporterUnlocked,
       overlaySchedules: overlaySchedules ?? this.overlaySchedules,
+      salaryEnabled: salaryEnabled ?? this.salaryEnabled,
+      salaryConfigJson: salaryConfigJson ?? this.salaryConfigJson,
+      salaryDayOverridesJson:
+          salaryDayOverridesJson ?? this.salaryDayOverridesJson,
       fontSize: fontSize ?? this.fontSize,
       customLeaveTypes: customLeaveTypes ?? this.customLeaveTypes,
     );
@@ -182,6 +224,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     if (state.supporterUnlocked == unlocked) return;
     state = state.copyWith(supporterUnlocked: unlocked);
     overlayFeatureActive = state.supporterUnlocked && state.overlaySchedules;
+    salaryFeatureActive = state.supporterUnlocked && state.salaryEnabled;
   }
 
   @override
@@ -202,6 +245,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       final supporterUnlocked =
           sp.getBool(kSupporterUnlockedKey) ?? false;
       final overlaySchedules = sp.getBool(kOverlaySchedulesKey) ?? false;
+      final salaryEnabled = sp.getBool(kSalaryEnabledKey) ?? false;
+      final salaryConfigJson = sp.getString(kSalaryConfigKey) ?? '';
+      final salaryDayOverridesJson =
+          sp.getString(kSalaryDayOverridesKey) ?? '';
       // 工装横向对比三档时用 `christmasLook` 这个整数下标；正式设置只写
       // `christmasTheme` 布尔值，所以真机上永远落到「正式档」。
       final lookIndex = sp.getInt('christmasLook');
@@ -220,6 +267,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       hapticsDisabled = !hapticsEnabled;
       supporterUnlockedMemory.value = supporterUnlocked;
       overlayFeatureActive = supporterUnlocked && overlaySchedules;
+      salaryFeatureActive = supporterUnlocked && salaryEnabled;
       recomputeGlassTiers();
       state = AppSettings(
         themeMode: AppThemeMode.values.firstWhere(
@@ -233,6 +281,9 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         christmasTheme: christmasTheme,
         supporterUnlocked: supporterUnlocked,
         overlaySchedules: overlaySchedules,
+        salaryEnabled: salaryEnabled,
+        salaryConfigJson: salaryConfigJson,
+        salaryDayOverridesJson: salaryDayOverridesJson,
         fontSize: AppFontSize.values.firstWhere(
           (f) => f.name == fontSizeName,
           orElse: () => AppFontSize.standard,
@@ -300,6 +351,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
   void markSupporterUnlocked() {
     state = state.copyWith(supporterUnlocked: true);
     overlayFeatureActive = state.supporterUnlocked && state.overlaySchedules;
+    salaryFeatureActive = state.supporterUnlocked && state.salaryEnabled;
   }
 
   /// 支持者专属的「叠加排班表」开关。
@@ -308,6 +360,28 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     overlayFeatureActive = state.supporterUnlocked && state.overlaySchedules;
     final sp = await SharedPreferences.getInstance();
     await sp.setBool(kOverlaySchedulesKey, value);
+  }
+
+  /// 支持者专属的「工资计算」开关（关掉只隐藏入口，配置保留）。
+  Future<void> setSalaryEnabled(bool value) async {
+    state = state.copyWith(salaryEnabled: value);
+    salaryFeatureActive = state.supporterUnlocked && state.salaryEnabled;
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool(kSalaryEnabledKey, value);
+  }
+
+  /// 写入工资配置（JSON 原文）。
+  Future<void> setSalaryConfigJson(String json) async {
+    state = state.copyWith(salaryConfigJson: json);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(kSalaryConfigKey, json);
+  }
+
+  /// 写入逐日日期性质覆盖（JSON 原文）。
+  Future<void> setSalaryDayOverridesJson(String json) async {
+    state = state.copyWith(salaryDayOverridesJson: json);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(kSalaryDayOverridesKey, json);
   }
 
   Future<void> setFontSize(AppFontSize size) async {
@@ -346,6 +420,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     AppTokens.christmasLook = ChristmasLook.off;
     recomputeGlassTiers();
     overlayFeatureActive = false;
+    salaryFeatureActive = false;
     supporterUnlockedMemory.value = supporterUnlocked;
     state = AppSettings(supporterUnlocked: supporterUnlocked);
   }

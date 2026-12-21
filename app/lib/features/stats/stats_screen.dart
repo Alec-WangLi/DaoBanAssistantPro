@@ -34,6 +34,7 @@ import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
 import '../../domain/shift_stats.dart';
 import '../backup/backup_io.dart';
+import '../salary/salary_entry_card.dart';
 import 'export_sheet.dart';
 import 'stats_charts.dart';
 import 'stats_period_header.dart';
@@ -222,6 +223,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     onToday: _today,
                   ),
                   const SizedBox(height: AppTokens.spaceMd),
+                  // 工资计算入口（v0.15.4）：只在支持者解锁且开关打开时渲染。
+                  if (ref.watch(salaryFeatureActiveProvider)) ...[
+                    const SalaryEntryCard(),
+                    const SizedBox(height: AppTokens.spaceMd),
+                  ],
                   if ((chain?.overlays.any((o) => o.enabled) ?? false)) ...[
                     _scopeBar(context, chain!, scope),
                     const SizedBox(height: AppTokens.spaceMd),

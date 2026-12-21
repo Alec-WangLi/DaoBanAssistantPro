@@ -154,8 +154,8 @@ const List<HelpFaqGroup> helpFaqGroups = [
             question: L10nText('想把出勤表拿去算工资',
                 'I want to take the attendance table to payroll'),
             answer: L10nText(
-              '统计页右上角「导出」：选起止日期，勾上要的字段（日期、班次、工时、请假类型、请假时长、加班、备注等），生成一份 CSV，Excel 直接打开。跨午夜的班次会标「次日」。',
-              'Tap Export at the top right of Statistics: pick the date range, tick the columns you want (date, shift, hours, leave type, leave hours, overtime, note and more) and it writes a CSV that Excel opens directly. Shifts that cross midnight get a " (+1d)" suffix on the time range.',
+              '统计页右上角「导出」：选起止日期，勾上要的字段（日期、班次、工时、请假类型、请假时长、加班、备注等），生成一份 CSV，Excel 直接打开。跨午夜的班次会标「次日」。也可以直接用内置的「工资计算」（支持者功能）：在支持者页打开开关后，统计页顶部会出现入口，支持月薪 / 时薪 / 日薪 / 计件，能算加班、请假、社保公积金与个税，并导出工资明细 CSV。',
+              'Tap Export at the top right of Statistics: pick the date range, tick the columns you want (date, shift, hours, leave type, leave hours, overtime, note and more) and it writes a CSV that Excel opens directly. Shifts that cross midnight get a " (+1d)" suffix on the time range. You can also use the built-in Pay calculator (a supporter feature): turn it on from the supporter page and an entry appears at the top of Statistics — it covers monthly / hourly / daily / piece work, overtime, leave, social insurance, housing fund and income tax, and exports a payroll CSV.',
             ),
           ),
         ],

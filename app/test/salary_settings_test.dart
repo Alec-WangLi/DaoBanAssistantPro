@@ -1,0 +1,298 @@
+// app/test/salary_settings_test.dart
+//
+// 工资设置页：保存落盘 prefs JSON 并 pop、非法输入拦下不写、恢复默认二次
+// 确认、切换计薪方式、工序增删、时薪制反推时薪回填。
+import 'dart:convert';
+
+import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/core/widgets/glass_action_button.dart';
+import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/shift_rotation.dart';
+import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
+import 'package:shiftassistantpro/features/profile/supporter_store.dart';
+import 'package:shiftassistantpro/state/app_settings.dart';
+
+import 'support/fixed_clock.dart';
+import 'support/plugin_channels.dart';
+
+Future<AppDatabase> _emptyDb() async {
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  return db;
+}
+
+Future<void> _pump(WidgetTester tester, AppDatabase db, {Size? size}) async {
+  stubPluginChannels();
+  tester.view.physicalSize = size ?? const Size(420, 4000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(ProviderScope(
+    key: ValueKey(db),
+    overrides: [databaseProvider.overrideWithValue(db)],
+    child: MaterialApp(
+      home: Consumer(
+        builder: (context, ref, _) {
+          // 先让 appSettingsProvider 完成异步读盘，再进设置页。
+          ref.watch(appSettingsProvider);
+          return Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: GlassActionButton(
+              key: const Key('open-settings'),
+              label: 'open',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const SalarySettingsScreen())),
+            ),
+          ),
+        ),
+      );
+        },
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('open-settings')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _dispose(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(const Duration(milliseconds: 20));
+}
+
+Future<void> _tap(WidgetTester tester, Finder f) async {
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(f, 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+  } else {
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _enter(WidgetTester tester, String key, String text) async {
+  final f = find.byKey(Key('salary-field-$key'));
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(f, 200,
+        scrollable: find.byType(Scrollable).last);
+  }
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.enterText(f, text);
+  await tester.pump();
+}
+
+void main() {
+  useFixedNow();
+  setUpAll(() async {
+    await initializeDateFormatting('zh');
+    drift.driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+  setUp(() {
+    L10n.locale = 'zh';
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+    });
+  });
+
+  testWidgets('默认月薪制：填基本工资保存 → 写 prefs JSON 并关闭设置页', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    expect(find.text(L10n.salaryModeMonthly), findsOneWidget);
+    await _enter(tester, 'basic', '5000');
+    await _enter(tester, 'fixed', '300');
+    await _enter(tester, 'name', '李四');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+
+    expect(find.byType(SalarySettingsScreen), findsNothing,
+        reason: '保存成功后设置页自动关闭');
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.basicCents, 500000);
+    expect(cfg.fixedCents, 30000);
+    expect(cfg.name, '李四');
+    expect(cfg.mode, SalaryPayMode.monthly);
+    expect(cfg.isConfigured, isTrue);
+
+    await _dispose(tester);
+  });
+
+  testWidgets('非法输入：基本工资填负数 / 字母被拦下，不写 prefs、不关页', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    await _enter(tester, 'basic', '-5');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsOneWidget);
+    expect(find.text(L10n.salaryInvalidNumber(L10n.salaryBasicSalary)),
+        findsWidgets);
+    var sp = await SharedPreferences.getInstance();
+    expect(sp.getString(kSalaryConfigKey), isNull);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await _enter(tester, 'basic', 'abc');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsOneWidget);
+    sp = await SharedPreferences.getInstance();
+    expect(sp.getString(kSalaryConfigKey), isNull);
+
+    await _dispose(tester);
+  });
+
+  testWidgets('恢复默认：先出确认弹窗，确认后写默认配置且留在页内', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+              basicCents: 500000, fixedCents: 100000, name: '王五')
+          .toJson()),
+    });
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await tester.ensureVisible(find.byKey(const Key('salary-field-basic')));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('salary-field-basic')))
+            .controller!
+            .text,
+        '5000',
+        reason: '初始配置的 5000 元要带进表单');
+
+    await _tap(tester, find.byKey(const Key('salary-reset-button')));
+    expect(find.text(L10n.salaryResetTitle), findsOneWidget);
+    // 先取消：什么都不变。
+    await _tap(tester, find.text(L10n.cancel));
+    final sp = await SharedPreferences.getInstance();
+    expect(parseSalaryConfig(sp.getString(kSalaryConfigKey)).basicCents, 500000);
+
+    await _tap(tester, find.byKey(const Key('salary-reset-button')));
+    await _tap(tester, find.byKey(const Key('salary-reset-confirm')));
+    final after = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(after.isConfigured, isFalse);
+    expect(find.byType(SalarySettingsScreen), findsOneWidget);
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('salary-field-basic')))
+            .controller!
+            .text,
+        '0',
+        reason: '表单字段回到默认 0');
+
+    await _dispose(tester);
+  });
+
+  testWidgets('切换计薪方式：选时薪 → 出现时薪率字段，保存后 mode=hourly', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    await _tap(tester, find.byKey(const Key('salary-mode-hourly')));
+    expect(find.byKey(const Key('salary-field-hourly')), findsOneWidget);
+    expect(find.byKey(const Key('salary-field-basic')), findsNothing);
+    await _enter(tester, 'hourly', '30');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.mode, SalaryPayMode.hourly);
+    expect(cfg.hourlyRateCents, 3000);
+
+    await _dispose(tester);
+  });
+
+  testWidgets('计件：加工序、编辑、删除；工序表写进数据库', (tester) async {
+    final db = await _emptyDb();
+    final repo = AppRepository(db);
+    await _pump(tester, db);
+
+    await _tap(tester, find.byKey(const Key('salary-mode-piece')));
+    expect(find.text(L10n.salaryProcessEmpty), findsOneWidget);
+
+    await _tap(tester, find.byKey(const Key('salary-process-add')));
+    await tester.enterText(find.byKey(const Key('salary-process-name')), '车缝');
+    await tester.enterText(find.byKey(const Key('salary-process-price')), '2.5');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-process-save')));
+
+    var list = await repo.listPieceProcesses();
+    expect(list.length, 1);
+    expect(list.single.name, '车缝');
+    expect(list.single.unitPriceCents, 250);
+
+    // 编辑。
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(Key('salary-process-edit-${list.single.id}')));
+    await tester.enterText(find.byKey(const Key('salary-process-price')), '3');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-process-save')));
+    list = await repo.listPieceProcesses();
+    expect(list.single.unitPriceCents, 300);
+
+    // 删除（确认弹窗里选「删除」）。
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(Key('salary-process-delete-${list.single.id}')));
+    expect(find.text(L10n.salaryProcessDeleteTitle), findsOneWidget);
+    await _tap(tester, find.text(L10n.delete));
+    expect(await repo.listPieceProcesses(), isEmpty);
+
+    await _dispose(tester);
+  });
+
+  testWidgets('反推时薪：填已发加班费算出时薪并回填到入力框', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+              mode: SalaryPayMode.hourly, hourlyRateCents: 0)
+          .toJson()),
+    });
+    final db = await _emptyDb();
+    // 10 月 16 天 12h 白班（不扣休息）：每天工作日加班 4h × 150% = 6h 加权。
+    await AppRepository(db).saveSchedule(
+      name: '两班循环',
+      anchorDate: DateTime.utc(2026, 10, 1),
+      classes: const [
+        ShiftClass(name: '白班', abbr: '白', startMinute: 480, endMinute: 1200),
+        ShiftClass(name: '休息', abbr: '休', isRest: true),
+      ],
+      cycle: const [0, 1],
+      makeCurrent: true,
+      teamCount: 1,
+      teamNames: const ['我'],
+      teamOffsets: const [0],
+    );
+    await _pump(tester, db);
+
+    await _tap(tester, find.byKey(const Key('salary-reverse-open')));
+    await tester.enterText(find.byKey(const Key('salary-reverse-paid')), '1000');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-reverse-compute')));
+    expect(find.byKey(const Key('salary-reverse-result')), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('salary-reverse-apply')));
+    await tester.pumpAndSettle();
+
+    final hourlyField =
+        tester.widget<TextField>(find.byKey(const Key('salary-field-hourly')));
+    final text = hourlyField.controller!.text;
+    expect(double.tryParse(text), isNotNull);
+    expect(double.parse(text), greaterThan(0));
+    expect(double.parse(text), lessThan(200));
+
+    await _dispose(tester);
+  });
+}
