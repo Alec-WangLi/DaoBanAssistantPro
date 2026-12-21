@@ -1990,7 +1990,7 @@ class L10n {
       'Cumulative taxable ${formatYuan(taxableCents)}');
   static String get salaryLineOtherDeduct => t('其他扣项', 'Other deductions');
   static String salaryPieceDetail(int count, String amount) =>
-      t('$count 件 · $amount', '$count pcs · $amount');
+      t('$count 件 · 合计 $amount', '$count pcs · total $amount');
   static String get salaryWarnNoHours =>
       t('这段时间没有工时记录', 'No hours recorded in this period');
   static String get salaryWarnNoPieces =>

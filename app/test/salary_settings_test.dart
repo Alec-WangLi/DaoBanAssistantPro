@@ -16,6 +16,7 @@ import 'package:shiftassistantpro/core/widgets/glass_action_button.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_model.dart';
 import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
 import 'package:shiftassistantpro/features/profile/supporter_store.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
@@ -292,6 +293,51 @@ void main() {
     expect(double.tryParse(text), isNotNull);
     expect(double.parse(text), greaterThan(0));
     expect(double.parse(text), lessThan(200));
+
+    await _dispose(tester);
+  });
+
+  testWidgets('反推时薪：带上逐日日期性质覆盖（覆盖为休息日 → 按 200% 加权）', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+              mode: SalaryPayMode.hourly, hourlyRateCents: 0)
+          .toJson()),
+      // 10 月 1/3/…/31（奇数日）全改休息日：16 个 12h 班一律 200%。
+      kSalaryDayOverridesKey: salaryDayOverridesToJson({
+        for (var d = 1; d <= 31; d += 2)
+          dayNumber(DateTime.utc(2026, 10, d)): SalaryDayKind.restday,
+      }),
+    });
+    final db = await _emptyDb();
+    await AppRepository(db).saveSchedule(
+      name: '两班循环',
+      anchorDate: DateTime.utc(2026, 10, 1),
+      classes: const [
+        ShiftClass(name: '白班', abbr: '白', startMinute: 480, endMinute: 1200),
+        ShiftClass(name: '休息', abbr: '休', isRest: true),
+      ],
+      cycle: const [0, 1],
+      makeCurrent: true,
+      teamCount: 1,
+      teamNames: const ['我'],
+      teamOffsets: const [0],
+    );
+    await _pump(tester, db);
+
+    await _tap(tester, find.byKey(const Key('salary-reverse-open')));
+    await tester.enterText(find.byKey(const Key('salary-reverse-paid')), '1000');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-reverse-compute')));
+    // 加权 = 16 天 × 720 分 × 200 = 2,304,000 → 1000 × 6000 / 2,304,000
+    // = 2.604 → ¥2.60/小时（不带覆盖的话 10/1、10/3 按法定 300% 算，结果更大）。
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('salary-reverse-result')))
+          .data,
+      L10n.salaryHourlyWagePreview(260),
+    );
 
     await _dispose(tester);
   });

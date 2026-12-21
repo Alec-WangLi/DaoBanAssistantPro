@@ -1,4 +1,4 @@
-# 决策与坑 · 工资计算（v0.15.4）
+# 决策与坑 · 工资计算（v0.15.4 起）
 
 > 只读这一节；改工资相关代码前先看这里。范围：`domain/salary_*.dart`、`domain/piece_work.dart`、`domain/statutory_holiday.dart`、`features/salary/`、`AppSettings` 的 `salary*` 字段、`SalaryProcesses` / `SalaryPieceEntries` 两张表。
 
@@ -27,12 +27,14 @@
 - `salaryDayOverrides`（prefs JSON）：`{"<dayNumber>":"workday|restday|statutoryHoliday"}`，用 `salaryDayOverridesFromJson` / `salaryDayOverridesToJson` 容错读写（坏键忽略、空串为空表）。
 - **工资结果全部现算**，不落表：`salaryForCalendarMonth` 现算个税累计上下文再 `salaryFor`；年视图 12 个月 `combineSalaryResults`（明细按「是否减项 + 标签」合并，`days` 也合并）。
 - **计薪记录（时薪 / 日薪）复用 `ShiftDayExtras` 的加班行**（与日历共表）；日薪制「出勤一天」= 记一条等于日标准工时的加班行，日薪制里出了排班也算出勤。
-- **`SalaryReverseHourlySheet` 自己经 `ref.read(provider.future)` 读排班与补记**：设置页可能不经工资页直接打开，此时 `activeScheduleProvider` 未被别处 watch 过，同步 `ref.read(...).valueOrNull` 拿到 null（v0.15.4 测试实测）。
+- **`SalaryReverseHourlySheet` 自己经 `ref.read(provider.future)` 读排班与补记**：设置页可能不经工资页直接打开，此时 `activeScheduleProvider` 未被别处 watch 过，同步 `ref.read(...).valueOrNull` 拿到 null（v0.15.4 测试实测）。**日期性质覆盖也要一起读**（`appSettingsProvider.salaryDayOverridesJson` → `salaryDayOverridesFromJson` → `dayOverrides:`）：v0.15.4 漏传，真机上把 12/22 覆盖成法定节假日后，反推时薪仍按 150% 算（¥6.73 而不是 ¥5.60），与工资页对不上；v0.15.5 已修，`salary_settings_test` 有一条用例盯着。
+- **年视图里「这段时间没有…记录」只在整段期间都没记录时才提示**：`_salaryPiece` / 时薪 / 日薪是**逐月**加这些提示的，`combineSalaryResults` 原来做并集，于是 12 月记了计件、1–11 月空月的提示会带上来（v0.15.4 真机实测弹在顶部）。v0.15.5 在合并后对 `salaryWarnNoHours` / `salaryWarnNoDays` / `salaryWarnNoPieces` 三条做「只要有一个月没有这条提示就删掉」。
 - **设置页表单的回填**：`AppSettingsNotifier._load()` 是异步的，设置页首帧拿到的 `initialConfig` 是默认值；`SalarySettingsForm.didUpdateWidget` 在 `initialConfig` 变化且 `_cfg == oldWidget.initialConfig`（用户还没保存过）时重建控制器。控制器字段不能声明成 `late final`（恢复默认 / 回填要重新赋值，否则 `LateInitializationError`）。
 
 ## 坑
 
 - **表单字段的单位放 `suffixText`，不放标签里**：`GlassField` 的标签是 `maxLines: 1` + 省略号；「基数下限（元，0 不限）」这类长标签在 320 宽 / 大字号 / 英文下会被截（`text_fit_guard` 实测）。工时与社保倍率行改为两行排或整行，别三列并排塞英文长标签。
+- **计件明细副标题**：「`3 件 · 合计 ¥7.50`」（`salaryPieceDetail`）。原来只写「3 件 · ¥7.50」，与行尾金额重复又容易被读成单价（v0.15.4 真机实测后于 v0.15.5 改写）。
 - **导出/明细行的顺序**：月薪先基本工资、固定补贴，再加班 / 夜班 / 请假 → `finishSalary` 末尾追社保 / 公积金 / 个税 / 其他扣项；`salary_calc_test` 里多处按 `lines.single` / `lines.last` 断言，改顺序要同步。
 - **CSV 导出**：UTF-8 BOM + `\r\n`、RFC4180 转义（含逗号 / 引号 / 换行时整格加引号并把 `"` 写成 `""`）、扣款项写负数、表头跟 `L10n.locale`；走 `BackupIo.saveTempFile`（SAF），文件写临时目录再保存。
 - **`showGlassSheet` 调用点挪文件会撞 `glass_sheet_handle_guard_test`**：它按文件数 `showGlassSheet<` 与 `GlassSheetPanel(`，二者必须在同一个文件里配对；弹层工厂函数（`showSalaryProcessSheet` / `showSalaryReverseHourlySheet`）放 `salary_piece_reverse_sheets.dart`，调用方只调工厂。

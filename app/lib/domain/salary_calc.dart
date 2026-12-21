@@ -465,8 +465,8 @@ SalaryResult _salaryPiece({
 }
 
 /// 某个月（[month] 取该月任意一天，内部收敛到 1 日）的工资：[salaryFor] 的
-/// 快捷入口，自动带上本年此前各月的个税累计上下文 —— 只对「月薪制 + 开启个税」
-/// 生效，其它计薪方式拿到的是空上下文。
+/// 快捷入口，自动带上本年此前各月的个税累计上下文 —— 开启个税时对四种计薪
+/// 方式都生效；没开个税拿到的是空上下文。
 SalaryResult salaryForCalendarMonth({
   required SalaryConfig config,
   required DateTime month,
@@ -620,6 +620,15 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
     for (final w in r.warnings) {
       if (!warnings.contains(w)) warnings.add(w);
     }
+  }
+  // 「这段时间没有工时 / 出勤 / 计件记录」是逐月判定的：年视图里只要有一个月
+  // 有记录，就不该再提示（否则 12 月记了计件，1–11 月的空月会把提示带上来）。
+  for (final w in <String>[
+    L10n.salaryWarnNoHours,
+    L10n.salaryWarnNoDays,
+    L10n.salaryWarnNoPieces,
+  ]) {
+    if (parts.any((r) => !r.warnings.contains(w))) warnings.remove(w);
   }
   // 汇总行（工时 / 出勤天数）按合计值重算，不把各月同标签行相加（会变成「12 行」）。
   final aggHours = <SalaryLine>[

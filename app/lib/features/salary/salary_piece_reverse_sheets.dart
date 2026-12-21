@@ -18,6 +18,7 @@ import '../../domain/piece_work.dart';
 import '../../data/app_repository.dart';
 import '../../domain/salary_calc.dart';
 import '../../domain/salary_config.dart';
+import '../../state/app_settings.dart';
 
 /// 工序编辑弹层：返回 (名称, 单价分) 或 null。
 class SalaryProcessSheet extends StatefulWidget {
@@ -208,6 +209,9 @@ class SalaryReverseHourlySheetState
     // 所以等 `.future` 第一次吐值。
     final chain = (await ref.read(activeScheduleProvider.future))?.chain;
     final extras = await ref.read(dayExtrasProvider.future);
+    // 日期性质覆盖也要带上，否则跟工资页算出来的加班时长对不上。
+    final overrides = salaryDayOverridesFromJson(
+        ref.read(appSettingsProvider).salaryDayOverridesJson);
     if (!mounted) return;
     final facts = salaryDayFactsFor(
       config: widget.config,
@@ -215,6 +219,7 @@ class SalaryReverseHourlySheetState
       to: to,
       chain: chain,
       extras: extras,
+      dayOverrides: overrides,
     );
     final hourly = reverseHourlyFromOvertime(
       config: widget.config,

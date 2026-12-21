@@ -924,6 +924,39 @@ void main() {
     expect(combineSalaryResults([jan]), jan);
   });
 
+  test('combineSalaryResults：年视图里只要有一个月有记录，就不提示「没有…记录」', () {
+    const pieceBase = SalaryConfig(mode: SalaryPayMode.piece);
+    final jan =
+        _calc(config: pieceBase, from: _d(2026, 1, 1), to: _d(2026, 1, 31));
+    final dec = _calc(
+      config: pieceBase,
+      from: _d(2026, 12, 1),
+      to: _d(2026, 12, 31),
+      pieceEntries: [
+        PieceEntry(
+          processId: 1,
+          day: _n(2026, 12, 22),
+          processName: 'A1',
+          unitPriceCents: 250,
+          count: 3,
+        ),
+      ],
+    );
+    expect(dec.warnings, isNot(contains(L10n.salaryWarnNoPieces)));
+    expect(dec.lines.last.detail, L10n.salaryPieceDetail(3, '¥7.50'));
+    final sum = combineSalaryResults([jan, dec]);
+    expect(sum.grossBeforeTaxCents, 750);
+    expect(sum.warnings, isNot(contains(L10n.salaryWarnNoPieces)),
+        reason: '12 月有计件记录，1 月的空月提示不该带到年视图');
+
+    final empty = combineSalaryResults([
+      jan,
+      _calc(config: pieceBase, from: _d(2026, 2, 1), to: _d(2026, 2, 28)),
+    ]);
+    expect(empty.warnings, contains(L10n.salaryWarnNoPieces),
+        reason: '整段时间都没有记录才提示');
+  });
+
   test('parseYuanToCents / formatYuan', () {
     expect(parseYuanToCents('4350'), 435000);
     expect(parseYuanToCents('4350.5'), 435050);

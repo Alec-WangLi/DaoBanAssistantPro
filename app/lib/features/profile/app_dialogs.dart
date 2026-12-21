@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.5\n'
+    '· 修了工资计算的三处小问题：年视图里只在某几个月记了计件或补记工时，顶部却仍提示「这段时间还没有记录」；「反推时薪」没算上手动覆盖的日期性质，算出的时薪跟工资页对不上；计件明细的副标题改写成「3 件 · 合计 ¥7.50」，不再让人误当成单价\n'
+    '\n'
         'v0.15.4\n'
     '· 「工资计算」上线（支持者专属功能开关）：在「我的 → 支持者 → 支持者功能」打开后，统计页顶部会出现本月预计工资入口，支持者页也有「打开工资计算」入口；关闭开关不会清掉已填配置\n'
     '· 支持月薪 / 时薪 / 日薪 / 计件四种计薪方式：月薪按排班自动算工作日加班 150%、休息日 200%、法定节假日 300%（另付 / 合计可切）、综合工时超额、请假扣款与调休抵扣；时薪 / 日薪可逐天补记工时；计件可维护工序单价并逐笔记件数\n'
@@ -102,12 +105,12 @@ const String _changelogZh =
     '· 圣诞外观多了几处小挂件：底栏胶囊上沿一顶雪帽、右上角一枝松枝金铃；弹窗右上角一颗冬青霜果；底部弹层与日历年月胶囊旁也各添了点缀；关闭圣诞外观时，界面与原来完全一样\n'
     '· 圣诞外观更好找了：在「我的 → 外观设置」里就有「圣诞外观」入口；1 月 6 日之后开着时，那一行会提示「圣诞季已过，可随时关闭」，不会替您自动关掉\n'
     '· 省电模式、系统关闭动画或应用退到后台时，雪花会自动停下，回来再接着飘；拖动底部导航时只暂停光晕，雪花照常落\n'
-    '\n'
-        'v0.14.28\n'
-    '· 桌面小组件月历分清月份：上个月、下个月那几格整体再淡一档 —— 日期变灰之外，班次胶囊也一起变淡、简称字改灰，本月保持原样，一眼就能看出哪几格属于本月\n'
     ;
 
 const String _changelogEn =
+            'v0.15.5\n'
+    '· Three small pay-calculator fixes: in the year view, logging piecework or extra hours in only some months no longer leaves the No records in this period banner at the top; Derive hourly rate now takes your manual day-type overrides into account so it matches the pay page; piecework detail lines now read 3 pcs · total ¥7.50 instead of an unlabeled amount that looked like a unit price\n'
+    '\n'
             'v0.15.4\n'
     '· Pay calculator arrives (a supporter feature switch): turn it on under Me > Supporter > Supporter features and a monthly estimated pay entry appears at the top of Statistics, plus an Open pay calculator row on the Supporter page; switching it off keeps your settings\n'
     '· Four pay modes: monthly, hourly, daily and piece work. Monthly follows your schedule: weekday overtime 150%, rest-day 200%, statutory holidays 300% (in addition or total), comprehensive hours, leave deductions and time-off offset; hourly / daily let you log hours per day; piece work keeps a process list with unit prices and per-entry piece counts\n'
@@ -161,9 +164,6 @@ const String _changelogEn =
     '· The Christmas look gains small ornaments: a snow cap and a pine sprig with a bell on the bottom nav capsule, holly berries in the top-right corner of dialogs, and small sprigs on bottom sheets and beside the calendar month pill; with the Christmas look off, the app is exactly as before\n'
     '· Easier to find the Christmas look: it now has its own entry in Me > Appearance settings; after January 6, while it is on, that row notes that Christmas is over and you can turn it off anytime - it is never switched off for you\n'
     '· Snow pauses automatically in battery saver, when system animations are disabled, or while the app is in the background, and resumes when you come back; dragging the bottom navigation only pauses the glow, not the snow\n'
-    '\n'
-            'v0.14.28\n'
-    '· Home widget month view: days from the previous and next months now fade as a whole - the shift pills fade and their labels turn grey along with the grey date numbers, while the current month stays crisp, so the month boundaries are clear at a glance\n'
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
