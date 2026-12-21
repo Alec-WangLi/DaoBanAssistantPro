@@ -7,9 +7,9 @@
 
 - 先升到最新版本再复现。旧版问题一律先升级再谈。
 - 先搜一下 Issues，重复的直接在旧帖里补充。
-- **「XX 功能没有」先看一遍 [README 的功能清单](../README.md#-功能特性)** —— 很多能力其实已经有了，
+- **「XX 功能没有」先看一遍 [README 的功能清单](README.md#-功能特性)** —— 很多能力其实已经有了，
   只是入口不明显。这种情况更好的是提「入口不好找」，而不是提一个新功能。
-- 安全漏洞**不要开 Issue**，走 [私密上报](../security/advisories/new)，见 [SECURITY.md](../SECURITY.md)。
+- 安全漏洞**不要开 Issue**，走 [私密上报](https://github.com/Alec-WangLi/DaoBanAssistantPro/security/advisories/new)，见 [SECURITY.md](SECURITY.md)。
 
 闹钟类问题请附上诊断包（「我的 → 关于倒班助手Pro → 查看日志 → 导出诊断包」）。没有它基本只能靠猜：
 它里面有日志、设备与权限快照、已排闹钟清单和未来 7 天计划，全部在本机生成，不会上传。
@@ -27,7 +27,7 @@
 | Android SDK | `platforms;android-37.0` + `build-tools;36.0.0` | 只有出 APK 才要 |
 
 **跑测试不需要 Android SDK，也不需要 JDK。** 详细步骤、Windows 上的符号链接坑、
-以及六条最贵的踩坑记录，都在 [BUILD.md](../BUILD.md) 的「第一次跑测试」一节。
+以及七条最贵的踩坑记录，都在 [BUILD.md](BUILD.md) 的「第一次跑测试」一节。
 
 ## 分支纪律
 
@@ -61,7 +61,7 @@ cd app/android && ./gradlew :app:lintDebug
 
 ## 代码约定（摘要）
 
-完整规范在 [`docs/standards/`](../docs/standards/README.md)，这里只列最容易踩的几条：
+完整规范在 [`docs/standards/`](docs/standards/README.md)，这里只列最容易踩的几条：
 
 1. **界面上的钟点一律 24 小时制。** `TimeOfDay.hourOfPeriod` 会把 20:10 写成「08:10」。
 2. **用例里的日期与时钟走 `appNow()` + `kAnchor`，不直接 `DateTime.now()`。**

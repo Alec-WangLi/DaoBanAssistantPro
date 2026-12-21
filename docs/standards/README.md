@@ -5,8 +5,8 @@
 >
 > 三份文件，只有这三份：
 > - `README.md`（本文件）——怎么用这套东西、谁守门、怎么改它。
-> - `design-principles.md`——动 UI / 视觉 / 玻璃 / 触觉 / 动效读它，编号 **D1–D16**。
-> - `dev-standards.md`——写任何代码、跑任何门禁读它，编号 **E1–E17**。
+> - `design-principles.md`——动 UI / 视觉 / 玻璃 / 触觉 / 动效读它，编号 **D1–D17**。
+> - `dev-standards.md`——写任何代码、跑任何门禁读它，编号 **E1–E19**。
 
 ## 1. 三层分工与裁决顺序
 
@@ -40,7 +40,7 @@
 
 ## 3. 编号与引用
 
-- 设计 `D1…D16`，工程 `E1…E17`。全局唯一、**不复用、不重排**；废弃条目标 `~~D8~~（并入 D9）`，编号留着。
+- 设计 `D1…D17`，工程 `E1…E19`。全局唯一、**不复用、不重排**；废弃条目标 `~~D8~~（并入 D9）`，编号留着。
 - 提交信息、代码注释、评审意见统一写 `D5` / `E11`。例：
   `// 液态档判据只许在名单内（D5）`。
 - 新增条目前提：**至少有一条可复现的核查动作**（护栏测试，或一条能贴进报告的命令 + 期望输出）。
@@ -50,7 +50,7 @@
 
 | 编号 | 规则一句话 | 护栏 | 强度 |
 |---|---|---|---|
-| D1 | 令牌唯一来源，界面层不写字面量 | `test/design_tokens_test.dart` | 半机器（4 目录 / 89 文件中 62 个；EdgeInsetsDirectional、`Duration(seconds:)`、条件表达式 fontWeight 不扫） |
+| D1 | 令牌唯一来源，界面层不写字面量 | `test/design_tokens_test.dart` | 半机器（4 目录 100 文件；EdgeInsetsDirectional、`Duration(seconds:)`、三元 fontWeight、letterSpacing 不扫） |
 | D2 | 层级只靠字号/字重/明度；图标兜底色 = onSurface | `design_tokens_test`（禁 alpha 字面量）+ 角色令牌 + `theme_icon_ink_test`（两档 iconTheme 与裸 Icon 解析） | 半机器（`navInactiveForeground` 在扫描网外；图标用例只钉主题与「关于」页） |
 | D3 | 白字压实心主色按需压到刚过 AA | `design_tokens_test`（4.5 判）+ `glass_segment_ink_test` / `recurring_month_grid_ink_test`（渲真件读字色）+ `solid_accent_guard_test`（调用点扫描） | 半机器（盲区：填色存在局部变量里、`LinearGradient` 的停靠点；`TextStyle.color` 不在此列） |
 | D4 | 玻璃两档；省电档结构/交互一字不变 | `glass_tier_test`（结构 + 反方向像素 + **中性纯色底两档逐像素相同**）+ `glass_white_on_white_test`（白底描边可辨识） | 机器拦（盲区：只验 `GlassBlur` 那一层，`GlassPanel` 的配方差异仍靠 D1 的令牌守；白底只盖四处） |
@@ -62,14 +62,14 @@
 | D10 | 玻璃不采样玻璃；uniform 0 不是你的 | `glass_refraction_test` | 机器拦 |
 | D11 | 班次色可读性 = 描边对比度 ≥1.3501 | `shift_palette_test`（16 颗 × 4 卡底） | 机器拦 |
 | D12 | 正文禁截断；单行溢出只许 ellipsis | `tool/visual/text_fit_guard_test.dart` | 机器拦 |
-| D13 | 字号自管，系统 textScaler 整层替换 | 无（靠 D12 的 320 宽矩阵兜底） | 自守 |
+| D13 | 字号自管，系统 textScaler 整层替换 | `app_font_size_test`（档位 / 根部 / 系统 2.0） | 机器拦 |
 | D14 | 24 小时制写死，1440 显示 `24:00` | `shift_rotation` 相关用例 | 半机器 |
 | D15 | 命中区 44dp，视觉尺寸与命中区分离 | `press_feedback_guard_test` 等 | 半机器 |
 | D16 | 豁免必须具名可查 | `design_tokens_test` 的豁免解析 + 评审 | 半机器 |
 | E1 | 版本号 X.Y 用户定，AI 只改 Z | `app_info_test` | 机器拦（`appVersion` 与 `appBuild` 都对齐 pubspec） |
-| E2 | 改"今天归哪套"必须重排闹钟 | `day_override_repository_test`（间接） | 自守 |
+| E2 | 改"今天归哪套"必须重排闹钟 | `schedule_management_test` 等（页面级钉 `reconcileNativeAlarms`） | 半机器（新入口不在名单） |
 | E3 | saveSchedule 按 id 增量 upsert | 无 | 自守 |
-| E4 | 改 Drift 表后必须重生成 | `ci.yml` 禁旧参数 | 半机器（漏生成能否被 CI 抓住取决于编译） |
+| E4 | 改 Drift 表后必须重生成 | `ci.yml`「生成代码是否最新」 | 机器拦（只比 app_database.g.dart） |
 | E5 | 日期/时钟走 `appNow()` + `kAnchor` | `clock_guard_test` + `time_of_day_guard_test` | 机器拦（扫 `lib` / `test` / `tool`；放行 `appNow = DateTime.now` 这条还原写法。盲区：字符串插值里的调用被剥壳器一起清掉） |
 | E6 | 开工报技能；收尾过 verification | `scripts/verify-done.sh` | 半机器（"报技能"自守） |
 | E7 | 扫源码/扫文档先剥注释与围栏 | `test/support/source_scan.dart` | 机器拦（模板可复用） |
@@ -77,17 +77,17 @@
 | E9 | 发布分支纪律；latest.json 只同步本次通道 | `scripts/release.ps1` 第 8b 步 | 机器拦（发完核对自守） |
 | E10 | 不跑 dart format；不并发跑 flutter test | 无 | 自守 |
 | E11 | 测试条数只增不减，EXPECTED_TESTS 同步 | `.github/workflows/ci.yml` | 机器拦 |
-| E12 | 用户可见文案走 L10n | `i18n_guard_test`（`Text(` 第一个位置参数不许是裸中文字面量） | 半机器（盲区：具名参数位、拼接文案、`tool/` 与 `test/` 不扫） |
+| E12 | 用户可见文案走 L10n | `i18n_guard_test`（`Text(` 首位参 + 具名参数位，带自证） | 半机器（盲区：拼接、插值、`tool/` 与 `test/`） |
 | E13 | await 后必检 mounted；catch 不许空吞 | 无 | 自守 |
 | E14 | 单文件 ≤800 行（非生成物） | 无（台账在条目内） | 自守 |
 | E15 | 注释中文、写"为什么"、文件头写全路径 | 无 | 自守 |
 | E16 | 测试按 `stem_test` / 行为命名分工 | 无 | 自守 |
 | E17 | 仓库卫生：worktree 与派生产物 | `.gitignore` | 自守（`prune` 不回收，只能 `remove`） |
-| D17 | 弹层只走三入口；破坏性动作红 + 具名确认 | 无（裸 `showDialog` 现 0 处） | 半机器 |
+| D17 | 弹层只走三入口；破坏性动作红 + 具名确认 | `glass_overlay_guard_test`（裸弹层 0 处 + 自证） | 半机器（红无断言） |
 | E18 | 新代码先答落点四问 | 无 | 自守 |
 | E19 | 抽件不改行为；同一算式只许一处 | 无 | 自守 |
 
-**自守条目共 12 条**（D13、E2、E3、E8、E10、E13、E14、E15、E16、E17、E18、E19），
+**自守条目共 10 条**（E3、E8、E10、E13、E14、E15、E16、E17、E18、E19），
 按"每条上线前必须人工过一遍"处理；任何一条想要护栏，先补护栏，再把它从这里删掉 —— **矩阵是台账，
 不是奖状**。
 

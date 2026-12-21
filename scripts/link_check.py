@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""断链检查：扫 docs/ 下所有 .md（外加 AGENTS.md / README.md / BUILD.md）里的相对链接与图片。
+"""断链检查：扫 docs/ 下所有 .md（外加 AGENTS.md / README.md / BUILD.md / CONTRIBUTING.md / SECURITY.md 与 .github 下的 md、yml）里的相对链接与图片。
 
 只读，不修改任何文件。相对路径按「链接所在文件所在目录」解析；带 # 锚点的只查文件本身。
 """
@@ -29,10 +29,15 @@ for dirpath, _dirnames, filenames in os.walk(os.path.join(ROOT, 'docs')):
     for fn in filenames:
         if fn.endswith('.md'):
             SCAN_FILES.append(os.path.join(dirpath, fn))
-for extra in ('AGENTS.md', 'README.md', 'BUILD.md'):
+for extra in ('AGENTS.md', 'README.md', 'BUILD.md', 'CONTRIBUTING.md', 'SECURITY.md'):
     p = os.path.join(ROOT, extra)
     if os.path.exists(p):
         SCAN_FILES.append(p)
+# .github 下的 md 与 ISSUE_TEMPLATE 等 yml 也可能带链接（如 bug_report.yml 指到 SECURITY.md）
+for dirpath, _dirnames, filenames in os.walk(os.path.join(ROOT, '.github')):
+    for fn in filenames:
+        if fn.endswith(('.md', '.yml')):
+            SCAN_FILES.append(os.path.join(dirpath, fn))
 
 # [text](target) / ![alt](target)；target 允许带 <...> 与 "title"
 LINK = re.compile(r'!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)')

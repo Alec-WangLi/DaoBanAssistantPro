@@ -12,7 +12,7 @@
 
 ## 2. `latest.json`：为什么必须只改一个字段
 
-App 的主更新通道读 `raw.githubusercontent.com/<owner>/<repo>/main/latest.json`。`release.ps1` 第 7 步
+App 的更新通道之一读 `raw.githubusercontent.com/<owner>/<repo>/main/latest.json`（第二通道；第一通道读官网清单）。`release.ps1` 第 7 步
 把它提交到**当前分支**，第 8b 步再同步回 main。
 
 **8b 步曾经是 `git checkout <分支> -- latest.json`** —— 把当前分支的整份清单搬到 main。**错的**，
@@ -79,9 +79,9 @@ AGENTS.md 里「必须等于 `265d09b2…ce893`」的说法）。`scripts/test_r
 - 官网排第一，是因为它才是国内用户的快通道；以前 GitHub 那条先试，国内往往要等满 8 秒超时才回退。
 - **API 不当主通道**：未认证限 60 次/小时/IP，共享出口很容易耗尽（实测常年 403），拿它优先等于
   大部分时间都在走回退。
-- 两条在不同域名上，只被墙了一个的网络也兜得住。
+- 三条在不同域名上（官网 / raw.github / api.github），只被墙了一个的网络也兜得住。
 - 按语义版本自行计算「最新正式版 + 最新测试版」双通道展示；`downloadApk` 经 `browser_download_url` 下载安装。
-- 连不上时的提示直说「国内需要开代理或加速器」（`showUpdateFailedDialog`，走弹窗不走 2 秒的 snack）。
+- 三条都连不上时的提示是 `L10n.updateCheckFailed`：「检查更新失败：官网与 GitHub 都连不上。请检查网络后重试；也可以直接到官网下载最新版。」（`showUpdateFailedDialog`，走弹窗不走 2 秒的 snack）。
 - **装完更新，最近任务里出现两个倒班助手（v0.14.10 改）**：manifest 里从 v0.5.0 起就有
   `android:taskAffinity=""`（没有理由注释）。空 affinity 让 MainActivity「不属于任何任务」，而
   安装器「打开」、响铃全屏 Intent、闹钟 / 待办通知的点击回调这三条系统侧拉起都带

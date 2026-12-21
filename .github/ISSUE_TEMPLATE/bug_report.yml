@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         这里只收 **App 的使用问题**。安全漏洞请不要开 Issue，
-        走 [私密上报通道](../security/advisories/new)（说明见 [SECURITY.md](../blob/main/SECURITY.md)）。
+        走 [私密上报通道](https://github.com/Alec-WangLi/DaoBanAssistantPro/security/advisories/new)（说明见 [SECURITY.md](https://github.com/Alec-WangLi/DaoBanAssistantPro/blob/main/SECURITY.md)）。
 
   - type: checkboxes
     id: precheck

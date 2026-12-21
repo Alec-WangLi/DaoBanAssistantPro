@@ -137,7 +137,7 @@
 
 | 项 | 选择 |
 |---|---|
-| 框架 | Flutter（stable 通道；`app/pubspec.lock` 锁定下限 Flutter ≥ 3.44 / Dart ≥ 3.12；minSdk 26 = Android 8.0+） |
+| 框架 | Flutter（stable 通道；`app/pubspec.lock` 锁定下限 Flutter ≥ 3.44 / Dart ≥ 3.13；minSdk 26 = Android 8.0+） |
 | 状态管理 | Riverpod |
 | 本地数据库 | Drift（类型安全 SQLite，响应式查询；schemaVersion 23） |
 | 闹钟调度 | 原生 Kotlin（`setAlarmClock` / `AlarmReceiver` / 前台服务 / `AlarmStore` 落盘 + `BootReceiver` 开机重排 + 6 小时巡检兜底）+ flutter_local_notifications |

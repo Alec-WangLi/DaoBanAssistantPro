@@ -8,7 +8,7 @@
 1. **读本文件**（一屏，≤35KB）。
 2. **一条命令拿现场**：`git log --oneline -8 && git tag | tail -5 && git status --short`，再读 `app/pubspec.yaml` 顶部的 `version:`（唯一版本号来源，与 `app/lib/core/app_info.dart` 同步）。
 3. **报技能**（§技能纪律），一句话说清这次用哪几个、为什么。
-4. **读规范层**：先读 `docs/standards/README.md`（三层分工、守门矩阵、哪条是自守、裁决顺序），写任何代码读 `docs/standards/dev-standards.md`（E1–E17）；动 UI / 视觉 / 玻璃 / 触觉再读 `docs/standards/design-principles.md`（D1–D16）。**再按任务挑一个 topic 文件**（下表），只读那一个；需要判重时才 `grep` 版本号进 `docs/changelog/`。
+4. **读规范层**：先读 `docs/standards/README.md`（三层分工、守门矩阵、哪条是自守、裁决顺序），写任何代码读 `docs/standards/dev-standards.md`（E1–E19）；动 UI / 视觉 / 玻璃 / 触觉再读 `docs/standards/design-principles.md`（D1–D17）。**再按任务挑一个 topic 文件**（下表），只读那一个；需要判重时才 `grep` 版本号进 `docs/changelog/`。
 5. 之后再开始改代码。
 
 | 你要动的东西 | 读这一个 |
@@ -67,7 +67,7 @@
   `site_copy_test` 在 main 上会拿它跟 `latest.json` 的 prerelease 对，只改一处就红。
 - **发完必须 curl 一次 main 的 `latest.json` 和 README 下载行** 核对版本号：脚本打印的「发布成功」只覆盖
   Release 上传那一步（8b 步末尾会自动回读 README，但别只看它、也别跳过）。
-- `ci.yml` 的 `EXPECTED_TESTS` 是**分支相关项**（beta 与 main 两个数），改一边记得另一边；
+- `ci.yml` 的 `EXPECTED_TESTS` 是**分支相关项**（beta 1736 / main 1717），改一边记得另一边；
   **基线只认 CI 日志里那行「用例数 N」**，推算值不算。
 - main 的 CI 已随 v0.13.0 收敛，红了按真 bug 查（旧的「比 beta 少 148 行」结论已作废）。
 
@@ -215,4 +215,4 @@ features/widget/            桌面小组件的快照生成与投递（原生侧�
 ## 相关文档
 - `README.md`（对外介绍）、`BUILD.md`（构建指南）、`PRODUCT_SPEC.md`（产品规格）、`LICENSE`（MIT）。
 - `docs/changelog/`（版本流水，按大版本）、`docs/decisions/`（逐条决策与坑，按主题）、`docs/release/vX.Y.Z/`（每次发版的酷安稿与配图）。
-- `docs/standards/README.md`（规范层入口·守门矩阵）、`docs/standards/design-principles.md`（设计理念·D1–D16）、`docs/standards/dev-standards.md`（开发标准·E1–E17）。改完规范层跑 `python scripts/standards_check.py`。
+- `docs/standards/README.md`（规范层入口·守门矩阵）、`docs/standards/design-principles.md`（设计理念·D1–D17）、`docs/standards/dev-standards.md`（开发标准·E1–E19）。改完规范层跑 `python scripts/standards_check.py`。

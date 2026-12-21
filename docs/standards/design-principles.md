@@ -1,4 +1,4 @@
-# 设计理念 · 规范层（D1–D16）
+# 设计理念 · 规范层（D1–D17）
 
 > **应然**：动任何 UI / 视觉 / 动效 / 玻璃 / 触觉之前先读本文件。每条只写「现在必须怎么做」，
 > 不写「当时为什么改」——那在 `docs/decisions/ui-rules.md`、`docs/decisions/glass.md` 与
@@ -24,16 +24,16 @@
   （`pageTitle`/`rowPrimary`…），不写 `fontSize:`/`fontWeight:`。间距进 4px 栅格（`n==1 || n%4==0`）。
 - **落到哪**：`core/design_tokens.dart` 的 `AppTokens`（15 个分节）；班次色只在 `core/shift_palette.dart`。
 - **谁守门**：`test/design_tokens_test.dart`——扫 `lib/features`·`lib/core/widgets`·`lib/core/glass`·
-  `lib/core/theme` 四根目录（89 个 lib 文件中的 62 个），7 条规则：`fontSize` 数字、
+  `lib/core/theme` 四根目录（共 100 个文件，2 个配色文件豁免），7 条规则：`fontSize` 数字、
   `onSurface.withValues(alpha:)`、`FontWeight.`、`circular(数字)`、`Duration(milliseconds:)` 数字、
   `Color(0x`、`AppTokens.font[A-Z]`。**半机器**。
 - **例外与豁免**：
   - 豁免注释 `// design-tokens-ignore: <理由>`，作用域=同一行或紧邻上一行，**必须带理由**，理由过词法校验。
-    全仓真业务豁免只有 1 处（`core/widgets/glass_choice_chip.dart:39`，命中区补到 44dp，见 D15）。
-  - **扫描网外**（改这些地方时靠人守）：`lib/core` 顶层 11 个、`lib/domain` 8 个、`lib/data` 5 个、
+    全仓 6 处 `design-tokens-ignore`：间距常量仅 1 处（`glass_choice_chip.dart:43` 的 `_hitPad`，见 D15），余为装饰色条 / 渐隐 / 内缩。
+  - **扫描网外**（改这些地方时靠人守）：`lib/core` 顶层 19 个、`lib/domain` 16 个、`lib/data` 5 个、
     `lib/state` 1 个文件；`EdgeInsetsDirectional` 完全不扫；`Duration(seconds:)` 不报；
     条件表达式里的 `fontWeight` 漏检；`Offset(`、`Positioned(`、`BorderSide(width:)`、`letterSpacing:` 同样不扫
-    （现存唯一真漏：`features/alarm/alarm_ringing_screen.dart:247` 的 `letterSpacing: 2`，`AppTokens` 里没有这个令牌）。
+    （现存 4 处 `letterSpacing`，如 `alarm_ringing_screen.dart:263` 的 `2` —— `AppTokens` 里没有这个令牌）。
   - **4px 栅格只管间距**：阴影位移、描边宽度、着色器常数（band/bend/thickness）不在其内，别硬套。
   - `core/theme/app_colors.dart` 的 `AppColors` 是历史残留（班次色 4 个字面量与
     `shift_palette.dart:55-58` 重复）。**新代码只用 `AppTokens` + `shift_palette`**；撞见就顺手往这两处收。
@@ -47,7 +47,7 @@
 - **谁守门**：`design_tokens_test`——字号/字重归 D1 那 7 条规则；**alpha 字面量同样被禁**
   （`onSurface.withValues(alpha:)`）——**半机器**。`theme_icon_ink_test` 钉两档 `iconTheme.color`、
   深色下裸 `Icon` 不落回 fallback 纯黑、与「关于」页。
-- **例外与豁免**：`navInactiveForeground`（0.72 / 0.55）与 `design_tokens.dart` 内定义的 alpha 在扫描网外，
+- **例外与豁免**：`core/nav_tokens.dart` 的 `navInactiveForeground`（0.72 / 0.55）与 `design_tokens.dart` 内定义的 alpha 在扫描网外，
   改动时靠人守；新增明度档必须先加进 `AppTokens` 再引用。
 - **反模式**：给次要文字另调一个 0.45/0.5/0.55 的 alpha（历史上一角色被调出四种，收敛成 0.62）；
   只给 `iconTheme` 写 size —— 深色下没显式取色的图标一起变黑（v0.13.23 前全库 115 处）。
@@ -56,17 +56,17 @@
 - **原则**：白字/白图标压实心主色时，只把不够的主色压到刚过 WCAG AA，本来就够的一个像素不动。
   实现目标是 **4.52**，测试判 **4.5**（0.02 是留给浮点的余量，别去"对齐"它）。
 - **落到哪**：`AppTokens.solidAccent`（定义，HSL 逐档 −0.004 压到刚过线）+ `navForeground` / `onSolid`（取字色）。
-- **谁守门**：`design_tokens_test`（够的不许动、压过的再亮 2% 不许过线）+ `glass_segment_ink_test`
-  （真渲一个 `GlassSegment`，读最终解析出来的字色）。**盲区：只测纯函数，不查调用点。**
-  **已知硬违规（待修）**：`features/schedule/recurring_fields.dart:432-453`「每月几号」的选中方块是
-  raw 主色 + `Colors.white`，五个可选主色里 teal 2.63 / orange 2.55 不过 AA（共享组件 9 处都正确走了 `solidAccent`）。
+- **谁守门**：`design_tokens_test`（够的不许动、压过的再亮 2% 不许过线）+ `glass_segment_ink_test` /
+  `recurring_month_grid_ink_test`（渲真件读字色）+ `solid_accent_guard_test`（调用点扫描）——**半机器**。
+  **已收（v0.14.1）**：`recurring_fields.dart`「每月几号」选中方块已改走 `solidAccent`/`onSolid`；
+  盲区：填色存在局部变量里、`LinearGradient` 停靠点、`TextStyle.color`。
 - **例外与豁免**：`navForeground` 之外的自定义实心面上写白字，必须先算对比度再落字色，不许"看着行"。
 - **反模式**：一律「明度 ×0.62」不问深浅地砍（v0.11.21 默认蓝 5.26→11.35，用户报「太暗」）；
   或给浅色档取近黑字色（判据是"压在哪块底上"，不是"现在浅色还是深色"）。
 
 ### D4. 玻璃配方两档；省电档结构、布局、交互一字不变
 - **原则**：胶囊/按钮走 `glassTint`、卡片/面板走 `glassSurface`、边框走 `glassBorder`；
-  `blurOn=false`（低端机 / 关高级材质）时**更实**，但结构、布局、命中区、动效节奏一字不变，
+  `glassBlurDisabled`（省电档，仅低端机）时**更实**，但结构、布局、命中区、动效节奏一字不变，
   只允许"模糊与折射不画"这一个差异。
 - **落到哪**：`AppTokens.glassTint` / `glassSurface` / `glassBorder`（**定义在 `design_tokens.dart`，不在 `glass.dart`**）
   + `core/glass/glass.dart` 的 `GlassPanel`/`GlassTile`。
@@ -88,11 +88,10 @@
   （`features/home/`、`glass_check.dart`、`glass_segment.dart`、`glass_switch.dart`、
   `alarm_ringing_screen.dart`、`calendar_screen.dart`）。往别处搬先想：那处得有
   ①胶囊容器 ②会滑动/被按住的指示块 ③四周有空隙凸出去；**静止玻璃面不加**（静止时这套东西一个像素都不画）。
-- **落到哪**：名单在 `test/liquid_scope_guard_test.dart`；三个开关的**唯一写入点**是
-  `state/app_settings.dart`（`liquidGlassEnabled` / `glassBlurDisabled` / `liquidRefractionEnabled`），
-  其余地方只读 `.value`。
-- **谁守门**：`liquid_scope_guard_test` 扫源码守名单——**半机器**：它只匹配 needle `liquidGlassActive`，
-  开关真源那三个名字**不在名单也匹配不到**，所以"从 `app_settings` 外面改开关"它拦不住。
+- **落到哪**：名单在 `test/liquid_scope_guard_test.dart`；四个标志各有范围表：`liquidGlassEnabled` 只在
+  `state/app_settings.dart` 写、`glass.dart` 的 `recomputeGlassTiers` 读；`glassBlurDisabled` /
+  `liquidRefractionEnabled` 只由 `recomputeGlassTiers` 写；其余地方只读 `.value`。
+- **谁守门**：`liquid_scope_guard_test` 扫源码守名单与四张范围表——**机器拦**（各标志读取点清单都有常驻证据）。
 - **例外与豁免**：`calendar_screen.dart` 有 8 处读 `.value`，全部在名单内；新增读取点=改名单=过评审。
 - **反模式**：给 `enableBlur:false` 的列表行加液态光（v0.10.2 闹钟页/待办页各报一次「边缘有点丑」）。
 
@@ -109,22 +108,22 @@
 - **原则**：有框的输入框 = 直接打字；铅笔 = 点开进入编辑表单；箭头 = 点开打开别的东西。
   判定只看「点开之后是什么」，不看「看起来像什么」。
 - **落到哪**：值行一律 `core/widgets/glass_value_row.dart` 的 `GlassValueRow`
-  （现 8 处调用：`alarm_screen.dart:416/442`、`schedule_management_screen.dart:325/460/560`、
-  `recurring_fields.dart:323/341`、`schedule_screen.dart:687`）。
+  （现 12 处调用，分布在 `alarm/`、`calendar/`、`schedule/` 共 6 个文件：custom_alarm_dialog、manual_shift_dialog、
+  overlay_schedules_section、schedule_management_screen、recurring_fields、schedule_screen）。
 - **谁守门**：`editable_affordance_test` 按页面钉住三种视觉语言——**半机器**：新页面不在名单内就不设防。
 - **例外与豁免**（**五处**有意例外，改之前先读决策层）：重复待办面板、取色圆点、长按拖选、年月胶囊、
-  待办行整行无暗示（`schedule_screen.dart:470-475` 自证：2026-11-05 用户真机否掉了这行的铅笔，行仍整行可点）。
+  待办行整行无暗示（`schedule_screen.dart` 注释自证：v0.12.4 补的铅笔 2026-11-05 被用户真机否掉，行仍整行可点）。
 - **反模式**：裸 `TextField` 当"能改"的入口（班组名因此没人发现能改）；给「标签+值+箭头」手写
   `ListTile+trailing`（窄窗抛 `Trailing widget consumes the entire tile width`）。
 
 ### D8. 新界面必须进视觉工装屏单
 - **原则**：加新页面/弹层/特殊状态（含展开态），往 `app/tool/visual/visual_screens.dart` 的屏单加一条
   再出图看——屏单是唯一会「看」的眼睛，令牌守门看不出「裸文字徽章」和「胶囊」的差别。
-- **落到哪**：`app/tool/visual/`（屏单 49 条 slug；现有 10 个 `*_screen.dart` 全覆盖）。
-  **已知缺口**：两条有布局风险的弹层从没进单 —— `RecurringRulePicker`（`recurring_fields.dart:70`）、
-  `EventTimingPicker`（`:297`），`test/` 与 `tool/` 里零命中。
-- **谁守门**：**自守**。屏单是清单不是护栏——`test/` 里没有任何"新屏未进单"的机械校验。
-- **例外与豁免**：无。屏重命名要同步改屏单（`render_screens_test.dart:111` 会 `throw` 说明屏改名了）。
+- **落到哪**：`app/tool/visual/`（屏单 92 条 slug；现有 17 个 `*_screen.dart` 全覆盖；`RecurringRulePicker` /
+  `EventTimingPicker` 已进单）。
+- **谁守门**：**半机器**：`visual_coverage_test`（每个 `*_screen.dart` 的类名必须出现在屏单源码的**代码**里）；
+  盲区：只认以 `Screen` 结尾的顶层类，弹层宿主与命令式弹层不在其列。
+- **例外与豁免**：无。屏重命名要同步改屏单（`render_screens_test.dart` 会 `throw` 说明屏改名了）。
 - **反模式**：新界面不进屏单（v0.8.1 四处跑偏，三道评审 + 令牌守门都没拦住）。
 
 ### D9. 弹簧两条方向分开，离散格式上调
@@ -137,7 +136,7 @@
 - **谁守门**：`liquid_lens_test`——**半机器**：只钉了 `Lift vs Drop` 不对称；
   `lensLit`/`lensUnlit` 在 `test/` 与 `tool/` **零命中**。16ms 那头由 `lensMaxStep` + 帧率无关用例撑着。
 - **例外与豁免**：单条弹簧（不区分"去/回"）只许出现在纯装饰、无方向语义的地方。
-  **已知单条实例**：`calendar_range_band.dart:168-185` 的 `_lift` 固定 `lensLift`、从不切 `lensDrop`（`_ring` 才切）
+  **已知单条实例**：`calendar_range_band.dart:168-172` 的 `_lift` 固定 `lensLift`、从不切 `lensDrop`（`:245` 的 `_retargetRing` 才切）
   —— 属"带只提起"，必须在文件内一行注释说明，否则按缺配对处理。
 - **反模式**：照公式填 ζ（照公式 0.72 实测过冲 0.00%）。
 
@@ -145,7 +144,7 @@
 - **原则**：折射只发生在「玻璃↔背景」边界；任何「按容器尺寸归一化」的着色器，容器尺寸要**另立 uniform**
   （引擎会把第 0 个 vec2 uniform 覆写成输入纹理尺寸，模糊还会外扩纹理）。
 - **落到哪**：`app/shaders/glass_refraction.frag`（`uSize/uOrigin/uRadius/uBand/uBend/uThickness` 之后才是
-  `uContainer`）+ `core/glass/glass_refraction.dart` 的 `setFloat(8, width*dpr)` / `setFloat(9, height*dpr)`。
+  `uContainer`）+ `core/glass/glass_refraction.dart` 的 `setFloat(8, size.width*dpr)` / `setFloat(9, size.height*dpr)`。
 - **谁守门**：`glass_refraction_test`（源码前提逐字钉 floats 8/9、禁 `setFloat(0/1)`、Skia 返回 null 不抛）——
   **机器拦**。"玻璃不采样玻璃"由 `glass_refraction_test.dart:369`（全仓只有底栏一处 `refract:true`）间接守。
 - **例外与豁免**：新增折射点=同时改 `refract:true` 名单与这条的例外段。
@@ -167,7 +166,7 @@
   ②**容器裁短**：渲染结果与期望尺寸差 > 2px 即算裁短。
   单行文字溢出时只许 `TextOverflow.ellipsis`，不许 `fade`、不许 `softWrap:false` 硬剪。
 - **落到哪**：`app/tool/visual/visual_harness.dart`（`kDeliberateEllipsis` 与两判据）+ 各单行文本的
-  `overflow: TextOverflow.ellipsis`（lib 内 22 处，`TextOverflow.fade` 0 处）。
+  `overflow: TextOverflow.ellipsis`（lib 内 37 处，`TextOverflow.fade` 0 处）。
 - **谁守门**：`tool/visual/text_fit_guard_test.dart`（全屏 × 每档字号 × 320/360 宽 × 中英 四维矩阵）——**机器拦**。
 - **例外与豁免**：白名单当前为**空表**。要加一条必须写理由，且理由要能回答"为什么不能换行/不缩字号"。
 - **反模式**：用"再小一号字"或"加个 `fade`"糊过去（看不出来，但用户看得出来）。
@@ -175,8 +174,8 @@
 ### D13. 字号自管，系统 textScaler 整层替换
 - **原则**：字号由 `AppTokens` 角色令牌决定，**整层替换 `textScaler`**（App 内字号设置是唯一来源），
   不跟随系统字号缩放；代价是自己兜住最坏情况——320 宽 + 最大字号档 + 英文长词，由 D12 的矩阵兜。
-- **落到哪**：`app.dart:54`（`MediaQuery` 覆写）+ `state/app_settings.dart:70`（档位）+ `features/profile/appearance_screen.dart:75`（入口；2026-12-03 从「我的」页搬进外观子页）。
-- **谁守门**：**自守**（实际防线是 D12 的矩阵；这是"用自管换稳定，用矩阵还债"的一对）。
+- **落到哪**：`app.dart` 根部 `MediaQuery.copyWith(textScaler: …)` + `state/app_settings.dart` 的 `setFontSize` + `features/profile/appearance_screen.dart`（入口；2026-12-03 从「我的」页搬进外观子页）。
+- **谁守门**：`app_font_size_test`（档位 / 根部 textScaler / 系统 2.0 不变）+ D12 矩阵——**机器拦**。
 - **例外与豁免**：小组件（RemoteViews）不在 App 层，字号由原生侧定，不在本条范围。
 - **反模式**：某处"顺手尊重一下系统字号"——那一处立刻变成新的溢出源。
 
@@ -186,14 +185,14 @@
 - **落到哪**：`domain/shift_rotation.dart:51`（分钟→`HH:mm`）+ `core/l10n.dart` 的 `crossesMidnight`
   （文案是「晚于 24:00」）。
 - **谁守门**：班次时间串相关用例 + `time_of_day_guard_test`（`TimeOfDay.now()` 只有响铃页一处白名单）——**半机器**。
-- **例外与豁免**：`alarm_ringing_screen.dart:196` 的 `TimeOfDay.now()` 是刻意豁免（响铃页时钟，`time_of_day_guard_test` 守）。
+- **例外与豁免**：`alarm_ringing_screen.dart:202` 的 `TimeOfDay.now()` 是刻意豁免（响铃页时钟，`time_of_day_guard_test` 守）。
 - **反模式**：为了"国际化"引入 AM/PM，或把 24:00 归一成 00:00。
 
 ### D15. 命中区 44dp，视觉尺寸与命中区分离
 - **原则**：可点元素的有效命中区 ≥ 44×44dp；视觉可以比 44 小（用 `Padding`/`Transform` 撑命中区），
   **不许**为了命中区把视觉放大，也不许让命中区重叠。
-- **落到哪**：`core/widgets/glass_choice_chip.dart:37-39`（命中区补到 44dp，D1 的唯一豁免）、
-  `core/widgets/glass_segment.dart:37`、`core/widgets/glass_pickers.dart:90`。
+- **落到哪**：`core/widgets/glass_choice_chip.dart:44`（`_hitPad` 补到 44dp）、
+  `core/widgets/glass_step_button.dart:41-47`（20+12×2=44，`glass_pickers.dart` 复用）、`core/widgets/glass_segment.dart:38`。
 - **谁守门**：`press_feedback_guard_test` 等按件钉——**半机器**。
 - **例外与豁免**：整行可点的列表行（命中区=行高）不需要额外撑；跨全宽的拖拽区同理。
 - **反模式**：直接给 28dp 的圆点挂 `GestureDetector`（点不中，用户以为是坏的）。
@@ -211,9 +210,9 @@
 ### D17. 弹层只走三个入口；破坏性动作红 + 具名确认
 - **原则**：弹层只有三条入口 —— `showGlassDialog` / `showGlassSnack` / `showGlassSheet`；
   删除/清空/覆盖必须用 `danger` 变体（红），确认文案写明**问句 + 后果 + 不可撤销**。
-- **落到哪**：`core/widgets/glass_dialog.dart`（26 处 dialog、18 处 snack、10 处 sheet；`danger` 变体 9 处）；
-  确认文案在 `core/l10n.dart:224-231/679-690/775-778/848-851`。
-- **谁守门**：**半机器**：裸 `showDialog` / `showModalBottomSheet` 当前全仓 **0** 处 —— 这条的命门就是别开第一处；
+- **落到哪**：`core/widgets/glass_dialog.dart`（dialog 36 / snack 52 / sheet 12 处，含定义；`danger` 19 处调用）；
+  确认文案走 `core/l10n.dart` 的 `confirm*` / `delete*` getter。
+- **谁守门**：**半机器**：`glass_overlay_guard_test`（裸 `showDialog`/`showModalBottomSheet` 0 处 + 自证）；
   「破坏性动作必须红」没有断言。
 - **例外与豁免**：系统级弹层（权限说明、`showDatePicker` 类原生选择器）不在此内。
-- **反模式**：靠注释记数（`glass_action_button.dart:50` 自称"全 app 四处"，实测 9 处 —— 见 E15 的"不许裸写计数"）。
+- **反模式**：靠注释记数（`glass_action_button.dart:50` 自称"全 app 四处"，实测 19 处调用 —— 见 E15 的"不许裸写计数"）。
