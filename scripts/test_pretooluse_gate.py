@@ -95,6 +95,41 @@ class ClassifierTests(unittest.TestCase):
         cmd = "cat > work/x.sh <<'EOF'\ngit commit -m x\ngit tag v9.9.9\nEOF\npython work/x.sh"
         self.assertEqual(self.classify(cmd), [])
 
+    def test_commit_after_heredoc_triggers(self):
+        # 2026-12-21 真踩：B 批自己的提交就是「heredoc 写提交信息 → git commit -F」，
+        # 钩子没触发。strip_heredocs 把正文删成空行，留下的 `\n\n\n` 被 shlex 并成一个
+        # 含换行的 token，`_simple_commands` 不认它，于是 cat 与 git commit 被当成同一条命令。
+        for cmd in [
+            "cat > work/tmp/msg.txt <<'EOF'\nchore: msg\nEOF\ngit commit -F work/tmp/msg.txt",
+            "cat > work/tmp/msg.txt <<'EOF'\nchore: msg\nEOF\n\ngit commit -F work/tmp/msg.txt",
+            "python - <<'PY'\nprint(1)\nPY\ngit commit -F work/tmp/msg.txt",
+            "git add a &&\ngit commit -m x",
+            "git add a;\ngit commit -m x",
+            "git add a\n\ngit commit -m x",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.classify(cmd), ["commit"])
+
+    def test_tag_after_heredoc_triggers(self):
+        cmd = "cat > notes.txt <<'EOF'\nv1.2.3\nEOF\ngit tag -a v1.2.3 -F notes.txt"
+        self.assertEqual(self.classify(cmd), ["tag"])
+
+    def test_tag_listing_after_heredoc_stays_quiet(self):
+        cmd = "cat > notes.txt <<'EOF'\nx\nEOF\ngit tag -l"
+        self.assertEqual(self.classify(cmd), [])
+
+    def test_here_string_is_not_a_heredoc(self):
+        # `<<<` 是 here-string，不是 heredoc：不能把后面的行吞进「正文」。
+        for cmd in [
+            "grep x <<< 'a'\ngit commit -m x",
+            "cat <<< hello && git commit -m x",
+            "grep x <<< 'a'\ngit tag v1.2.3",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertIn(
+                    "commit" if "commit" in cmd else "tag", self.classify(cmd)
+                )
+
     def test_commit_and_tag_together(self):
         self.assertEqual(self.classify("git commit -m x && git tag v1.2.3"), ["commit", "tag"])
 
@@ -202,6 +237,19 @@ class WrapperTests(unittest.TestCase):
         r, calls = self._run("not json at all")
         self.assertEqual(r.returncode, 0)
         self.assertEqual(calls, "")
+
+    def test_commit_after_heredoc_runs_verify_done(self):
+        # 端到端回归：先 heredoc 写提交信息、再 git commit -F，必须真的跑门禁。
+        cmd = (
+            "cd \"C:/repo\" && cat > work/tmp/msg.txt <<'EOF'\n"
+            "chore: msg\n\n"
+            "- git add / git commit / git push 各查退出码\n"
+            "EOF\n"
+            "git commit -F work/tmp/msg.txt 2>&1 | tail -30; echo \"commit rc=${PIPESTATUS[0]}\""
+        )
+        r, calls = self._run(payload(cmd))
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(calls.strip(), "verify-done --full")
 
 
 if __name__ == "__main__":

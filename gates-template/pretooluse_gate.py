@@ -54,7 +54,13 @@ def _find_heredocs(line: str) -> list[tuple[int, int, str]]:
         if ch == "\\":
             i += 2
             continue
-        if line.startswith("<<", i) and not line.startswith("<<<", i):
+        if line.startswith("<<<", i):
+            # here-string（`<<< 'a'`）不是 heredoc：跳过整段三个 `<`，否则下一个 `<`
+            # 会和第三个 `<` 凑成 `<<` 被当成 heredoc，把后面的行全吞进「正文」——
+            # `grep x <<< 'a'\ngit commit -m x` 就这样漏检（2026-12-21 同批发现）。
+            i += 3
+            continue
+        if line.startswith("<<", i):
             j = i + 2
             if j < n and line[j] == "-":
                 j += 1
@@ -107,12 +113,35 @@ def strip_heredocs(command: str) -> str:
     return "\n".join(out)
 
 
+def _split_newlines(tokens: list[str]) -> list[str]:
+    """把含换行的 token 拆开：换行是命令分隔符，不能和相邻标点粘在一起。
+
+    shlex 的 punctuation_chars 会把相邻标点并成一个 token —— `&&\\n` 变 `'&&\\n'`，
+    而 strip_heredocs 删掉正文后留下的空行会变成 `'\\n\\n\\n'`。`_simple_commands`
+    只认 `tok in SEPARATORS`（单字符），于是 `cat > f <<'EOF' … EOF\\ngit commit`
+    里的 cat 与 git commit 被当成同一条命令（命令名是 cat），整条 commit 被漏掉
+    （2026-12-21 实踩：B 批自己的提交就没触发钩子）。
+    """
+    out: list[str] = []
+    for tok in tokens:
+        if "\n" not in tok:
+            out.append(tok)
+            continue
+        parts = tok.split("\n")
+        for idx, part in enumerate(parts):
+            if idx > 0:
+                out.append("\n")
+            if part:
+                out.append(part)
+    return out
+
+
 def tokenize(command: str) -> list[str]:
     lex = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
     lex.whitespace_split = True
     lex.whitespace = " \t\r"
     lex.commenters = ""
-    return list(lex)
+    return _split_newlines(list(lex))
 
 
 def _simple_commands(tokens: list[str]):
