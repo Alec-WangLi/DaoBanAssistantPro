@@ -28,11 +28,20 @@ import 'supporter_store.dart';
 /// 「更新日志」与「查看日志」在 2026-12-03 搬进了《关于倒班助手Pro》整页 ——
 /// 「我的」页那 5 行里有 2 行是一年看不了几次的内容，而整页本来就是这类东西
 /// 的归宿。搬走之后这一卡只剩 3 行，并与「支持」共用一张玻璃卡。
-class AboutSection extends StatelessWidget {
+class AboutSection extends StatefulWidget {
   const AboutSection({super.key, this.bare = false});
 
   /// true = 不套自己的 `GlassTile`，由调用方把几节装进同一张卡（「我的」页）。
   final bool bare;
+
+  @override
+  State<AboutSection> createState() => _AboutSectionState();
+}
+
+class _AboutSectionState extends State<AboutSection> {
+  /// 检查更新请求在路上 —— 防连点：慢网下一次检查能转好几秒，连点会叠出
+  /// 两三个请求、弹两层结果弹窗。与 `_HolidayDataRowState._busy` 同一写法。
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +67,7 @@ class AboutSection extends StatelessWidget {
             subtitle: Text(L10n.checkUpdateSubtitle),
             trailing: const Icon(Icons.chevron_right_outlined,
                 key: Key('profile-chevron-update')),
-            onTap: () => _checkUpdate(context),
+            onTap: _checkUpdate,
           ),
         ),
         const Divider(height: 1),
@@ -76,7 +85,7 @@ class AboutSection extends StatelessWidget {
         ),
       ],
     );
-    if (bare) return content;
+    if (widget.bare) return content;
     return GlassTile(
       translucentFill: false,
       padding: EdgeInsets.zero,
@@ -84,14 +93,20 @@ class AboutSection extends StatelessWidget {
     );
   }
 
-  Future<void> _checkUpdate(BuildContext context) async {
-    final r = await UpdateChecker.checkUpdates();
-    if (!context.mounted) return;
-    if (r.error) {
-      showUpdateFailedDialog(context);
-      return;
+  Future<void> _checkUpdate() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final r = await UpdateChecker.checkUpdates();
+      if (!mounted) return;
+      if (r.error) {
+        showUpdateFailedDialog(context);
+        return;
+      }
+      showUpdateDialog(context, r);
+    } finally {
+      _busy = false;
     }
-    showUpdateDialog(context, r);
   }
 }
 

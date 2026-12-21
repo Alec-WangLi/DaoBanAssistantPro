@@ -262,7 +262,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       final String path = await DiagnosticBundle.build(
           ref.read(appRepositoryProvider),
           dir: dir);
-      final String? saved = await BackupIo.save(
+      final String? saved = await BackupIo.saveTempFile(
         suggestedName: p.basename(path),
         sourcePath: path,
         mime: 'application/zip',

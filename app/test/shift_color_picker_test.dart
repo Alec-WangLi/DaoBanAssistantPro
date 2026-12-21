@@ -293,6 +293,19 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('没传 sampleLabel 时小样占位字按语言：中文「班」、英文 S', (tester) async {
+    await _openPicker(tester, current: 0xFF4C8DFF);
+    expect(find.text('班'), findsNWidgets(2));
+    await _dispose(tester);
+
+    L10n.locale = 'en';
+    addTearDown(() => L10n.locale = 'zh');
+    await _openPicker(tester, current: 0xFF4C8DFF);
+    expect(find.text('S'), findsNWidgets(2));
+    expect(find.text('班'), findsNothing);
+    await _dispose(tester);
+  });
+
   testWidgets('点色相条 / 拖方盘：当下就有反应，且两处游标跟着走', (tester) async {
     await _openPicker(tester, current: 0xFF4C8DFF);
 

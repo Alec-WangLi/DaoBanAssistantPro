@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/update_checker.dart';
 
@@ -47,6 +51,8 @@ const _releasesJson = '''
 ''';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   // 被换掉的真取数函数，tearDown 里装回去。
   late Future<({int status, String body})?> Function(Uri, Duration) realFetch;
   // 每次取数命中哪个通道，用来断言「清单优先」。
@@ -233,6 +239,124 @@ void main() {
       UpdateChecker.fetch = (uri, timeout) async => throw Exception('boom');
       final r = await UpdateChecker.checkUpdates();
       expect(r.error, isTrue);
+    });
+
+    testWidgets('取数卡住不返回：外层超时收口，继续回退到三条都试完', (tester) async {
+      // 2026-11-15 真机教训：`httpGetText` 里的 connectionTimeout 只管 TCP
+      // 建连，管不住 DNS 解析卡死。所以外层必须再套一层 `.timeout(_timeout)`。
+      UpdateChecker.fetch = (uri, timeout) {
+        hits.add(switch (uri.host) {
+          'daoban-shift.pages.dev' => 'site',
+          'raw.githubusercontent.com' => 'manifest',
+          _ => 'api',
+        });
+        // 永不完成：模拟 DNS / 响应头卡死。
+        return Completer<({int status, String body})?>().future;
+      };
+      UpdateCheckResult? result;
+      UpdateChecker.checkUpdates().then((r) => result = r);
+
+      // 三条通道各 8 秒超时，25 秒假时钟足够走完全部回退。
+      await tester.pump(const Duration(seconds: 25));
+      await tester.pump();
+
+      expect(hits, ['site', 'manifest', 'api']);
+      expect(result, isNotNull,
+          reason: 'fetch 不返回时必须被外层 timeout 收口，不能一直等下去');
+      expect(result!.error, isTrue);
+    });
+  });
+
+  group('downloadApk 超时与清理', () {
+    const MethodChannel pathProvider =
+        MethodChannel('plugins.flutter.io/path_provider');
+    late Directory tempDir;
+    late HttpServer server;
+    late HttpOverrides? savedOverrides;
+
+    setUp(() async {
+      // flutter_test 把全局 HttpClient 换成了永远回 400 的 mock；这里要连
+      // 本机回环上的真服务，先把它摘掉（tearDown 装回去）。
+      savedOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      tempDir = await Directory.systemTemp.createTemp('update_dl_test');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProvider, (call) async {
+        if (call.method == 'getTemporaryDirectory') return tempDir.path;
+        return null;
+      });
+      // 测试里把三段超时都缩到 120ms，避免真的等半分钟。
+      UpdateChecker.downloadIdleTimeout = const Duration(milliseconds: 120);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    });
+
+    tearDown(() async {
+      UpdateChecker.downloadIdleTimeout = const Duration(seconds: 30);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProvider, null);
+      HttpOverrides.global = savedOverrides;
+      await server.close(force: true);
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    UpdateInfo infoFor(String name) => UpdateInfo(
+          version: '0.99.0',
+          url: 'http://127.0.0.1:${server.port}/$name',
+          isPrerelease: false,
+          assetName: '$name.apk',
+        );
+
+    test('下载成功：文件完整落盘、进度到 100，且成功后不删文件', () async {
+      final body = List<int>.generate(4000, (i) => i % 251);
+      server.listen((req) async {
+        req.response.contentLength = body.length;
+        req.response.add(body.sublist(0, 2000));
+        await req.response.flush();
+        req.response.add(body.sublist(2000));
+        await req.response.close();
+      });
+
+      final progress = <int>[];
+      final file =
+          await UpdateChecker.downloadApk(infoFor('ok'), onProgress: progress.add);
+
+      expect(file, isNotNull);
+      expect(file!.path, endsWith('ok.apk'));
+      expect(await file.readAsBytes(), body);
+      expect(progress.last, 100);
+    });
+
+    test('响应头一直不回：超时返回失败，不留文件', () async {
+      server.listen((req) async {
+        // 收到请求但不写响应头也不关闭 —— 模拟连上了却迟迟不回。
+      });
+
+      final sw = Stopwatch()..start();
+      final file = await UpdateChecker.downloadApk(infoFor('hang'));
+
+      expect(file, isNull);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 5)),
+          reason: '响应头超时必须生效，不能挂到系统默认的几十秒');
+      expect(File('${tempDir.path}/hang.apk').existsSync(), isFalse);
+    });
+
+    test('下载到一半卡住：流空闲超时返回失败，并删掉半截临时文件', () async {
+      server.listen((req) async {
+        try {
+          req.response.contentLength = 1000;
+          req.response.add(List<int>.filled(300, 65));
+          await req.response.flush();
+          // 之后不再发送 —— 模拟弱网卡在下载中途。
+        } catch (_) {
+          // 客户端超时后会强制断开，服务端写响应可能抛错，忽略即可。
+        }
+      });
+
+      final file = await UpdateChecker.downloadApk(infoFor('stall'));
+
+      expect(file, isNull);
+      expect(File('${tempDir.path}/stall.apk').existsSync(), isFalse,
+          reason: '失败必须删掉半截临时文件，不能留在缓存目录里');
     });
   });
 }

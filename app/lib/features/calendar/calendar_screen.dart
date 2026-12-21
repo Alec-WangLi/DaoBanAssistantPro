@@ -60,6 +60,7 @@ double _oneLineHeight(BuildContext context, TextStyle style) {
   // `calendar_screen_test.dart` 那条用例当场就红（v0.11.12 栽过一次）。
   final def = DefaultTextStyle.of(context);
   final painter = TextPainter(
+    // i18n-ignore: 量行高的占位串，不画到屏幕上（与 info_card_metrics 同一行高口径）
     text: TextSpan(text: '班次', style: def.style.merge(style)),
     textDirection: TextDirection.ltr,
     textScaler: MediaQuery.textScalerOf(context),
@@ -403,6 +404,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       _dayNotesSignature(dayNotes),
       // 视图筛选改变可见轨道数，也影响行数 / 高度。
       filter.key,
+      // 法定节假日数据更新后会清农历缓存并 bump revision（`HolidaySync`）。
+      // 高度模型逐日量 `lunarOf`，节假日在不在直接决定信息卡有没有徽章那一行 ——
+      // 不把 revision 放进键里，更新完界面重建了、卡片高度却还是旧缓存算的，
+      // 徽章会被底边裁掉（D3）。
+      holidayDataRevision.value,
     ].join('|');
     if (key == _cardMetricsKey && _cardMetrics != null) return _cardMetrics!;
     final m = measureBottomInfoCardHeight(
@@ -504,6 +510,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
 
   /// 后台把法定节假日表换掉了（一年一两次）：`LunarInfo` 缓存已被清，这里重建
   /// 一次就够 —— 格子颜色、「班」标记、信息卡上的法定节假日徽章全都读它。
+  /// 信息卡高度的缓存键含 `holidayDataRevision`（见 [_cardMetricsFor]），
+  /// 重建时会自动重新按新表量一次。
   void _onHolidayDataChanged() {
     if (mounted) setState(() {});
   }
@@ -2206,16 +2214,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             children: [
               if (lunar.isMakeupWorkday)
                 TextSpan(
-                  text: '班 ',
-                  // 调休日的「班」标记：与农历同一角色，转主色 + 加粗区分。
+                  text: '${L10n.cellMakeupTag} ',
+                  // 调休日的短标签：与农历同一角色，转主色 + 加粗区分。
                   // 单行写法是守门测试的要求：`fontWeight` 字面量只有与
                   // `copyWith` 同行才豁免。
                   style: lunarStyle
                       .copyWith(color: primary, fontWeight: FontWeight.w700),
                 ),
-              // 请假 / 加班的标记：与「班」同一位置、同一手法。请假优先（一天
+              // 请假 / 加班的标记：与调休日同一位置、同一手法。请假优先（一天
               // 两样都有时至少先看见「假」）；两样都进这一行的原因是格子高度
-              // 由日历定死，多一行会把字挤小，而这里只是前缀两个字。
+              // 由日历定死，多一行会把字挤小，而这里只是前缀两三个字母。
               if (extra != null && extra.leaveMinutes > 0)
                 TextSpan(
                   // 有类型时显示类型首字（年 / 事 / 病 / 调 / 其），没类型仍是「假」。
@@ -2225,7 +2233,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 )
               else if (extra != null && extra.overtimeMinutes > 0)
                 TextSpan(
-                  text: '加 ',
+                  text: '${L10n.cellOvertimeTag} ',
                   style: lunarStyle
                       .copyWith(color: primary, fontWeight: FontWeight.w700),
                 ),

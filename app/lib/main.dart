@@ -52,7 +52,7 @@ Future<void> main() async {
   // 不 await 它 —— 首帧宁可先没有折射，也不能让启动多等一次资源装载。
   GlassRefraction.warmUp().then((_) => recomputeGlassTiers());
 
-  // 捕获 Flutter 框架错误 + 未处理异步错误，写入日志文件（「我的 → 查看日志」可看）
+  // 捕获 Flutter 框架错误 + 未处理异步错误，写入日志文件（「我的 → 关于倒班助手Pro → 查看日志」可看）
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
     AlarmService.appendLog(

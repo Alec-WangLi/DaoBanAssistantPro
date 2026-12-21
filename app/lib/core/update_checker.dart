@@ -116,10 +116,14 @@ class UpdateChecker {
   }
 
   /// 取 [uri] 的正文；网络异常、非 200 或取回途中出错都返回 null。
+  ///
+  /// **外层 `.timeout(_timeout)` 必须有**（与 `holiday_sync.dart` 的 `_get` 同源）：
+  /// `httpGetText` 里的 `connectionTimeout` 只管 TCP 建连，管不住 DNS 解析卡死
+  /// （2026-11-15 真机实测国内 raw 解析卡一分钟以上）。不套的话一次检查能转圈很久。
   static Future<String?> _fetchBody(Uri uri) async {
     ({int status, String body})? res;
     try {
-      res = await fetch(uri, _timeout);
+      res = await fetch(uri, _timeout).timeout(_timeout);
     } catch (_) {
       return null;
     }
@@ -205,10 +209,21 @@ class UpdateChecker {
     return a is String && a.isNotEmpty ? a : null;
   }
 
+  /// APK 下载的**空闲超时**：等响应头、以及两块数据之间的最长静默。
+  ///
+  /// 不用「整包总时长」：25MB 在慢网下几分钟是正常的，按总时长卡会把正常下载
+  /// 掐死；但连上了却一直不回、或下载中途不再来数据，都必须有限度 ——
+  /// 原来只设了 `connectionTimeout`（只管建连），DNS 卡死或服务端挂住会无限等。
+  /// 测试里缩到 120ms 来验超时路径。
+  @visibleForTesting
+  static Duration downloadIdleTimeout = const Duration(seconds: 30);
+
   /// 直接下载 APK 的 `browser_download_url`（公开仓库无需鉴权）到临时目录，
   /// 返回文件（失败返回 null）。
   ///
   /// [onProgress] 回传 0–100 的百分比；无法得知总量时回传 -1（表示不确定进度）。
+  ///
+  /// 失败（含超时）时会**删掉半截临时文件**，不在缓存目录里留坏包。
   static Future<File?> downloadApk(
     UpdateInfo info, {
     void Function(int percent)? onProgress,
@@ -216,12 +231,16 @@ class UpdateChecker {
     final url = info.url;
     if (url.isEmpty) return null;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    File? file;
+    IOSink? sink;
     try {
-      final req = await client.getUrl(Uri.parse(url));
+      final req = await client
+          .getUrl(Uri.parse(url))
+          .timeout(downloadIdleTimeout);
       req.headers.set(HttpHeaders.userAgentHeader, 'DaoBanAssistantPro');
-      final res = await req.close();
+      final res = await req.close().timeout(downloadIdleTimeout);
       if (res.statusCode != HttpStatus.ok) {
-        await res.drain<void>();
+        await res.drain<void>().timeout(downloadIdleTimeout);
         return null;
       }
 
@@ -236,12 +255,13 @@ class UpdateChecker {
       final name = (raw.isEmpty || raw == '.' || raw == '..')
           ? 'update-${info.version}.apk'
           : raw;
-      final file = File('${dir.path}/$name');
-      final sink = file.openWrite();
+      file = File('${dir.path}/$name');
+      sink = file.openWrite();
       var received = 0;
       var lastPct = -1;
       try {
-        await for (final chunk in res) {
+        // `Stream.timeout` 是**空闲超时**：每来一块就重新计时，卡住才抛。
+        await for (final chunk in res.timeout(downloadIdleTimeout)) {
           sink.add(chunk);
           received += chunk.length;
           if (total > 0) {
@@ -254,9 +274,17 @@ class UpdateChecker {
         }
       } finally {
         await sink.close();
+        sink = null;
       }
       return file;
     } catch (_) {
+      // 任何失败（超时、断流、写盘）都不留半截文件。
+      try {
+        await sink?.close();
+      } catch (_) {}
+      try {
+        if (file != null && await file.exists()) await file.delete();
+      } catch (_) {}
       return null;
     } finally {
       client.close(force: true);

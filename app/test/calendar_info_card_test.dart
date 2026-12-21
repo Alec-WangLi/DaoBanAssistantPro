@@ -5,6 +5,7 @@
 //
 // 由 app/test/calendar_screen_test.dart 按被测对象切分而来：断言与用例名一字未改，
 // 夹具与 helper 在 support/calendar_test_support.dart。
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
@@ -13,9 +14,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/holiday_sync.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pressable.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/holiday_table.dart';
 import 'package:shiftassistantpro/domain/lunar_info.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/core/clock.dart';
@@ -412,6 +415,42 @@ void main() {
         tester.getSize(find.byKey(const Key('info-card-content'))).height;
     expect(withThree, withOne,
         reason: '多条闹钟只改那一行的文字，不该把卡片顶高');
+
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('节假日数据更新（holidayDataRevision++）后信息卡高度缓存失效并重量',
+      (tester) async {
+    addTearDown(() => installHolidayTable(builtinHolidayTable));
+    // 2026-11 内置表里无法定节假日 —— 先量一次没有徽章那一行的普通高度。
+    pinNow(DateTime(2026, 11, 15));
+    await pumpCalendar(tester, 'four_crew_three_shift');
+
+    final box = find.byKey(const Key('info-card-box'));
+    final before = tester.getSize(box).height;
+
+    // 远程表把 2026-11-11..11-15 标成法定节假日（整年替换 2026），
+    // 农历缓存清掉并 bump revision —— 日历必须重新量信息卡高度。
+    final remote = HolidayTable.parse(jsonEncode({
+      'schema': 1,
+      'years': [
+        {
+          'year': 2026,
+          'spans': [
+            {'name': '测试假', 'start': '2026-11-11', 'end': '2026-11-15'},
+          ],
+          'makeup': <String>[],
+        }
+      ],
+    }));
+    installHolidayTable(builtinHolidayTable.mergedWith(remote));
+    holidayDataRevision.value++;
+    await tester.pumpAndSettle();
+
+    final after = tester.getSize(box).height;
+    expect(after, greaterThan(before),
+        reason: '本月多出法定节假日徽章后卡片必须长高 —— '
+            '高度缓存键不含 holidayDataRevision 时仍会拿旧高度，徽章会被底边裁掉');
 
     await disposeCalendar(tester);
   });

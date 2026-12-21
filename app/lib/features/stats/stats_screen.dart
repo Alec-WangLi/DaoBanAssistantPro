@@ -288,7 +288,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/${result.fileName}');
       await file.writeAsString(result.csv, encoding: utf8);
-      final uri = await BackupIo.save(
+      final uri = await BackupIo.saveTempFile(
         suggestedName: result.fileName,
         sourcePath: file.path,
         mime: 'text/csv',

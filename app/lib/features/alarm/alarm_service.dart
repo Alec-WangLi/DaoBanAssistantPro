@@ -1160,7 +1160,7 @@ class AlarmService {
     } catch (_) {}
   }
 
-  /// 追加一条错误/崩溃日志到原生日志文件（可在「我的 → 查看日志」里查看）。
+  /// 追加一条错误/崩溃日志到原生日志文件（可在「我的 → 关于倒班助手Pro → 查看日志」里查看）。
   static Future<void> appendLog(String msg) async {
     try {
       await _settingsChannel.invokeMethod('appendLog', {'msg': msg});
@@ -1386,7 +1386,7 @@ class AlarmService {
       await appendLog('testAlarm: cancel 异常: $e');
     }
     final fire = appNow().add(const Duration(seconds: 10));
-    await scheduleNativeAlarm(testId, fire, '测试闹钟');
+    await scheduleNativeAlarm(testId, fire, L10n.testAlarmShort);
     await logInfo('testAlarm: 排定成功，约 ${fire.toIso8601String()} 触发');
   }
 
@@ -1667,7 +1667,7 @@ class AlarmService {
     return const [];
   }
 
-  /// 追加一条**诊断信息**到原生日志文件（落盘，「我的 → 查看日志」可复制）。
+  /// 追加一条**诊断信息**到原生日志文件（落盘，「我的 → 关于倒班助手Pro → 查看日志」可复制）。
   ///
   /// 与 [appendLog] 的区别：那个走 `AlarmLog.error`，日志里看着像出了错；这个是
   /// 「给作者看的现场」，正常路径也要留。排障时用户贴来的就是这种行。
@@ -1849,6 +1849,7 @@ class AlarmService {
       quiets: [...event.quiets, ...recurringReq.quiets],
       ranges: nativeFullRanges,
       stopwatch: sw,
+      // i18n-ignore: 诊断日志里的分项计数，不画到界面上
       detail: '班次 ${shiftPlans.length} / 自定义 ${customReq.length} / 待办 ${events.length}',
     );
   }
@@ -2120,6 +2121,7 @@ class AlarmService {
       alarms: [...event.alarms, ...recurring.alarms],
       quiets: [...event.quiets, ...recurring.quiets],
       ranges: nativeTodoRanges,
+      // i18n-ignore: 诊断日志里的分项计数，不画到界面上
       detail: '待办 ${events.length} / 重复系列 ${series.length}',
     );
   }

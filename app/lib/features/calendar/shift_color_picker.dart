@@ -37,7 +37,7 @@ import '../../core/widgets/glass_sheet_header.dart';
 /// 返回用户选定的**不透明 ARGB**；取消 / 点外面关掉返回 `null`。
 /// [current] 是当前色（**可能不在盘里** —— `0xFF5B7FFF` 那个默认色就不在任何一版
 /// 盘里，那时一颗预设都不高亮，但预览与小样照常显示它）。
-/// [sampleLabel] 是画在日历小样上的字（班次简称），不给就画一个「班」。
+/// [sampleLabel] 是画在日历小样上的字（班次简称），不给就画占位字（按语言：班 / S）。
 Future<int?> showShiftColorPicker(
   BuildContext context, {
   required int current,
@@ -257,7 +257,7 @@ class _ShiftColorPickerBodyState extends State<ShiftColorPickerBody> {
         border: Border.all(color: stroke),
       ),
       child: Text(
-        widget.sampleLabel ?? '班',
+        widget.sampleLabel ?? L10n.colorSampleDefault,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: AppTokens.labelSecondary.copyWith(color: AppTokens.inkFor(stroke, fill)),

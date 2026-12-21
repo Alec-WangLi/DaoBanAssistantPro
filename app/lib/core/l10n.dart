@@ -490,7 +490,7 @@ class L10n {
   // 支持者专属（打赏后自报解锁）
   static String get supporterOnly => t('支持者专属', 'For supporters');
   static String get supportUnlockHint => t(
-      '打赏后解锁 · 一封来信与专属功能',
+      '打赏后解锁 · 一封来信与支持者功能',
       'Unlocks after a tip — a letter and supporter features');
   static String get supportUnlockedHint => t(
       '一封来信 · 圣诞外观 · 附加排班',
@@ -524,7 +524,7 @@ class L10n {
 
   // ── 支持者专属功能：附加排班 ──
   static String get supporterFeaturesTitle =>
-      t('专属功能', 'Supporter features');
+      t('支持者功能', 'Supporter features');
   static String get supporterOverlaySchedulesTitle =>
       t('附加排班', 'Additional schedules');
   static String get supporterOverlaySchedulesHintOff => t(
@@ -1407,6 +1407,15 @@ class L10n {
     return label.characters.first;
   }
 
+  /// 日历格子农历行前面的短标签（不带尾随空格）：
+  /// 调休上班日中文是「班」、英文用 W（workday）；加班中文「加」、英文 OT。
+  /// 与 `calendar_screen.dart` 的格子富文本、`guideCalDesc` 的帮助文案同一处出处。
+  static String get cellMakeupTag => t('班', 'W');
+  static String get cellOvertimeTag => t('加', 'OT');
+
+  /// 取色弹层里两颗日历小样的占位字（没传班次简称时用）。
+  static String get colorSampleDefault => t('班', 'S');
+
   static String get note => t('备注', 'Note');
   static String get noteHint =>
       t('例如：家里有事、去医院', 'e.g. family matter');
@@ -1691,9 +1700,9 @@ class L10n {
         t('每天显示日期、班次、农历、星期；点某天看当天详情',
             'Each day shows date, shift, lunar date and weekday; tap a day for details'),
         t('法定节假日整段标红，调休上班日带「班」标记',
-            'Statutory holidays are marked red, makeup workdays are tagged "班"'),
-        t('顶栏那颗按钮点开是「排班时段」总览（这段时间在用哪套、今天落在哪一段），左右箭头换月份',
-            'The toolbar button opens the schedule-timeline overview (which schedule is in force, which period today falls in); the arrows change month'),
+            'Statutory holidays are marked red, makeup workdays are tagged "W"'),
+        t('顶栏那颗饼图按钮点开是统计（月 / 年视图的工时与出勤），左右箭头换月份',
+            'The pie-chart button in the toolbar opens Statistics (hours worked and attendance, by month or year); the arrows change month'),
         t('要单独改某几天的班（请假、跟同事换班）：点底栏信息卡上那行班次，或长按格子拖选一段',
             'To change just a few days (a day off, or swapping with a colleague): tap the shift row on the info card, or long-press a cell and drag to pick a range'),
         t('改过的那天有小圆点、信息卡写「已调班」，在「调整班次」面板里可一键「恢复轮转」',
