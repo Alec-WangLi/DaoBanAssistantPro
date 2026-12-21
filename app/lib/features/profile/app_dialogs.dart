@@ -49,6 +49,13 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.2\n'
+    '· 检查更新和下载安装包更稳了：网络卡住时会按超时给出结果，不再一直转圈；下载中断会清掉半截文件；「关于」页连点「检查更新」只会查一次\n'
+    '· 英文界面里日历格子的调休 / 加班标记、取色弹层的小样字和测试闹钟标题不再显示中文（调休上班日 W、加班 OT、小样 S）\n'
+    '· 帮助文案更正了几处入口说明：顶栏饼图按钮是「统计」、「恢复轮转」在「调整班次」面板底部、「查看日志」在「关于倒班助手Pro」里；界面里统一叫「支持者功能」\n'
+    '· 节假日数据更新后，日历「今日」信息卡会立刻按新数据重算\n'
+    '· 导出诊断包与统计 CSV 后会自动清理缓存里的临时文件\n'
+    '\n'
         'v0.15.1\n'
     '· 这一版没有新功能，是一次例行月度升级：通知引擎、数据库引擎与 Android 构建链都换到当前维护版本，更稳定也更安全；已在真机上覆盖安装验证，原有排班、待办、设置与闹钟保持原样\n'
     '\n'
@@ -98,15 +105,16 @@ const String _changelogZh =
         'v0.14.26\n'
     '· 修：已有 3 张叠加排班表时用组合模板新建排班，之前会悄悄留下一两套没挂上叠加的「未使用」排班且没有任何提示；现在会在建任何东西之前先拦下并说明现有几套、模板还需几套，腾出名额再试即可，原有排班一条不动\n'
     '· 顺带：组合模板恢复的叠加排班表现在排在现有叠加表后面，不会打乱已有的先后顺序\n'
-    '\n'
-        'v0.14.25\n'
-    '· 叠加排班最后的收尾：新增「临时加一班」—— 在日历选中某一天，点班次行或单日改班入口就能临时加一班，不用归属任何排班方案或周期；可设名称、起止时间、颜色、是否夜班与上下班提醒，当天和主方案、叠加表一起生效，卡上点它可随时改或删\n'
-    '· 「我的模板」现在可以把当前方案的叠加排班表一起存下来：用这套模板新建排班时，主方案与各张叠加表（名称、颜色、结构与启用状态）会一起恢复；叠加表的生效日期范围不随模板保存，建好后按需再设\n'
-    '· 顺手修的：叠加排班表编辑页里「标识色」的取色弹窗标题现在正确显示「标识色」，不再写通用的「班次颜色」\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.2\n'
+    '· Update checks and APK downloads are more reliable: a stalled network now times out with a clear result instead of spinning forever, interrupted downloads remove the partial file, and tapping Check for updates repeatedly on the About page only runs it once\n'
+    '· English UI no longer shows Chinese for the calendar makeup / overtime tags, the colour picker sample letter or the test alarm title (makeup workday W, overtime OT, sample S)\n'
+    '· Help copy now points to the right places: the pie-chart button opens Statistics, Restore rotation sits at the bottom of the Adjust shift sheet, and View log lives under About; the in-app wording is now Supporter features throughout\n'
+    '· After holiday data updates, the calendar Today info card recalculates right away\n'
+    '· Exporting a diagnostic bundle or stats CSV now cleans up its temporary file afterwards\n'
+    '\n'
             'v0.15.1\n'
     '· No new features this time - a routine monthly upgrade: the notification engine, database engine and Android build chain move to their current maintained versions for better stability and security; verified with an in-place install on a real device, so existing schedules, to-dos, settings and alarms stay exactly as they were\n'
     '\n'
@@ -156,12 +164,6 @@ const String _changelogEn =
             'v0.14.26\n'
     '· Fix: creating a schedule from a combo template when 3 overlay schedules already exist could silently leave one or two unused schedule entries with no overlays attached and no message; now it stops before writing anything and explains how many overlays exist and how many the template needs, so free a slot and try again - existing schedules stay untouched\n'
     '· Also: overlays restored by a combo template are now appended after existing overlays, keeping your current order intact\n'
-    '\n'
-            'v0.14.25\n'
-    '· Overlay schedules are now complete with a one-off shift: on a selected day, tap the shift row or the single-day adjust entry to add a shift just for that day, with no schedule or rotation needed; set its name, start and end times, colour, night flag and start/end reminders, and it takes effect alongside the main schedule and any overlays - tap it on the card to edit or delete it anytime\n'
-    '· My templates can now save a schedule together with its overlay schedules: creating a schedule from that template restores the main schedule and each overlay (name, colour, structure and enabled state); overlay date ranges are not stored in the template and can be set after creation\n'
-    '· Fixed: the colour picker title opened from the overlay schedule editor now reads Accent colour instead of the generic Shift colour\n'
-    '\n'
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
