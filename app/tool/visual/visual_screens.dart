@@ -186,6 +186,13 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
           'salaryMonthlyActuals': _salaryVisualYearMonthlyActualsJson(),
           'salaryAnnualActuals': _salaryVisualYearActualsJson(),
         },
+      // v0.15.11：资料填写页首次打开 —— 第三组按当前排班 / 统计 / 设置
+      // 自动带入（提示行 + 重新带入按钮 + 自动选中的口径芯片）。
+      '122_salary_ai_brief_auto' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualBriefAutoConfigJson(),
+        },
       _ => const <String, Object>{},
     };
 
@@ -252,6 +259,65 @@ String _salaryVisualYearMonthlyActualsJson() {
 /// 个税 App 全年收入样本（121）：¥62,000（虚构）。
 String _salaryVisualYearActualsJson() =>
     jsonEncode({'${appNow().year}': 6200000});
+
+/// 资料页自动带入样本（122）：综合工时 + 固定 168 小时 + 加班下月归属 +
+/// 基本+固定补贴作加班基数 + 社保按手填基数 5000（全部虚构），
+/// 让第三组的自动带入项在图上都处于「已选中 / 已填」的样子。
+String _salaryVisualBriefAutoConfigJson() => jsonEncode(const SalaryConfig(
+      mode: SalaryPayMode.monthly,
+      name: '张三',
+      basicCents: 435000,
+      fixedCents: 30000,
+      nightAllowanceCents: 3000,
+      breakMinutesPerShift: 60,
+      comprehensive: true,
+      monthlyStandardMode: MonthlyStandardMode.fixed,
+      monthlyStandardMinutes: 168 * 60,
+      overtimeNextMonth: true,
+      overtimeBaseMode: OvertimeBaseMode.basicPlusFixed,
+      socialEnabled: true,
+      socialBaseMode: SocialBaseMode.manual,
+      socialBaseManualCents: 500000,
+      taxEnabled: true,
+      taxSpecialMonthlyCents: 100000,
+    ).toJson());
+
+/// 给 122 号屏（我的工资资料自动带入）造一套两个工作班次时长一致的排班：
+/// 默认视觉库里那套「四班三倒」白 / 中 / 夜班时长各不相同，按规则「每班时长」
+/// 会留空 —— 那是正确行为，但这一屏想拍到「已带入 12 小时」的样子。
+Future<void> makeUniformTwelveHourCurrent(AppDatabase db) async {
+  final repo = AppRepository(db);
+  await repo.saveSchedule(
+    name: '四班两倒',
+    anchorDate: dateOnly(appNow()),
+    classes: const [
+      ShiftClass(
+          name: '白班',
+          abbr: '白',
+          startMinute: 8 * 60,
+          endMinute: 20 * 60,
+          color: 0xFF4C8DFF),
+      ShiftClass(
+          name: '夜班',
+          abbr: '夜',
+          startMinute: 20 * 60,
+          endMinute: 8 * 60,
+          isNight: true,
+          color: 0xFF7A5CFF),
+      ShiftClass(
+          name: '休息',
+          abbr: '休',
+          isRest: true,
+          color: 0xFF9AA0B4),
+    ],
+    cycle: const [0, 1, 2, 2],
+    makeCurrent: true,
+    teamCount: 4,
+    teamNames: L10n.defaultTeamNames(4),
+    ourTeamIndex: 0,
+    teamOffsets: const [0, 1, 2, 3],
+  );
+}
 
 /// 「我的工资资料」预填样本（119）：全部为虚构数字，只存在页面内存里。
 const SalaryAiBrief _salaryVisualBrief = SalaryAiBrief(
@@ -1286,6 +1352,17 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 工资 · 我的工资资料（v0.15.11）：首次打开，第三组由当前排班 / 统计 /
+    // 工资设置自动带入（含提示行与「重新带入」胶囊）。
+    slug: '122_salary_ai_brief_auto',
+    title: '工资 · 我的工资资料（自动带入）',
+    build: (db) async {
+      await makeUniformTwelveHourCurrent(db);
+      return const SalaryAiBriefScreen();
+    },
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
     // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
     // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
@@ -1981,6 +2058,8 @@ const Map<String, double> visualScrollDown = {
   '116_supporter_salary_on': 320,
   // 资料填写页（v0.15.9）：底部「生成资料」按钮要在图里看得到。
   '119_salary_ai_brief': 2000,
+  // v0.15.11 自动带入屏：第三组的提示行 / 重新带入按钮 / 选中芯片在首屏之下。
+  '122_salary_ai_brief_auto': 1250,
 };
 
 /// 打赏弹层的宿主 —— **只为工装存在，不进 `lib/`**。

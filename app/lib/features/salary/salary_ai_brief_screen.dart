@@ -1,13 +1,19 @@
 // app/lib/features/salary/salary_ai_brief_screen.dart
 //
-// 「填写我的工资资料」页（v0.15.9）：给外部 AI 的补充资料表单，分三组
-// （工资条 / 个税 App / 排班与口径）。填完点「生成资料」把内存里的
-// `SalaryAiBrief` 经 `Navigator.pop` 交回 AI 填写助手页，由它用
-// `buildSalaryAiBriefText` 生成固定格式文本并显示摘要。
+// 「填写我的工资资料」页（v0.15.9；v0.15.11 第三组按当前排班 / 统计 / 设置
+// 自动带入）：填完点「生成资料」把内存里的 `SalaryAiBrief` 经 `Navigator.pop`
+// 交回 AI 填写助手页，由它用 `buildSalaryAiBriefText` 生成固定格式文本并显示摘要。
 //
-// 隐私红线：这里填的所有内容只在本页 State 的内存里，不落盘、不写 prefs、
-// 不联网；离开页面即随 State 销毁。所有输入框都没有缓存或自动保存。
+// 第三组「排班与口径」的来源：当前设置页草稿配置（`widget.config`，null 时回落
+// 到已保存的 `salaryConfig`）+ 活跃排班链 + 逐日请假/加班记录 + 逐日日期性质
+// 覆盖，按所选工资条月份现算（`deriveSalaryBriefAuto`，与工资页同口径）；
+// 切换月份会重算月份相关项，「重新带入」按当前 App 重算全部自动项。
+//
+// 隐私红线：这里所有内容（包括自动带入的排班信息）只在本页 State 的内存里，
+// 不落盘、不写 prefs、不联网；离开页面即随 State 销毁。所有输入框都没有缓存或
+// 自动保存。
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
@@ -20,23 +26,34 @@ import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pickers.dart';
+import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_value_row.dart';
+import '../../data/app_repository.dart';
 import '../../domain/salary_ai_brief.dart';
-import '../../domain/salary_config.dart' show MonthlyStandardMode;
-import '../../domain/salary_model.dart' show parseYuanToCents;
+import '../../domain/salary_ai_brief_auto.dart';
+import '../../domain/salary_config.dart'
+    show MonthlyStandardMode, SalaryConfig, parseSalaryConfig;
+import '../../domain/salary_model.dart'
+    show parseYuanToCents, salaryDayOverridesFromJson;
+import '../../state/app_settings.dart';
 
-class SalaryAiBriefScreen extends StatefulWidget {
-  const SalaryAiBriefScreen({super.key, this.initialBrief});
+class SalaryAiBriefScreen extends ConsumerStatefulWidget {
+  const SalaryAiBriefScreen({super.key, this.initialBrief, this.config});
 
   /// 从 AI 页「再编辑」带回来的旧资料（只用于回填控件；仍只存在内存里）。
   final SalaryAiBrief? initialBrief;
 
+  /// 设置页当前表单草稿（可能含未保存修改）；null 时用已保存的 `salaryConfig`。
+  final SalaryConfig? config;
+
   @override
-  State<SalaryAiBriefScreen> createState() => _SalaryAiBriefScreenState();
+  ConsumerState<SalaryAiBriefScreen> createState() =>
+      _SalaryAiBriefScreenState();
 }
 
-class _SalaryAiBriefScreenState extends State<SalaryAiBriefScreen> {
+class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
+  int _loadSeq = 0;
   late int _year;
   late int _month;
   late final Map<String, TextEditingController> _ctrl;
@@ -87,6 +104,61 @@ class _SalaryAiBriefScreenState extends State<SalaryAiBriefScreen> {
     _stdMode = b?.monthlyStandardMode;
     _otBase = b?.overtimeBase;
     _bonusPattern = b?.bonusPattern;
+    // 首次打开（没有旧资料）按当前排班 / 统计 / 设置自动带入第三组；
+    // 「再编辑」保留上次的值，不覆盖。
+    if (widget.initialBrief == null) {
+      _loadAuto(all: true);
+    }
+  }
+
+  /// 读取当前排班 / 逐日记录 / 设置，让第三组按所选月份重算。
+  /// [all] = true 时连配置口径一起覆盖（首次打开 / 重新带入）；
+  /// false 只刷新与月份相关的排班方式 / 每班时长 / 班数（切换月份）。
+  Future<void> _loadAuto({required bool all}) async {
+    final seq = ++_loadSeq;
+    final schedules = await ref.read(activeScheduleProvider.future);
+    final extras = await ref.read(dayExtrasProvider.future);
+    if (!mounted || seq != _loadSeq) return;
+    final settings = ref.read(appSettingsProvider);
+    final config = widget.config ?? parseSalaryConfig(settings.salaryConfigJson);
+    final auto = deriveSalaryBriefAuto(
+      config: config,
+      month: DateTime(_year, _month, 1),
+      chain: schedules?.chain,
+      extras: extras,
+      dayOverrides:
+          salaryDayOverridesFromJson(settings.salaryDayOverridesJson),
+    );
+    _applyAuto(auto, all: all);
+  }
+
+  void _applyAuto(SalaryBriefAuto a, {required bool all}) {
+    setState(() {
+      _setText('pattern', a.shiftPattern);
+      _setNumber('shiftHours', a.shiftHours);
+      _setNumber('workShifts', a.workShifts);
+      _setNumber('nightShifts', a.nightShifts);
+      if (!all) return;
+      _setNumber('breakMin', a.breakMinutesPerShift);
+      _setNumber('stdHours', a.monthlyStandardHours);
+      _setNumber('otCustom', a.overtimeBaseCustomYuan);
+      _setNumber('socialBase', a.socialBaseYuan);
+      _setNumber('housingBase', a.housingFundBaseYuan);
+      _overtimeNext = a.overtimeNextMonth;
+      _comprehensive = a.comprehensive;
+      _stdMode = a.monthlyStandardMode;
+      _otBase = a.overtimeBase;
+    });
+  }
+
+  void _setText(String key, String value) => _ctrl[key]!.text = value;
+
+  void _setNumber(String key, num? value) =>
+      _ctrl[key]!.text = value == null ? '' : _plainNum(value);
+
+  Future<void> _reloadAuto() async {
+    Haptics.select();
+    await _loadAuto(all: true);
   }
 
   @override
@@ -113,6 +185,7 @@ class _SalaryAiBriefScreenState extends State<SalaryAiBriefScreen> {
       _month = picked.month;
     });
     Haptics.select();
+    await _loadAuto(all: false);
   }
 
   // ── 解析与校验（空串 = 没填，不算错）──────────────────────────────────────
@@ -408,8 +481,26 @@ class _SalaryAiBriefScreenState extends State<SalaryAiBriefScreen> {
             ]),
             _sectionTitle(L10n.salaryBriefGroupSchedule),
             _group([
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: _helperText(L10n.salaryBriefAutoHint)),
+                  const SizedBox(width: AppTokens.spaceSm),
+                  GlassPill(
+                    key: const Key('salary-brief-auto-reload'),
+                    height: 36,
+                    onTap: _reloadAuto,
+                    child: Text(
+                      L10n.salaryBriefAutoReload,
+                      style: AppTokens.labelStrong.copyWith(
+                          color: Theme.of(context).colorScheme.primary),
+                      maxLines: 1,
+                    ),
+                  ),
+                ],
+              ),
               _textField('pattern', L10n.salaryBriefFieldShiftPattern,
-                  hint: L10n.salaryBriefFieldShiftPatternHint, maxLength: 40),
+                  hint: L10n.salaryBriefFieldShiftPatternHint, maxLength: 120),
               _decimalField('shiftHours', L10n.salaryBriefFieldShiftHours),
               _countField('breakMin', L10n.salaryBriefFieldBreak),
               _helperText(L10n.salaryBriefFieldBreakHint),

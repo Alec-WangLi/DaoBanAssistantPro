@@ -1,4 +1,4 @@
-# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手；v0.15.8 AI 助手 2.0；v0.15.9 资料模板 / 月度对账；v0.15.10 年终奖提示去重）
+# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手；v0.15.8 AI 助手 2.0；v0.15.9 资料模板 / 月度对账；v0.15.10 年终奖提示去重；v0.15.11 资料页第三组自动带入）
 
 > 只读这一节；改工资相关代码前先看这里。范围：`domain/salary_*.dart`、`domain/piece_work.dart`、`domain/statutory_holiday.dart`、`features/salary/`、`AppSettings` 的 `salary*` 字段、`SalaryProcesses` / `SalaryPieceEntries` 两张表。
 
@@ -122,9 +122,17 @@
 - 设置页：奖金标签改 `salaryDefaultBonusLabel`「默认月度奖金（每月固定才填）」+ `salaryDefaultBonusHint`；保存 / 恢复默认 / AI 应用保留两张新 map（恢复默认清空，与按月补发一致）。`glass_field.dart` 标签 `maxLines: 1 → 2`，长标签在 320 宽 / 特大字号 / 英文下折行不截字（原有短标签一行放得下时不变）。
 - 帮助：`help_content.dart` 的 AI 助手 FAQ 改写为「先填我的工资资料 → 再复制提示词和资料」，新增「奖金每月不固定 / 年终奖怎么填」与「发薪后对账」两条 FAQ（工资计算小节 4 → 6 条）；`L10n.guidePayDesc` 同步。提示词本体新增 `monthlyBonus` / `yearEndBonus` 两键及示例（见 `salary_ai_assistant.dart` / `l10n.dart`），旧回复完全兼容。
 - 视觉工装（`tool/visual/visual_screens.dart`）：新增 `119_salary_ai_brief`、`120_salary_reconcile`（月卡：有覆盖 + 有差额）、`121_salary_year_reconcile`（年卡）；`screenExtraPrefs` 注入样本 prefs（月份键按 `appNow()` 动态生成；样本全为虚构数字），`visualScrollDown` 加 `119: 2000`；全部走 `text_fit_guard`。
-- **二期未做**：年终奖单独计税 / 并入综合所得双算法；从排班自动计算班数带入资料；个税 App 自动导入。
+- **二期未做**：年终奖单独计税 / 并入综合所得双算法；个税 App 自动导入（「从排班自动计算班数带入资料」已于 v0.15.11 完成）。
 - **隐私红线**：资料页数据只在内存 + 剪贴板，不落盘、不写 prefs；真实工资条数字不进仓库 / 测试 / 示例 / 注释，测试与视觉样本一律虚构。
 
 ## v0.15.10：月视图年终奖个税提示去重
 
 真机点验 v0.15.9 时发现：`SalaryMonthlyChangesCard` 在年终奖行下按 `config.taxEnabled` 无条件挂了一行 `salary-year-end-tax-hint`，而 `finishSalary` 已经对「`taxEnabled && yearEnd > 0`」把同一句 `L10n.salaryWarnYearEndBonusTax` 放进 `warnings`（由卡片上方的 `SalaryWarningsCard` 渲染）—— 于是年终奖为 0 时提示仍一直显示，非 0 时上下两处重复。**修复**：删掉月卡行下这块提示，只保留上方警告卡一处；领域层警告条件与文案不变（`salary_calc_test` 仍钉 `warnings`）。`salary_screen_test` 对应断言改为「全页该句只出现 1 次、旧 key 不存在」，并新增「开了个税但本月年终奖为 0 时全页不出现该提示」1 条用例（1888 → 1889）。
+
+## v0.15.11：资料页第三组「排班与口径」自动带入
+
+- 新纯 Dart 件 `domain/salary_ai_brief_auto.dart`：`SalaryBriefAuto` + `deriveSalaryBriefAuto({config, month, chain, extras, dayOverrides})`。排班链按 `ScheduleChain.scheduleOn` 识别当月主方案（相邻同方案合并成段，中途换方案写成「A方案（9月1日–9月15日）、B方案（9月16日–9月30日）」）；周期表写方案名 / 班次顺序（用 `' / '` 分隔，**不用 `→`**——工装字体缺该字形）/ 周期天数 / 各非休息班次起止钟点（`shiftDurationMinutes` + `formatClock`）；按月表写各段起始日与班次；空白表写「跟随法定节假日」；生效中的附加排班在后面加「；附加排班：名称」。
+- 班数走 `salaryDayFactsFor`（`workDays` 口径 = `totalWorkedMinutes > 0`，`nightShifts` = `nightShift`），与工资页一致，请假 / 补记 / 逐日覆盖 / 方案链都算在内；**没有排班或只有空白表时班数与时长留空**（不知道不是 0）；多个工作班次时长不同时「每班时长」留空。口径来自 `SalaryConfig`：每班扣休息（>0 才带）、加班费归属、工时制度、综合工时时的月标准口径与固定小时数（分钟 /60 保留两位）、加班基数与自定义金额、社保 / 公积金基数仅在 `socialEnabled && socialBaseMode == manual && socialBaseManualCents > 0` 时带入。
+- 页面（`SalaryAiBriefScreen` 改 `ConsumerStatefulWidget`，可带设置页草稿 `config`；`_openBrief` 传 `initialConfig`）：首次打开（无 `initialBrief`）`initState` 调 `_loadAuto(all: true)` 填全部自动项；「再编辑」保留上次值、不自动覆盖；`_pickMonth` 换月后 `_loadAuto(all: false)` 只重算排班方式 / 每班时长 / 上班与夜班班数，**保留**用户手改的配置口径项；第三组顶部加提示行（`salaryBriefAutoHint`）与「重新带入」胶囊（`GlassPill`，key `salary-brief-auto-reload`，`_loadAuto(all: true)` 覆盖全部自动项，但不动工资条 / 个税 App / 奖金发放方式 / 备注）。`_loadSeq` 防并发乱序；排班方式 `maxLength` 120。
+- 隐私红线不变：自动带入的排班信息同样只在页面 State 内存里，不写 prefs、不落盘、不联网；切换语言沿用 `L10n` 双语模板。
+- 测试：新 `salary_ai_brief_auto_test.dart` 9 条（周期 / 按月 / 空白表 / 无排班 / 多时长 / 中途换方案 / 附加排班 / 请假 / 英文）；`salary_ai_brief_screen_test.dart` 重写 7 条（默认上月自动带入、换月重算保留手改、重新带入、再编辑不覆盖等）；`salary_ai_screen_test.dart` 3 条适配异步自动带入；单测 1889 → **1901**。视觉工装新增 `122_salary_ai_brief_auto`（`makeUniformTwelveHourCurrent` 造 12 小时两班倒，样本全虚构；`text_fit_guard` / `render_screens` 全过）。

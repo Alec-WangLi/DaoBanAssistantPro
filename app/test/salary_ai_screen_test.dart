@@ -1,24 +1,65 @@
 // app/test/salary_ai_screen_test.dart
 //
-// AI 填写助手页（v0.15.9）：顶部三步提示、只复制提示词（保留旧行为）、
-// 复制提示词 + 我的资料、填写资料页返回后的摘要 / 再编辑 / 清空。
-// 剪贴板用 mock 捕获；所有数字为虚构示例，不含任何真实工资信息。
+// AI 填写助手页（v0.15.9；v0.15.11 资料页第三组自动带入）：顶部三步提示、
+// 只复制提示词（保留旧行为）、复制提示词 + 我的资料（含自动带入的排班与口径）、
+// 填写资料页返回后的摘要 / 再编辑 / 清空。
+// 剪贴板用 mock 捕获；所有数字与排班为虚构示例，不含任何真实工资信息。
+import 'dart:convert';
+
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/salary_ai_assistant.dart';
-import 'package:shiftassistantpro/domain/salary_ai_brief.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/shift_rotation.dart';
+import 'package:shiftassistantpro/features/profile/supporter_store.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_brief_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_screen.dart';
+import 'package:shiftassistantpro/state/app_settings.dart';
 
 import 'support/fixed_clock.dart';
 import 'support/plugin_channels.dart';
 
+const _config = SalaryConfig(
+  mode: SalaryPayMode.monthly,
+  basicCents: 500000,
+);
+
+Future<AppDatabase> _seedDb() async {
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  await AppRepository(db).saveSchedule(
+    name: '四班两倒',
+    anchorDate: DateTime.utc(2026, 9, 1),
+    classes: const [
+      ShiftClass(name: '白班', startMinute: 8 * 60, endMinute: 20 * 60),
+      ShiftClass(
+          name: '夜班', startMinute: 20 * 60, endMinute: 8 * 60, isNight: true),
+      ShiftClass(name: '休息', isRest: true),
+    ],
+    cycle: const [0, 1, 2, 2],
+    makeCurrent: true,
+    teamCount: 1,
+    teamNames: const ['我'],
+    teamOffsets: const [0],
+  );
+  return db;
+}
+
 Future<List<String>> _pump(WidgetTester tester) async {
   stubPluginChannels();
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    kSupporterUnlockedKey: true,
+    kSalaryEnabledKey: true,
+    kSalaryConfigKey: jsonEncode(_config.toJson()),
+  });
+  final db = await _seedDb();
   final copied = <String>[];
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -34,9 +75,10 @@ Future<List<String>> _pump(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(const MaterialApp(
-    home: SalaryAiAssistantScreen(
-      initialConfig: SalaryConfig(basicCents: 500000),
+  await tester.pumpWidget(ProviderScope(
+    overrides: [databaseProvider.overrideWithValue(db)],
+    child: const MaterialApp(
+      home: SalaryAiAssistantScreen(initialConfig: _config),
     ),
   ));
   await tester.pumpAndSettle();
@@ -62,6 +104,12 @@ Future<void> _enter(WidgetTester tester, String key, String text) async {
 Future<void> _dispose(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(milliseconds: 20));
+}
+
+String _summaryText(WidgetTester tester) {
+  final finder = find.byWidgetPredicate((w) =>
+      w is Text && (w.data ?? '').startsWith('【工资条 · 2026年9月】'));
+  return tester.widget<Text>(finder).data!;
 }
 
 void main() {
@@ -95,7 +143,8 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('填写资料 → 摘要 → 复制提示词和资料 → 再编辑', (tester) async {
+  testWidgets('填写资料 → 摘要（含自动带入的排班与口径）→ 复制提示词和资料 → 再编辑',
+      (tester) async {
     final copied = await _pump(tester);
 
     await _ensure(tester, find.byKey(const Key('salary-ai-brief-open')));
@@ -113,14 +162,17 @@ void main() {
     expect(find.byType(SalaryAiBriefScreen), findsNothing);
     expect(find.text(L10n.salaryBriefSummaryTitle), findsOneWidget);
     expect(find.text(L10n.salaryBriefMemoryNote), findsOneWidget);
-    const expected = SalaryAiBrief(
-      year: 2026,
-      month: 9,
-      grossYuan: 5000,
-      payslipItems: '岗位工资 5000\n奖金 800',
-    );
-    final expectedText = buildSalaryAiBriefText(expected);
-    expect(find.text(expectedText), findsOneWidget);
+    final summary = _summaryText(tester);
+    expect(summary, contains('【工资条 · 2026年9月】'));
+    expect(summary, contains('应发小计：5000 元'));
+    expect(summary, contains('岗位工资 5000\n奖金 800'));
+    expect(summary, contains('【排班与口径】'));
+    expect(summary, contains('排班方式：四班两倒：白班 / 夜班 / 休息 / 休息'));
+    expect(summary, contains('每班时长：12 小时'));
+    expect(summary, contains('本月：上班 16 个班，其中夜班 8 个'));
+    expect(summary, contains('加班费归属：当月排班'));
+    expect(summary, contains('工时制度：标准工时'));
+    expect(summary, contains('加班基数：基本工资'));
     expect(find.text(L10n.salaryAiBriefEdit), findsOneWidget);
     expect(find.byKey(const Key('salary-ai-brief-clear')), findsOneWidget);
 
@@ -132,8 +184,7 @@ void main() {
     expect(bundle, startsWith(buildSalaryAiPrompt()));
     expect(bundle, contains(L10n.salaryAiBundleDivider));
     expect(bundle, contains('以下是我的工资信息：'));
-    expect(bundle, endsWith(expectedText));
-    expect(bundle, buildSalaryAiBundleText(expected));
+    expect(bundle, endsWith(summary));
 
     // 「只复制提示词」仍只复制提示词（不带资料）。
     await _ensure(tester, find.byKey(const Key('salary-ai-copy')));
@@ -154,7 +205,7 @@ void main() {
     await _ensure(tester, submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text(expectedText), findsNothing);
+    expect(find.text(summary), findsNothing);
     expect(find.textContaining('应发小计：6000 元'), findsOneWidget);
     await _dispose(tester);
   });

@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.11\n'
+    '· 「填写我的工资资料」升级：第三组「排班与口径」首次打开时会按当前排班、本月统计与工资设置自动带入——排班方式（方案名、班次顺序与上下班时间）、每班时长、每班扣休息、本月上班班数 / 夜班班数、加班费归属、工时制度、月标准口径、加班基数、社保 / 公积金基数（仅手动基数时），可随时修改或清空\n'
+    '· 切换工资条月份时，排班方式、每班时长与上班 / 夜班班数会按所选月份重新计算；改动后可点「重新带入」按当前 App 数据恢复全部自动项（不会动工资条、个税 App、奖金发放方式与备注）\n'
+    '· 工资条金额、个税 App 数字、奖金发放方式与备注仍需手动填写；所有资料依然只保存在填写页内存与剪贴板，不写入手机、不上传\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.10\n'
     '· 修了工资页月视图的一处提示：「年终奖个税暂按并入综合所得估算」这行小字在没填年终奖时也会一直显示，填了年终奖后又会和上方警告卡重复；现在只在开了个税且本月年终奖大于 0 时，由警告卡提示一次\n'
     '\n'
@@ -95,12 +101,15 @@ const String _changelogZh =
     '· 节假日数据更新后，日历「今日」信息卡会立刻按新数据重算\n'
     '· 导出诊断包与统计 CSV 后会自动清理缓存里的临时文件\n'
     '\n'
-        'v0.15.1\n'
-    '· 这一版没有新功能，是一次例行月度升级：通知引擎、数据库引擎与 Android 构建链都换到当前维护版本，更稳定也更安全；已在真机上覆盖安装验证，原有排班、待办、设置与闹钟保持原样\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.11\n'
+    '· Fill my pay details is upgraded: when you first open group 3, Schedule and conventions, it is filled in from your current schedule, this month stats and pay settings - shift pattern (scheme name, shift order and shift times), shift length, break per shift, shifts worked / night shifts this month, overtime ownership, working-hours system, monthly standard, overtime base and social insurance / housing fund base (manual base only); edit or clear any field\n'
+    '· Changing the payslip month recalculates the shift pattern, shift length and worked / night shift counts for that month; tap Refill to restore all auto fields from the current app data (payslip figures, tax app figures, bonus pattern and notes are not touched)\n'
+    '· Payslip figures, tax app figures, bonus pattern and notes are still filled in by hand; everything stays only in the page memory and clipboard - never saved to the phone or uploaded\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.10\n'
     '· Fixed a hint on the pay page month view: the note that year-end bonus tax is estimated as part of comprehensive income used to stay visible even with no year-end bonus and appeared twice once a bonus was set; it now shows once in the warnings card only when income tax is on and this month year-end bonus is above 0\n'
     '\n'
@@ -146,9 +155,6 @@ const String _changelogEn =
     '· Help copy now points to the right places: the pie-chart button opens Statistics, Restore rotation sits at the bottom of the Adjust shift sheet, and View log lives under About; the in-app wording is now Supporter features throughout\n'
     '· After holiday data updates, the calendar Today info card recalculates right away\n'
     '· Exporting a diagnostic bundle or stats CSV now cleans up its temporary file afterwards\n'
-    '\n'
-            'v0.15.1\n'
-    '· No new features this time - a routine monthly upgrade: the notification engine, database engine and Android build chain move to their current maintained versions for better stability and security; verified with an in-place install on a real device, so existing schedules, to-dos, settings and alarms stay exactly as they were\n'
     '\n'
     ;
 

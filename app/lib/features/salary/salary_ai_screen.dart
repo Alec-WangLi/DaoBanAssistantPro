@@ -72,7 +72,10 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
   Future<void> _openBrief() async {
     final res = await Navigator.of(context).push<SalaryAiBrief>(
       MaterialPageRoute(
-        builder: (_) => SalaryAiBriefScreen(initialBrief: _brief),
+        builder: (_) => SalaryAiBriefScreen(
+          initialBrief: _brief,
+          config: widget.initialConfig,
+        ),
       ),
     );
     if (!mounted || res == null) return;

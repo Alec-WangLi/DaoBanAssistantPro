@@ -1,47 +1,111 @@
 // app/test/salary_ai_brief_screen_test.dart
 //
-// 「填写我的工资资料」页（v0.15.9）：默认上一个自然月、可改月份、留空项不
-// 生成、非法输入拦下、口径 chips（综合工时 / 月标准 / 加班基数 / 奖金发放）、
+// 「填写我的工资资料」页（v0.15.9；v0.15.11 第三组自动带入）：
+// 默认上一个自然月、可改月份、自动带入当前排班 / 统计 / 配置口径、切换月份
+// 重算、重新带入覆盖手改的自动项、留空项不生成、非法输入拦下、口径 chips、
 // 生成后把内存里的 SalaryAiBrief 交回上一页、再编辑回填。
-// 全部数字为虚构示例，不含任何真实工资信息。
+// 全部数字与排班为虚构示例，不含任何真实工资信息。
+import 'dart:convert';
+
+import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_choice_chip.dart';
+import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/salary_ai_brief.dart';
-import 'package:shiftassistantpro/domain/salary_config.dart'
-    show MonthlyStandardMode;
+import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/shift_rotation.dart';
+import 'package:shiftassistantpro/features/profile/supporter_store.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_brief_screen.dart';
+import 'package:shiftassistantpro/state/app_settings.dart';
 
 import 'support/fixed_clock.dart';
 import 'support/plugin_channels.dart';
 
+const _defaultConfig = SalaryConfig(
+  mode: SalaryPayMode.monthly,
+  basicCents: 500000,
+);
+
+const _richConfig = SalaryConfig(
+  mode: SalaryPayMode.monthly,
+  basicCents: 500000,
+  fixedCents: 30000,
+  comprehensive: true,
+  monthlyStandardMode: MonthlyStandardMode.fixed,
+  monthlyStandardMinutes: 10080,
+  overtimeNextMonth: true,
+  overtimeBaseMode: OvertimeBaseMode.custom,
+  overtimeBaseCustomCents: 450000,
+  breakMinutesPerShift: 60,
+  socialEnabled: true,
+  socialBaseMode: SocialBaseMode.manual,
+  socialBaseManualCents: 500000,
+);
+
+Future<AppDatabase> _seedDb() async {
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  await AppRepository(db).saveSchedule(
+    name: '四班两倒',
+    anchorDate: DateTime.utc(2026, 9, 1),
+    classes: const [
+      ShiftClass(name: '白班', startMinute: 8 * 60, endMinute: 20 * 60),
+      ShiftClass(
+          name: '夜班', startMinute: 20 * 60, endMinute: 8 * 60, isNight: true),
+      ShiftClass(name: '休息', isRest: true),
+    ],
+    cycle: const [0, 1, 2, 2],
+    makeCurrent: true,
+    teamCount: 1,
+    teamNames: const ['我'],
+    teamOffsets: const [0],
+  );
+  return db;
+}
+
 /// 打开资料填写页，返回一个存放 `Navigator.pop` 结果的盒子。
-Future<List<SalaryAiBrief?>> _pumpHost(WidgetTester tester,
-    {SalaryAiBrief? initialBrief}) async {
+Future<List<SalaryAiBrief?>> _pumpHost(
+  WidgetTester tester, {
+  SalaryAiBrief? initialBrief,
+  SalaryConfig config = _defaultConfig,
+}) async {
   stubPluginChannels();
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    kSupporterUnlockedKey: true,
+    kSalaryEnabledKey: true,
+    kSalaryConfigKey: jsonEncode(config.toJson()),
+  });
+  final db = await _seedDb();
   tester.view.physicalSize = const Size(420, 3600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final box = <SalaryAiBrief?>[];
-  await tester.pumpWidget(MaterialApp(
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: Center(
-          child: ElevatedButton(
-            key: const Key('open-brief'),
-            onPressed: () async {
-              final r = await Navigator.of(context).push<SalaryAiBrief>(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      SalaryAiBriefScreen(initialBrief: initialBrief),
-                ),
-              );
-              box.add(r);
-            },
-            child: const Text('open'),
+  await tester.pumpWidget(ProviderScope(
+    overrides: [databaseProvider.overrideWithValue(db)],
+    child: MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              key: const Key('open-brief'),
+              onPressed: () async {
+                final r = await Navigator.of(context).push<SalaryAiBrief>(
+                  MaterialPageRoute(
+                    builder: (_) => SalaryAiBriefScreen(
+                        initialBrief: initialBrief, config: config),
+                  ),
+                );
+                box.add(r);
+              },
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
@@ -74,6 +138,15 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+Future<String> _textOf(WidgetTester tester, String key) async {
+  final f = find.byKey(Key('salary-brief-$key'));
+  await _ensure(tester, f);
+  return tester.widget<TextField>(f).controller!.text;
+}
+
+bool _selected(WidgetTester tester, String key) =>
+    tester.widget<GlassChoiceChip>(find.byKey(Key('salary-brief-$key'))).selected;
+
 Future<void> _dispose(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(milliseconds: 20));
@@ -83,12 +156,14 @@ void main() {
   useFixedNow();
   setUpAll(() async {
     await initializeDateFormatting('zh');
+    drift.driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   });
   setUp(() {
     L10n.locale = 'zh';
   });
 
-  testWidgets('默认上一个自然月；填应发小计与明细生成资料并返回', (tester) async {
+  testWidgets('默认上一个自然月并自动带入第三组；填应发小计与明细生成资料并返回',
+      (tester) async {
     final box = await _pumpHost(tester);
     expect(find.text(L10n.salaryBriefPrivacy), findsOneWidget);
     expect(find.text(L10n.salaryBriefGroupPayslip), findsOneWidget);
@@ -96,6 +171,11 @@ void main() {
     expect(find.text(L10n.salaryBriefGroupSchedule), findsOneWidget);
     // 锚点 2026-10-15 → 上一个自然月是 2026 年 9 月。
     expect(find.text(L10n.yearMonth(DateTime(2026, 9))), findsOneWidget);
+    expect(find.text(L10n.salaryBriefAutoHint), findsOneWidget);
+    expect(find.byKey(const Key('salary-brief-auto-reload')), findsOneWidget);
+    expect(await _textOf(tester, 'pattern'), startsWith('四班两倒：白班 / 夜班'));
+    expect(await _textOf(tester, 'workShifts'), '16');
+    expect(await _textOf(tester, 'nightShifts'), '8');
 
     await _enter(tester, 'gross', '5000');
     await _enter(tester, 'items', '岗位工资 5000\n奖金 800');
@@ -110,28 +190,44 @@ void main() {
     expect(b.payslipItems, '岗位工资 5000\n奖金 800');
     expect(b.netYuan, isNull);
     expect(b.incomeTaxYuan, isNull);
+    expect(b.shiftPattern, startsWith('四班两倒：白班 / 夜班 / 休息 / 休息'));
+    expect(b.shiftHours, 12);
+    expect(b.workShifts, 16);
+    expect(b.nightShifts, 8);
+    expect(b.overtimeNextMonth, isFalse);
+    expect(b.comprehensive, isFalse);
+    expect(b.overtimeBase, SalaryBriefOvertimeBase.basic);
     final text = buildSalaryAiBriefText(b);
     expect(text, contains('【工资条 · 2026年9月】'));
     expect(text, contains('应发小计：5000 元'));
     expect(text, isNot(contains('个税 App')));
-    expect(text, isNot(contains('排班与口径')));
+    expect(text, contains('【排班与口径】'));
+    expect(text, contains('排班方式：四班两倒：白班 / 夜班 / 休息 / 休息'));
+    expect(text, contains('每班时长：12 小时'));
+    expect(text, contains('本月：上班 16 个班，其中夜班 8 个'));
     await _dispose(tester);
   });
 
   testWidgets('改月份走月份选择器；空表单与非法数字拦下不关页', (tester) async {
-    final box = await _pumpHost(tester);
-
-    // 月份行点开选择器 → 选 8 月。
-    await _tap(tester, find.byKey(const Key('salary-brief-month')));
-    await tester.tap(find.text(L10n.monthShort(8)));
-    await tester.pumpAndSettle();
-    expect(find.text(L10n.yearMonth(DateTime(2026, 8))), findsOneWidget);
+    // 用一份空的旧资料进页（不触发首次自动带入），保留「空表单」校验路径。
+    final box = await _pumpHost(
+      tester,
+      initialBrief: const SalaryAiBrief(year: 2026, month: 9),
+    );
 
     // 空表单：提示至少填一项，页面还在。
     await _tap(tester, find.byKey(const Key('salary-brief-submit')));
     expect(find.text(L10n.salaryBriefEmpty), findsOneWidget);
     expect(find.byType(SalaryAiBriefScreen), findsOneWidget);
     expect(box, isEmpty);
+
+    // 月份行点开选择器 → 选 8 月（第三组按 8 月重算）。
+    await _tap(tester, find.byKey(const Key('salary-brief-month')));
+    await tester.tap(find.text(L10n.monthShort(8)));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.yearMonth(DateTime(2026, 8))), findsOneWidget);
+    expect(await _textOf(tester, 'workShifts'), '15');
+    expect(await _textOf(tester, 'nightShifts'), '8');
 
     // 非法金额。
     await _enter(tester, 'gross', 'abc');
@@ -226,6 +322,78 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('自动带入：排班方式 / 时长 / 班数 / 口径全来自当前排班与配置',
+      (tester) async {
+    await _pumpHost(tester, config: _richConfig);
+    expect(await _textOf(tester, 'pattern'),
+        '四班两倒：白班 / 夜班 / 休息 / 休息（周期 4 天；白班 08:00–20:00、夜班 20:00–08:00）');
+    expect(await _textOf(tester, 'shiftHours'), '12');
+    expect(await _textOf(tester, 'breakMin'), '60');
+    expect(await _textOf(tester, 'workShifts'), '16');
+    expect(await _textOf(tester, 'nightShifts'), '8');
+    expect(await _textOf(tester, 'stdHours'), '168');
+    expect(await _textOf(tester, 'otCustom'), '4500');
+    expect(await _textOf(tester, 'socialBase'), '5000');
+    expect(await _textOf(tester, 'housingBase'), '5000');
+    expect(_selected(tester, 'ot-prev'), isTrue);
+    expect(_selected(tester, 'system-comprehensive'), isTrue);
+    expect(_selected(tester, 'std-fixed'), isTrue);
+    expect(_selected(tester, 'otbase-custom'), isTrue);
+    await _dispose(tester);
+  });
+
+  testWidgets('切换月份：按所选月份重算排班项；配置口径项保留手改', (tester) async {
+    await _pumpHost(tester, config: _richConfig);
+    expect(await _textOf(tester, 'workShifts'), '16');
+    expect(await _textOf(tester, 'nightShifts'), '8');
+    await _enter(tester, 'pattern', '手写排班');
+    await _enter(tester, 'breakMin', '30');
+
+    // 7 月：周期对齐后 15 个班、7 个夜班。
+    await _tap(tester, find.byKey(const Key('salary-brief-month')));
+    await tester.tap(find.text(L10n.monthShort(7)));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.yearMonth(DateTime(2026, 7))), findsOneWidget);
+    expect(await _textOf(tester, 'pattern'), startsWith('四班两倒：白班 / 夜班'));
+    expect(await _textOf(tester, 'shiftHours'), '12');
+    expect(await _textOf(tester, 'workShifts'), '15');
+    expect(await _textOf(tester, 'nightShifts'), '7');
+    expect(await _textOf(tester, 'breakMin'), '30',
+        reason: '每班扣休息来自配置、不随月份变，手改保留');
+    await _dispose(tester);
+  });
+
+  testWidgets('重新带入：覆盖手改的自动项，不动工资条数字与奖金发放',
+      (tester) async {
+    final box = await _pumpHost(tester, config: _richConfig);
+    await _enter(tester, 'gross', '5000');
+    await _enter(tester, 'pattern', '手写排班');
+    await _enter(tester, 'workShifts', '99');
+    await _enter(tester, 'otCustom', '4000');
+    await _tap(tester, find.byKey(const Key('salary-brief-system-standard')));
+    await _tap(tester, find.byKey(const Key('salary-brief-bonus-variable')));
+    expect(_selected(tester, 'system-standard'), isTrue);
+
+    await _tap(tester, find.byKey(const Key('salary-brief-auto-reload')));
+    expect(await _textOf(tester, 'pattern'), startsWith('四班两倒：白班 / 夜班'));
+    expect(await _textOf(tester, 'workShifts'), '16');
+    expect(await _textOf(tester, 'otCustom'), '4500');
+    expect(await _textOf(tester, 'stdHours'), '168');
+    expect(await _textOf(tester, 'gross'), '5000');
+    expect(_selected(tester, 'system-comprehensive'), isTrue);
+    expect(_selected(tester, 'bonus-variable'), isTrue);
+
+    await _tap(tester, find.byKey(const Key('salary-brief-submit')));
+    final b = box.single!;
+    expect(b.shiftPattern, startsWith('四班两倒：白班 / 夜班'));
+    expect(b.workShifts, 16);
+    expect(b.overtimeBaseCustomYuan, 4500);
+    expect(b.comprehensive, isTrue);
+    expect(b.bonusPattern, SalaryBriefBonusPattern.variableMonthly);
+    expect(b.grossYuan, 5000);
+    await _dispose(tester);
+  });
+
   testWidgets('再编辑：initialBrief 回填控件与芯片状态，不改直接生成结果一致', (tester) async {
     const original = SalaryAiBrief(
       year: 2026,
@@ -255,27 +423,21 @@ void main() {
     );
     final box = await _pumpHost(tester, initialBrief: original);
     expect(find.text(L10n.yearMonth(DateTime(2026, 11))), findsOneWidget);
-    String textOf(String key) => tester
-        .widget<TextField>(find.byKey(Key('salary-brief-$key')))
-        .controller!
-        .text;
-    expect(textOf('gross'), '5000');
-    expect(textOf('net'), '4200.5');
-    expect(textOf('shiftHours'), '8');
-    expect(textOf('breakMin'), '30');
-    expect(textOf('stdHours'), '176');
-    expect(textOf('otCustom'), '4500');
-    expect(textOf('items'), '岗位工资 5000');
+    expect(await _textOf(tester, 'gross'), '5000');
+    expect(await _textOf(tester, 'net'), '4200.5');
+    expect(await _textOf(tester, 'shiftHours'), '8');
+    expect(await _textOf(tester, 'breakMin'), '30');
+    expect(await _textOf(tester, 'stdHours'), '176');
+    expect(await _textOf(tester, 'otCustom'), '4500');
+    expect(await _textOf(tester, 'items'), '岗位工资 5000');
     // 条件字段已按旧资料展开。
     expect(find.byKey(const Key('salary-brief-stdHours')), findsOneWidget);
     expect(find.byKey(const Key('salary-brief-otCustom')), findsOneWidget);
-    bool selected(String key) =>
-        tester.widget<GlassChoiceChip>(find.byKey(Key('salary-brief-$key'))).selected;
-    expect(selected('ot-current'), isTrue);
-    expect(selected('system-comprehensive'), isTrue);
-    expect(selected('std-fixed'), isTrue);
-    expect(selected('otbase-custom'), isTrue);
-    expect(selected('bonus-oneoff'), isTrue);
+    expect(_selected(tester, 'ot-current'), isTrue);
+    expect(_selected(tester, 'system-comprehensive'), isTrue);
+    expect(_selected(tester, 'std-fixed'), isTrue);
+    expect(_selected(tester, 'otbase-custom'), isTrue);
+    expect(_selected(tester, 'bonus-oneoff'), isTrue);
 
     await _tap(tester, find.byKey(const Key('salary-brief-submit')));
     final b = box.single!;

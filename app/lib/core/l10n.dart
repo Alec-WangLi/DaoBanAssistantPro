@@ -2403,6 +2403,30 @@ class L10n {
 
   // ── 工资资料模板（v0.15.9）：填表后生成固定格式文本给 AI ──────────────────
   static String get salaryBriefSep => t('；', '; ');
+  // v0.15.11：第三组按当前排班 / 设置自动带入（排班方式摘要与重带入入口）。
+  static String get salaryBriefAutoHint => t(
+      '排班与口径可从当前排班、统计和工资设置带入，可修改或清空',
+      'Schedule & conventions can be filled from your current schedule, stats and pay settings — edit or clear any field');
+  static String get salaryBriefAutoReload => t('重新带入', 'Refill');
+  static String get salaryBriefPatternListSep => t('、', ', ');
+  static String salaryBriefPatternCycle(
+          String name, String sequence, int days, String times) =>
+      t(
+          '$name：$sequence（周期 $days 天${times.isEmpty ? '' : '；$times'}）',
+          '$name: $sequence (cycle $days ${days == 1 ? 'day' : 'days'}${times.isEmpty ? '' : '; $times'})');
+  static String salaryBriefPatternMonthly(String name, String segments) =>
+      t('$name（$segments）', '$name ($segments)');
+  static String salaryBriefMonthlySegment(int startDay, String shiftName) =>
+      t('每月 $startDay 日起 $shiftName', 'from day $startDay $shiftName');
+  static String salaryBriefPatternBlank(String name) => t(
+      '$name：跟随法定节假日（空白表）',
+      '$name: follows statutory holidays (blank schedule)');
+  static String salaryBriefScheduleSpan(String name, String range) =>
+      t('$name（$range）', '$name ($range)');
+  static String salaryBriefShiftTime(String name, String range) =>
+      t('$name $range', '$name $range');
+  static String salaryBriefPatternWithOverlay(String base, String overlays) =>
+      t('$base；附加排班：$overlays', '$base; extra schedules: $overlays');
   static String salaryBriefPayslipHeader(int year, int month) => t(
       '【工资条 · $year年$month月】',
       '[Payslip · $year-${month.toString().padLeft(2, '0')}]');
@@ -2745,8 +2769,8 @@ class L10n {
             'Turn on Pay calculator under Me → Supporter → Supporter features (supporter-only); an entry appears at the top of Statistics'),
         t('支持月薪 / 时薪 / 日薪 / 计件；设置页每个分组下面有一句「对照工资条」的说明，顶部还有虚构示例对照',
             'Monthly, hourly, daily and piecework pay are supported; each settings group carries a payslip-matching hint and the top has a fictional worked example'),
-        t('设置页顶部的「AI 填写助手」可先点「填写我的工资资料」填好资料模板（只存内存与剪贴板，不写入手机），再复制提示词和资料给 AI，把回答粘回来解析预览、逐项勾选后应用（App 本身不联网）',
-            'AI setup helper at the top of Pay settings opens Fill my pay details to build a details template (kept in memory and clipboard only, never saved); then copy the prompt and details for an AI, paste the reply back, preview, tick the fields and apply (the app stays offline)'),
+        t('设置页顶部的「AI 填写助手」可先点「填写我的工资资料」填好资料模板（排班与口径会按当前排班、统计与工资设置自动带入，可修改；只存内存与剪贴板，不写入手机），再复制提示词和资料给 AI，把回答粘回来解析预览、逐项勾选后应用（App 本身不联网）',
+            'AI setup helper at the top of Pay settings opens Fill my pay details to build a details template (schedule and conventions are filled from your current schedule, stats and pay settings and can be edited; kept in memory and clipboard only, never saved); then copy the prompt and details for an AI, paste the reply back, preview, tick the fields and apply (the app stays offline)'),
         t('奖金、按月补发 / 补扣、企业年金、其他税前扣除与加班费次月发放都在设置页里；工资页可每月单独设奖金 / 绩效与年终奖、发薪后对账，年视图有年度对账，右上角可导出 CSV',
             'Bonus, monthly back pay / deduction, enterprise annuity, other pre-tax deductions and next-month overtime live in Pay settings; the pay page lets you set a bonus / performance amount and year-end bonus per month and reconcile after payday, the year view has a yearly reconcile, and CSV exports from the top right'),
       ];
