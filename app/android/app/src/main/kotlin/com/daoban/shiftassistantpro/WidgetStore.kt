@@ -48,6 +48,14 @@ object WidgetStore {
          * 原生只重渲染旧快照、不跑 Dart，它每天过零点就消失了。
          */
         val shiftNote: String?,
+        /**
+         * 用户自己写的当天备注（调班备注 / 请假加班备注，与日历底栏信息卡同源同格式，
+         * 多行用 `\n` 分隔；没有备注时 null）。**按日烘焙**（与 [shiftNote] 同类）：
+         * 跨天刷新时跟着那一天走，不随 `todayCard` 过期。
+         *
+         * v0.15.13 新增。旧快照没有这个键 → 解析成 null，渲染端设 GONE。
+         */
+        val note: String?,
     )
 
     /** 窗口覆盖到的某个月的标题（「2026年9月」/「September 2026」）。 */
@@ -279,6 +287,10 @@ object WidgetStore {
                 // 「键存在而值是 JSON null」时返回的是**四字符串 "null"**，
                 // 那样卡片上会印出字面的 null。
                 shiftNote = if (d.isNull("shiftNote")) null else d.optString("shiftNote"),
+                // 用户备注（v0.15.13）：Dart 侧没备注时发 JSON null，旧快照干脆没这个
+                // 键。`isNull` 对「键不存在」也为 true，两种都解析成 null；不先判的话
+                // `optString` 会把 JSON null 读成字面 `"null"` 印到卡片上。
+                note = if (d.isNull("note")) null else d.optString("note"),
             )
         }
         if (days.isEmpty()) return null

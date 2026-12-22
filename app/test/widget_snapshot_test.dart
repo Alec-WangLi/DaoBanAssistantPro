@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/lunar_info.dart';
 import 'package:shiftassistantpro/domain/monthly_pattern.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
@@ -766,5 +767,138 @@ void main() {
     for (final m in (s['months']! as List).cast<Map>()) {
       expect(m['tally'], isNull, reason: '没有排班就不该有本月统计');
     }
+  });
+
+  // ── v0.15.13：用户当天的备注（调班备注 / 请假加班备注）按日烘焙进 days[].note ──
+  //
+  // 与日历底栏信息卡的 `buildLaneDayView(...).noteLines` 同一口径：快照直接复用
+  // 那个纯函数，不在这里另写一份格式。字段挂在每条 day 上（与 shiftNote 同理）：
+  // 挂 todayCard 的话跨天刷新时原生只重渲染旧快照、不跑 Dart，每天过零点它就消失。
+  group('days[].note：用户当天的备注', () {
+    final day = DateTime(2026, 10, 15);
+
+    ScheduleChain chainWithId(int id) =>
+        ScheduleChain(fallback: _schedule(), fallbackId: id);
+
+    Map<String, Object?> snap({
+      ScheduleChain? chain,
+      DayNotesByDay dayNotes = const <int, Map<int, String>>{},
+      DayExtrasByDay dayExtras = const <int, Map<int, DayExtra>>{},
+    }) =>
+        buildWidgetSnapshot(
+          chain: chain ?? chainWithId(7),
+          now: day,
+          themeMode: 'system',
+          accent: 0xFF4F5BE8,
+          todayTodoCount: 0,
+          dayNotes: dayNotes,
+          dayExtras: dayExtras,
+        );
+
+    test('调班备注：显示为信息卡同款的「备注：…」', () {
+      final s = snap(dayNotes: {
+        dayNumber(day): {7: '跟张三换班'},
+      });
+      expect(_rowOf(s, day)['note'], L10n.shiftNoteLine('跟张三换班'));
+      expect(_rowOf(s, day)['note'], '备注：跟张三换班');
+    });
+
+    test('额外备注（请假 / 加班）：与信息卡同一格式', () {
+      final s = snap(dayExtras: {
+        dayNumber(day): {
+          7: const DayExtra(
+            leaveMinutes: 240,
+            overtimeMinutes: 120,
+            leaveNote: '看病',
+            overtimeNote: '赶工',
+          ),
+        },
+      });
+      expect(_rowOf(s, day)['note'], L10n.dayExtraNoteLine('看病', '赶工'));
+      expect(_rowOf(s, day)['note'], '请假备注：看病 · 加班备注：赶工');
+    });
+
+    test('两种都有：一行一条（换行分隔），顺序与信息卡一致（额外备注在前）', () {
+      final s = snap(
+        dayNotes: {
+          dayNumber(day): {7: '换班'},
+        },
+        dayExtras: {
+          dayNumber(day): {
+            7: const DayExtra(leaveMinutes: 240, leaveNote: '看病'),
+          },
+        },
+      );
+      expect(
+        _rowOf(s, day)['note'],
+        '${L10n.dayExtraNoteLine('看病', null)}\n${L10n.shiftNoteLine('换班')}',
+      );
+    });
+
+    test('没有备注：note 为 null；不传备注参数时与原来逐字节一致（只多一个 note 键）', () {
+      final plain = snap();
+      expect(_rowOf(plain, day)['note'], isNull);
+      // 显式传空表与不传完全等价 —— 旧调用方一个字都不用改。
+      final explicit = snap(
+        dayNotes: const <int, Map<int, String>>{},
+        dayExtras: const <int, Map<int, DayExtra>>{},
+      );
+      expect(jsonEncode(explicit), jsonEncode(plain));
+      // 旧字段一个没动（挑几个最容易受影响的对一下）。
+      final row = _rowOf(plain, day);
+      expect(row['shiftName'], '白班');
+      expect(row['shiftNote'], isNotNull);
+      expect(row.containsKey('note'), true,
+          reason: 'note 键要恒在（值为 null），原生按「键存在且非空」判');
+    });
+
+    test('按天烘焙：只在写了备注的那一天出现，窗口里别的天都是 null', () {
+      final next = DateTime(2026, 10, 16);
+      final s = snap(dayNotes: {
+        dayNumber(day): {7: '只有这天有'},
+      });
+      expect(_rowOf(s, day)['note'], L10n.shiftNoteLine('只有这天有'));
+      expect(_rowOf(s, next)['note'], isNull);
+      final days = (s['days']! as List).cast<Map>();
+      expect(days.where((r) => r['note'] != null).length, 1,
+          reason: '备注明细只该落在写备注的那一天');
+    });
+
+    test('英文界面：备注行文案随语言走', () {
+      L10n.locale = 'en';
+      addTearDown(() => L10n.locale = 'zh');
+      final s = snap(
+        dayNotes: {
+          dayNumber(day): {7: 'swap'},
+        },
+        dayExtras: {
+          dayNumber(day): {
+            7: const DayExtra(overtimeMinutes: 60, overtimeNote: 'rush'),
+          },
+        },
+      );
+      expect(
+        _rowOf(s, day)['note'],
+        '${L10n.dayExtraNoteLine(null, 'rush')}\n${L10n.shiftNoteLine('swap')}',
+      );
+      expect((_rowOf(s, day)['note']! as String).contains('备注'), false);
+    });
+
+    test('空白表（跟随法定节假日，没有班次）那天也能显示备注', () {
+      final blank = ShiftSchedule(
+        name: '跟随法定节假日',
+        anchorDate: DateTime.utc(2026, 9, 18),
+        classes: const [],
+        cycle: const [],
+      );
+      final s = snap(
+        chain: ScheduleChain(fallback: blank, fallbackId: 9),
+        dayNotes: {
+          dayNumber(day): {9: '今天休息'},
+        },
+      );
+      expect(_rowOf(s, day)['hasShift'], false);
+      expect(_rowOf(s, day)['note'], L10n.shiftNoteLine('今天休息'));
+    });
   });
 }

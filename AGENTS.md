@@ -204,9 +204,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.13(+261) 测试版**：桌面「今日」小组件显示用户当天备注（调班备注 + 请假 / 加班备注）：`buildWidgetSnapshot` 直接复用 `buildLaneDayView(... LaneViewFilter.all ...).noteLines` 按日烘焙进 `days[].note`（多行 `\n`，协议仍 v2 只加可选字段）；`WidgetService.push` 传 `dayNotes` / `dayExtras`，`HomeShell` 监听 `dayNotesProvider` / `dayExtrasProvider` 随备注变化重推；Kotlin `WidgetStore.Day.note`（`isNull` 兜底）、`renderTodayCard` 画 `wg_tc_user_note`（12dp、最多 2 行、空 GONE、旧布局动作空操作）；用例 +10（1903 → **1913**）；动 XML 后旧卡片要重启桌面或删卡重加才见新布局；无新表无迁移。
 - **v0.15.12(+260) 测试版**：修单班组排班下日历信息卡富余均摊除数：`calendar_screen.dart` 改为按 `buildContent` 实际画出的段数 `2 + (showCrews ? 1 : 0)`（旧式在单班组算成 1，富余摊两遍，12/23 单行农历 + 调班备注被挤出卡底，issue #25）；`calendar_card_compact_test.dart` +2（1901 → **1903**）；无新表无迁移。
 - **v0.15.11(+259) 测试版**：**资料页第三组「排班与口径」自动带入**（`domain/salary_ai_brief_auto.dart` 纯 Dart，走 `salaryDayFactsFor` 与工资页同口径）：排班方式摘要（周期 / 按月 / 空白表 / 中途换方案 / 附加排班 + 班次起止钟点）、每班时长、每班扣休息、本月上班 / 夜班班数、加班费归属、工时制度、月标准口径、加班基数、社保 / 公积金基数（仅手动）；空白表 / 无排班不编造班数，多时长每班时长留空。`SalaryAiBriefScreen` 首次打开带入、换月重算排班项保留手改口径、「重新带入」胶囊覆盖全部自动项，提示行说明可改可清；工资条 / 个税 / 奖金发放方式 / 备注仍手填，资料仍只在内存与剪贴板。用例 +12（1889 → **1901**），视觉屏新增 `122_salary_ai_brief_auto`；无新表无迁移。
-- **v0.15.10(+258) 测试版**：修工资页月视图「本月变动与对账」卡：年终奖个税提示不再挂在行下（年终奖为 0 时一直显示、非 0 时与上方警告卡重复），只由警告卡在「开了个税且本月年终奖 > 0」时显示一次；`salary_screen_test` +1（1888 → **1889**），视觉屏 `120` 重出。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

@@ -214,6 +214,20 @@
         android:maxLines="1"
         android:ellipsize="end" />
 
+    <!-- 4b. 用户当天备注（v0.15.13）：调班备注 / 请假加班备注，与 App 底栏信息卡同源
+         同格式（Dart 侧快照把信息卡的备注行按天烘焙进 `days[].note`，多行用换行
+         分隔）。独占一行、最多两行、超出省略号；由渲染侧 `applyScale(..., 12f, s)`
+         按卡内可用高缩放（12 = App 信息卡备注行的 `microText` 档）。
+         没有备注时渲染侧设 GONE —— GONE 不占位，无备注的日子与改动前逐像素相同。 -->
+    <TextView
+        android:id="@+id/wg_tc_user_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textSize="12dp"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
     <!-- 5. 其他班组：最多 4 个槽位（多于 4 个的丢掉，spec §7 已记这个上限）。
          **2026-10-16 改成「自然宽、紧挨着左排」**（用户真机反馈：「其他班组：怎么没有
          那种半透明的胶囊？你看 APP 里边是有的。」）—— App 那边是 `Wrap(spacing: 8)`

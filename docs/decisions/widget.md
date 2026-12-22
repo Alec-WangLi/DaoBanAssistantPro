@@ -43,3 +43,5 @@
 ```
 
 - **小组件跟随系统深浅色（2026-11-09，v0.12.11）**：AOSP 的 `AppWidgetHostView` 不会在配置变化时自己重新应用 RemoteViews（源码里没有 `onConfigurationChanged`），但**小米桌面会** —— 真机上 App 进程被杀后切深浅色，三张卡全部自动翻转且没有本 App 日志。所以 API 31+ 用 `setColorInt` 日夜双值 + 同名 `drawable-night`，由宿主重新应用时解析；API < 31 没有 `setColorInt`，仍走烤死路径（只翻背景不翻字比不翻更糟）。manifest 注册 `CONFIGURATION_CHANGED` 收不到（不在 Android 8+ 隐式广播豁免名单），已删；`MainActivity` 的**运行时**接收器保留，作为 App 活着时的兜底。护栏：`app/test/widget_theme_follow_test.dart`。
+
+- **今日卡显示用户当天备注（v0.15.13）**：`days[].note` 按日烘焙（与 `shiftNote` 同理，跨天右移跟着那一天走），文案**直接复用**日历的 `buildLaneDayView(... filter: LaneViewFilter.all ...).noteLines` —— 与信息卡默认视图同源同格式（「备注：…」「请假备注：…」「加班备注：…」），多行用 `\n` 拼接，不要另写一份格式。协议仍是 v2 只加可选字段；Kotlin 解析先 `isNull("note")`（旧快照没这个键 / JSON null 都是 null，否则 `optString` 会读成字面 `"null"`）。`wg_tc_user_note` 是**后来加进 `widget_today_card.xml`** 的视图：桌面上已有的旧卡片外层布局只 inflate 一次、视图树里没有这个 id —— `RemoteViews` 各动作对宿主侧找不到的视图是空操作（不崩、也不会出现新行），要看到它必须重启桌面或删卡重加；这也是更新日志里写明这条的原因。空串 / null 时 `GONE` 不占位，无备注的日子与改动前一致。`WidgetService.push` 的去重键比整份快照，备注变化自动触发重推；`HomeShell` 监听 `dayNotesProvider` / `dayExtrasProvider` 才会在 App 里改完备注时立刻重推。

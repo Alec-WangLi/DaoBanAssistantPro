@@ -8,6 +8,8 @@
 // 还停在日历上，看着就像点错了。
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,8 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/app_info.dart';
+import 'package:shiftassistantpro/core/clock.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/day_extra.dart';
+import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_service.dart';
 import 'package:shiftassistantpro/features/home/home_shell.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
@@ -214,6 +219,67 @@ void main() {
 
     expect(calls.where((m) => m == 'widgetPushSnapshot'), isNotEmpty,
         reason: '换了主色没重推 —— 桌面小组件还停在旧配色上，而 App 里已经变了');
+
+    await _disposeShell(tester);
+  });
+
+  testWidgets('改当天备注：HomeShell 监听 dayNotes / dayExtras，重推带备注的快照',
+      (tester) async {
+    // v0.15.13：桌面今日卡显示用户当天的备注（调班备注 / 请假加班备注）。
+    // 数据只能由 Dart 算再推给原生 —— 所以 App 里改备注的那一刻，HomeShell 得
+    // 真的监听那两个 provider 并重推，否则卡片要等到下次冷启动才变。
+    const channel = MethodChannel('com.daoban.shiftassistantpro/settings');
+    final pushes = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'widgetPushSnapshot') {
+        pushes.add((call.arguments as Map)['json'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final db = AppDatabase.forTesting(
+        NativeDatabase.opened(sqlite3.sqlite3.openInMemory()));
+    final repo = AppRepository(db);
+    await repo.ensureSeeded();
+    final int scheduleId = (await repo.getActiveSchedules())!.chain.fallbackId!;
+    final DateTime today = dateOnly(appNow());
+
+    await _pumpShell(tester, db: db);
+    await _pumpFrames(tester);
+    pushes.clear();
+
+    Map<dynamic, dynamic> todayRow() {
+      final snap = jsonDecode(pushes.last) as Map<String, dynamic>;
+      return (snap['days'] as List).cast<Map>().firstWhere(
+          (r) => r['day'] == dayNumber(today));
+    }
+
+    // ① 调班备注
+    await repo.setDayNote(dayNumber(today), '跟张三换班', scheduleId: scheduleId);
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty,
+        reason: '改了调班备注没重推 —— 桌面今日卡还停在旧备注上');
+    expect(todayRow()['note'], L10n.shiftNoteLine('跟张三换班'));
+
+    // ② 请假备注（dayExtras 那一路的监听）
+    pushes.clear();
+    await repo.setDayExtra(dayNumber(today), DayExtraKind.leave, 240,
+        scheduleId: scheduleId, note: '看病');
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty, reason: '改了请假备注没重推');
+    final String note = todayRow()['note'] as String;
+    expect(note, contains(L10n.dayExtraNoteLine('看病', null)));
+    expect(note, contains(L10n.shiftNoteLine('跟张三换班')));
+
+    // ③ 清掉调班备注 → 再推一次，只省下请假备注
+    pushes.clear();
+    await repo.setDayNote(dayNumber(today), null, scheduleId: scheduleId);
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty, reason: '清掉备注没重推 —— 卡片上还留着已删的备注');
+    expect(todayRow()['note'], L10n.dayExtraNoteLine('看病', null));
 
     await _disposeShell(tester);
   });

@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.13\n'
+    '· 桌面「今日」小组件现在会显示您当天写的备注：调班备注（「备注：…」）与请假 / 加班备注（「请假备注：…」「加班备注：…」），与日历页底部信息卡同源同格式；没有备注的日子卡片与原来完全一样\n'
+    '· 备注最多显示两行，超出用省略号收尾；在 App 里改了当天的备注，回到桌面卡片立刻更新\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留；若桌面上已有旧版「今日」卡片，需重启桌面或删卡重加才能看到新增的备注行\n'
+    '\n'
         'v0.15.12\n'
     '· 修了单班组排班下日历「今日」信息卡的一处显示问题：有富余的日子（如单行农历 + 调班备注）段间距被多摊了一遍，备注会被挤出卡片底边、要往卡里滑才看得到；现在富余按卡片里实际画出的段数均摊，整月每天的内容都完整落在卡片内\n'
     '· 多班组排班不受影响；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
@@ -95,12 +100,14 @@ const String _changelogZh =
     '· 社保公积金（养老 / 医疗 / 失业 / 公积金比例与基数上下限）、个税累计预扣（每月减除 5000、专项附加扣除、可填此前已预扣）、夜班津贴按班或按小时，全部可调\n'
     '· 每笔金额旁写明算式（如「3小时 × ¥25 × 150%」）；还能手动覆盖某天的日期性质、反推时薪、导出工资明细 CSV\n'
     '\n'
-        'v0.15.3\n'
-    '· 「恢复轮转」现在只恢复班次，不再把当天写的调班备注一起清掉 —— 想删备注，在「调整班次」面板里把备注清空后点「保存备注」\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.13\n'
+    '· The Today home-screen widget now shows the note you wrote for the day: shift notes (Note: ...) and leave / overtime notes (Leave note: ..., Overtime note: ...), taken from the same source and in the same format as the info card at the bottom of the calendar page; days without a note look exactly as before\n'
+    '· Notes show up to two lines with an ellipsis when longer; edit a note in the app and the widget card updates right away\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact; if the Today card is already on your home screen, restart the launcher or remove and re-add it to see the new note line\n'
+    '\n'
             'v0.15.12\n'
     '· Fixed a layout issue on the calendar Today info card with single-team schedules: on days with spare room (such as a one-line lunar date plus a shift note), the spare height was spread across the section gaps twice, pushing the note below the card edge so you had to scroll inside the card to see it; the spare height is now divided by the number of gaps actually drawn, and every day of the month fits inside the card\n'
     '· Multi-team schedules are unaffected; no new tables and no database migration - install over the previous version and your data stays intact\n'
@@ -146,9 +153,6 @@ const String _changelogEn =
     '· Four pay modes: monthly, hourly, daily and piece work. Monthly follows your schedule: weekday overtime 150%, rest-day 200%, statutory holidays 300% (in addition or total), comprehensive hours, leave deductions and time-off offset; hourly / daily let you log hours per day; piece work keeps a process list with unit prices and per-entry piece counts\n'
     '· Social insurance and housing fund (pension / medical / unemployment / housing fund rates plus base floor and cap), cumulative income tax (5000 monthly allowance, special deductions, prior withholding), night allowance per shift or per hour - all adjustable\n'
     '· Every amount shows its formula (e.g. 3h x 25 x 150%); you can also override a day\'s type, derive an hourly rate from paid overtime, and export a pay breakdown as CSV\n'
-    '\n'
-            'v0.15.3\n'
-    '· Restore rotation now only restores the shift and no longer clears the note you wrote for that day - to delete a note, clear it in the Adjust shift sheet and tap Save note\n'
     '\n'
     ;
 

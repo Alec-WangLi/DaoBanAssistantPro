@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../domain/day_extra.dart';
 import '../../domain/schedule_chain.dart';
 import '../../state/app_settings.dart';
 import 'widget_snapshot.dart';
@@ -89,6 +90,11 @@ class WidgetService {
     required ScheduleChain? chain,
     required AppSettings settings,
     required int todayTodoCount,
+    /// 当天用户备注的两路数据源（调班备注 / 请假加班记录，v0.15.13）。它们会
+    /// 烘焙进 `days[].note`，而下面的去重键比的是**整份快照内容** —— 备注改没改
+    /// 自动反映在键里，不需要在这里另记一份。
+    DayNotesByDay dayNotes = const <int, Map<int, String>>{},
+    DayExtrasByDay dayExtras = const <int, Map<int, DayExtra>>{},
   }) async {
     final DateTime now = appNow();
     String json;
@@ -100,6 +106,8 @@ class WidgetService {
         themeMode: settings.themeMode.name,
         accent: settings.accentColor.toARGB32(),
         todayTodoCount: todayTodoCount,
+        dayNotes: dayNotes,
+        dayExtras: dayExtras,
       );
       json = jsonEncode(snap);
       // 去重键 = **内容本身**，只把「生成时刻」那一项换成常量（它每次都不同，但它不是

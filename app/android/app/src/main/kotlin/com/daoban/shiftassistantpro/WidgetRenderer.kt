@@ -1197,6 +1197,23 @@ object WidgetRenderer {
             themedColor(v, R.id.wg_tc_time, system, dark, mutedLight, mutedNight)
         }
 
+        // ── 4b. 用户当天备注（v0.15.13） ──
+        // 调班备注 / 请假加班备注，与 App 信息卡同源同格式（多行用 `\n` 隔开）。
+        // ⚠️ 取值走 `d.note`（按日烘焙）而不是 `tc.*` —— 跨天对表右移后它跟着那一天走。
+        // 没有备注（null / 空串）时 GONE，不占位；旧快照没这个键解析出来也是 null。
+        // ⚠️ 桌面上已有的旧卡片：宿主不会重新 inflate 外层布局（见 docs/decisions/
+        // widget.md「RemoteViews 外层布局只 inflate 一次」），旧视图树里没有
+        // `wg_tc_user_note` 这个 id —— `RemoteViews` 的各条动作在宿主侧对
+        // `findViewById` 为 null 的视图都是空操作（不抛），这里不额外做存在性判断
+        // （渲染端拿不到宿主视图树；`RemoteViews` 也没有查询控件的能力）。
+        if (d.note.isNullOrEmpty()) {
+            v.setViewVisibility(R.id.wg_tc_user_note, android.view.View.GONE)
+        } else {
+            v.setViewVisibility(R.id.wg_tc_user_note, android.view.View.VISIBLE)
+            v.setTextViewText(R.id.wg_tc_user_note, d.note)
+            v.setTextColor(R.id.wg_tc_user_note, snap.accent)
+        }
+
         // ── 5. 其他班组：跨天就整行隐藏（那是生成那天的） ──
         val crews = if (stale) emptyList() else tc.crews.take(4)
         val crewSlots = intArrayOf(
@@ -1279,6 +1296,7 @@ object WidgetRenderer {
         applyScale(v, R.id.wg_tc_shift, 18f, s)
         applyScale(v, R.id.wg_tc_note, 13f, s)
         applyScale(v, R.id.wg_tc_time, 13f, s)
+        applyScale(v, R.id.wg_tc_user_note, 12f, s)
         applyScale(v, R.id.wg_tc_crew_label, 12f, s)
         applyScale(v, R.id.wg_tc_tally, 12f, s)
 

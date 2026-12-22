@@ -91,7 +91,12 @@ String _stripComments(String s) {
 void main() {
   test('今日卡布局有那三个新视图（其他班组标签 / 班次备注 / 本月统计）', () {
     final xml = _read('android/app/src/main/res/layout/widget_today_card.xml');
-    for (final id in ['wg_tc_crew_label', 'wg_tc_note', 'wg_tc_tally']) {
+    for (final id in [
+      'wg_tc_crew_label',
+      'wg_tc_note',
+      'wg_tc_tally',
+      'wg_tc_user_note',
+    ]) {
       expect(xml.contains('@+id/$id'), true, reason: '$id 不在布局里');
     }
   });
@@ -105,10 +110,53 @@ void main() {
     expect(kt.contains('snap.otherCrews'), true);
     expect(kt.contains('?.tally'), true);
     // 两个方向都要设满：宿主 `reapply` 只重放新动作，漏设的一边会留着上一次的状态。
-    for (final id in ['wg_tc_note', 'wg_tc_tally']) {
+    for (final id in ['wg_tc_note', 'wg_tc_tally', 'wg_tc_user_note']) {
       expect(kt.contains('R.id.$id, android.view.View.GONE'), true,
           reason: '$id 少了「隐藏」那一支 —— 没有内容的那天会留一条空白');
     }
+  });
+
+  test('用户备注：布局 2 行封顶、渲染读按日烘焙的 d.note，空串 GONE、null 判 isNull', () {
+    // v0.15.13：今日卡显示用户自己写的当天备注（调班备注 / 请假加班备注），
+    // 与日历底栏信息卡同源同格式。挂在 days[] 上按日烘焙（与 shiftNote 同理），
+    // 不挂 todayCard —— 跨天刷新原生只重渲染旧快照、不跑 Dart。
+    final xml = _stripXmlComments(
+        _read('android/app/src/main/res/layout/widget_today_card.xml'));
+    final i = xml.indexOf('@+id/wg_tc_user_note');
+    expect(i, greaterThanOrEqualTo(0), reason: '布局里没有 wg_tc_user_note');
+    final block = xml.substring(xml.lastIndexOf('<TextView', i), xml.indexOf('/>', i));
+    expect(block.contains('maxLines="2"'), true, reason: '备注最多两行（4×3 固定卡放不下更多）');
+    expect(block.contains('ellipsize="end"'), true, reason: '超出要省略号，不许硬裁');
+    expect(block.contains('layout_width="match_parent"'), true,
+        reason: '备注要独占一行（整宽），挤在班次行里会被截没');
+    expect(_textSizeDp(xml, 'wg_tc_user_note'), AppTokens.microText.fontSize,
+        reason: '备注字号与 App 信息卡备注行同档（microText）');
+
+    final kt = _stripComments(_read(
+        'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
+    final today = kt.substring(
+        kt.indexOf('private fun renderTodayCard('),
+        kt.indexOf('private fun todayStandalone('));
+    expect(today.length, greaterThan(500), reason: '没截出 renderTodayCard');
+    expect(today.contains('d.note'), true,
+        reason: '用户备注要走按日烘焙的 days[].note —— 挂 todayCard 的话跨天就消失');
+    expect(today.contains('tc.note'), false, reason: 'todayCard 上没有 note，别读错来源');
+    expect(today.contains('R.id.wg_tc_user_note, android.view.View.VISIBLE'), true,
+        reason: '少了「显示」那一支 —— 备注写了也看不见');
+    expect(
+        RegExp(r'applyScale\(v, R\.id\.wg_tc_user_note, 12f, s\)').hasMatch(today),
+        true,
+        reason: '用户备注没跟今日卡其它字一样按可用高缩放');
+    expect(today.contains('R.id.wg_tc_user_note, snap.accent'), true,
+        reason: '备注文字色跟 App 信息卡一致走主色（accent）');
+
+    // 解析侧：Dart 没备注时发的是 JSON null（或旧快照没这个键）。optString(k, "")
+    // 遇 JSON null 会返回字面 "null"（AOSP issue 13830），必须先 isNull 判。
+    final store = _stripComments(_read(
+        'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetStore.kt'));
+    expect(store.contains('isNull("note")'), true,
+        reason: 'WidgetStore 解析 note 没先判 isNull —— 卡片会印出字面的 null');
+    expect(store.contains('optString("note")'), true);
   });
 
   test('Kotlin 里没有用户可见的中文字面量（这一轮新增的那几行也不许有）', () {

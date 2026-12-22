@@ -16,10 +16,12 @@
 library;
 
 import '../../core/l10n.dart';
+import '../../domain/day_extra.dart';
 import '../../domain/day_summary.dart';
 import '../../domain/lunar_info.dart';
 import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
+import '../calendar/calendar_lane_view.dart';
 
 /// 快照格式版本。原生按它判断能不能解析 —— 对不上就按「无快照」走降级态。
 ///
@@ -82,6 +84,15 @@ Map<String, Object?> buildWidgetSnapshot({
   /// 今日**未完成**待办数。今日卡片上那个「N 项待办」徽章用它。
   /// 快照拿不到待办数据（那是 Drift 里的事），所以由调用方数好传进来。
   required int todayTodoCount,
+  /// 按天调班备注（`day → scheduleId → 备注`）。
+  ///
+  /// v0.15.13 起与 [dayExtras] 一起合成当天在日历底栏信息卡上显示的用户备注行，
+  /// **按日烘焙**进 `days[].note`（与 `shiftNote` 同理：跨天刷新时原生只重渲染旧
+  /// 快照、不跑 Dart，挂 `todayCard` 的话每天过零点它就消失）。
+  DayNotesByDay dayNotes = const <int, Map<int, String>>{},
+  /// 按天请假 / 加班记录（`day → scheduleId → DayExtra`）—— 信息卡里的「请假备注」
+  /// 「加班备注」行就来自这里。
+  DayExtrasByDay dayExtras = const <int, Map<int, DayExtra>>{},
 }) {
   final today = dateOnly(now);
   final nowMs = now.millisecondsSinceEpoch;
@@ -161,6 +172,15 @@ Map<String, Object?> buildWidgetSnapshot({
       'shiftNote': lanes.isEmpty
           ? null
           : lanes.map((e) => alarmNote(e.shift)).join(' / '),
+      // v0.15.13：用户自己写的当天备注（调班备注 / 请假加班备注），与日历底栏
+      // 信息卡同源同格式。挂每条 day 上（与 shiftNote 同理），跨天对表右移后跟着
+      // 那一天走。没有备注的日子为 null（原生据此设 GONE，不占位）。
+      'note': _userNoteForDay(
+        chain: chain,
+        date: date,
+        dayExtras: dayExtras,
+        dayNotes: dayNotes,
+      ),
       // v1 的 `abbrInk`（`AppTokens.onSolid` 算出的胶囊字色）在本版**删掉**：
       // 胶囊底从实心班次色改成 14% 淡染后，`onSolid` 给的黑/白字在淡染底上是错的
       // （深色班次的淡染底接近白，它却会给白字）。字色改走原生 `wg_ink_*`。
@@ -239,6 +259,32 @@ Map<String, Object?> buildWidgetSnapshot({
     'months': _monthsInWindow(window.from, window.to, chain),
     'todayCard': todayCard,
   };
+}
+
+/// 某天在信息卡上会显示的用户备注行（调班备注 / 请假加班备注），按行用 `\n` 拼成一串。
+///
+/// **直接复用日历的 [buildLaneDayView]**（筛选取「全部层」，与信息卡默认视图同一
+/// 口径），不在这里另写一份「备注：…」的格式 —— 两个界面同一天必须显示得一模
+/// 一样，而格式（`L10n.shiftNoteLine` / `L10n.dayExtraNoteLine` 与多轨前缀）
+/// 只有那一份实现。没有任何备注的日子直接返回 null，不白跑一遍层视图。
+String? _userNoteForDay({
+  required ScheduleChain? chain,
+  required DateTime date,
+  required DayExtrasByDay dayExtras,
+  required DayNotesByDay dayNotes,
+}) {
+  if (dayExtras.isEmpty && dayNotes.isEmpty) return null;
+  final d = dayNumber(date);
+  if (dayExtras[d] == null && dayNotes[d] == null) return null;
+  final lines = buildLaneDayView(
+    chain: chain,
+    date: date,
+    filter: LaneViewFilter.all,
+    extras: dayExtras,
+    notes: dayNotes,
+  ).noteLines;
+  if (lines.isEmpty) return null;
+  return lines.map((l) => l.text).join('\n');
 }
 
 /// 窗口覆盖到的月份（含起止月），升序。月历标题行按「年-月」查它。

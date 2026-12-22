@@ -61,9 +61,11 @@ void main() {
         reason: 'API < 31 没有 setColorInt，必须版本分档');
     expect(kt.contains('private fun auto('), true,
         reason: '背景也必须走同一个 API 分档 —— 只翻背景不翻字比不翻更糟');
-    // 剥壳之后只许剩：helper 的兜底 1 处 + 3 处纯主色/班次色的字。
+    // 剥壳之后只许剩：helper 的兜底 1 处 + 4 处纯主色/班次色的字
+    // （今日徽章 / 待办徽章 / 已调班徽章 / 用户备注——v0.15.13 加的 `wg_tc_user_note`
+    // 走 `snap.accent` 纯主色，与 App 信息卡备注行同色，不是需要日夜翻档的中性色）。
     expect(RegExp(r'\.setTextColor\(').allMatches(kt).length,
-        lessThanOrEqualTo(4),
+        lessThanOrEqualTo(5),
         reason: '中性色不许再走裸 setTextColor —— 那样系统切色不会跟');
   });
 

@@ -13,6 +13,7 @@ import '../../core/l10n.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/update_checker.dart';
 import '../../data/app_repository.dart';
+import '../../domain/day_extra.dart';
 import '../../domain/lunar_info.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
@@ -120,6 +121,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // （eventsProvider）此前**没有任何推送触发** —— 勾掉一条待办之后桌面上的
     // 数字会一整天不动，直到改排班/改外观/下次冷启动。（冷启动那次重复推送无害。）
     ref.listenManual(eventsProvider, (_, __) => _scheduleWidgetPush());
+    // 用户当天备注（调班备注 / 请假加班备注）也是快照的一部分（v0.15.13 今日卡
+    // 显示它，烘焙进 `days[].note`）。不监听的话 App 里改了备注、桌面卡片要等到
+    // 下次冷启动或改排班才跟上 —— 与 eventsProvider 同一类静默滞后。
+    ref.listenManual(dayNotesProvider, (_, __) => _scheduleWidgetPush());
+    ref.listenManual(dayExtrasProvider, (_, __) => _scheduleWidgetPush());
     // 法定节假日数据换了（自动同步或「关于」页里的手动更新）：快照里带
     // `lunarIsHoliday`，不重推的话桌面那张卡还挂着旧的红标。
     holidayDataRevision.addListener(_onHolidayDataChanged);
@@ -364,6 +370,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
       chain: async.value?.chain,
       settings: ref.read(appSettingsProvider),
       todayTodoCount: todoCount,
+      // 两路流首帧还没到时按空表算（上面两个 listenManual 会在它们下发时再触发
+      // 一次 `_scheduleWidgetPush`），与 activeScheduleProvider 到齐后的那次重推
+      // 同一个节奏。
+      dayNotes: ref.read(dayNotesProvider).valueOrNull ??
+          const <int, Map<int, String>>{},
+      dayExtras: ref.read(dayExtrasProvider).valueOrNull ??
+          const <int, Map<int, DayExtra>>{},
     );
     if (!mounted) return;
     if (pushed) return;

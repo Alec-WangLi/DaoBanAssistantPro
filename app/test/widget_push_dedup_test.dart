@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/domain/shift_templates.dart';
@@ -151,6 +152,51 @@ void main() {
           todayTodoCount: 3);
     });
     expect(n, 2, reason: '换了语言没重推 —— 桌面小组件还停在旧语言');
+  });
+
+  test('用户当天备注变了：必须重推；备注不变不重复推（v0.15.13 今日卡备注）', () async {
+    // 备注烘焙进 `days[].note`，去重键比的是整份快照内容 —— 所以只要快照里真的
+    // 带上了备注，改备注 / 改请假加班备注都会让键变化。这条同时守着「探针没把
+    // dayNotes / dayExtras 传进 buildWidgetSnapshot」那种静默丢参数。
+    final (_, ScheduleChain chain, int id) = await _seedChain();
+    final day = dayNumber(kAnchor);
+    final int n = await _pushesOf(() async {
+      await WidgetService.push(
+          chain: chain, settings: const AppSettings(), todayTodoCount: 3);
+      // ① 写调班备注 → 键变了，推第二次
+      await WidgetService.push(
+          chain: chain,
+          settings: const AppSettings(),
+          todayTodoCount: 3,
+          dayNotes: {
+            day: {id: '换班'}
+          });
+      // ② 一模一样再推 → 去重吞掉
+      await WidgetService.push(
+          chain: chain,
+          settings: const AppSettings(),
+          todayTodoCount: 3,
+          dayNotes: {
+            day: {id: '换班'}
+          });
+      // ③ 加一条请假备注 → 再变、再推
+      await WidgetService.push(
+          chain: chain,
+          settings: const AppSettings(),
+          todayTodoCount: 3,
+          dayNotes: {
+            day: {id: '换班'}
+          },
+          dayExtras: {
+            day: {id: const DayExtra(leaveMinutes: 240, leaveNote: '看病')}
+          });
+      // ④ 清掉备注 → 回到只有排班的那份 → 又变、再推
+      await WidgetService.push(
+          chain: chain, settings: const AppSettings(), todayTodoCount: 3);
+    });
+    expect(n, 4,
+        reason: '改备注 / 改额外备注 / 清备注都要重推，内容没变不该重推；'
+            '实得 $n 次（期望 4：初始 + ① + ③ + ④，② 被去重）');
   });
 
   test('推失败时不记「已推」，下一次照样重试', () async {

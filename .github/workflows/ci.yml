@@ -79,7 +79,8 @@ env:
   # 2026-12-22：v0.15.9 资料模板 + 月度奖金 / 年终奖 + 发薪后 / 年度对账 —— 批次 1 +22、批次 2 +26 → 1888。
   # 2026-12-22：v0.15.11 资料页第三组自动带入 —— +12 → 1901。
   # 2026-12-22：v0.15.12 单班组信息卡富余均摊除数 —— +2（calendar_card_compact）→ 1903。
-  EXPECTED_TESTS: '1903'
+  # 2026-12-22：v0.15.13 今日小组件显示用户当天备注 —— +10（snapshot +7 / push dedup +1 / home_shell +1 / today-card guard +1）→ 1913。
+  EXPECTED_TESTS: '1913'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key
