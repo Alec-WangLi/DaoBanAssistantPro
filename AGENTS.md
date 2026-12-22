@@ -204,9 +204,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.12(+260) 测试版**：修单班组排班下日历信息卡富余均摊除数：`calendar_screen.dart` 改为按 `buildContent` 实际画出的段数 `2 + (showCrews ? 1 : 0)`（旧式在单班组算成 1，富余摊两遍，12/23 单行农历 + 调班备注被挤出卡底，issue #25）；`calendar_card_compact_test.dart` +2（1901 → **1903**）；无新表无迁移。
 - **v0.15.11(+259) 测试版**：**资料页第三组「排班与口径」自动带入**（`domain/salary_ai_brief_auto.dart` 纯 Dart，走 `salaryDayFactsFor` 与工资页同口径）：排班方式摘要（周期 / 按月 / 空白表 / 中途换方案 / 附加排班 + 班次起止钟点）、每班时长、每班扣休息、本月上班 / 夜班班数、加班费归属、工时制度、月标准口径、加班基数、社保 / 公积金基数（仅手动）；空白表 / 无排班不编造班数，多时长每班时长留空。`SalaryAiBriefScreen` 首次打开带入、换月重算排班项保留手改口径、「重新带入」胶囊覆盖全部自动项，提示行说明可改可清；工资条 / 个税 / 奖金发放方式 / 备注仍手填，资料仍只在内存与剪贴板。用例 +12（1889 → **1901**），视觉屏新增 `122_salary_ai_brief_auto`；无新表无迁移。
 - **v0.15.10(+258) 测试版**：修工资页月视图「本月变动与对账」卡：年终奖个税提示不再挂在行下（年终奖为 0 时一直显示、非 0 时与上方警告卡重复），只由警告卡在「开了个税且本月年终奖 > 0」时显示一次；`salary_screen_test` +1（1888 → **1889**），视觉屏 `120` 重出。
-- **v0.15.9(+257) 测试版**：**工资资料模板 + 月度奖金 / 年终奖 + 发薪后与年度对账**（`16f66f1` 领域、`a4e7b0e` UI）。`SalaryConfig` 新增 `monthlyBonusOverrides` / `yearEndBonuses`；年终奖行 + 个税警告（并入估算，单独计税留二期）；新 `salary_reconcile.dart`（prefs `salaryMonthlyActuals` / `salaryAnnualActuals`）、`salary_ai_brief.dart`；AI 新键 `monthlyBonus` / `yearEndBonus`。UI：`SalaryAiBriefScreen`（资料只在内存与剪贴板）、月卡「本月变动与对账」、年卡「年度对账」；AI 页「复制提示词和我的资料」；帮助新增两条 FAQ。用例 +48（1840 → **1888**）；视觉屏 `119` / `120` / `121`；无新表无迁移；未连真机未点验。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

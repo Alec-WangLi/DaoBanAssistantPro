@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/clock.dart';
+import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'support/fixed_clock.dart';
 import 'support/calendar_test_support.dart';
@@ -139,6 +140,91 @@ void main() {
           reason: '$d 日：卡片高度不许随选中哪天变（动了网格就跟着抖）');
       expect(cardRoom(), lessThan(0.01),
           reason: '$d 日：卡片自己在滚 —— 内容被卡边裁掉了');
+    }
+
+    await disposeCalendar(tester);
+  });
+
+  // ── 单班组排班：富余均摊的除数必须是真实画出的段数（v0.15.12，issue #25）──
+  //
+  // 单班组的信息卡只有「日期→农历」「农历→班次」两段间距（measuredGaps = 2），
+  // 旧算式 `showCrews ? measuredGaps : measuredGaps - 1` 把除数算成 1，富余被摊了
+  // 两遍（每段都加满一整份 slack）。2026-12 最满的一天是 12/22（双行农历「冬至」），
+  // 12/23 单行农历 + 调班备注「调休」有富余，内容于是高过定高约 17dp：备注被挤出
+  // 卡片底边、日期行被顶出顶边，必须往卡里滑才看得到。
+  testWidgets('360×780 单班组：整月逐天点选，卡片都不许在卡内滚动', (tester) async {
+    pinNow(DateTime(2026, 12, 22));
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    await pumpCalendar(tester, 'standard_week',
+        width: 360,
+        height: 780,
+        dayNotes: {dayNumber(DateTime(2026, 12, 23)): '调休'});
+
+    final box = find.byKey(const Key('info-card-box'));
+    double cardRoom() {
+      double room = 0;
+      for (final e in find
+          .descendant(of: box, matching: find.byType(Scrollable))
+          .evaluate()) {
+        final s = (e as StatefulElement).state as ScrollableState;
+        if (s.position.axis == Axis.vertical) room += s.position.maxScrollExtent;
+      }
+      return room;
+    }
+
+    final cardH = tester.getSize(box).height;
+    final cardRect = tester.getRect(box);
+    final days = DateTime(appNow().year, appNow().month + 1, 0).day;
+    for (var d = 1; d <= days; d++) {
+      await tester.tap(find.text('$d').first);
+      await tester.pump();
+      expect(tester.getSize(box).height, closeTo(cardH, 0.01),
+          reason: '$d 日：卡片高度不许随选中哪天变');
+      expect(cardRoom(), lessThan(0.01),
+          reason: '$d 日：单班组富余被摊了两遍，内容顶出卡片定高');
+      if (d == 23) {
+        final note = find.byKey(const Key('info-card-shift-note'));
+        expect(note, findsOneWidget, reason: '12/23 的调班备注要画出来');
+        expect(tester.getRect(note).bottom,
+            lessThanOrEqualTo(tester.getRect(box).bottom + 0.5),
+            reason: '备注这一行必须完整落在卡片可视区内');
+        final date = find.text(L10n.monthDayWeekday(DateTime(2026, 12, 23)));
+        expect(tester.getRect(date).top,
+            greaterThanOrEqualTo(tester.getRect(box).top - 0.5),
+            reason: '日期行不能被顶出卡片顶边');
+        expect(tester.getRect(date).bottom,
+            lessThanOrEqualTo(tester.getRect(box).bottom + 0.5));
+      }
+    }
+    expect(tester.getRect(box), cardRect,
+        reason: '整月逐天点选后卡片矩形不变（定高、不抖）');
+
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('360×780 单班组（无备注）：整月逐天点选，卡片都不许在卡内滚动', (tester) async {
+    pinNow(DateTime(2026, 12, 22));
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    await pumpCalendar(tester, 'standard_week', width: 360, height: 780);
+
+    final box = find.byKey(const Key('info-card-box'));
+    final cardH = tester.getSize(box).height;
+    final days = DateTime(appNow().year, appNow().month + 1, 0).day;
+    for (var d = 1; d <= days; d++) {
+      await tester.tap(find.text('$d').first);
+      await tester.pump();
+      expect(tester.getSize(box).height, closeTo(cardH, 0.01));
+      double room = 0;
+      for (final e in find
+          .descendant(of: box, matching: find.byType(Scrollable))
+          .evaluate()) {
+        final s = (e as StatefulElement).state as ScrollableState;
+        if (s.position.axis == Axis.vertical) room += s.position.maxScrollExtent;
+      }
+      expect(room, lessThan(0.01),
+          reason: '$d 日：单班组富余被摊了两遍，内容顶出卡片定高');
     }
 
     await disposeCalendar(tester);

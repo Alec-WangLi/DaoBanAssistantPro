@@ -3557,8 +3557,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 measuredGaps * AppTokens.spaceSm +
                 measuredGaps * baseGap;
             final double slack = math.max(0, inner - contentAtBase - 1);
-            final int gaps =
-                math.max(1, showCrews ? measuredGaps : measuredGaps - 1);
+            // 除数必须是 buildContent 里**真实画出的** sectionGap 段数：固定 2 段
+            // （日期→农历、农历→班次）+ showCrews 时 1 段。按 measuredGaps-1 算在
+            // 单班组（showCrews=false）时得 1，富余被摊两遍，备注会被挤出卡底
+            // （v0.15.12，issue #25）。
+            final int gaps = 2 + (showCrews ? 1 : 0);
             sectionGap += math.min(slack / gaps, AppTokens.spaceXl);
           }
 

@@ -49,6 +49,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.12\n'
+    '· 修了单班组排班下日历「今日」信息卡的一处显示问题：有富余的日子（如单行农历 + 调班备注）段间距被多摊了一遍，备注会被挤出卡片底边、要往卡里滑才看得到；现在富余按卡片里实际画出的段数均摊，整月每天的内容都完整落在卡片内\n'
+    '· 多班组排班不受影响；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.11\n'
     '· 「填写我的工资资料」升级：第三组「排班与口径」首次打开时会按当前排班、本月统计与工资设置自动带入——排班方式（方案名、班次顺序与上下班时间）、每班时长、每班扣休息、本月上班班数 / 夜班班数、加班费归属、工时制度、月标准口径、加班基数、社保 / 公积金基数（仅手动基数时），可随时修改或清空\n'
     '· 切换工资条月份时，排班方式、每班时长与上班 / 夜班班数会按所选月份重新计算；改动后可点「重新带入」按当前 App 数据恢复全部自动项（不会动工资条、个税 App、奖金发放方式与备注）\n'
@@ -94,16 +98,13 @@ const String _changelogZh =
         'v0.15.3\n'
     '· 「恢复轮转」现在只恢复班次，不再把当天写的调班备注一起清掉 —— 想删备注，在「调整班次」面板里把备注清空后点「保存备注」\n'
     '\n'
-        'v0.15.2\n'
-    '· 检查更新和下载安装包更稳了：网络卡住时会按超时给出结果，不再一直转圈；下载中断会清掉半截文件；「关于」页连点「检查更新」只会查一次\n'
-    '· 英文界面里日历格子的调休 / 加班标记、取色弹层的小样字和测试闹钟标题不再显示中文（调休上班日 W、加班 OT、小样 S）\n'
-    '· 帮助文案更正了几处入口说明：顶栏饼图按钮是「统计」、「恢复轮转」在「调整班次」面板底部、「查看日志」在「关于倒班助手Pro」里；界面里统一叫「支持者功能」\n'
-    '· 节假日数据更新后，日历「今日」信息卡会立刻按新数据重算\n'
-    '· 导出诊断包与统计 CSV 后会自动清理缓存里的临时文件\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.12\n'
+    '· Fixed a layout issue on the calendar Today info card with single-team schedules: on days with spare room (such as a one-line lunar date plus a shift note), the spare height was spread across the section gaps twice, pushing the note below the card edge so you had to scroll inside the card to see it; the spare height is now divided by the number of gaps actually drawn, and every day of the month fits inside the card\n'
+    '· Multi-team schedules are unaffected; no new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.11\n'
     '· Fill my pay details is upgraded: when you first open group 3, Schedule and conventions, it is filled in from your current schedule, this month stats and pay settings - shift pattern (scheme name, shift order and shift times), shift length, break per shift, shifts worked / night shifts this month, overtime ownership, working-hours system, monthly standard, overtime base and social insurance / housing fund base (manual base only); edit or clear any field\n'
     '· Changing the payslip month recalculates the shift pattern, shift length and worked / night shift counts for that month; tap Refill to restore all auto fields from the current app data (payslip figures, tax app figures, bonus pattern and notes are not touched)\n'
@@ -148,13 +149,6 @@ const String _changelogEn =
     '\n'
             'v0.15.3\n'
     '· Restore rotation now only restores the shift and no longer clears the note you wrote for that day - to delete a note, clear it in the Adjust shift sheet and tap Save note\n'
-    '\n'
-            'v0.15.2\n'
-    '· Update checks and APK downloads are more reliable: a stalled network now times out with a clear result instead of spinning forever, interrupted downloads remove the partial file, and tapping Check for updates repeatedly on the About page only runs it once\n'
-    '· English UI no longer shows Chinese for the calendar makeup / overtime tags, the colour picker sample letter or the test alarm title (makeup workday W, overtime OT, sample S)\n'
-    '· Help copy now points to the right places: the pie-chart button opens Statistics, Restore rotation sits at the bottom of the Adjust shift sheet, and View log lives under About; the in-app wording is now Supporter features throughout\n'
-    '· After holiday data updates, the calendar Today info card recalculates right away\n'
-    '· Exporting a diagnostic bundle or stats CSV now cleans up its temporary file afterwards\n'
     '\n'
     ;
 
