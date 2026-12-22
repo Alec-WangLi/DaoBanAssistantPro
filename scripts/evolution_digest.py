@@ -31,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 from datetime import datetime, timedelta
@@ -321,13 +322,13 @@ def classify_commit(files: list) -> tuple:
     return primary, cats
 
 
-def git_commits(repo: Path, days: int, limit: int = 150) -> list:
+def git_commits(repo: Path, days: int, limit: int = 1000) -> list:
     """返回 [{hash, date, subject, files}]，按时间倒序。"""
     if not (repo / ".git").exists():
         return []
     rc, out = run_cmd(
         [
-            "git", "--no-pager", "log",
+            "git", "-c", "core.quotepath=false", "--no-pager", "log",
             f"-n{limit}",
             f"--since={days} days ago",
             "--date=short",
@@ -373,7 +374,7 @@ def commit_events(repo_name: str, repo: Path, days: int) -> list:
 
 
 def pending_changes(repo: Path, limit: int = 25) -> list:
-    rc, out = run_cmd(["git", "--no-pager", "status", "--short"], cwd=repo)
+    rc, out = run_cmd(["git", "-c", "core.quotepath=false", "--no-pager", "status", "--short"], cwd=repo)
     if rc != 0:
         return []
     lines = [l for l in out.splitlines() if l.strip()]
@@ -518,9 +519,25 @@ def snapshot_events(changes: list, now=None) -> list:
 
 def save_json(path: Path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(path)
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, ensure_ascii=False, indent=1))
+        for attempt in range(3):
+            try:
+                os.replace(str(tmp), str(path))
+                break
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.1)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
 
 
 # --------------------------------------------------------------------------
@@ -566,7 +583,7 @@ def render_html(events: list, inventory: dict, pending: dict, usage: dict, gate:
         for e in by_date[d]:
             cat = e.get("category", "代码")
             items.append(
-                f'<div class="event" data-cat="{esc(cat)}" data-text="{esc((e.get("title","") + " " + e.get("detail","")).lower())}">'
+                f'<div class="event" data-cat="{esc(cat)}" data-text="{esc((e.get("title","") + " " + e.get("detail","") + " " + e.get("source","")).lower())}">'
                 f'<div class="dot" style="--c:{CAT_COLORS.get(cat, "#64748b")}"></div>'
                 f'<div class="ev-body">{badge(cat)}'
                 f'<span class="ev-title">{esc(e.get("title", ""))}</span>'
@@ -638,8 +655,13 @@ def render_html(events: list, inventory: dict, pending: dict, usage: dict, gate:
         f'<div class="stat"><div class="stat-num">{esc(n)}</div><div class="stat-label">{esc(l)}</div></div>'
         for l, n in stats
     )
+    cat_counts = Counter(e.get("category", "") for e in events)
     chips = "".join(
-        f'<button class="chip" data-cat="{esc(c)}" style="--c:{CAT_COLORS.get(c, "#64748b")}">{esc(c)}</button>'
+        (
+            f'<button class="chip zero" data-cat="{esc(c)}" style="--c:{CAT_COLORS.get(c, "#64748b")}" disabled title="暂无事件">{esc(c)}</button>'
+            if not cat_counts.get(c)
+            else f'<button class="chip" data-cat="{esc(c)}" style="--c:{CAT_COLORS.get(c, "#64748b")}">{esc(c)}</button>'
+        )
         for c in CATEGORIES
     )
 
@@ -665,6 +687,7 @@ main {{ max-width:1160px; margin:0 auto; padding:0 24px 48px; display:grid; grid
 .toolbar {{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }}
 .chip {{ border:1px solid var(--line); background:var(--card); border-radius:999px; padding:4px 12px; cursor:pointer; font:inherit; }}
 .chip.active {{ background:var(--c); color:#fff; border-color:var(--c); }}
+.chip.zero {{ opacity:.45; cursor:not-allowed; }}
 #search {{ flex:1; min-width:160px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; font:inherit; }}
 .day {{ margin-bottom:22px; }}
 .day h2 {{ font-size:15px; margin:0 0 8px; display:flex; gap:8px; align-items:baseline; }}
@@ -706,6 +729,7 @@ main {{ max-width:1160px; margin:0 auto; padding:0 24px 48px; display:grid; grid
     </div>
     <div id="timeline">
       {''.join(timeline_html)}
+      <p id="no-match" class="empty hidden">没有匹配的事件，换个关键词或点「全部」。</p>
     </div>
   </div>
   <aside>
@@ -726,18 +750,26 @@ main {{ max-width:1160px; margin:0 auto; padding:0 24px 48px; display:grid; grid
   var search = document.getElementById("search");
   function apply() {{
     var q = (search.value || "").trim().toLowerCase();
+    var shown = 0;
     events.forEach(function (el) {{
       var okCat = !activeCat || el.getAttribute("data-cat") === activeCat;
       var okQ = !q || (el.getAttribute("data-text") || "").indexOf(q) >= 0;
-      el.classList.toggle("hidden", !(okCat && okQ));
+      var visible = okCat && okQ;
+      el.classList.toggle("hidden", !visible);
+      if (visible) {{ shown += 1; }}
     }});
     document.querySelectorAll(".day").forEach(function (day) {{
       var any = day.querySelector(".event:not(.hidden)");
       day.classList.toggle("hidden", !any);
     }});
+    var noMatch = document.getElementById("no-match");
+    if (noMatch) {{
+      noMatch.classList.toggle("hidden", !(events.length > 0 && shown === 0));
+    }}
   }}
   chips.forEach(function (chip) {{
     chip.addEventListener("click", function () {{
+      if (chip.disabled) {{ return; }}
       chips.forEach(function (c) {{ c.classList.remove("active"); }});
       chip.classList.add("active");
       activeCat = chip.getAttribute("data-cat") || "";
@@ -882,8 +914,8 @@ def run(now=None, days=60, usage_days=14, open_browser=False, root=None, kit_dir
     events = load_events()
     events, added = append_events(events, new_events)
 
-    save_json(SNAPSHOT_FILE, {"updated": now.isoformat(timespec="seconds"), "files": files})
     save_json(EVENTS_FILE, events)
+    save_json(SNAPSHOT_FILE, {"updated": now.isoformat(timespec="seconds"), "files": files})
 
     inventory = build_inventory(files, root=root, claude_dir=claude_dir)
     pending = {

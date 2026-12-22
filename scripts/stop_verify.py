@@ -8,7 +8,8 @@
 - 否则跑 `bash scripts/verify-done.sh`（轻量 flutter analyze，日志落 work/tmp/stop-verify.log）：
   - 通过 → 记指纹，静默放行；
   - 失败 → stdout 输出 {"decision":"block","reason":...}，让主会话修完再停。
-- 检测到别的 dart / flutter_tester 进程在跑 → 放行（不在别人跑测试时插一脚）。
+- 检测到别的 flutter_tester 进程在跑 → 放行（不在别人跑测试时插一脚）；
+  只有 dart.exe / dartvm（IDE 的 Dart 语言服务常驻）不避让，只提示一句、照常校验。
 
 只读：除 work/tmp/ 下的日志与指纹外不改任何文件。
 """
@@ -30,8 +31,15 @@ VERIFY_TIMEOUT = 280
 
 
 def read_payload(stream) -> dict:
+    """读 Stop hook 的 JSON。优先走二进制 buffer 按 UTF-8 解码，避免非 UTF-8 locale 下解码失败。"""
     try:
-        data = json.loads(stream.read() or "{}")
+        buf = getattr(stream, "buffer", None)
+        raw = buf.read() if buf is not None else stream.read()
+        if isinstance(raw, (bytes, bytearray)):
+            text = bytes(raw).decode("utf-8", "replace")
+        else:
+            text = raw or ""
+        data = json.loads(text or "{}")
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
@@ -98,12 +106,17 @@ def cached_ok(fingerprint: str) -> bool:
         return False
 
 
-def other_flutter_running() -> bool:
-    """同一台机器不许并发跑 flutter test；有 dart/flutter_tester 进程就避让。"""
+def other_flutter_running(runner=None) -> bool:
+    """同一台机器不许并发跑 flutter test。
+
+    只有出现 flutter_tester（真正在跑测试）才硬避让；
+    仅见 dart.exe / dartvm（IDE 的 Dart 语言服务常驻）不避让，只向 stderr 提示一句、照常校验。
+    """
     if os.name != "nt":
         return False
+    runner = runner or subprocess.run
     try:
-        proc = subprocess.run(
+        proc = runner(
             ["tasklist"],
             capture_output=True,
             text=True,
@@ -112,9 +125,14 @@ def other_flutter_running() -> bool:
             timeout=15,
         )
         out = (proc.stdout or "").lower()
-        return ("dart.exe" in out) or ("flutter_tester" in out) or ("dartvm" in out)
     except Exception:
         return False
+    if "flutter_tester" in out:
+        print("stop-verify: 检测到 flutter_tester 在跑，避让放行。", file=sys.stderr)
+        return True
+    if ("dart.exe" in out) or ("dartvm" in out):
+        print("stop-verify: 检测到 dart 进程但无 flutter_tester，继续校验。", file=sys.stderr)
+    return False
 
 
 def tail_text(text: str) -> str:
@@ -223,7 +241,11 @@ def main(stream=None, out=None, runner=None) -> int:
         + tail_text(log)
         + "\n--- 完整日志：work/tmp/stop-verify.log ---"
     )
-    out.write(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    try:
+        out.write(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    except UnicodeEncodeError:
+        # 非 UTF-8 终端（cp936/cp1252 等）：回退成 ASCII 转义，JSON 语义不变
+        out.write(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=True))
     out.write("\n")
     return 0
 

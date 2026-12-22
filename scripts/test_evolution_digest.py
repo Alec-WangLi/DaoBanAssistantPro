@@ -5,6 +5,8 @@
 """
 
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -105,6 +107,140 @@ class RenderTest(unittest.TestCase):
         self.assertIn("scout", out)
         self.assertIn("verify-done 通过", out)
         self.assertIn('data-cat="规则"', out)
+
+    def _render(self, events):
+        inventory = {"skills": [], "agents": [], "hooks": [], "memory": {"files": 0, "index_bytes": 0}, "rule_count": 0}
+        usage = {"days": 14, "sessions": 0, "skills": {}, "subagents": {}}
+        return ed.render_html(events, inventory, {}, usage, {"exists": False}, "2026-12-23 10:00:00", "2026-12-23")
+
+    def test_data_text_includes_source(self):
+        events = [{"id": "1", "date": "2026-12-23", "time": "09:00", "category": "规则",
+                   "title": "更新 规则", "detail": "d", "source": "C:/Repo/Some/Path.md"}]
+        out = self._render(events)
+        self.assertIn('data-text="更新 规则 d c:/repo/some/path.md"', out)
+
+    def test_zero_category_chip_disabled(self):
+        events = [{"id": "1", "date": "2026-12-23", "time": "", "category": "规则",
+                   "title": "t", "detail": "", "source": ""}]
+        out = self._render(events)
+        zero = re.search(r'<button[^>]*data-cat="记忆"[^>]*>', out)
+        self.assertIsNotNone(zero)
+        self.assertIn("disabled", zero.group(0))
+        self.assertIn("chip zero", zero.group(0))
+        self.assertIn('title="暂无事件"', zero.group(0))
+        live = re.search(r'<button[^>]*data-cat="规则"[^>]*>', out)
+        self.assertIsNotNone(live)
+        self.assertNotIn("disabled", live.group(0))
+        self.assertNotIn("zero", live.group(0))
+
+    def test_no_match_empty_state(self):
+        events = [{"id": "1", "date": "2026-12-23", "time": "", "category": "规则",
+                   "title": "t", "detail": "", "source": ""}]
+        out = self._render(events)
+        self.assertIn('<p id="no-match" class="empty hidden">', out)
+        self.assertIn("没有匹配的事件", out)
+        script = out.split("<script>", 1)[1].split("</script>", 1)[0]
+        self.assertIn('getElementById("no-match")', script)
+        self.assertRegex(script, r'noMatch\.classList\.toggle\("hidden",\s*!\(events\.length > 0 && shown === 0\)\)')
+
+
+class SaveJsonTest(unittest.TestCase):
+    def test_success_no_tmp_and_valid_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "events.json"
+            data = [{"标题": "中文", "n": 1}]
+            ed.save_json(p, data)
+            self.assertEqual(json.loads(p.read_text(encoding="utf-8")), data)
+            self.assertEqual(sorted(x.name for x in Path(d).iterdir()), ["events.json"])
+
+    def test_permission_error_retried(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "events.json"
+            calls = {"n": 0}
+            real_replace = os.replace
+
+            def flaky(a, b):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise PermissionError("locked")
+                return real_replace(a, b)
+
+            with mock.patch.object(ed.os, "replace", side_effect=flaky):
+                ed.save_json(p, {"a": 1})
+            self.assertEqual(calls["n"], 2)
+            self.assertEqual(json.loads(p.read_text(encoding="utf-8")), {"a": 1})
+            self.assertEqual([x.name for x in Path(d).iterdir()], ["events.json"])
+
+    def test_failure_cleans_tmp(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "events.json"
+            with mock.patch.object(ed.os, "replace", side_effect=PermissionError("locked")):
+                with self.assertRaises(PermissionError):
+                    ed.save_json(p, {"a": 1})
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+
+class RunOrderAndGitArgsTest(unittest.TestCase):
+    def test_events_written_before_snapshot_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            root = base / "proj"
+            root.mkdir()
+            (root / "AGENTS.md").write_text("# AGENTS\nv1\n", encoding="utf-8")
+            kit = base / "kit"
+            kit.mkdir()
+            claude = base / "claude"
+            claude.mkdir()
+            out = base / "out"
+            out.mkdir()
+            snap = out / "snapshot.json"
+            snap.write_text(json.dumps({"updated": "x", "files": {}}), encoding="utf-8")
+            ev = out / "events.json"
+            patches = [
+                mock.patch.object(ed, "OUT_DIR", out),
+                mock.patch.object(ed, "SNAPSHOT_FILE", snap),
+                mock.patch.object(ed, "EVENTS_FILE", ev),
+                mock.patch.object(ed, "HTML_FILE", out / "index.html"),
+                mock.patch.object(ed, "DIGEST_FILE", out / "digest-latest.md"),
+                mock.patch.object(ed, "STOP_VERIFY_LOG", out / "none.log"),
+            ]
+            for p in patches:
+                p.start()
+                self.addCleanup(p.stop)
+            real_save = ed.save_json
+
+            def failing_snapshot(path, data):
+                if Path(path) == snap:
+                    raise OSError("disk full")
+                return real_save(path, data)
+
+            with mock.patch.object(ed, "save_json", side_effect=failing_snapshot):
+                with self.assertRaises(OSError):
+                    ed.run(now=datetime(2026, 12, 23, 9, 0), root=root, kit_dir=kit, claude_dir=claude, quiet=True)
+            self.assertTrue(ev.is_file())
+            stored = json.loads(ev.read_text(encoding="utf-8"))
+            self.assertTrue(any(e["id"].startswith("snap:") for e in stored))
+
+    def test_git_commits_quotepath_and_default_limit(self):
+        import inspect
+        default_limit = inspect.signature(ed.git_commits).parameters["limit"].default
+        self.assertGreaterEqual(default_limit, 1000)
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            (repo / ".git").mkdir()
+            captured = []
+
+            def fake_run(args, cwd=None, timeout=30):
+                captured.append(list(args))
+                return 1, ""
+
+            with mock.patch.object(ed, "run_cmd", side_effect=fake_run):
+                ed.git_commits(repo, 60)
+                ed.pending_changes(repo)
+            self.assertEqual(captured[0][:5], ["git", "-c", "core.quotepath=false", "--no-pager", "log"])
+            self.assertIn("-n1000", captured[0])
+            self.assertEqual(captured[1][:3], ["git", "-c", "core.quotepath=false"])
+            self.assertIn("status", captured[1])
 
 
 class DigestTest(unittest.TestCase):
