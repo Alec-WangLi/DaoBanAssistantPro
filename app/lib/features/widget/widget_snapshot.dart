@@ -160,7 +160,13 @@ Map<String, Object?> buildWidgetSnapshot({
     // 真值：空白表（跟随法定节假日）没有班次定义，这里就是 null —— 卡片上那格
     // 只画日期与农历，**不替它断言今天上不上班**（v0.9.16 用户反馈）。
     // 「这一天有没有班表在管」是另一件事，见顶层 `hasSchedule`。
+    // 当天生效的全部轨（主排班 slot 0、叠加 slot 1..3、手动临时 slot 4）。
     final lanes = chain?.shiftsOn(date) ?? const <DayShift>[];
+    // 主班次：主排班轨优先（shiftsOn 恒把它排在最前）；主排班当天无班
+    // （空白表 / 无）时回退第一条轨；手动临时班次只在当天没有别的轨时才顶上。
+    final mainLane = _mainLaneOf(lanes);
+    final mainShift = mainLane?.shift;
+    final extraLaneCount = lanes.length > 1 ? lanes.length - 1 : 0;
 
     // 本地零点也是边界：跨天要翻页。
     final nextMidnight = DateTime(date.year, date.month, date.day + 1);
@@ -223,8 +229,30 @@ Map<String, Object?> buildWidgetSnapshot({
       'isRest': lanes.isEmpty || lanes.every((e) => e.shift.isRest),
       'shiftName': lanes.map((e) => e.shift.name).join(' / '),
       'shiftAbbr': lanes.map((e) => e.shift.shortLabel).join(' / '),
+      // 主排班恒在首位、主班次也优先取主排班（无则回退第一条），所以旧 color
+      // 取的就是主班次的展示色，不需要另加 mainColor。
       'color': lanes.isEmpty ? 0 : lanes.first.displayColor,
       'timeRange': timeRange,
+      // ── 桌面小组件整改 · 批次 1：主班次化（可选字段，只增不改）──
+      // 旧 shiftName / shiftAbbr / timeRange / shiftNote / isRest 保留多轨 join
+      // 语义（旧渲染器与旧快照回退依赖它们）；以下 main* 只描述主班次，下游
+      // 渲染器改读它们后，附加排班不会再拼进周条 / 今日卡标题。
+      'mainShiftName': mainShift?.name ?? '',
+      'mainShiftAbbr': mainShift?.shortLabel ?? '',
+      // 单一主班次时与旧 shiftNote 完全一致；多轨且主班次是休班时给 null ——
+      // 否则卡片上会出现「休息日 · 不响闹钟」+「另 N 班」的自相矛盾。
+      'mainShiftNote': mainShift == null
+          ? null
+          : (extraLaneCount > 0 && mainShift.isRest)
+              ? null
+              : alarmNote(mainShift),
+      'mainTimeRange':
+          mainLane == null ? null : _laneTimeRange(mainLane),
+      'mainIsRest': mainShift?.isRest ?? true,
+      'extraLaneCount': extraLaneCount,
+      'extraLabel': extraLaneCount == 0
+          ? null
+          : L10n.widgetExtraShifts(extraLaneCount),
       // 月历格子的第三行。原生不查农历（那是 Dart 侧的事），所以按日期烘焙。
       //
       // 用 `cellLabel`（≤3 字 + 省略号）而不是 `shortLabel`：月历格子与 App 的
@@ -292,10 +320,10 @@ Map<String, Object?> buildWidgetSnapshot({
     'lunarShort': lunar.shortLabel,
     'lunarIsHoliday': lunar.isLegalHoliday,
     'lunarFull': lunar.fullDescription,
-    'adjusted':
-        (todaySchedule?.dayOverrides.containsKey(dayNumber(todayDate)) ??
-            false) ||
-            (chain?.shiftsOn(todayDate).any((e) => e.adjusted) ?? false),
+    'adjusted': _mainLaneOf(
+          chain?.shiftsOn(todayDate) ?? const <DayShift>[],
+        )?.adjusted ??
+        false,
     'todoCount': todayTodoCount,
     // 徽章上的**文字**也在这里给全 —— 原生不许有中文字面量，而
     // `'$n 项待办'` / `'$n todos'` 是双语的。没有待办时给 null，原生据此隐藏徽章。
@@ -398,7 +426,7 @@ List<Map<String, Object?>> _monthsInWindow(
       'y': y,
       'm': m,
       'title': L10n.yearMonth(DateTime(y, m)),
-      'tally': monthTallyFor(chain, DateTime(y, m)),
+      'tally': _widgetMonthTallyFor(chain, DateTime(y, m)),
     });
     if (++m > 12) {
       m = 1;
@@ -406,4 +434,50 @@ List<Map<String, Object?>> _monthsInWindow(
     }
   }
   return out;
+}
+
+/// 某天桌面要展示的**主班次**轨。
+///
+/// 规则（2026-12-23 用户拍板）：主排班轨（`!isOverlay && !isManual`，slot 0）优先；
+/// 主排班当天无班（空白表 / 无）时回退到第一条生效轨；手动临时班次（slot 4）在
+/// 有别的轨时只算「另 N 班」——`shiftsOn` 本来就把它排在最后，所以这里天然成立。
+DayShift? _mainLaneOf(List<DayShift> lanes) {
+  if (lanes.isEmpty) return null;
+  for (final lane in lanes) {
+    if (!lane.isOverlay && !lane.isManual) return lane;
+  }
+  return lanes.first;
+}
+
+/// 单条轨的时间串；缺开始 / 结束分钟时为 null（与旧单轨 `timeRange` 同一格式，
+/// 含跨午夜与 24 小时规则）。
+String? _laneTimeRange(DayShift lane) {
+  final s = lane.shift;
+  if (s.startMinute == null || s.endMinute == null) return null;
+  return L10n.timeRange(
+    formatClock(s.startMinute!),
+    formatClock(s.endMinute!),
+    s.endsNextDay,
+  );
+}
+
+/// 桌面今日卡的「本月统计」：**只计主班次**，每天至多计一次。
+///
+/// 与 App 信息卡共用的 [monthTallyFor]（逐轨计数，附加排班那天会重复计入）有意
+/// 分叉 —— 桌面那一行太窄，多轨会把「白26 · 休41 · …」撑到溢出；App 侧维持原
+/// 口径不动。输出格式与 [monthTallyFor] 逐字相同，单轨排班下结果完全一致。
+String? _widgetMonthTallyFor(ScheduleChain? chain, DateTime month) {
+  if (chain == null) return null;
+  final counts = <String, int>{};
+  final days = DateTime(month.year, month.month + 1, 0).day;
+  for (var d = 1; d <= days; d++) {
+    final date = DateTime(month.year, month.month, d);
+    final main = _mainLaneOf(chain.shiftsOn(date));
+    if (main == null) continue;
+    final label = main.shift.shortLabel;
+    counts.update(label, (n) => n + 1, ifAbsent: () => 1);
+  }
+  if (counts.isEmpty) return null;
+  final parts = [for (final e in counts.entries) '${e.key}${e.value}'];
+  return '${L10n.monthTally} ${parts.join(' · ')}';
 }

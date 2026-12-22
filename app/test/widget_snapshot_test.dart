@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
+import 'package:shiftassistantpro/domain/day_summary.dart';
 import 'package:shiftassistantpro/domain/lunar_info.dart';
 import 'package:shiftassistantpro/domain/monthly_pattern.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
@@ -56,6 +57,82 @@ ScheduleChain _chain(ShiftSchedule? s) => ScheduleChain(fallback: s);
 Map _rowOf(Map snapshot, DateTime date) => (snapshot['days']! as List)
     .cast<Map>()
     .firstWhere((r) => r['day'] == dayNumber(date));
+
+// ── 主班次化（桌面小组件整改 · 批次 1）用的辅助构造 ──
+const ShiftClass _extraMid = ShiftClass(
+    id: 31,
+    name: '中班',
+    abbr: '中',
+    startMinute: 12 * 60,
+    endMinute: 20 * 60,
+    color: 0xFF00AA00);
+const ShiftClass _extraLate = ShiftClass(
+    id: 32,
+    name: '晚班',
+    abbr: '晚',
+    startMinute: 16 * 60,
+    endMinute: 22 * 60,
+    color: 0xFF00BB44);
+const ShiftClass _extraOt = ShiftClass(
+    id: 33,
+    name: '加班',
+    abbr: '加',
+    startMinute: 18 * 60,
+    endMinute: 21 * 60,
+    color: 0xFFCC8800);
+
+/// 附加排班用的单日恒定方案：`cycle: [0]` 让每天都落第一类。
+ShiftSchedule _auxSchedule(List<ShiftClass> classes,
+        {Map<int, int> overrides = const {}}) =>
+    ShiftSchedule(
+      name: '附加',
+      anchorDate: DateTime.utc(2026, 1, 1),
+      classes: classes,
+      cycle: const [0],
+      dayOverrides: overrides,
+    );
+
+ScheduleOverlay _overlay(int id, ShiftSchedule schedule,
+        {DateTime? from, DateTime? to}) =>
+    ScheduleOverlay(
+      id: id,
+      scheduleId: 100 + id,
+      schedule: schedule,
+      label: '附加$id',
+      // 与班次色故意不同，用来验证旧 `color` 取的是主轨的 displayColor。
+      color: 0xFF112233,
+      startDate: from ?? DateTime.utc(2026, 1, 1),
+      endDate: to ?? DateTime.utc(2026, 12, 31),
+    );
+
+ShiftSchedule _blankSchedule() => ShiftSchedule(
+      name: '跟随法定节假日',
+      anchorDate: DateTime.utc(2026, 1, 1),
+      classes: const [],
+      cycle: const [],
+    );
+
+ScheduleChain _multiChain({
+  ShiftSchedule? primary,
+  bool primaryBlank = false,
+  List<ScheduleOverlay> overlays = const [],
+  Map<int, ManualShift> manualShifts = const {},
+}) =>
+    ScheduleChain(
+      fallback: primaryBlank ? _blankSchedule() : (primary ?? _schedule()),
+      fallbackId: 1,
+      overlays: overlays,
+      manualShifts: manualShifts,
+    );
+
+Map<String, Object?> _snap(ScheduleChain? chain, DateTime now) =>
+    buildWidgetSnapshot(
+      chain: chain,
+      now: now,
+      themeMode: 'system',
+      accent: 0xFF4F5BE8,
+      todayTodoCount: 0,
+    );
 
 void main() {
   // `L10n.monthDay` 走 `DateFormat(..., 'zh'|'en')`，两种语言的 locale 数据都
@@ -1116,6 +1193,338 @@ void main() {
       expect(en['toEnd'], 'Until off');
       expect(en['hoursLabel'], isNot(zh['hoursLabel']));
       expect(en['paydayFormat'], contains('%d'));
+    });
+  });
+
+  // ── 桌面小组件整改 · 批次 1：快照主班次化 + 桌面本月统计只计主班次 ──────
+  //
+  // 用户反馈：用附加排班后，周条出现「白 / 休 / …」、今日卡标题被截、本月统计
+  // 「白26·休41·…」溢出。旧字段保留多轨 join 语义（旧渲染器 / 旧快照回退依赖
+  // 它们），另加 main* 可选字段只描述主班次；桌面今日卡的月统计改为只计主班次。
+  group('主班次化（桌面小组件整改 · 批次 1）', () {
+    final now = DateTime(2026, 10, 15, 9);
+    final d18 = DateTime(2026, 9, 18); // 白班
+    final d20 = DateTime(2026, 9, 20); // 休班
+
+    ManualShift manualOn(DateTime day) => ManualShift(
+          day: dayNumber(day),
+          name: '替班',
+          abbr: '特',
+          startMinute: 9 * 60,
+          endMinute: 17 * 60,
+          color: 0xFFAA3377,
+        );
+
+    test('① 单轨日：main* 与旧字段完全一致，extraLaneCount=0，tally 与 monthTallyFor 相同', () {
+      final chain = _chain(_schedule());
+      final s = _snap(chain, now);
+      for (final r in (s['days']! as List).cast<Map>()) {
+        expect(r['mainShiftName'], r['shiftName']);
+        expect(r['mainShiftAbbr'], r['shiftAbbr']);
+        expect(r['mainShiftNote'], r['shiftNote']);
+        expect(r['mainTimeRange'], r['timeRange']);
+        expect(r['mainIsRest'], r['isRest']);
+        expect(r['extraLaneCount'], 0);
+        expect(r['extraLabel'], isNull);
+      }
+      for (final m in (s['months']! as List).cast<Map>()) {
+        expect(
+          m['tally'],
+          monthTallyFor(chain, DateTime(m['y'] as int, m['m'] as int)),
+          reason: '单轨排班的桌面本月统计必须与旧 monthTallyFor 逐字一致',
+        );
+      }
+
+      // 无任何轨（空链）：main* 走默认值。
+      final empty = _snap(null, now);
+      for (final r in (empty['days']! as List).cast<Map>()) {
+        expect(r['mainShiftName'], '');
+        expect(r['mainShiftAbbr'], '');
+        expect(r['mainShiftNote'], isNull);
+        expect(r['mainTimeRange'], isNull);
+        expect(r['mainIsRest'], true);
+        expect(r['extraLaneCount'], 0);
+        expect(r['extraLabel'], isNull);
+      }
+      for (final m in (empty['months']! as List).cast<Map>()) {
+        expect(m['tally'], isNull);
+      }
+    });
+
+    test('② 多条附加排班：main* 不含「 / 」、extraLaneCount 正确、旧 join 字段保留', () {
+      final o1 = _overlay(1, _auxSchedule(const [_extraMid]));
+      final o2 = _overlay(2, _auxSchedule(const [_extraLate]));
+      final o3 = _overlay(3, _auxSchedule(const [_extraOt]));
+      final single = _rowOf(_snap(_chain(_schedule()), d18), d18);
+
+      final cases = <(List<ScheduleOverlay>, int, String, String)>[
+        ([o1], 1, '白班 / 中班', '白 / 中'),
+        ([o1, o2], 2, '白班 / 中班 / 晚班', '白 / 中 / 晚'),
+        ([o1, o2, o3], 3, '白班 / 中班 / 晚班 / 加班', '白 / 中 / 晚 / 加'),
+      ];
+      for (final (overlays, extra, oldName, oldAbbr) in cases) {
+        final s = _snap(_multiChain(overlays: overlays), d18);
+        final row = _rowOf(s, d18);
+        // 主班次字段只描述主排班那一条。
+        expect(row['mainShiftName'], '白班');
+        expect(row['mainShiftAbbr'], '白');
+        expect(row['mainIsRest'], false);
+        expect(row['mainTimeRange'], single['timeRange']);
+        expect(row['mainShiftNote'], single['shiftNote']);
+        expect(row['mainShiftNote'], alarmNote(_schedule().classes[0]));
+        for (final k in ['mainShiftName', 'mainShiftAbbr', 'mainShiftNote', 'mainTimeRange']) {
+          expect((row[k]! as String).contains(' / '), false, reason: '$k 不许含多轨拼接');
+        }
+        // 旧字段保持多轨 join 语义。
+        expect(row['shiftName'], oldName);
+        expect(row['shiftAbbr'], oldAbbr);
+        expect((row['shiftNote']! as String).contains(' / '), true);
+        expect(row['timeRange'], contains(' / '));
+        // 主班次色：主排班恒在首位，旧 color 就是主班次色。
+        expect(row['color'], 0xFF4C8DFF);
+        // 另 N 班。
+        expect(row['extraLaneCount'], extra);
+        expect(row['extraLabel'], '另 $extra 班');
+      }
+
+      // 主班次是休班 + 附加有班：mainShiftNote 为 null（不许出现误导性的
+      // 「休息日 · 不响闹钟」），mainIsRest 按主班次判 true（旧 isRest 是「全休」）。
+      final restRow = _rowOf(
+        _snap(_multiChain(overlays: [o1]), d20),
+        d20,
+      );
+      expect(restRow['mainShiftName'], '休班');
+      expect(restRow['mainShiftAbbr'], '休');
+      expect(restRow['mainIsRest'], true);
+      expect(restRow['isRest'], false, reason: '旧 isRest 仍是「全部轨都休」');
+      expect(restRow['mainShiftNote'], isNull);
+      expect(restRow['mainTimeRange'], isNull);
+      expect(restRow['shiftNote'], contains(L10n.restNoAlarm));
+      expect(restRow['shiftNote'], contains(' / '));
+      expect(restRow['extraLaneCount'], 1);
+    });
+
+    test('③ 手动临时班次：有主班次时只进 extraLaneCount / extraLabel', () {
+      final chain = _multiChain(manualShifts: {dayNumber(d18): manualOn(d18)});
+      final row = _rowOf(_snap(chain, d18), d18);
+      expect(row['shiftName'], '白班 / 替班');
+      expect(row['shiftAbbr'], '白 / 特');
+      expect(row['mainShiftName'], '白班');
+      expect(row['mainShiftAbbr'], '白');
+      expect(row['mainIsRest'], false);
+      expect(row['mainTimeRange'], L10n.timeRange('08:30', '20:30', false));
+      expect(row['mainShiftNote'], alarmNote(_schedule().classes[0]));
+      expect(row['extraLaneCount'], 1);
+      expect(row['extraLabel'], '另 1 班');
+      expect(row['color'], 0xFF4C8DFF);
+
+      // 主排班 + 1 条附加 + 手动临时 → 2 条「另」。
+      final withOverlay = _multiChain(
+        overlays: [_overlay(1, _auxSchedule(const [_extraMid]))],
+        manualShifts: {dayNumber(d18): manualOn(d18)},
+      );
+      final row2 = _rowOf(_snap(withOverlay, d18), d18);
+      expect(row2['mainShiftName'], '白班');
+      expect(row2['extraLaneCount'], 2);
+      expect(row2['extraLabel'], '另 2 班');
+      expect(row2['shiftName'], '白班 / 中班 / 替班');
+    });
+
+    test('④ extraLabel 中英文案（zh「另 N 班」/ en「+N shifts」）', () {
+      final overlays = [
+        _overlay(1, _auxSchedule(const [_extraMid])),
+        _overlay(2, _auxSchedule(const [_extraLate])),
+      ];
+      final chain = _multiChain(overlays: overlays);
+      expect(_rowOf(_snap(chain, d18), d18)['extraLabel'], '另 2 班');
+      expect(L10n.widgetExtraShifts(1), '另 1 班');
+      expect(L10n.widgetExtraShifts(3), '另 3 班');
+
+      L10n.locale = 'en';
+      addTearDown(() => L10n.locale = 'zh');
+      expect(_rowOf(_snap(chain, d18), d18)['extraLabel'], '+2 shifts');
+      expect(L10n.widgetExtraShifts(1), '+1 shifts');
+      expect(L10n.widgetExtraShifts(3), '+3 shifts');
+    });
+
+    test('⑤ 主排班空白时回退到第一条附加轨', () {
+      final chain = _multiChain(
+        primaryBlank: true,
+        overlays: [
+          _overlay(1, _auxSchedule(const [_extraMid])),
+          _overlay(2, _auxSchedule(const [_extraLate])),
+        ],
+      );
+      final row = _rowOf(_snap(chain, d18), d18);
+      expect(row['shiftName'], '中班 / 晚班');
+      expect(row['mainShiftName'], '中班');
+      expect(row['mainShiftAbbr'], '中');
+      expect(row['mainIsRest'], false);
+      expect(row['mainTimeRange'], L10n.timeRange('12:00', '20:00', false));
+      expect(row['mainShiftNote'], alarmNote(_extraMid));
+      expect(row['extraLaneCount'], 1);
+      expect(row['extraLabel'], '另 1 班');
+      // 旧 color 取第一条生效轨（叠加自己的 displayColor）。
+      expect(row['color'], 0xFF112233);
+    });
+
+    test('⑥ 无主班次时手动临时班次顶成主班次；有附加轨时仍只算「另」', () {
+      final blankManual = _multiChain(
+        primaryBlank: true,
+        manualShifts: {dayNumber(d18): manualOn(d18)},
+      );
+      final row = _rowOf(_snap(blankManual, d18), d18);
+      final manualShift = manualOn(d18).toShiftClass();
+      expect(row['hasShift'], true);
+      expect(row['shiftName'], '替班');
+      expect(row['mainShiftName'], '替班');
+      expect(row['mainShiftAbbr'], '特');
+      expect(row['mainIsRest'], false);
+      expect(row['mainTimeRange'], L10n.timeRange('09:00', '17:00', false));
+      expect(row['mainShiftNote'], alarmNote(manualShift));
+      expect(row['extraLaneCount'], 0);
+      expect(row['extraLabel'], isNull);
+      expect(row['color'], 0xFFAA3377);
+
+      // 空白主排班 + 附加轨 + 手动临时：主班次回退到附加轨，手动只算「另 1 班」。
+      final withOverlay = _multiChain(
+        primaryBlank: true,
+        overlays: [_overlay(1, _auxSchedule(const [_extraMid]))],
+        manualShifts: {dayNumber(d18): manualOn(d18)},
+      );
+      final row2 = _rowOf(_snap(withOverlay, d18), d18);
+      expect(row2['mainShiftName'], '中班');
+      expect(row2['extraLaneCount'], 1);
+      expect(row2['extraLabel'], '另 1 班');
+      expect(row2['shiftName'], '中班 / 替班');
+    });
+
+    test('⑦ 多轨月统计只计主班次，计数之和 = 当月天数；App 口径 monthTallyFor 不变', () {
+      final sep = DateTime(2026, 9);
+      final overlayAll = _overlay(
+        1,
+        _auxSchedule(const [_extraMid]),
+        from: DateTime.utc(2026, 9, 1),
+        to: DateTime.utc(2026, 9, 30),
+      );
+      final chain = _multiChain(overlays: [overlayAll]);
+      final s = _snap(chain, now);
+      final sepRow = (s['months']! as List)
+          .cast<Map>()
+          .firstWhere((m) => m['y'] == 2026 && m['m'] == 9);
+      final tally = sepRow['tally']! as String;
+
+      int sumOf(String t) => RegExp(r'\d+')
+          .allMatches(t.substring(t.indexOf(' ')))
+          .fold<int>(0, (a, m) => a + int.parse(m.group(0)!));
+
+      // 只计主班次 → 与单轨主排班逐字一致，附加轨的「中」不出现。
+      expect(tally, monthTallyFor(_chain(_schedule()), sep));
+      expect(tally, startsWith('${L10n.monthTally} '));
+      expect(tally.contains('中'), false);
+      expect(sumOf(tally), 30, reason: '9 月主排班每天都有班，计数之和必须是 30');
+
+      // 对照：App 用的共享 monthTallyFor 维持逐轨计数（不改它）。
+      final appTally = monthTallyFor(chain, sep)!;
+      expect(sumOf(appTally), 60);
+      expect(appTally, contains('中30'));
+
+      // 空白主排班 + 附加轨：回退的那条就是主班次，逐日计入。
+      final blankWithOverlay = _multiChain(
+        primaryBlank: true,
+        overlays: [overlayAll],
+      );
+      final blankSep = (_snap(blankWithOverlay, now)['months']! as List)
+          .cast<Map>()
+          .firstWhere((m) => m['y'] == 2026 && m['m'] == 9);
+      expect(blankSep['tally'], '${L10n.monthTally} 中30');
+    });
+
+    test('⑧ todayCard.adjusted 按主班次判定（叠加轨覆盖不再拉高它）', () {
+      final d = DateTime(2026, 9, 18, 10);
+      final overlayAdjusted = _overlay(
+        1,
+        _auxSchedule(
+          const [
+            _extraMid,
+            ShiftClass(id: 41, name: '附加休', abbr: '附休', isRest: true),
+          ],
+          overrides: {dayNumber(d): 1},
+        ),
+      );
+
+      // 主班次未被调班，只有叠加轨被调班 → 旧 any() 会判 true，新口径按主班次为 false。
+      final onlyOverlay = _multiChain(overlays: [overlayAdjusted]);
+      expect(onlyOverlay.shiftsOn(d).any((e) => e.adjusted), true);
+      expect((_snap(onlyOverlay, d)['todayCard']! as Map)['adjusted'], false);
+
+      // 主班次被调班（即使叠加轨也被调班）→ true。
+      final both = _multiChain(
+        primary: _schedule(overrides: {dayNumber(d): 2}),
+        overlays: [overlayAdjusted],
+      );
+      expect((_snap(both, d)['todayCard']! as Map)['adjusted'], true);
+
+      // 空白主排班：回退到的叠加轨被调班 → true。
+      final fallback = _multiChain(
+        primaryBlank: true,
+        overlays: [overlayAdjusted],
+      );
+      expect((_snap(fallback, d)['todayCard']! as Map)['adjusted'], true);
+
+      // 只有手动临时班次（不可调班）→ false。
+      final manualOnly = _multiChain(
+        primaryBlank: true,
+        manualShifts: {dayNumber(d): manualOn(d)},
+      );
+      expect((_snap(manualOnly, d)['todayCard']! as Map)['adjusted'], false);
+    });
+
+    test('⑨ v 仍为 2、新字段只增不改（空链默认值 + JSON 往返）', () {
+      const newKeys = [
+        'mainShiftName',
+        'mainShiftAbbr',
+        'mainShiftNote',
+        'mainTimeRange',
+        'mainIsRest',
+        'extraLaneCount',
+        'extraLabel',
+      ];
+      const oldKeys = [
+        'day', 'weekday', 'dateShort', 'hasShift', 'isRest', 'shiftName',
+        'shiftAbbr', 'color', 'timeRange', 'lunarShort', 'lunarIsHoliday',
+        'shiftNote', 'note', 'workStartMs', 'workEndMs', 'workMinutes',
+        'paydayInDays',
+      ];
+      final empty = _snap(null, now);
+      expect(empty['v'], 2);
+      expect(kWidgetSnapshotVersion, 2);
+      final emptyRow = (empty['days']! as List).cast<Map>().first;
+      for (final k in [...oldKeys, ...newKeys]) {
+        expect(emptyRow.containsKey(k), true, reason: 'days[] 缺键：$k');
+      }
+
+      final chain = _multiChain(
+        overlays: [_overlay(1, _auxSchedule(const [_extraMid]))],
+      );
+      final s = _snap(chain, d18);
+      final back = jsonDecode(jsonEncode(s)) as Map<String, dynamic>;
+      expect(back['v'], 2);
+      final rows = (back['days'] as List).cast<Map>();
+      final row = rows.firstWhere((r) => r['day'] == dayNumber(d18));
+      for (final k in [...oldKeys, ...newKeys]) {
+        expect(row.containsKey(k), true, reason: 'JSON 往返后缺键：$k');
+      }
+      expect(row['mainShiftName'], '白班');
+      expect(row['mainShiftAbbr'], '白');
+      expect(row['mainShiftNote'], isA<String>());
+      expect(row['mainTimeRange'], isA<String>());
+      expect(row['mainIsRest'], false);
+      expect(row['extraLaneCount'], 1);
+      expect(row['extraLabel'], '另 1 班');
+      // 旧字段原样保留。
+      expect(row['shiftName'], '白班 / 中班');
+      expect(row['shiftAbbr'], '白 / 中');
     });
   });
 }
