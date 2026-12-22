@@ -10,6 +10,7 @@
 3. **报技能**（§技能纪律），一句话说清这次用哪几个、为什么。
 4. **读规范层**：先读 `docs/standards/README.md`（三层分工、守门矩阵、哪条是自守、裁决顺序），写任何代码读 `docs/standards/dev-standards.md`（E1–E19）；动 UI / 视觉 / 玻璃 / 触觉再读 `docs/standards/design-principles.md`（D1–D17）。**再按任务挑一个 topic 文件**（下表），只读那一个；需要判重时才 `grep` 版本号进 `docs/changelog/`。
 5. 之后再开始改代码。
+6. **主会话 / 工作台指针**：任何会话开会先读 `work/MAIN-SESSION.md`；主会话只做沟通、方案、拆批、验收、收尾，大段读取 / 实现 / 跑门禁交子代理（`scout` / `verifier` / `reviewer` / `implementer`）或新会话；细则见 `.claude/skills/main-session/SKILL.md`。
 
 | 你要动的东西 | 读这一个 |
 |---|---|
