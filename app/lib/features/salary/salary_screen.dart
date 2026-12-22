@@ -39,6 +39,7 @@ import '../stats/stats_period_header.dart';
 import '../stats/stats_section_header.dart';
 import 'salary_sheets.dart';
 import 'salary_cards.dart';
+import 'salary_reconcile_cards.dart';
 import 'salary_settings_screen.dart';
 import 'salary_widgets.dart';
 
@@ -147,8 +148,9 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     final loading = schedules.isLoading && chain == null;
 
     SalaryResult result;
+    List<SalaryResult>? yearMonths;
     if (_yearMode) {
-      final months = <SalaryResult>[
+      yearMonths = <SalaryResult>[
         for (var m = 1; m <= 12; m++)
           salaryForCalendarMonth(
             config: config,
@@ -159,7 +161,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             pieceEntries: pieces,
           ),
       ];
-      result = combineSalaryResults(months);
+      result = combineSalaryResults(yearMonths);
     } else {
       result = salaryForCalendarMonth(
         config: config,
@@ -228,6 +230,17 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                       const SizedBox(height: AppTokens.spaceMd),
                       SalaryWarningsCard(result: result),
                     ],
+                    const SizedBox(height: AppTokens.spaceMd),
+                    if (_yearMode)
+                      SalaryYearReconcileCard(
+                          year: _year, months: yearMonths!)
+                    else
+                      SalaryMonthlyChangesCard(
+                        year: _month.year,
+                        month: _month.month,
+                        config: config,
+                        estimatedGrossCents: result.grossBeforeTaxCents,
+                      ),
                     const SizedBox(height: AppTokens.spaceMd),
                     SalaryLinesCard(result: result),
                     if (config.mode != SalaryPayMode.piece &&

@@ -19,7 +19,11 @@ import 'package:shiftassistantpro/core/widgets/glass_segment.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/piece_work.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_model.dart'
+    show SalaryResult, formatYuan;
+import 'package:shiftassistantpro/domain/salary_reconcile.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
+import 'package:shiftassistantpro/features/salary/salary_reconcile_cards.dart';
 import 'package:shiftassistantpro/features/salary/salary_screen.dart';
 import 'package:shiftassistantpro/features/stats/stats_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
@@ -74,6 +78,24 @@ Future<void> _dispose(WidgetTester tester) async {
 Future<void> _scrollTo(WidgetTester tester, Finder f) async {
   await tester.scrollUntilVisible(f, 200,
       scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+}
+
+String _grossText(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const Key('salary-gross'))).data!;
+
+int _centsOfYuanText(String s) {
+  final digits = s.replaceAll(RegExp(r'[^0-9.-]'), '');
+  return (double.parse(digits) * 100).round();
+}
+
+String _yuanInput(int cents) => cents % 100 == 0
+    ? (cents ~/ 100).toString()
+    : (cents / 100).toStringAsFixed(2);
+
+Future<void> _openReconcileSheet(WidgetTester tester) async {
+  await _scrollTo(tester, find.byKey(const Key('salary-reconcile-row')));
+  await tester.tap(find.byKey(const Key('salary-reconcile-row')));
   await tester.pumpAndSettle();
 }
 
@@ -395,6 +417,387 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SalaryScreen), findsOneWidget);
 
+    await _dispose(tester);
+  });
+
+  // ── v0.15.9：本月变动与对账 / 年度对账 ─────────────────────────────────────
+
+  testWidgets('v0.15.9 本月变动与对账卡：覆盖 / 年终奖 / 未录入，编辑奖金覆盖并恢复默认',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.monthly,
+        name: '张三',
+        basicCents: 435000,
+        bonusCents: 100000,
+        monthlyBonusOverrides: {202610: 80000},
+        yearEndBonuses: {202610: 200000},
+        taxEnabled: true,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+
+    expect(find.text(L10n.salaryMonthlyChangesTitle), findsOneWidget);
+    expect(find.text(L10n.salaryBonusOverrideValue(formatYuan(80000))),
+        findsOneWidget);
+    expect(find.text(L10n.salaryBonusDefaultHint(formatYuan(100000))),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-year-end-tax-hint')), findsOneWidget);
+    expect(find.text(L10n.salaryReconcileNotRecorded), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-end-row')),
+            matching: find.text(formatYuan(200000))),
+        findsOneWidget);
+
+    // 编辑本月奖金覆盖：800 → 900。
+    await _scrollTo(tester, find.byKey(const Key('salary-month-bonus-row')));
+    await tester.tap(find.byKey(const Key('salary-month-bonus-row')));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextField>(
+                find.byKey(const Key('salary-bonus-override-amount')))
+            .controller!
+            .text,
+        '800');
+    await tester.enterText(
+        find.byKey(const Key('salary-bonus-override-amount')), '900');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('salary-bonus-override-save')));
+    await tester.pumpAndSettle();
+    var sp = await SharedPreferences.getInstance();
+    var cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthlyBonusOverrides, {202610: 90000});
+    expect(cfg.yearEndBonuses, {202610: 200000}, reason: '年终奖不被奖金编辑冲掉');
+    expect(find.text(L10n.salaryBonusOverrideValue(formatYuan(90000))),
+        findsOneWidget);
+
+    // 再打开 → 恢复默认：覆盖删掉，回到默认 ¥1,000。
+    await tester.tap(find.byKey(const Key('salary-month-bonus-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('salary-bonus-override-reset')));
+    await tester.pumpAndSettle();
+    sp = await SharedPreferences.getInstance();
+    cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthlyBonusOverrides, isEmpty);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-month-bonus-row')),
+            matching: find.text(formatYuan(100000))),
+        findsOneWidget);
+    expect(find.text(L10n.salaryBonusDefaultHint(formatYuan(100000))),
+        findsNothing);
+
+    // 年终奖改 1500，再清零。
+    await tester.tap(find.byKey(const Key('salary-year-end-row')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('salary-year-end-amount')), '1500');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('salary-year-end-save')));
+    await tester.pumpAndSettle();
+    sp = await SharedPreferences.getInstance();
+    cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.yearEndBonuses, {202610: 150000});
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-end-row')),
+            matching: find.text(formatYuan(150000))),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('salary-year-end-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('salary-year-end-clear')));
+    await tester.pumpAndSettle();
+    sp = await SharedPreferences.getInstance();
+    cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.yearEndBonuses, isEmpty);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-end-row')),
+            matching: find.text(formatYuan(0))),
+        findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 对账：记入本月奖金写回实际收入与覆盖，卡片随即显示已对上',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.monthly,
+        name: '张三',
+        basicCents: 435000,
+        bonusCents: 100000,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    final est = _centsOfYuanText(_grossText(tester));
+    final actual = est + 20000;
+    await _openReconcileSheet(tester);
+    expect(find.text(L10n.salaryReconcileTitle), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const Key('salary-reconcile-actual')), _yuanInput(actual));
+    await tester.pump();
+    expect(find.text(L10n.salaryReconcileDiffValue('+¥200')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('salary-reconcile-bonus')));
+    await tester.pumpAndSettle();
+    final sp = await SharedPreferences.getInstance();
+    expect(salaryMonthlyActualsFromJson(sp.getString(kSalaryMonthlyActualsKey)),
+        {202610: actual});
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthlyBonusOverrides[202610], 120000);
+    expect(cfg.monthAdjustments, isEmpty);
+    expect(find.text(L10n.salaryReconcileMatched), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 对账：记入补发 / 补扣写回 monthAdjustments', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.monthly,
+        name: '张三',
+        basicCents: 435000,
+        bonusCents: 100000,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    final est = _centsOfYuanText(_grossText(tester));
+    final actual = est - 10000;
+    await _openReconcileSheet(tester);
+    await tester.enterText(
+        find.byKey(const Key('salary-reconcile-actual')), _yuanInput(actual));
+    await tester.pump();
+    expect(find.text(L10n.salaryReconcileDiffValue('-¥100')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('salary-reconcile-adjust')));
+    await tester.pumpAndSettle();
+    final sp = await SharedPreferences.getInstance();
+    expect(salaryMonthlyActualsFromJson(sp.getString(kSalaryMonthlyActualsKey)),
+        {202610: actual});
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthAdjustments, {202610: -10000});
+    expect(cfg.monthlyBonusOverrides, isEmpty);
+    expect(find.text(L10n.salaryReconcileMatched), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 对账：只记实际收入不改计算，差额保留在卡片上', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.monthly,
+        name: '张三',
+        basicCents: 435000,
+        bonusCents: 100000,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    final est = _centsOfYuanText(_grossText(tester));
+    final actual = est + 5000;
+    await _openReconcileSheet(tester);
+    await tester.enterText(
+        find.byKey(const Key('salary-reconcile-actual')), _yuanInput(actual));
+    await tester.pump();
+    expect(find.text(L10n.salaryReconcileDiffValue('+¥50')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('salary-reconcile-keep')));
+    await tester.pumpAndSettle();
+    final sp = await SharedPreferences.getInstance();
+    expect(salaryMonthlyActualsFromJson(sp.getString(kSalaryMonthlyActualsKey)),
+        {202610: actual});
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthAdjustments, isEmpty);
+    expect(cfg.monthlyBonusOverrides, isEmpty);
+    expect(find.text(L10n.salaryReconcileDiffValue('+¥50')), findsOneWidget);
+    expect(
+        find.text(L10n.salaryReconcileActualDetail(
+            formatYuan(actual), formatYuan(est))),
+        findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 对账：录入与估算相同 → 弹层与卡片都显示已对上', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.monthly,
+        name: '张三',
+        basicCents: 435000,
+        bonusCents: 100000,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    final est = _centsOfYuanText(_grossText(tester));
+    await _openReconcileSheet(tester);
+    await tester.enterText(
+        find.byKey(const Key('salary-reconcile-actual')), _yuanInput(est));
+    await tester.pump();
+    expect(find.text(L10n.salaryReconcileMatched), findsOneWidget);
+    expect(find.byKey(const Key('salary-reconcile-bonus')), findsNothing);
+    await tester.tap(find.byKey(const Key('salary-reconcile-keep')));
+    await tester.pumpAndSettle();
+    final sp = await SharedPreferences.getInstance();
+    expect(salaryMonthlyActualsFromJson(sp.getString(kSalaryMonthlyActualsKey)),
+        {202610: est});
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthAdjustments, isEmpty);
+    expect(cfg.monthlyBonusOverrides, isEmpty);
+    expect(find.text(L10n.salaryReconcileMatched), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 年视图年度对账：已录 / 未录、全年收入录入与清除', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: _monthlyJson,
+      kSalaryMonthlyActualsKey:
+          salaryMonthlyActualsToJson(const {202601: 500000, 202602: 520000}),
+      kSalaryAnnualActualsKey: salaryAnnualActualsToJson(const {2026: 6200000}),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    await tester.tap(find.descendant(
+        of: find.byType(GlassSegment), matching: find.text(L10n.statsYear)));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.byKey(const Key('salary-year-recorded')));
+    expect(find.text(L10n.salaryYearReconcileTitle), findsOneWidget);
+    expect(find.byKey(const Key('salary-year-estimated')), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-recorded')),
+            matching: find.text(L10n.salaryYearReconcileRecordedValue(
+                2, formatYuan(1020000)))),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-missing')),
+            matching: find.text(L10n.salaryYearReconcileMissingValue(10))),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-income-row')),
+            matching: find.text(formatYuan(6200000))),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-year-annual-diff')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('salary-year-income-row')));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextField>(
+                find.byKey(const Key('salary-year-income-amount')))
+            .controller!
+            .text,
+        '62000');
+    await tester.enterText(
+        find.byKey(const Key('salary-year-income-amount')), '61000');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('salary-year-income-save')));
+    await tester.pumpAndSettle();
+    var sp = await SharedPreferences.getInstance();
+    expect(salaryAnnualActualsFromJson(sp.getString(kSalaryAnnualActualsKey)),
+        {2026: 6100000});
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-income-row')),
+            matching: find.text(formatYuan(6100000))),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('salary-year-income-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('salary-year-income-clear')));
+    await tester.pumpAndSettle();
+    sp = await SharedPreferences.getInstance();
+    expect(salaryAnnualActualsFromJson(sp.getString(kSalaryAnnualActualsKey)),
+        isEmpty);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-income-row')),
+            matching: find.text(L10n.salaryReconcileNotRecorded)),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-year-annual-diff')), findsNothing);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 年度对账卡：12 个月都录且差额为 0 → 全年对上提示', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSalaryMonthlyActualsKey: salaryMonthlyActualsToJson({
+        for (var m = 1; m <= 12; m++) 2026 * 100 + m: 500000,
+      }),
+    });
+    stubPluginChannels();
+    tester.view.physicalSize = const Size(420, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final months = <SalaryResult>[
+      for (var m = 1; m <= 12; m++)
+        SalaryResult(
+          fromDay: dayNumber(DateTime.utc(2026, m, 1)),
+          toDay: dayNumber(DateTime.utc(2026, m, 1)),
+          grossBeforeTaxCents: 500000,
+        ),
+    ];
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: SalaryYearReconcileCard(year: 2026, months: months),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.salaryYearReconcileAllMatched), findsOneWidget);
+    expect(find.text(L10n.salaryYearReconcileNotMatchedHint), findsNothing);
+    expect(
+        find.text(L10n.salaryYearReconcileRecordedValue(
+            12, formatYuan(6000000))),
+        findsOneWidget);
+    expect(find.text(L10n.salaryYearReconcileMissingValue(0)), findsOneWidget);
+    expect(find.text(formatYuan(0)), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 时薪模式：本月变动与对账卡同样显示并能对账', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.hourly,
+        hourlyRateCents: 3000,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    expect(find.text(L10n.salaryMonthlyChangesTitle), findsOneWidget);
+    final est = _centsOfYuanText(_grossText(tester));
+    final actual = est + 1000;
+    await _openReconcileSheet(tester);
+    await tester.enterText(
+        find.byKey(const Key('salary-reconcile-actual')), _yuanInput(actual));
+    await tester.pump();
+    expect(find.text(L10n.salaryReconcileDiffValue('+¥10')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('salary-reconcile-keep')));
+    await tester.pumpAndSettle();
+    final sp = await SharedPreferences.getInstance();
+    expect(salaryMonthlyActualsFromJson(sp.getString(kSalaryMonthlyActualsKey)),
+        {202610: actual});
+    expect(find.text(L10n.salaryReconcileDiffValue('+¥10')), findsOneWidget);
     await _dispose(tester);
   });
 }

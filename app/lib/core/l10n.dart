@@ -2500,6 +2500,213 @@ class L10n {
   static String salaryBriefBlockLine(String label, String block) =>
       t('$label：\n$block', '$label:\n$block');
 
+  // ── 工资资料填写页 / 月度与年度对账（v0.15.9 批次 2）────────────────────────
+  static String get salaryDefaultBonusLabel =>
+      t('默认月度奖金（每月固定才填）', 'Default monthly bonus (fixed only)');
+  static String get salaryDefaultBonusHint => t(
+      '每月固定发放的奖金 / 绩效填这里；某个月不一样，到工资页「本月变动与对账」单独改，或写进按月补发 / 补扣。',
+      'Enter a bonus / performance pay that is the same every month; for a month that differs, change it under "This month\'s changes & reconcile" on the pay page, or use monthly back pay / deduction.');
+
+  // 资料填写页本体
+  static String get salaryBriefScreenTitle =>
+      t('填写我的工资资料', 'My pay details');
+  static String get salaryBriefPrivacy => t(
+      '这里填写的内容只保存在本页内存：不落盘、不上传。生成并复制后，由您自己决定发给哪个 AI。',
+      'What you enter stays in this page\'s memory only — not saved, not uploaded. After generating and copying, you decide which AI to send it to.');
+  static String get salaryBriefGroupPayslip => t('1. 工资条', '1. Payslip');
+  static String get salaryBriefGroupTaxApp => t('2. 个税 App', '2. Tax app');
+  static String get salaryBriefGroupSchedule =>
+      t('3. 排班与口径', '3. Schedule & conventions');
+  static String get salaryBriefFieldMonth => t('工资条月份', 'Payslip month');
+  static String get salaryBriefFieldGross =>
+      t('应发小计（元）', 'Gross subtotal (CNY)');
+  static String get salaryBriefFieldNet =>
+      t('实发（元，选填）', 'Net pay (CNY, optional)');
+  static String get salaryBriefFieldIncomeTax =>
+      t('个人所得税（元，选填）', 'Income tax (CNY, optional)');
+  static String get salaryBriefFieldPayslipItems =>
+      t('工资条项目明细（每行：名称 金额）', 'Payslip items (one per line: name amount)');
+  static String get salaryBriefFieldPayslipItemsHint => t(
+      '每行一项，如：\n岗位工资 5000\n奖金 800\n夜班津贴 400',
+      'One per line, e.g.:\nPosition salary 5000\nBonus 800\nNight allowance 400');
+  static String get salaryBriefFieldTaxIncome =>
+      t('本期收入（元，选填）', 'Current income (CNY, optional)');
+  static String get salaryBriefFieldTaxIncomeHint => t(
+      '留空表示与工资条应发小计相同，不单独写入',
+      'Leave blank if it equals the gross subtotal — it is then not written separately');
+  static String get salaryBriefFieldSpecial =>
+      t('专项附加扣除（元/月，没有填 0）', 'Special deductions (CNY/month, 0 if none)');
+  static String get salaryBriefFieldTaxOther =>
+      t('本期其他扣除明细', 'Other deductions this period');
+  static String get salaryBriefFieldTaxOtherHint => t(
+      '每行一项，如：\n年金 200\n公务交通 200\n通讯 100',
+      'One per line, e.g.:\nAnnuity 200\nTransport 200\nPhone 100');
+  static String get salaryBriefFieldPriorTax =>
+      t('本年此前已预扣个税（元，选填）', 'Tax withheld earlier this year (CNY, optional)');
+  static String get salaryBriefFieldShiftPattern => t('排班方式', 'Shift pattern');
+  static String get salaryBriefFieldShiftPatternHint =>
+      t('如：白夜休休', 'e.g. day-night-rest-rest');
+  static String get salaryBriefFieldShiftHours =>
+      t('每班时长（小时）', 'Hours per shift');
+  static String get salaryBriefFieldBreak =>
+      t('每班扣休息（分钟，默认 0）', 'Break per shift (min, default 0)');
+  static String get salaryBriefFieldBreakHint =>
+      t('留空不写入资料', 'Leave blank to omit');
+  static String get salaryBriefFieldWorkShifts =>
+      t('本月上班班数', 'Shifts worked this month');
+  static String get salaryBriefFieldNightShifts =>
+      t('其中夜班班数', 'Night shifts');
+  static String get salaryBriefFieldOvertimeOwnership =>
+      t('加班（值班）费归属', 'Overtime (on-call) pay comes from');
+  static String get salaryBriefFieldSystem =>
+      t('工时制度', 'Working-hour system');
+  static String get salaryBriefFieldStandardMode =>
+      t('月标准口径', 'Monthly standard basis');
+  static String get salaryBriefFieldStandardHours =>
+      t('固定月标准工时（小时）', 'Fixed monthly hours');
+  static String get salaryBriefFieldOtBaseCustom =>
+      t('自定义加班基数（元，选填）', 'Custom overtime base (CNY, optional)');
+  static String get salaryBriefFieldSocialBase =>
+      t('社保缴费基数（元，选填）', 'Social insurance base (CNY, optional)');
+  static String get salaryBriefFieldHousingBase =>
+      t('公积金缴费基数（元，选填）', 'Housing fund base (CNY, optional)');
+  static String get salaryBriefFieldHousingBaseHint =>
+      t('与社保基数相同就只填社保', 'Same as social insurance? Fill only that one');
+  static String get salaryBriefFieldNotes =>
+      t('其他说明（选填）', 'Other notes (optional)');
+  static String get salaryBriefSubmit => t('生成资料', 'Generate details');
+  static String get salaryBriefEmpty => t(
+      '至少填一项再生成；留空的项不会写入资料',
+      'Fill in at least one field first — blank fields are left out');
+  static String salaryBriefInvalidAmount(String label) => t(
+      '「$label」要填不小于 0 的金额', '"$label" must be an amount of 0 or more');
+  static String salaryBriefInvalidCount(String label) => t(
+      '「$label」要填不小于 0 的整数', '"$label" must be a whole number of 0 or more');
+  static String salaryBriefInvalidNumber(String label) => t(
+      '「$label」要填不小于 0 的数字', '"$label" must be a number of 0 or more');
+  static String get salaryBriefSummaryTitle =>
+      t('已填写的工资资料', 'Your pay details');
+  static String get salaryBriefMemoryNote => t(
+      '只保存在本页内存，离开本页即清空', 'Kept in page memory only; cleared when you leave');
+  static String get salaryBriefCleared => t('已清空资料', 'Details cleared');
+
+  // AI 页步骤与复制资料
+  static String get salaryAiSteps => t(
+      '1）填写我的工资资料（可选） › 2）复制提示词和资料 › 3）粘回解析预览',
+      '1) Fill in my pay details (optional) › 2) Copy prompt + details › 3) Paste the reply for preview');
+  static String get salaryAiBriefOpen =>
+      t('填写我的工资资料（可选）', 'Fill my pay details (optional)');
+  static String get salaryAiBriefEdit =>
+      t('再编辑我的工资资料', 'Edit my pay details');
+  static String get salaryAiCopyBundle =>
+      t('复制提示词和我的资料', 'Copy prompt + my details');
+  static String get salaryAiCopiedBundle =>
+      t('提示词和资料已复制', 'Prompt and details copied');
+  static String get salaryAiBundleDivider => t(
+      '\n\n---\n以下是我的工资信息：\n',
+      '\n\n---\nHere is my pay information:\n');
+
+  // 本月变动与对账卡片 / 弹层
+  static String get salaryMonthlyChangesTitle =>
+      t('本月变动与对账', 'This month\'s changes & reconcile');
+  static String get salaryCardMonthlyBonus =>
+      t('本月奖金 / 绩效', 'Monthly bonus / performance');
+  static String salaryBonusOverrideValue(String amount) =>
+      t('$amount（已覆盖）', '$amount (overridden)');
+  static String salaryBonusDefaultHint(String amount) =>
+      t('默认每月 $amount · 本月单独设置', 'Default $amount/month · set for this month');
+  static String salaryBonusDefaultSheetHint(String amount) =>
+      t('默认每月 $amount；未覆盖时用默认值', 'Default $amount/month; used when not overridden');
+  static String get salaryCardYearEndBonus => t('年终奖', 'Year-end bonus');
+  static String get salaryBonusOverrideSheetHint => t(
+      '只改这一个月的奖金 / 绩效，不影响其他月份；填 0 表示本月没有奖金。',
+      'Changes bonus / performance pay for this month only; 0 means no bonus this month.');
+  static String get salaryBonusOverrideAmountLabel =>
+      t('本月奖金 / 绩效（元）', 'This month\'s bonus (CNY)');
+  static String get salaryBonusRestoreDefault => t('恢复默认', 'Use default');
+  static String get salaryBonusOverrideInvalid =>
+      t('请填不小于 0 的金额', 'Enter an amount of 0 or more');
+  static String get salaryYearEndSheetHint => t(
+      '只记在这个月；填 0 表示清零。年终奖个税暂按并入综合所得估算，未按单独计税。',
+      'Applies to this month only; 0 clears it. Year-end bonus tax is estimated as part of comprehensive income, not taxed separately.');
+  static String get salaryYearEndAmountLabel =>
+      t('本月年终奖（元）', 'Year-end bonus this month (CNY)');
+  static String get salaryYearEndClear => t('清零', 'Clear');
+  static String get salaryYearEndInvalid =>
+      t('请填不小于 0 的金额', 'Enter an amount of 0 or more');
+  static String get salaryReconcileTitle => t('本月对账', 'Reconcile this month');
+  static String get salaryReconcileHint => t(
+      '录入工资条应发合计或个税 App「本期收入」，与 App 估算应发比较；差额可一键记入本月奖金 / 绩效或补发 / 补扣。',
+      'Enter the payslip gross or the tax app\'s current income to compare with the estimate; the difference can go to this month\'s bonus or back pay / deduction in one tap.');
+  static String get salaryReconcileEstimatedLabel =>
+      t('App 估算应发', 'Estimated gross');
+  static String get salaryReconcileActualLabel =>
+      t('工资条应发合计 / 本期收入（元）', 'Payslip gross / current income (CNY)');
+  static String get salaryReconcileActualInvalid =>
+      t('请填不小于 0 的金额', 'Enter an amount of 0 or more');
+  static String get salaryReconcileDiffLabel =>
+      t('差额（实际 − 估算）', 'Difference (actual − estimated)');
+  static String get salaryReconcileMatched => t('已对上', 'Matched');
+  static String salaryReconcileDiffValue(String amount) =>
+      t('差 $amount', 'Off by $amount');
+  static String get salaryReconcileNotRecorded => t('未录入', 'Not entered');
+  static String get salaryReconcileRowLabel => t('发薪后对账', 'Paycheck reconcile');
+  static String salaryReconcileActualDetail(String actual, String estimated) =>
+      t('实际 $actual · 估算 $estimated', 'Actual $actual · estimated $estimated');
+  static String get salaryReconcileActionBonus =>
+      t('记入本月奖金 / 绩效', 'Add to this month\'s bonus');
+  static String get salaryReconcileActionBonusDisabled => t(
+      '奖金不够扣成负数，请改用「记入补发 / 补扣」',
+      'Bonus cannot go negative — use back pay / deduction instead');
+  static String salaryReconcileBonusResult(String amount) =>
+      t('本月奖金 / 绩效改为 $amount', 'This month\'s bonus becomes $amount');
+  static String get salaryReconcileActionAdjust =>
+      t('记入补发 / 补扣', 'Add to back pay / deduction');
+  static String salaryReconcileAdjustResult(String amount) =>
+      t('本月补发 / 补扣改为 $amount', 'Back pay / deduction becomes $amount');
+  static String get salaryReconcileActionKeep =>
+      t('只记实际收入，不改计算', 'Record actual only, keep calculation');
+  static String get salaryReconcileSaved =>
+      t('已保存对账结果', 'Reconcile result saved');
+
+  // 年度对账卡片 / 个税 App 全年收入
+  static String get salaryYearReconcileTitle => t('年度对账', 'Yearly reconcile');
+  static String get salaryYearReconcileEstimatedLabel =>
+      t('全年应发', 'Full-year gross');
+  static String get salaryYearReconcileRecordedLabel =>
+      t('已录月份', 'Months entered');
+  static String salaryYearReconcileRecordedValue(int months, String actual) =>
+      t('$months 个月 · 实际合计 $actual', '$months month(s) · actual total $actual');
+  static String get salaryYearReconcileMissingLabel =>
+      t('未录月份', 'Months missing');
+  static String salaryYearReconcileMissingValue(int months) =>
+      t('$months 个月', '$months month(s)');
+  static String get salaryYearReconcileDiffLabel =>
+      t('已录月份差额', 'Difference on entered months');
+  static String get salaryYearReconcileAnnualIncomeLabel =>
+      t('个税 App 全年收入', 'Tax-app full-year income');
+  static String get salaryYearReconcileAnnualDiffLabel =>
+      t('全年收入差额', 'Full-year income difference');
+  static String get salaryYearReconcileAllMatched => t(
+      '12 个月全部对上：实际收入与 App 估算一致',
+      'All 12 months matched: actual pay equals the estimate');
+  static String get salaryYearReconcileNotMatchedHint => t(
+      '把 12 个月的实际收入都录上、差额都为 0，全年就算对上了',
+      'Enter actual pay for all 12 months with zero difference to fully match the year');
+  static String get salaryYearIncomeTitle =>
+      t('个税 App 全年收入', 'Tax-app full-year income');
+  static String get salaryYearIncomeLabel =>
+      t('全年收入（元，选填）', 'Full-year income (CNY, optional)');
+  static String get salaryYearIncomeHint => t(
+      '个税 App「收入纳税明细」里的全年收入合计；不填就只看逐月对账。',
+      'Total income from the tax app\'s annual income details; leave blank to rely on monthly reconcile only.');
+  static String get salaryYearIncomeInvalid =>
+      t('请填不小于 0 的金额', 'Enter an amount of 0 or more');
+  static String get salaryYearIncomeSaved =>
+      t('全年收入已更新', 'Full-year income updated');
+  static String get salaryYearIncomeCleared =>
+      t('已清除全年收入', 'Full-year income cleared');
+
   // 虚构示例对照
   static String get salaryExampleTitle =>
       t('示例对照（虚构数字）', 'Worked example (fictional numbers)');

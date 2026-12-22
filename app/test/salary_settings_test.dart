@@ -606,4 +606,78 @@ void main() {
     expect(btn.onPressed, isNull);
     await _dispose(tester);
   });
+
+  // ── v0.15.9：默认月度奖金标签与提示、两个新 map 的保留 / 清空 ─────────────
+
+  testWidgets('v0.15.9 奖金标签与提示；保存保留月度覆盖与年终奖，恢复默认清空', (tester) async {
+    const initial = SalaryConfig(
+      basicCents: 500000,
+      bonusCents: 100000,
+      monthlyBonusOverrides: {202610: 80000},
+      yearEndBonuses: {202612: 500000},
+      monthAdjustments: {202610: 8000},
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(initial.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    expect(find.text(L10n.salaryDefaultBonusLabel), findsOneWidget);
+    expect(find.text(L10n.salaryDefaultBonusHint), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+
+    var sp = await SharedPreferences.getInstance();
+    var cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.basicCents, 500000);
+    expect(cfg.monthlyBonusOverrides, {202610: 80000});
+    expect(cfg.yearEndBonuses, {202612: 500000});
+    expect(cfg.monthAdjustments, {202610: 8000});
+    expect(find.byType(SalarySettingsScreen), findsNothing);
+
+    // 重新进入 → 恢复默认：两个新 map 与按月补发一起清空。
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const Key('salary-reset-button')));
+    await _tap(tester, find.byKey(const Key('salary-reset-confirm')));
+    sp = await SharedPreferences.getInstance();
+    cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.isConfigured, isFalse);
+    expect(cfg.monthlyBonusOverrides, isEmpty);
+    expect(cfg.yearEndBonuses, isEmpty);
+    expect(cfg.monthAdjustments, isEmpty);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.9 AI 应用回填表单后再保存：保留月度覆盖与年终奖', (tester) async {
+    const initial = SalaryConfig(
+      basicCents: 500000,
+      monthlyBonusOverrides: {202610: 80000},
+      yearEndBonuses: {202612: 500000},
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(initial.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-ai-open')));
+    await tester.enterText(
+        find.byKey(const Key('salary-ai-paste-field')), 'fixed=800\n');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-ai-parse')));
+    await _tap(tester, find.byKey(const Key('salary-ai-apply')));
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.basicCents, 500000);
+    expect(cfg.fixedCents, 80000);
+    expect(cfg.monthlyBonusOverrides, {202610: 80000});
+    expect(cfg.yearEndBonuses, {202612: 500000});
+    await _dispose(tester);
+  });
 }

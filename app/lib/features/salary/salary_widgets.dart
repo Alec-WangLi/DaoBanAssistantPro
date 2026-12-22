@@ -12,6 +12,10 @@ import '../../core/widgets/glass_pressable.dart';
 import '../../domain/salary_calc.dart';
 import '../../domain/salary_config.dart';
 
+/// 带正负号的金额文本：+¥200 / -¥200 / ¥0（对账差额共用，E19 唯一一处）。
+String formatSignedYuan(int cents) =>
+    cents > 0 ? '+${formatYuan(cents)}' : formatYuan(cents);
+
 /// 「计算口径」可展开卡：默认收起，点开后逐条列规则 + 免责声明。
 class SalaryMethodCard extends StatefulWidget {
   const SalaryMethodCard({super.key, required this.config});

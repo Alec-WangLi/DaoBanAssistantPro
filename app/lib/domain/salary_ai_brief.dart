@@ -287,6 +287,18 @@ String buildSalaryAiBriefText(SalaryAiBrief b) {
   return sections.join('\n\n');
 }
 
+/// 复制给 AI 的完整内容 = 提示词 + 分隔线 + 资料文本（v0.15.9 批次 2）。
+///
+/// 没有资料（或资料整份为空）时等同于只复制提示词本身 —— 让 AI 页的主按钮
+/// 在「还没填资料」时也能直接点。
+String buildSalaryAiBundleText(SalaryAiBrief? brief) {
+  final prompt = L10n.salaryAiPrompt;
+  if (brief == null) return prompt;
+  final body = buildSalaryAiBriefText(brief);
+  if (body.isEmpty) return prompt;
+  return '$prompt${L10n.salaryAiBundleDivider}$body';
+}
+
 /// 金额 / 数值 → 去掉多余小数位的文本（5000.00 → 5000，12.50 → 12.5）。
 String _numText(num v) {
   final s = v.toStringAsFixed(2);

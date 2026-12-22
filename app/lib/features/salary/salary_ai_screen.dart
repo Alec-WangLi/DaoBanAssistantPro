@@ -19,7 +19,9 @@ import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../domain/salary_ai_assistant.dart';
+import '../../domain/salary_ai_brief.dart';
 import '../../domain/salary_config.dart';
+import 'salary_ai_brief_screen.dart';
 import 'salary_ai_preview.dart';
 
 class SalaryAiAssistantScreen extends StatefulWidget {
@@ -38,6 +40,9 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
   SalaryAiImportResult? _result;
   Set<String> _selected = <String>{};
 
+  /// 用户在「填写我的工资资料」页填的补充资料：只保存在本页内存，离开即清空。
+  SalaryAiBrief? _brief;
+
   @override
   void dispose() {
     _pasteCtrl.dispose();
@@ -49,6 +54,35 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
     if (!mounted) return;
     Haptics.select();
     showGlassSnack(context, L10n.salaryAiCopied, icon: Icons.copy_outlined);
+  }
+
+  /// 复制提示词 + 分隔线 + 我的资料（没填资料时等同于只复制提示词）。
+  Future<void> _copyBundle() async {
+    final hasBrief = _brief != null && !_brief!.isEmpty;
+    await Clipboard.setData(ClipboardData(text: buildSalaryAiBundleText(_brief)));
+    if (!mounted) return;
+    Haptics.select();
+    showGlassSnack(
+      context,
+      hasBrief ? L10n.salaryAiCopiedBundle : L10n.salaryAiCopied,
+      icon: Icons.copy_outlined,
+    );
+  }
+
+  Future<void> _openBrief() async {
+    final res = await Navigator.of(context).push<SalaryAiBrief>(
+      MaterialPageRoute(
+        builder: (_) => SalaryAiBriefScreen(initialBrief: _brief),
+      ),
+    );
+    if (!mounted || res == null) return;
+    setState(() => _brief = res);
+  }
+
+  void _clearBrief() {
+    setState(() => _brief = null);
+    showGlassSnack(context, L10n.salaryBriefCleared,
+        icon: Icons.delete_outline);
   }
 
   void _parse() {
@@ -105,9 +139,18 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
               AppTokens.spaceSm, AppTokens.spaceLg, AppTokens.space3xl),
           children: [
             _tile([
-              Text(L10n.salaryAiIntro,
-                  style: AppTokens.microText.copyWith(color: muted)),
+              Text(L10n.salaryAiSteps, style: AppTokens.labelStrong),
               const SizedBox(height: AppTokens.spaceMd),
+              ..._briefSection(muted),
+              const SizedBox(height: AppTokens.spaceMd),
+              GlassActionButton(
+                key: const Key('salary-ai-copy-bundle'),
+                variant: GlassActionVariant.primary,
+                label: L10n.salaryAiCopyBundle,
+                icon: const Icon(Icons.copy_all_outlined),
+                onPressed: _copyBundle,
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
               GlassActionButton(
                 key: const Key('salary-ai-copy'),
                 label: L10n.salaryAiCopyPrompt,
@@ -179,6 +222,60 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
         ),
       ),
     );
+  }
+
+  /// 「我的工资资料」入口 / 摘要（有资料时显示生成好的文本 + 再编辑 / 清空）。
+  List<Widget> _briefSection(Color muted) {
+    final brief = _brief;
+    if (brief == null) {
+      return [
+        GlassActionButton(
+          key: const Key('salary-ai-brief-open'),
+          label: L10n.salaryAiBriefOpen,
+          icon: const Icon(Icons.edit_note_outlined),
+          onPressed: _openBrief,
+        ),
+      ];
+    }
+    final text = buildSalaryAiBriefText(brief);
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(L10n.salaryBriefSummaryTitle,
+                style: AppTokens.labelStrong),
+          ),
+          Icon(Icons.lock_outline, size: AppTokens.iconSm, color: muted),
+        ],
+      ),
+      if (text.isNotEmpty) ...[
+        const SizedBox(height: AppTokens.spaceXs),
+        Text(text, style: AppTokens.microText.copyWith(color: muted)),
+      ],
+      const SizedBox(height: AppTokens.spaceXs),
+      Text(L10n.salaryBriefMemoryNote,
+          style: AppTokens.microText.copyWith(color: muted)),
+      const SizedBox(height: AppTokens.spaceSm),
+      Wrap(
+        spacing: AppTokens.spaceSm,
+        runSpacing: AppTokens.spaceSm,
+        children: [
+          GlassActionButton(
+            key: const Key('salary-ai-brief-open'),
+            label: L10n.salaryAiBriefEdit,
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: _openBrief,
+          ),
+          GlassActionButton(
+            key: const Key('salary-ai-brief-clear'),
+            variant: GlassActionVariant.danger,
+            label: L10n.clear,
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _clearBrief,
+          ),
+        ],
+      ),
+    ];
   }
 
   Widget _tile(List<Widget> children) => GlassTile(

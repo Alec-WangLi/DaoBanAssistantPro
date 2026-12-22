@@ -172,4 +172,21 @@ void main() {
     expect(buildSalaryAiBriefText(b), '');
     expect(b.isEmpty, isTrue);
   });
+
+  test('复制给 AI 的完整内容：有资料时提示词 + 分隔线 + 资料，无资料时只有提示词', () {
+    expect(buildSalaryAiBundleText(null), L10n.salaryAiPrompt);
+    expect(buildSalaryAiBundleText(const SalaryAiBrief(year: 2026, month: 9)),
+        L10n.salaryAiPrompt, reason: '空资料不附分隔线');
+    const b = SalaryAiBrief(year: 2026, month: 9, grossYuan: 5000);
+    final bundle = buildSalaryAiBundleText(b);
+    expect(bundle,
+        '${L10n.salaryAiPrompt}${L10n.salaryAiBundleDivider}${buildSalaryAiBriefText(b)}');
+    expect(bundle, contains('\n\n---\n以下是我的工资信息：\n'));
+    expect(bundle, endsWith('【工资条 · 2026年9月】\n应发小计：5000 元'));
+    L10n.locale = 'en';
+    final en = buildSalaryAiBundleText(b);
+    expect(en, contains('Here is my pay information:'));
+    expect(en, isNot(contains('以下是我的工资信息')));
+    L10n.locale = 'zh';
+  });
 }

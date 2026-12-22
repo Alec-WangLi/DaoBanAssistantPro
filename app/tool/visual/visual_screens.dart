@@ -52,6 +52,8 @@ import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_panel.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_series_editor.dart';
 import 'package:shiftassistantpro/domain/salary_ai_assistant.dart';
+import 'package:shiftassistantpro/domain/salary_ai_brief.dart';
+import 'package:shiftassistantpro/features/salary/salary_ai_brief_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_preview.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_screen.dart';
@@ -166,6 +168,24 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
           'salaryEnabled': true,
           'salaryConfig': _salaryVisualConfigJson,
         },
+      // v0.15.9：资料填写页 / 本月对账卡 / 年度对账卡（样本全部虚构）。
+      '119_salary_ai_brief' => const <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+        },
+      '120_salary_reconcile' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualReconcileConfigJson(),
+          'salaryMonthlyActuals': _salaryVisualMonthlyActualsJson(),
+        },
+      '121_salary_year_reconcile' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualConfigJson,
+          'salaryMonthlyActuals': _salaryVisualYearMonthlyActualsJson(),
+          'salaryAnnualActuals': _salaryVisualYearActualsJson(),
+        },
       _ => const <String, Object>{},
     };
 
@@ -195,6 +215,70 @@ final String _salaryVisualPieceJson = jsonEncode(const SalaryConfig(
   mode: SalaryPayMode.piece,
   name: '王五',
 ).toJson());
+
+/// 本月改动与对账样本（120）：默认奖金 1000、本月覆盖 800、年终奖 2000。
+/// 月份键用 `appNow()` 的当月 —— 工装不钉时钟，写死月份在换月后就看不到卡了。
+String _salaryVisualReconcileConfigJson() {
+  final n = appNow();
+  final key = n.year * 100 + n.month;
+  return jsonEncode(SalaryConfig(
+    mode: SalaryPayMode.monthly,
+    name: '张三',
+    basicCents: 435000,
+    fixedCents: 30000,
+    bonusCents: 100000,
+    monthlyBonusOverrides: {key: 80000},
+    yearEndBonuses: {key: 200000},
+    nightAllowanceCents: 3000,
+    breakMinutesPerShift: 60,
+    socialEnabled: true,
+    taxEnabled: true,
+    taxSpecialMonthlyCents: 100000,
+  ).toJson());
+}
+
+/// 月度实际收入样本（120）：当月 ¥6,000（虚构；与估算必然有差额）。
+String _salaryVisualMonthlyActualsJson() {
+  final n = appNow();
+  return jsonEncode({'${n.year * 100 + n.month}': 600000});
+}
+
+/// 年度对账样本（121）：当年 1、2 月实际收入各 ¥5,000 / ¥5,200（虚构）。
+String _salaryVisualYearMonthlyActualsJson() {
+  final y = appNow().year;
+  return jsonEncode({'${y * 100 + 1}': 500000, '${y * 100 + 2}': 520000});
+}
+
+/// 个税 App 全年收入样本（121）：¥62,000（虚构）。
+String _salaryVisualYearActualsJson() =>
+    jsonEncode({'${appNow().year}': 6200000});
+
+/// 「我的工资资料」预填样本（119）：全部为虚构数字，只存在页面内存里。
+const SalaryAiBrief _salaryVisualBrief = SalaryAiBrief(
+  year: 2026,
+  month: 11,
+  grossYuan: 9800,
+  netYuan: 8200.5,
+  incomeTaxYuan: 85.25,
+  payslipItems: '岗位工资 5000\n奖金 800\n夜班津贴 400',
+  taxAppIncomeYuan: 9800,
+  specialDeductionMonthlyYuan: 1500,
+  taxOtherDeductionItems: '年金 200\n公务交通 200',
+  priorWithheldTaxYuan: 900,
+  shiftPattern: '白夜休休',
+  shiftHours: 12,
+  breakMinutesPerShift: 60,
+  workShifts: 15,
+  nightShifts: 7,
+  overtimeNextMonth: true,
+  comprehensive: true,
+  monthlyStandardMode: MonthlyStandardMode.statutoryWorkdays,
+  overtimeBase: SalaryBriefOvertimeBase.basic,
+  bonusPattern: SalaryBriefBonusPattern.variableMonthly,
+  socialBaseYuan: 5000,
+  housingFundBaseYuan: 5000,
+  otherNotes: '法定节假日照常上班\n加班费按季度结算',
+);
 
 final List<VisualScreen> visualScreens = [
   (
@@ -1180,6 +1264,28 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 工资 · 我的工资资料填写页（v0.15.9）：三组表单，虚构示例预填（只在内存）。
+    slug: '119_salary_ai_brief',
+    title: '工资 · 我的工资资料',
+    build: (db) async =>
+        const SalaryAiBriefScreen(initialBrief: _salaryVisualBrief),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资 · 本月变动与对账（v0.15.9）：奖金覆盖 + 年终奖 + 有差额的对账行。
+    slug: '120_salary_reconcile',
+    title: '工资 · 本月变动与对账',
+    build: (db) async => const SalaryScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资 · 年度对账（v0.15.9）：年视图的年度对账卡（已录月份 / 全年收入）。
+    slug: '121_salary_year_reconcile',
+    title: '工资 · 年度对账',
+    build: (db) async => const SalaryScreen(initialYearMode: true),
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
     // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
     // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
@@ -1873,6 +1979,8 @@ const Map<String, double> visualScrollDown = {
   '114_salary_piece': 500,
   // 支持者页的工资开关卡在来信与圣诞外观之间；入口行在开关下方。
   '116_supporter_salary_on': 320,
+  // 资料填写页（v0.15.9）：底部「生成资料」按钮要在图里看得到。
+  '119_salary_ai_brief': 2000,
 };
 
 /// 打赏弹层的宿主 —— **只为工装存在，不进 `lib/`**。

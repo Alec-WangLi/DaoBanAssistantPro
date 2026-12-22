@@ -410,6 +410,20 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
     );
   }
 
+  /// 默认月度奖金：标签写明「每月固定才填」，下面补一句说明（v0.15.9）。
+  Widget _bonusField() {
+    final muted = AppTokens.inkMuted(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _yuanField('bonus', L10n.salaryDefaultBonusLabel),
+        const SizedBox(height: AppTokens.gapIconText),
+        Text(L10n.salaryDefaultBonusHint,
+            style: AppTokens.microText.copyWith(color: muted)),
+      ],
+    );
+  }
+
   Widget _numField(String key, String label, {String? suffix}) {
     return GlassField(
       label: label,

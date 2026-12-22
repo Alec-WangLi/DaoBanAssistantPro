@@ -59,10 +59,12 @@ class GlassField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 标签用**次要说明那一档 + 次要文字明度**（与「我的」页那些行内标签同一档）。
-        // `maxLines: 1` + 省略号：窄窗（200dp）里「班次名称」这种四字标签要能收。
+        // `maxLines: 2` + 省略号：窄窗（200dp）与「默认月度奖金（每月固定才填）」
+        // 这类长标签在 320 宽 / 特大字号 / 英文下允许折成两行，不许被截成
+        // 「默认月度奖金（每…」（D12；既有标签一行放得下时逐像素不变）。
         Text(
           label,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppTokens.labelSecondary.copyWith(
             color: AppTokens.inkMuted(context),
