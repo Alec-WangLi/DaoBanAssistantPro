@@ -1,7 +1,7 @@
 package com.daoban.shiftassistantpro
 
 /**
- * 三张固定卡。**尺寸与内容都在编译期定死**（`resizeMode="none"`），
+ * 固定卡（v0.15.14 起四张）。**尺寸与内容都在编译期定死**（`resizeMode="none"`），
  * 运行期不再分档 —— 这是本轮重做的全部要点：一张卡只为它自己的尺寸排版。
  */
 enum class WidgetVariant {
@@ -13,4 +13,7 @@ enum class WidgetVariant {
 
     /** 4×5 整月：月份标题 + 周几行 + 6×7 格。 */
     MONTH,
+
+    /** 4×2 工资 / 工时（v0.15.14）：今日工作倒计时 + 本月累计工时 + 发薪日 / 预计工资。 */
+    WORK,
 }

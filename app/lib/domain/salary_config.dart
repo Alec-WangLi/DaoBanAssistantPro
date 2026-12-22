@@ -150,6 +150,7 @@ class SalaryConfig {
     this.monthAdjustments = const <int, int>{},
     this.monthlyBonusOverrides = const <int, int>{},
     this.yearEndBonuses = const <int, int>{},
+    this.payday = 0,
   });
 
   final SalaryPayMode mode;
@@ -265,6 +266,10 @@ class SalaryConfig {
   /// 某个年 / 月的年终奖（分）：键 = 年 × 100 + 月，只在该月生效；非负，0 不入表。
   final Map<int, int> yearEndBonuses;
 
+  /// 每月发薪日（1–31；0 = 未设置）。桌面「工资 / 工时」卡的发薪日倒计时用它；
+  /// 当月没有这一天时按当月最后一天算（如 31 → 2 月 28/29 日）。v0.15.14。
+  final int payday;
+
   /// 某年某月的月度奖金覆盖值（分）；没设过返回 null（走默认 [bonusCents]）。
   int? monthlyBonusOverrideFor(int year, int month) =>
       monthlyBonusOverrides[year * 100 + month];
@@ -346,6 +351,7 @@ class SalaryConfig {
     Map<int, int>? monthAdjustments,
     Map<int, int>? monthlyBonusOverrides,
     Map<int, int>? yearEndBonuses,
+    int? payday,
   }) {
     return SalaryConfig(
       mode: mode ?? this.mode,
@@ -405,6 +411,7 @@ class SalaryConfig {
       monthlyBonusOverrides:
           monthlyBonusOverrides ?? this.monthlyBonusOverrides,
       yearEndBonuses: yearEndBonuses ?? this.yearEndBonuses,
+      payday: payday ?? this.payday,
     );
   }
 
@@ -473,6 +480,7 @@ class SalaryConfig {
         'monthlyBonusOverrides':
             monthlyBonusOverridesToJson(monthlyBonusOverrides),
         'yearEndBonuses': yearEndBonusesToJson(yearEndBonuses),
+        'payday': payday,
       };
 
   /// 容错解析：任何脏值 / 缺字段 / 越界值退回默认值或夹到合法区间，
@@ -579,6 +587,8 @@ class SalaryConfig {
       monthlyBonusOverrides:
           monthlyBonusOverridesFromJson(raw['monthlyBonusOverrides']),
       yearEndBonuses: yearEndBonusesFromJson(raw['yearEndBonuses']),
+      // 旧 JSON 没这个键 → 0（未设置）；越界夹到 0..31。
+      payday: intOf('payday', d.payday, min: 0, max: 31),
     );
   }
 

@@ -21,6 +21,7 @@ import 'package:shiftassistantpro/core/clock.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
+import 'package:shiftassistantpro/domain/salary_config.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_service.dart';
 import 'package:shiftassistantpro/features/home/home_shell.dart';
@@ -280,6 +281,79 @@ void main() {
     await _pumpFrames(tester);
     expect(pushes, isNotEmpty, reason: '清掉备注没重推 —— 卡片上还留着已删的备注');
     expect(todayRow()['note'], L10n.dayExtraNoteLine('看病', null));
+
+    await _disposeShell(tester);
+  });
+
+  // v0.15.14：工资工时卡的数据（发薪日 / 预计工资 / 支持者开关）全在快照里 ——
+  // App 里改工资配置或拨开关的那一刻，HomeShell 必须监听并重推，否则桌面卡片要
+  // 等到下次冷启动才变。
+  testWidgets('v0.15.14 改发薪日 / 切显示金额开关 / 关工资功能：HomeShell 重推快照',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'onboarded': true,
+      'lastSeenVersion': appVersion,
+      'supporterUnlocked': true,
+      'salaryEnabled': true,
+      'salaryConfig':
+          jsonEncode(const SalaryConfig(basicCents: 500000, payday: 15).toJson()),
+    });
+    const channel = MethodChannel('com.daoban.shiftassistantpro/settings');
+    final pushes = <Map<String, dynamic>>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'widgetPushSnapshot') {
+        pushes.add(jsonDecode((call.arguments as Map)['json'] as String)
+            as Map<String, dynamic>);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final db = AppDatabase.forTesting(
+        NativeDatabase.opened(sqlite3.sqlite3.openInMemory()));
+    final repo = AppRepository(db);
+    await repo.ensureSeeded();
+
+    await _pumpShell(tester, db: db);
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty, reason: '前提：冷启动应当推过一次快照');
+    expect((pushes.last['workCard'] as Map)['payday'], 15);
+    expect((pushes.last['workCard'] as Map)['salaryText'], isNull,
+        reason: '显示金额开关默认关');
+
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(HomeShell)),
+            listen: false);
+
+    // ① 改发薪日 → 重推。
+    pushes.clear();
+    await container.read(appSettingsProvider.notifier).setSalaryConfigJson(
+        jsonEncode(const SalaryConfig(basicCents: 500000, payday: 10).toJson()));
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty, reason: '改了发薪日没重推 —— 桌面倒计时还是旧天数');
+    expect((pushes.last['workCard'] as Map)['payday'], 10);
+
+    // ② 打开「在桌面小组件显示预计工资」→ 重推且金额出现。
+    pushes.clear();
+    await container
+        .read(appSettingsProvider.notifier)
+        .setShowSalaryOnWidget(true);
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty, reason: '打开显示金额开关后没重推');
+    final wc = pushes.last['workCard'] as Map;
+    expect(wc['salaryText'], isNotNull);
+    expect(wc['salaryText'] as String, contains('¥'));
+
+    // ③ 关掉工资功能 → 重推且发薪 / 金额一起消失。
+    pushes.clear();
+    await container.read(appSettingsProvider.notifier).setSalaryEnabled(false);
+    await _pumpFrames(tester);
+    expect(pushes, isNotEmpty, reason: '关掉工资功能后没重推');
+    expect((pushes.last['workCard'] as Map)['salaryText'], isNull);
+    expect((pushes.last['workCard'] as Map)['payday'], isNull);
+    expect(jsonEncode(pushes.last).contains('¥'), false);
 
     await _disposeShell(tester);
   });

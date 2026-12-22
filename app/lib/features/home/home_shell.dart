@@ -15,6 +15,7 @@ import '../../core/update_checker.dart';
 import '../../data/app_repository.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/lunar_info.dart';
+import '../../domain/piece_work.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_ringing_screen.dart';
@@ -113,9 +114,18 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // 只 select 语言的话，**换主色 / 换主题档之后桌面那张卡停在旧配色上** ——
     // 与 v0.10.21 修过的「换语言不重推」是同一类静默失效（`home_shell_nav_test.dart`
     // 的「换主色：必须重推快照」钉着这条；那是最终审查抓出来的回归）。
+    // v0.15.14：工资工时卡的输入（工资配置里的发薪日、支持者开关、桌面显示金额
+    // 开关、逐日日期覆盖）也在快照里 —— 漏一样就会「App 里改了、桌面不动」。
     ref.listenManual(
-        appSettingsProvider.select((s) =>
-            (themeMode: s.themeMode, accent: s.accentColor, language: s.language)),
+        appSettingsProvider.select((s) => (
+              themeMode: s.themeMode,
+              accent: s.accentColor,
+              language: s.language,
+              salaryConfigJson: s.salaryConfigJson,
+              salaryFeatureActive: s.salaryFeatureActive,
+              showSalaryOnWidget: s.showSalaryOnWidget,
+              salaryDayOverridesJson: s.salaryDayOverridesJson,
+            )),
         (_, __) => _scheduleWidgetPush());
     // 待办变化也要重推：徽章上的「N 项待办」是快照里的一个数，而这条流
     // （eventsProvider）此前**没有任何推送触发** —— 勾掉一条待办之后桌面上的
@@ -126,6 +136,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // 下次冷启动或改排班才跟上 —— 与 eventsProvider 同一类静默滞后。
     ref.listenManual(dayNotesProvider, (_, __) => _scheduleWidgetPush());
     ref.listenManual(dayExtrasProvider, (_, __) => _scheduleWidgetPush());
+    // 计件记录也是「预计工资」的输入（计件制），变了要重推。
+    ref.listenManual(pieceEntriesProvider, (_, __) => _scheduleWidgetPush());
     // 法定节假日数据换了（自动同步或「关于」页里的手动更新）：快照里带
     // `lunarIsHoliday`，不重推的话桌面那张卡还挂着旧的红标。
     holidayDataRevision.addListener(_onHolidayDataChanged);
@@ -377,6 +389,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
           const <int, Map<int, String>>{},
       dayExtras: ref.read(dayExtrasProvider).valueOrNull ??
           const <int, Map<int, DayExtra>>{},
+      pieceEntries: ref.read(pieceEntriesProvider).valueOrNull ??
+          const <PieceEntry>[],
     );
     if (!mounted) return;
     if (pushed) return;

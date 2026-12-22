@@ -10,6 +10,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/day_extra.dart';
+import '../../domain/piece_work.dart';
+import '../../domain/salary_calc.dart';
+import '../../domain/salary_config.dart';
 import '../../domain/schedule_chain.dart';
 import '../../state/app_settings.dart';
 import 'widget_snapshot.dart';
@@ -95,11 +98,38 @@ class WidgetService {
     /// 自动反映在键里，不需要在这里另记一份。
     DayNotesByDay dayNotes = const <int, Map<int, String>>{},
     DayExtrasByDay dayExtras = const <int, Map<int, DayExtra>>{},
+    /// 计件记录（v0.15.14）：只有工资工时卡显示「预计工资」且计薪方式是计件时
+    /// 才用得到；不传按空表算（`WidgetService.push` 的直接调用方 / 用例）。
+    List<PieceEntry> pieceEntries = const <PieceEntry>[],
   }) async {
     final DateTime now = appNow();
     String json;
     String key;
     try {
+      // 工资工时卡的「预计工资」：只有支持者功能生效、配置已填过、且用户在工资
+      // 设置页打开了「在桌面显示预计工资」时才现算（口径与工资页同源：
+      // `salaryForCalendarMonth`）。算失败按「不显示」降级，不让整份快照推不出去。
+      final SalaryConfig salaryCfg =
+          parseSalaryConfig(settings.salaryConfigJson);
+      int? salaryEstimateCents;
+      if (settings.salaryFeatureActive &&
+          salaryCfg.isConfigured &&
+          settings.showSalaryOnWidget) {
+        try {
+          salaryEstimateCents = salaryForCalendarMonth(
+            config: salaryCfg,
+            month: DateTime(now.year, now.month, 1),
+            chain: chain,
+            extras: dayExtras,
+            dayOverrides:
+                salaryDayOverridesFromJson(settings.salaryDayOverridesJson),
+            pieceEntries: pieceEntries,
+          ).grossBeforeTaxCents;
+        } catch (_) {
+          // 工资估算失败只是卡片少一行金额，不影响倒计时与工时 —— 静默降级。
+          salaryEstimateCents = null;
+        }
+      }
       final Map<String, Object?> snap = buildWidgetSnapshot(
         chain: chain,
         now: now,
@@ -108,6 +138,10 @@ class WidgetService {
         todayTodoCount: todayTodoCount,
         dayNotes: dayNotes,
         dayExtras: dayExtras,
+        salaryConfig: salaryCfg,
+        salaryFeatureActive: settings.salaryFeatureActive,
+        showSalaryOnWidget: settings.showSalaryOnWidget,
+        salaryEstimateCents: salaryEstimateCents,
       );
       json = jsonEncode(snap);
       // 去重键 = **内容本身**，只把「生成时刻」那一项换成常量（它每次都不同，但它不是

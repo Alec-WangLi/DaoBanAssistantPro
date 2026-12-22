@@ -1,4 +1,5 @@
-// 三张固定卡的结构护栏 —— 扫源码，把「编译期没有保护」的三处约定钉住。
+// 固定卡的结构护栏 —— 扫源码，把「编译期没有保护」的三处约定钉住。
+// （v0.15.14 起是第 4 张卡「工资 / 工时」：WORK / 4×2，下面的名单与尺寸表同步加上它。）
 //
 // 为什么需要它：这一版把「尺寸分档」换成了「三张各自注册的固定卡」，而三处关键约定
 // 都是字符串/数字，编译器一点忙都帮不上：
@@ -52,12 +53,13 @@ void main() {
         reason: 'Root + 42 格 = 43 个槽位；基数不够时末格会进位撞上下一个实例的 Root');
   });
 
-  test('三张卡的 provider 与刷新广播都在 manifest 里显式声明', () {
+  test('四张卡的 provider 与刷新广播都在 manifest 里显式声明', () {
     final manifest = _read('android/app/src/main/AndroidManifest.xml');
     for (final cls in [
       '.WeekStripWidgetProvider',
       '.TodayCardWidgetProvider',
       '.MonthWidgetProvider',
+      '.WorkWidgetProvider',
       '.WidgetRefreshReceiver',
     ]) {
       expect(manifest.contains('android:name="$cls"'), true,
@@ -67,18 +69,20 @@ void main() {
       'widget_week_strip_info',
       'widget_today_info',
       'widget_month_info',
+      'widget_work_info',
     ]) {
       expect(manifest.contains('@xml/$info'), true,
           reason: '缺 $info 的 meta-data 时那张卡拿不到 appwidget-provider 声明');
     }
   });
 
-  test('三份 info.xml：不可拉伸，且 min 尺寸与 targetCell 同源（70n-30）', () {
-    // (文件, 格宽, 格高)
+  test('四份 info.xml：不可拉伸，且 min 尺寸与 targetCell 同源（70n-30）', () {
+    // (文件, 格宽, 格高)；v0.15.14 新增第 4 张固定卡 widget_work_info（4×2）。
     const cards = [
       ('widget_week_strip_info.xml', 4, 1),
       ('widget_today_info.xml', 4, 3),
       ('widget_month_info.xml', 4, 5),
+      ('widget_work_info.xml', 4, 2),
     ];
     for (final (file, w, h) in cards) {
       final xml = _read('android/app/src/main/res/xml/$file');

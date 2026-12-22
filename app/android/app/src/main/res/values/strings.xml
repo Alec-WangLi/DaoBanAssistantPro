@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  只有三张卡在系统 picker 里的名字。
+  只有四张卡在系统 picker 里的名字（v0.15.14 加第 4 张「工资工时」）。
   它们由 manifest 的 `android:label` 引用，**在安装时按系统语言解析** ——
   跟不了 App 内的语言开关（Android 平台边界：manifest 标签解析得比 Dart 早）。
   App 名本身仍在 manifest 里写死中文，本轮不动（改英文产品名是另一件事）。
@@ -9,6 +9,7 @@
     <string name="widget_week_strip_name">倒班助手Pro · 本周</string>
     <string name="widget_today_name">倒班助手Pro · 今日</string>
     <string name="widget_month_name">倒班助手Pro · 整月</string>
+    <string name="widget_work_name">倒班助手Pro · 工资工时</string>
 
     <!-- 降级态那一句（见 layout/widget_placeholder.xml 头注释）。
          走资源而不是 Kotlin 字面量：这样英文设备能拿到 values-en 那份，

@@ -9,6 +9,7 @@
 // ⚠️ **推失败不许记「已推」**：那条「装完新版先打开一次 App」的兜底重试，靠的正是
 // 回前台那一次；记错了它就永远不再试，桌面小组件会一直挂着升级前那一次的渲染。
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -19,6 +20,7 @@ import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
+import 'package:shiftassistantpro/domain/salary_config.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/domain/shift_templates.dart';
 import 'package:shiftassistantpro/features/widget/widget_service.dart';
@@ -307,5 +309,94 @@ void main() {
       isNull,
       reason: '成功后没清原因 —— 下一次真失败时那条提示会被旧原因骗过去',
     );
+  });
+
+  // ── v0.15.14：工资工时卡快照的推送与隐私闸门 ─────────────────────────────
+  test('v0.15.14 改发薪日 / 切显示金额开关 / 切支持者开关都要重推，未开启时金额绝不进快照',
+      () async {
+    final (_, ScheduleChain chain, _) = await _seedChain();
+    const cfg1 = SalaryConfig(basicCents: 500000, payday: 15);
+    const cfg2 = SalaryConfig(basicCents: 500000, payday: 10);
+    final base = AppSettings(
+      supporterUnlocked: true,
+      salaryEnabled: true,
+      salaryConfigJson: jsonEncode(cfg1.toJson()),
+    );
+    final moved = AppSettings(
+      supporterUnlocked: true,
+      salaryEnabled: true,
+      salaryConfigJson: jsonEncode(cfg2.toJson()),
+    );
+    final shown = AppSettings(
+      supporterUnlocked: true,
+      salaryEnabled: true,
+      showSalaryOnWidget: true,
+      salaryConfigJson: jsonEncode(cfg2.toJson()),
+    );
+    final locked = AppSettings(
+      supporterUnlocked: false,
+      salaryEnabled: true,
+      showSalaryOnWidget: true,
+      salaryConfigJson: jsonEncode(cfg2.toJson()),
+    );
+    final disabled = AppSettings(
+      supporterUnlocked: true,
+      salaryEnabled: false,
+      showSalaryOnWidget: true,
+      salaryConfigJson: jsonEncode(cfg2.toJson()),
+    );
+
+    final sent = <Map<String, dynamic>>[];
+    var pushes = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (MethodCall call) async {
+      if (call.method != 'widgetPushSnapshot') return null;
+      pushes++;
+      sent.add(jsonDecode((call.arguments as Map)['json'] as String)
+          as Map<String, dynamic>);
+      return true;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, null));
+
+    Future<void> pushWith(AppSettings s) => WidgetService.push(
+        chain: chain, settings: s, todayTodoCount: 3);
+
+    // ① 初始：发薪日 15，金额默认关。
+    await pushWith(base);
+    await pushWith(base); // 去重
+    expect(pushes, 1);
+    expect((sent.last['workCard'] as Map)['payday'], 15);
+    expect((sent.last['workCard'] as Map)['salaryText'], isNull);
+    expect(jsonEncode(sent.last).contains('¥'), false,
+        reason: '显示金额开关默认关，快照里不该出现任何金额');
+
+    // ② 改发薪日 → 重推。
+    await pushWith(moved);
+    expect(pushes, 2, reason: '改发薪日后没重推 —— 桌面上的发薪日倒计时还是旧的');
+    expect((sent.last['workCard'] as Map)['payday'], 10);
+
+    // ③ 打开「显示预计工资」→ 重推，金额出现。
+    await pushWith(shown);
+    expect(pushes, 3, reason: '打开显示金额开关后没重推');
+    final wc = sent.last['workCard'] as Map;
+    expect(wc['salaryText'], isNotNull);
+    expect(wc['salaryMonth'], kAnchor.year * 100 + kAnchor.month);
+    expect(wc['salaryText'] as String, contains('¥'));
+
+    // ④ 解锁撤销（支持者未解锁）→ 重推且金额/发薪全消失。
+    await pushWith(locked);
+    expect(pushes, 4, reason: '支持者解锁状态变了，快照内容变了，应当重推');
+    expect((sent.last['workCard'] as Map)['salaryText'], isNull);
+    expect((sent.last['workCard'] as Map)['payday'], isNull);
+    expect(jsonEncode(sent.last).contains('¥'), false);
+
+    // ⑤ 工资功能关掉（已解锁但 salaryEnabled=false）→ 快照与 ④ 逐字节相同，去重不推，
+    // 且依然没有任何金额。
+    await pushWith(disabled);
+    expect(pushes, 4, reason: '两种关法生成的快照相同，去重应当拦住');
+    expect((sent.last['workCard'] as Map)['salaryText'], isNull);
+    expect(jsonEncode(sent.last).contains('¥'), false);
   });
 }

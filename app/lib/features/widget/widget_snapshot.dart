@@ -19,8 +19,10 @@ import '../../core/l10n.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/day_summary.dart';
 import '../../domain/lunar_info.dart';
+import '../../domain/salary_config.dart';
 import '../../domain/schedule_chain.dart';
 import '../../domain/shift_rotation.dart';
+import '../../domain/shift_stats.dart';
 import '../calendar/calendar_lane_view.dart';
 
 /// 快照格式版本。原生按它判断能不能解析 —— 对不上就按「无快照」走降级态。
@@ -67,6 +69,27 @@ const int kWidgetSnapshotMaxDays = 240;
   return (from: from, to: to);
 }
 
+/// 距下一次发薪还有几天（v0.15.14 工资工时卡）。
+///
+/// [payday] 是每月发薪日 1–31；当月没有这一天时**按当月最后一天算**（31 → 2 月
+/// 28/29 日、4 月 30 日）。今天就是发薪日返回 0；否则返回未来最近一个发薪日的
+/// 天数。非法 [payday]（0 / 越界）返回 null（卡上不显示发薪日）。
+///
+/// **按日烘焙**进 `days[].paydayInDays`：跨天刷新时原生只重渲染旧快照、不跑
+/// Dart，所以规则只在 Dart 这一处，Kotlin 只读烘焙好的数字。
+int? paydayDaysLeft(DateTime date, int payday) {
+  if (payday < 1 || payday > 31) return null;
+  final daysInThis = DateTime(date.year, date.month + 1, 0).day;
+  final eff = payday > daysInThis ? daysInThis : payday;
+  final d = date.day;
+  if (d == eff) return 0;
+  if (d < eff) return eff - d;
+  final next = DateTime(date.year, date.month + 1, 1);
+  final daysNext = DateTime(next.year, next.month + 1, 0).day;
+  final effNext = payday > daysNext ? daysNext : payday;
+  return (daysInThis - d) + effNext;
+}
+
 /// 生成快照。纯函数：当前时刻由 [now] 传入，不读 `DateTime.now()`。
 ///
 /// [themeMode] 是 `'system' | 'light' | 'dark'` —— **模式，不是解析结果**。
@@ -91,8 +114,20 @@ Map<String, Object?> buildWidgetSnapshot({
   /// 快照、不跑 Dart，挂 `todayCard` 的话每天过零点它就消失）。
   DayNotesByDay dayNotes = const <int, Map<int, String>>{},
   /// 按天请假 / 加班记录（`day → scheduleId → DayExtra`）—— 信息卡里的「请假备注」
-  /// 「加班备注」行就来自这里。
+  /// 「加班备注」行就来自这里。v0.15.14 起也参与 `days[].workMinutes` 的计算
+  /// （与 `shiftStatsFor` 同一口径：班次时长扣请假 + 加班）。
   DayExtrasByDay dayExtras = const <int, Map<int, DayExtra>>{},
+  /// 工资配置（v0.15.14）：只有 [salaryFeatureActive] 为真且配置已填过时，
+  /// 发薪日与预计工资才会进快照。
+  SalaryConfig? salaryConfig,
+  /// 支持者功能是否生效（`supporterUnlocked && salaryEnabled`）。为假时快照里
+  /// **不出现任何**发薪日 / 金额字段 —— 这是隐私与功能闸门的最后一道。
+  bool salaryFeatureActive = false,
+  /// 是否在桌面显示本月预计工资（工资设置页的开关，**默认关**）。
+  bool showSalaryOnWidget = false,
+  /// 本月预计应发（分，`salaryForCalendarMonth().grossBeforeTaxCents`），由调用方
+  /// 在 [showSalaryOnWidget] 为真时算好传入；为假时即使传了也会被丢掉。
+  int? salaryEstimateCents,
 }) {
   final today = dateOnly(now);
   final nowMs = now.millisecondsSinceEpoch;
@@ -102,6 +137,20 @@ Map<String, Object?> buildWidgetSnapshot({
   final window = widgetWindow(now);
   final dayCount = dayNumber(window.to) - dayNumber(window.from) + 1;
   assert(dayCount <= kWidgetSnapshotMaxDays, '窗口算出来 $dayCount 天，超出上限');
+
+  // 工资 / 发薪两块的闸门：支持者功能生效 **且** 工资配置已填过。
+  final salaryOn =
+      salaryFeatureActive && salaryConfig != null && salaryConfig.isConfigured;
+  final int? payday = salaryOn &&
+          salaryConfig.payday >= 1 &&
+          salaryConfig.payday <= 31
+      ? salaryConfig.payday
+      : null;
+  // 金额默认不显示（隐私）：只有开关打开时才把预估金额格式化进快照。
+  final int? salaryCents =
+      salaryOn && showSalaryOnWidget ? salaryEstimateCents : null;
+  final String? salaryText =
+      salaryCents == null ? null : L10n.widgetSalaryEstimate(salaryCents);
 
   for (var i = 0; i < dayCount; i++) {
     // 本地日历日。`window.from` 是 UTC 纯日期取年月日重建成**本地**零点，
@@ -120,6 +169,10 @@ Map<String, Object?> buildWidgetSnapshot({
     }
 
     final timeParts = <String>[];
+    // 工资工时卡：当天第一个工作班次的起止时刻（epoch 毫秒），按日烘焙。跨天右移后
+    // 原生拿「今天 / 昨天」两行算倒计时目标（昨天夜班跨零点到今天的窗口也靠它）。
+    int? workStartMs;
+    int? workEndMs;
     for (final lane in lanes) {
       final s = lane.shift;
       if (s.startMinute == null || s.endMinute == null) continue;
@@ -135,6 +188,10 @@ Map<String, Object?> buildWidgetSnapshot({
         formatClock(s.endMinute!),
         s.endsNextDay,
       ));
+      if (!s.isRest && workStartMs == null) {
+        workStartMs = start.millisecondsSinceEpoch;
+        workEndMs = end.millisecondsSinceEpoch;
+      }
       if (start.millisecondsSinceEpoch > nowMs) {
         boundaries.add(start.millisecondsSinceEpoch);
       }
@@ -143,6 +200,19 @@ Map<String, Object?> buildWidgetSnapshot({
       }
     }
     final timeRange = timeParts.isEmpty ? null : timeParts.join(' / ');
+
+    // 当天工时分钟：与统计页 / 工资页同一个 `shiftStatsFor`（正常工时扣请假 + 加班，
+    // 整天请假不计；跨零点的夜班整段算在上班开始那天）。按日烘焙后，原生在渲染时
+    // 把「本月、截至今天」的行求和就是「本月累计工时」，跨天不依赖 App 刷新。
+    // 传 `isHoliday: (_) => false` 只跳过节假日计数（不影响分钟数），省掉每天一次
+    // 节假日表查找。
+    final dayWorkMinutes = shiftStatsFor(
+      chain: chain,
+      from: date,
+      to: date,
+      extras: dayExtras,
+      isHoliday: (_) => false,
+    ).totalMinutes;
 
     final lunar = lunarOf(date);
     days.add({
@@ -181,6 +251,11 @@ Map<String, Object?> buildWidgetSnapshot({
         dayExtras: dayExtras,
         dayNotes: dayNotes,
       ),
+      // v0.15.14 工资工时卡：按日烘焙，跨天对表右移后跟着那一天走。
+      'workStartMs': workStartMs,
+      'workEndMs': workEndMs,
+      'workMinutes': dayWorkMinutes,
+      'paydayInDays': payday == null ? null : paydayDaysLeft(date, payday),
       // v1 的 `abbrInk`（`AppTokens.onSolid` 算出的胶囊字色）在本版**删掉**：
       // 胶囊底从实心班次色改成 14% 淡染后，`onSolid` 给的黑/白字在淡染底上是错的
       // （深色班次的淡染底接近白，它却会给白字）。字色改走原生 `wg_ink_*`。
@@ -258,6 +333,27 @@ Map<String, Object?> buildWidgetSnapshot({
     'weekdays': L10n.weekdays,
     'months': _monthsInWindow(window.from, window.to, chain),
     'todayCard': todayCard,
+    // v0.15.14 第 4 张卡「工资 / 工时」：文案与（可选的）预计工资。
+    // 工资/发薪两块受支持者开关控制；金额另受 showSalaryOnWidget 开关（默认关）
+    // 控制 —— 未开启时 salaryText / salaryMonth 都是 null，快照里没有任何金额。
+    'workCard': {
+      'payday': payday,
+      'salaryText': salaryText,
+      'salaryMonth': salaryText == null ? null : today.year * 100 + today.month,
+      'labels': {
+        'toStart': L10n.widgetWorkToStart,
+        'toEnd': L10n.widgetWorkToEnd,
+        'done': L10n.widgetWorkDone,
+        'rest': L10n.widgetWorkRest,
+        'noShift': L10n.widgetWorkNoShift,
+        'hoursLabel': L10n.widgetWorkHoursLabel,
+        'hourUnit': L10n.widgetWorkHourUnit,
+        'minUnit': L10n.widgetWorkMinuteUnit,
+        'unitSep': L10n.widgetWorkUnitSep,
+        'paydayToday': L10n.widgetWorkPaydayToday,
+        'paydayFormat': L10n.widgetWorkPaydayFormat,
+      },
+    },
   };
 }
 

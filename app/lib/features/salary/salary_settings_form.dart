@@ -125,6 +125,8 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       'unemployment':
           _numCtrl(_plain((c.unemploymentBp / 100).toStringAsFixed(2))),
       'housing': _numCtrl(_plain((c.housingFundBp / 100).toStringAsFixed(2))),
+      // 发薪日（v0.15.14）：留空 = 0（未设置，桌面不显示发薪日倒计时）。
+      'payday': _numCtrl(c.payday == 0 ? '' : '${c.payday}'),
     };
   }
 
@@ -162,6 +164,15 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
   }
 
   int? _parseCents(String key) => parseYuanToCents(_cents[key]!.text);
+
+  /// 发薪日：留空 = 0（未设置）；1–31 合法；其余（含非整数）返回 null 由保存拦下。
+  int? _parsePayday() {
+    final raw = _nums['payday']!.text.trim();
+    if (raw.isEmpty) return 0;
+    final n = int.tryParse(raw);
+    if (n == null || n < 0 || n > 31) return null;
+    return n;
+  }
 
   double? _parseNum(String key) {
     final v = double.tryParse(_nums[key]!.text.trim().replaceAll(',', ''));
@@ -256,6 +267,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       medicalBp: bp('medical', b.medicalBp),
       unemploymentBp: bp('unemployment', b.unemploymentBp),
       housingFundBp: bp('housing', b.housingFundBp),
+      payday: _parsePayday() ?? b.payday,
     );
   }
 
@@ -335,6 +347,12 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
         return;
       }
     }
+    final payday = _parsePayday();
+    if (payday == null) {
+      showGlassSnack(context, L10n.salaryInvalidNumber(L10n.salaryPaydayLabel),
+          icon: Icons.error_outline);
+      return;
+    }
     final dailyStd = (dailyStdHours! * 60).round().clamp(60, 1440);
     final monthStd = (monthStdHours! * 60).round().clamp(60, 744 * 60);
     final monthDaysCenti = (monthDays! * 100).round().clamp(100, 3100);
@@ -373,6 +391,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       taxOtherMonthlyCents: taxOther,
       taxPriorWithheldCents: taxPrior,
       annuityCents: annuity,
+      payday: payday,
     );
     setState(() => _saving = true);
     try {
@@ -541,6 +560,22 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
         ],
         _section(L10n.salaryMonthAdjustTitle, hint: L10n.salaryHintMonthAdjust),
         _monthAdjustGroup(),
+        // v0.15.14：桌面「工资 / 工时」卡的两项设置 —— 每月发薪日（进 SalaryConfig）
+        // 与「在桌面显示预计工资」隐私开关（独立 prefs 键，默认关）。
+        _section(L10n.salaryWidgetGroup, hint: L10n.salaryPaydayHint),
+        _group([
+          _numField('payday', L10n.salaryPaydayLabel),
+          _switchRow(
+            keyName: 'salary-widget-show-amount-switch',
+            title: L10n.salaryWidgetShowAmount,
+            subtitle: L10n.salaryWidgetShowAmountHint,
+            value: ref.watch(
+                appSettingsProvider.select((s) => s.showSalaryOnWidget)),
+            onChanged: (v) => ref
+                .read(appSettingsProvider.notifier)
+                .setShowSalaryOnWidget(v),
+          ),
+        ]),
         const SizedBox(height: AppTokens.spaceLg),
         GlassActionButton(
           key: const Key('salary-save-button'),

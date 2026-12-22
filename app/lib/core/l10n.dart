@@ -1811,8 +1811,8 @@ class L10n {
       ];
   static String get guideWidgetTitle => t('桌面小组件', 'Home-screen widgets');
   static List<String> get guideWidgetDesc => [
-        t('三张固定尺寸的卡：本周条（4×1）、今日卡（4×3，底栏那张信息卡的完整版）、整月（4×5，42 格月历，标题行两边的箭头能翻前后各三个月）',
-            'Three fixed-size cards: a week strip (4×1), a today card (4×3 — the full version of the info card at the bottom of the app) and a month view (4×5, a 42-cell calendar whose title arrows step three months either way)'),
+        t('四张固定尺寸的卡：本周条（4×1）、今日卡（4×3，底栏那张信息卡的完整版）、整月（4×5，42 格月历，标题行两边的箭头能翻前后各三个月）、工资工时卡（4×2：今日工作倒计时、本月累计工时、发薪日倒计时与可选的预计工资）',
+            'Four fixed-size cards: a week strip (4×1), a today card (4×3 — the full version of the info card at the bottom of the app), a month view (4×5, a 42-cell calendar whose title arrows step three months either way) and a pay & hours card (4×2: countdown to the end of today shift, hours this month, a payday countdown and optional estimated pay)'),
         t('放上去之后不能拉伸', 'They cannot be resized once placed'),
         t('装完新版先打开一次 App —— 卡片上的班次是上次打开 App 时算好的，不打开就还是旧样子',
             'Open the app once after an update — the shifts on the card were worked out the last time the app ran, so until then they are the old ones'),
@@ -1923,12 +1923,46 @@ class L10n {
   static String get widgetSyncFailed =>
       t('桌面小组件没同步上，下次打开会自动再试', 'Widget out of sync — it will retry next time');
 
+  // ── 桌面小组件 · 工资 / 工时卡（v0.15.14）──────────────────────────────────
+  // Kotlin 侧不许有用户可见的字面量，所以这张卡的每一句文案（含工时单位与发薪日
+  // 模板）都由快照下发。`widgetWorkPaydayFormat` 里的 `%d` 由原生 String.format 填。
+  static String get widgetWorkToStart => t('距上班', 'Until start');
+  static String get widgetWorkToEnd => t('距下班', 'Until off');
+  static String get widgetWorkDone => t('已下班', 'Off work');
+  static String get widgetWorkRest => t('今日休息', 'Rest day');
+  static String get widgetWorkNoShift => t('今日无排班', 'No shift today');
+  static String get widgetWorkHoursLabel => t('本月工时', 'Hours this month');
+  static String get widgetWorkHourUnit => t('小时', 'h');
+  static String get widgetWorkMinuteUnit => t('分', 'm');
+
+  /// 小时与分钟之间的分隔：中文连写（「8小时30分」），英文空格（「8h 30m」）——
+  /// 与 [durationText] 同一口径，原生按它拼「本月工时」。
+  static String get widgetWorkUnitSep => t('', ' ');
+  static String get widgetWorkPaydayToday => t('今天发薪', 'Payday today');
+  static String get widgetWorkPaydayFormat =>
+      t('距发薪 %d 天', '%d day(s) to payday');
+
+  /// 工资工时卡上的「预计工资」整行（金额经 `formatYuan` 格式化）。
+  static String widgetSalaryEstimate(int cents) => t(
+      '预计工资 ${formatYuan(cents)}', 'Est. pay ${formatYuan(cents)}');
+
   // ── 工资计算（v0.15.4，支持者功能）────────────────────────────────────────
   //
   // 工资页的明细行、公式说明与提示。口诀：金额一律经 `formatYuan` 格式化后再
   // 传进来（带 ¥ 与千分位），时长经 `durationText` / `salaryDurationHours` ——
   // 这里不再各自拼数字格式。
   static String get salaryTitle => t('工资计算', 'Pay calculator');
+  // 桌面小组件设置（v0.15.14）：每月发薪日 + 是否在桌面显示预计工资（默认关）。
+  static String get salaryPaydayLabel => t('每月发薪日', 'Monthly payday');
+  static String get salaryPaydayHint => t(
+      '填 1–31，留空不显示发薪日倒计时；当月没有这一天时按月末算',
+      '1–31; leave empty to hide the payday countdown. Months without that day use the last day.');
+  static String get salaryWidgetGroup => t('桌面小组件', 'Home-screen widget');
+  static String get salaryWidgetShowAmount =>
+      t('在桌面小组件显示预计工资', 'Show estimated pay on the widget');
+  static String get salaryWidgetShowAmountHint => t(
+      '默认只显示发薪日倒计时；打开后卡片显示本月预计应发',
+      'Off by default: the widget shows only the payday countdown. Turn on to show this month\'s estimated gross pay.');
   static String get salaryEntryTitle => t('本月预计工资', 'This month\'s pay');
   static String get salaryEntryHint => t('按排班、请假加班与节假日自动估算', 'Estimated from your schedule, leave, overtime and holidays');
   static String get salarySupporterTitle => t('工资计算', 'Pay calculator');

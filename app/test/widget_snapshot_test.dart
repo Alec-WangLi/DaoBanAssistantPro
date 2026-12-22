@@ -13,7 +13,9 @@ import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/lunar_info.dart';
 import 'package:shiftassistantpro/domain/monthly_pattern.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
+import 'package:shiftassistantpro/domain/salary_config.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
+import 'package:shiftassistantpro/domain/shift_stats.dart';
 import 'package:shiftassistantpro/features/widget/widget_service.dart';
 import 'package:shiftassistantpro/features/widget/widget_snapshot.dart';
 
@@ -899,6 +901,221 @@ void main() {
       );
       expect(_rowOf(s, day)['hasShift'], false);
       expect(_rowOf(s, day)['note'], L10n.shiftNoteLine('今天休息'));
+    });
+  });
+
+  // ── v0.15.14：第 4 张卡「工资 / 工时」的快照字段 ───────────────────────────
+  //
+  // 这张卡的数据全部按日烘焙进 days[]（workStartMs / workEndMs / workMinutes /
+  // paydayInDays），跨天刷新时原生只重渲染旧快照、不跑 Dart，挂顶层的话过零点就
+  // 错了。工资/发薪两块受支持者开关与隐私开关双重控制，金额绝不能在未开启时
+  // 出现在快照里。
+  group('v0.15.14 工资工时卡快照', () {
+    // 2026-09-18 白班（08:30–20:30）、9-19 夜班（20:30–次日 08:30）、9-20 休班。
+    final white = DateTime(2026, 9, 18);
+    final night = DateTime(2026, 9, 19);
+    final rest = DateTime(2026, 9, 20);
+
+    Map<String, Object?> workSnap({
+      DateTime? now,
+      DayExtrasByDay dayExtras = const <int, Map<int, DayExtra>>{},
+      SalaryConfig? salaryConfig,
+      bool salaryFeatureActive = false,
+      bool showSalaryOnWidget = false,
+      int? salaryEstimateCents,
+    }) =>
+        buildWidgetSnapshot(
+          chain: _chain(_schedule()),
+          now: now ?? DateTime(2026, 9, 18, 10),
+          themeMode: 'system',
+          accent: 0xFF4F5BE8,
+          todayTodoCount: 0,
+          dayExtras: dayExtras,
+          salaryConfig: salaryConfig,
+          salaryFeatureActive: salaryFeatureActive,
+          showSalaryOnWidget: showSalaryOnWidget,
+          salaryEstimateCents: salaryEstimateCents,
+        );
+
+    Map workCardOf(Map s) => s['workCard']! as Map;
+
+    test('workStartMs / workEndMs：白班当天、夜班跨零点到次日、休班为 null', () {
+      final s = workSnap();
+      expect(_rowOf(s, white)['workStartMs'],
+          DateTime(2026, 9, 18, 8, 30).millisecondsSinceEpoch);
+      expect(_rowOf(s, white)['workEndMs'],
+          DateTime(2026, 9, 18, 20, 30).millisecondsSinceEpoch);
+      // 夜班 20:30 → 次日 08:30：结束落在第二天。
+      expect(_rowOf(s, night)['workStartMs'],
+          DateTime(2026, 9, 19, 20, 30).millisecondsSinceEpoch);
+      expect(_rowOf(s, night)['workEndMs'],
+          DateTime(2026, 9, 20, 8, 30).millisecondsSinceEpoch);
+      expect(_rowOf(s, rest)['workStartMs'], isNull);
+      expect(_rowOf(s, rest)['workEndMs'], isNull);
+    });
+
+    test('workMinutes：与 shiftStatsFor 同口径（班次时长 − 请假 + 加班），整月求和一致', () {
+      final plain = workSnap();
+      expect(_rowOf(plain, white)['workMinutes'], 720);
+      expect(_rowOf(plain, night)['workMinutes'], 720);
+      expect(_rowOf(plain, rest)['workMinutes'], 0);
+
+      // 请假扣工时、加班叠加；整天请假不计工时。
+      final extras = <int, Map<int, DayExtra>>{
+        dayNumber(white): {11: const DayExtra(leaveMinutes: 240)},
+        dayNumber(rest): {13: const DayExtra(overtimeMinutes: 120)},
+      };
+      final withExtras = workSnap(dayExtras: extras);
+      expect(_rowOf(withExtras, white)['workMinutes'], 480);
+      expect(_rowOf(withExtras, rest)['workMinutes'], 120);
+
+      // 整月求和 == shiftStatsFor 的 totalMinutes（正常 + 加班）。
+      final stats = shiftStatsFor(
+        chain: _chain(_schedule()),
+        from: DateTime(2026, 9, 1),
+        to: DateTime(2026, 9, 30),
+        extras: extras,
+      );
+      final days = (withExtras['days']! as List).cast<Map>();
+      final sum = days
+          .where((r) {
+            final d = DateTime.fromMillisecondsSinceEpoch(
+                (r['day'] as int) * Duration.millisecondsPerDay,
+                isUtc: true);
+            return d.year == 2026 && d.month == 9;
+          })
+          .fold<int>(0, (a, r) => a + (r['workMinutes'] as int));
+      expect(sum, stats.totalMinutes);
+    });
+
+    test('paydayDaysLeft：今天发薪 / 当月没有该日按月末 / 跨月跨年', () {
+      // 31 号：2 月按最后一天（2027 平年 28 日、2028 闰年 29 日）。
+      expect(paydayDaysLeft(DateTime(2027, 2, 27), 31), 1);
+      expect(paydayDaysLeft(DateTime(2027, 2, 28), 31), 0);
+      expect(paydayDaysLeft(DateTime(2027, 3, 1), 31), 30);
+      expect(paydayDaysLeft(DateTime(2028, 2, 28), 31), 1);
+      expect(paydayDaysLeft(DateTime(2028, 2, 29), 31), 0);
+      // 31 号在 30 天的月份同样落到月末。
+      expect(paydayDaysLeft(DateTime(2026, 11, 30), 31), 0);
+      expect(paydayDaysLeft(DateTime(2026, 12, 1), 31), 30);
+      // 跨年：12 月 20 日 → 次年 1 月 15 日。
+      expect(paydayDaysLeft(DateTime(2026, 12, 20), 15), 26);
+      // 普通 15 号。
+      expect(paydayDaysLeft(DateTime(2026, 10, 15), 15), 0);
+      expect(paydayDaysLeft(DateTime(2026, 10, 14), 15), 1);
+      expect(paydayDaysLeft(DateTime(2026, 10, 16), 15), 30);
+      // 非法值返回 null。
+      expect(paydayDaysLeft(DateTime(2026, 10, 15), 0), isNull);
+      expect(paydayDaysLeft(DateTime(2026, 10, 15), 32), isNull);
+    });
+
+    test('days[].paydayInDays 按日烘焙（支持者开启 + 工资已配置 + 设了发薪日）', () {
+      const cfg = SalaryConfig(basicCents: 500000, payday: 15);
+      final s = workSnap(
+        now: DateTime(2026, 10, 14, 9),
+        salaryConfig: cfg,
+        salaryFeatureActive: true,
+      );
+      expect(_rowOf(s, DateTime(2026, 10, 14))['paydayInDays'], 1);
+      expect(_rowOf(s, DateTime(2026, 10, 15))['paydayInDays'], 0);
+      expect(_rowOf(s, DateTime(2026, 10, 16))['paydayInDays'], 30);
+      expect(workCardOf(s)['payday'], 15);
+
+      // 发薪日未设置 → 全部 null。
+      final unset = workSnap(
+        now: DateTime(2026, 10, 14, 9),
+        salaryConfig: const SalaryConfig(basicCents: 500000),
+        salaryFeatureActive: true,
+      );
+      expect(_rowOf(unset, DateTime(2026, 10, 14))['paydayInDays'], isNull);
+      expect(workCardOf(unset)['payday'], isNull);
+    });
+
+    test('隐私与支持者闸门：未开启 / 未配置 / 开关关时金额绝不进快照', () {
+      const cfg = SalaryConfig(basicCents: 500000, payday: 15);
+      const amountCents = 1234567; // 虚构数字：¥12,345.67
+      String encoded(Map s) => jsonEncode(s);
+
+      // ① 支持者功能关着（即使调用方误传了金额）→ 发薪与金额全不出现。
+      final off = workSnap(
+        salaryConfig: cfg,
+        salaryFeatureActive: false,
+        showSalaryOnWidget: true,
+        salaryEstimateCents: amountCents,
+      );
+      expect(workCardOf(off)['salaryText'], isNull);
+      expect(workCardOf(off)['salaryMonth'], isNull);
+      expect(workCardOf(off)['payday'], isNull);
+      expect(_rowOf(off, white)['paydayInDays'], isNull);
+      expect(encoded(off).contains('12,345'), false);
+      expect(encoded(off).contains('$amountCents'), false);
+      expect(workCardOf(off).containsKey('salaryCents'), false);
+
+      // ② 工资未配置 → 整块隐藏。
+      final unconfigured = workSnap(
+        salaryConfig: const SalaryConfig(payday: 15),
+        salaryFeatureActive: true,
+        showSalaryOnWidget: true,
+        salaryEstimateCents: amountCents,
+      );
+      expect(workCardOf(unconfigured)['salaryText'], isNull);
+      expect(workCardOf(unconfigured)['payday'], isNull);
+
+      // ③ 默认关着「显示预计工资」→ 只有发薪日天数，没有任何金额。
+      final hidden = workSnap(
+        salaryConfig: cfg,
+        salaryFeatureActive: true,
+        salaryEstimateCents: amountCents,
+      );
+      expect(workCardOf(hidden)['payday'], 15);
+      expect(_rowOf(hidden, white)['paydayInDays'], isNotNull);
+      expect(workCardOf(hidden)['salaryText'], isNull);
+      expect(workCardOf(hidden)['salaryMonth'], isNull);
+      expect(encoded(hidden).contains('12,345'), false);
+      expect(encoded(hidden).contains('$amountCents'), false);
+
+      // ④ 开关打开 → 金额出现，且带生成月份（跨月后原生据此隐藏旧估算）。
+      final shown = workSnap(
+        salaryConfig: cfg,
+        salaryFeatureActive: true,
+        showSalaryOnWidget: true,
+        salaryEstimateCents: amountCents,
+      );
+      expect(workCardOf(shown)['salaryText'], L10n.widgetSalaryEstimate(amountCents));
+      expect(workCardOf(shown)['salaryText'], contains('12,345.67'));
+      expect(workCardOf(shown)['salaryMonth'], 202609);
+
+      // ⑤ 开关打开但支持者功能关着 → 仍不出现。
+      final gated = workSnap(
+        salaryConfig: cfg,
+        salaryFeatureActive: false,
+        showSalaryOnWidget: true,
+        salaryEstimateCents: amountCents,
+      );
+      expect(workCardOf(gated)['salaryText'], isNull);
+      expect(encoded(gated).contains('12,345'), false);
+    });
+
+    test('文案全部由 Dart 侧下发（中英随 L10n），原生不写中文字面量', () {
+      final zh = workCardOf(workSnap())['labels']! as Map;
+      expect(zh['toStart'], L10n.widgetWorkToStart);
+      expect(zh['toEnd'], L10n.widgetWorkToEnd);
+      expect(zh['done'], L10n.widgetWorkDone);
+      expect(zh['rest'], L10n.widgetWorkRest);
+      expect(zh['noShift'], L10n.widgetWorkNoShift);
+      expect(zh['hoursLabel'], L10n.widgetWorkHoursLabel);
+      expect(zh['hourUnit'], L10n.widgetWorkHourUnit);
+      expect(zh['minUnit'], L10n.widgetWorkMinuteUnit);
+      expect(zh['unitSep'], L10n.widgetWorkUnitSep);
+      expect(zh['paydayToday'], L10n.widgetWorkPaydayToday);
+      expect(zh['paydayFormat'], L10n.widgetWorkPaydayFormat);
+
+      L10n.locale = 'en';
+      addTearDown(() => L10n.locale = 'zh');
+      final en = workCardOf(workSnap())['labels']! as Map;
+      expect(en['toEnd'], 'Until off');
+      expect(en['hoursLabel'], isNot(zh['hoursLabel']));
+      expect(en['paydayFormat'], contains('%d'));
     });
   });
 }

@@ -387,4 +387,37 @@ void main() {
         800000);
     expect(yearEndBonusInRange(cfg, day(2026, 10, 1), day(2026, 10, 31)), 0);
   });
+
+  // ── v0.15.14：发薪日（桌面工资工时卡用）──────────────────────────────────
+  group('v0.15.14 发薪日 payday', () {
+    test('默认 0（未设置）；copyWith 可改；JSON 往返保留', () {
+      expect(const SalaryConfig().payday, 0);
+      const c = SalaryConfig(basicCents: 500000, payday: 15);
+      expect(c.payday, 15);
+      expect(c.copyWith(payday: 31).payday, 31);
+      expect(c.copyWith(basicCents: 1).payday, 15);
+      final back = SalaryConfig.fromJson(c.toJson());
+      expect(back.payday, 15);
+      expect(back, c);
+    });
+
+    test('旧 JSON 没有 payday 键 → 读成 0（不需要迁移）', () {
+      final old = <String, Object?>{
+        'version': 1,
+        'mode': 'monthly',
+        'basicCents': 500000,
+      };
+      final c = SalaryConfig.fromJson(old);
+      expect(c.payday, 0);
+      expect(c.basicCents, 500000);
+    });
+
+    test('容错：越界夹到 0..31，脏类型退回 0', () {
+      expect(SalaryConfig.fromJson({'payday': 99}).payday, 31);
+      expect(SalaryConfig.fromJson({'payday': -3}).payday, 0);
+      expect(SalaryConfig.fromJson({'payday': 15.4}).payday, 15);
+      expect(SalaryConfig.fromJson({'payday': '15'}).payday, 0);
+      expect(SalaryConfig.fromJson({'payday': null}).payday, 0);
+    });
+  });
 }

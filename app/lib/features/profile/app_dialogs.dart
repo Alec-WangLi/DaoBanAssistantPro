@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.14\n'
+    '· 新增第 4 张桌面小组件「工资工时」（4×2）：今日工作倒计时（上班前倒数到上班、上班中倒数到下班，下班 / 休息日 / 无排班显示对应短文案；原生每秒自己走，跨零点的夜班也算得对）+ 本月累计工时（截至今天的正常工时与加班，与统计页同口径）+ 发薪日倒计时（在「工资设置 → 桌面小组件」填每月发薪日 1–31，当月没有这一天按月末算；留空则不显示）\n'
+    '· 预计工资默认隐藏：工资设置页新增「在桌面小组件显示预计工资」开关（默认关），打开后才显示本月预计应发；发薪日与预计工资整块受支持者工资开关控制，未开启或未配置工资时不显示；在 App 里改发薪日、改工资或拨开关，桌面卡片立刻更新\n'
+    '· 没有新表、没有数据库迁移（发薪日存在工资配置 JSON 里，旧配置自动读成未设置），覆盖安装即可，原有数据全部保留；新卡在桌面小部件里单独添加，已有的三张卡不受影响\n'
+    '\n'
         'v0.15.13\n'
     '· 桌面「今日」小组件现在会显示您当天写的备注：调班备注（「备注：…」）与请假 / 加班备注（「请假备注：…」「加班备注：…」），与日历页底部信息卡同源同格式；没有备注的日子卡片与原来完全一样\n'
     '· 备注最多显示两行，超出用省略号收尾；在 App 里改了当天的备注，回到桌面卡片立刻更新\n'
@@ -94,15 +99,14 @@ const String _changelogZh =
         'v0.15.5\n'
     '· 修了工资计算的三处小问题：年视图里只在某几个月记了计件或补记工时，顶部却仍提示「这段时间还没有记录」；「反推时薪」没算上手动覆盖的日期性质，算出的时薪跟工资页对不上；计件明细的副标题改写成「3 件 · 合计 ¥7.50」，不再让人误当成单价\n'
     '\n'
-        'v0.15.4\n'
-    '· 「工资计算」上线（支持者专属功能开关）：在「我的 → 支持者 → 支持者功能」打开后，统计页顶部会出现本月预计工资入口，支持者页也有「打开工资计算」入口；关闭开关不会清掉已填配置\n'
-    '· 支持月薪 / 时薪 / 日薪 / 计件四种计薪方式：月薪按排班自动算工作日加班 150%、休息日 200%、法定节假日 300%（另付 / 合计可切）、综合工时超额、请假扣款与调休抵扣；时薪 / 日薪可逐天补记工时；计件可维护工序单价并逐笔记件数\n'
-    '· 社保公积金（养老 / 医疗 / 失业 / 公积金比例与基数上下限）、个税累计预扣（每月减除 5000、专项附加扣除、可填此前已预扣）、夜班津贴按班或按小时，全部可调\n'
-    '· 每笔金额旁写明算式（如「3小时 × ¥25 × 150%」）；还能手动覆盖某天的日期性质、反推时薪、导出工资明细 CSV\n'
-    '\n'
-    ;
+            ;
 
 const String _changelogEn =
+            'v0.15.14\n'
+    '· New fourth home-screen widget, Pay & Hours (4x2): a countdown to the end of today shift (before work counts down to the start, during work to the end; after work / rest day / no shift shows a short status; the widget ticks natively every second and handles overnight shifts) + hours so far this month (regular plus overtime up to today, same basis as Statistics) + a payday countdown (set the monthly payday 1-31 under Pay settings > Home-screen widget; months without that day use the last day; leave it empty to hide)\n'
+    '· Estimated pay stays hidden by default: Pay settings gains a Show estimated pay on the widget switch (off by default); payday and estimated pay are shown only while the supporter pay feature is on and pay is configured; changes to the payday, pay settings or switches update the card right away\n'
+    '· No new tables and no database migration (the payday lives in the pay config JSON; older configs read as not set) - install over the previous version and your data stays intact; add the new card from the widget picker, the existing three cards are unchanged\n'
+    '\n'
             'v0.15.13\n'
     '· The Today home-screen widget now shows the note you wrote for the day: shift notes (Note: ...) and leave / overtime notes (Leave note: ..., Overtime note: ...), taken from the same source and in the same format as the info card at the bottom of the calendar page; days without a note look exactly as before\n'
     '· Notes show up to two lines with an ellipsis when longer; edit a note in the app and the widget card updates right away\n'
@@ -148,13 +152,7 @@ const String _changelogEn =
             'v0.15.5\n'
     '· Three small pay-calculator fixes: in the year view, logging piecework or extra hours in only some months no longer leaves the No records in this period banner at the top; Derive hourly rate now takes your manual day-type overrides into account so it matches the pay page; piecework detail lines now read 3 pcs · total ¥7.50 instead of an unlabeled amount that looked like a unit price\n'
     '\n'
-            'v0.15.4\n'
-    '· Pay calculator arrives (a supporter feature switch): turn it on under Me > Supporter > Supporter features and a monthly estimated pay entry appears at the top of Statistics, plus an Open pay calculator row on the Supporter page; switching it off keeps your settings\n'
-    '· Four pay modes: monthly, hourly, daily and piece work. Monthly follows your schedule: weekday overtime 150%, rest-day 200%, statutory holidays 300% (in addition or total), comprehensive hours, leave deductions and time-off offset; hourly / daily let you log hours per day; piece work keeps a process list with unit prices and per-entry piece counts\n'
-    '· Social insurance and housing fund (pension / medical / unemployment / housing fund rates plus base floor and cap), cumulative income tax (5000 monthly allowance, special deductions, prior withholding), night allowance per shift or per hour - all adjustable\n'
-    '· Every amount shows its formula (e.g. 3h x 25 x 150%); you can also override a day\'s type, derive an hourly rate from paid overtime, and export a pay breakdown as CSV\n'
-    '\n'
-    ;
+                ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
 

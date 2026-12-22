@@ -56,6 +56,19 @@ object WidgetStore {
          * v0.15.13 新增。旧快照没有这个键 → 解析成 null，渲染端设 GONE。
          */
         val note: String?,
+        /**
+         * v0.15.14 工资工时卡：当天第一个工作班次的起止时刻（epoch 毫秒），按日
+         * 烘焙。跨天右移后跟着那一天走；休息 / 无排班日为 null。夜班的结束落在次日。
+         */
+        val workStartMs: Long?,
+        val workEndMs: Long?,
+        /**
+         * 当天工时分钟（`shiftStatsFor` 口径：正常工时扣请假 + 加班，整天请假不计；
+         * 跨零点夜班整段算在上班开始那天）。原生把「本月、截至今天」的行求和显示。
+         */
+        val workMinutes: Int,
+        /** 距下一次发薪还有几天（0 = 今天发薪）；未设置发薪日 / 工资未开启时为 null。 */
+        val paydayInDays: Int?,
     )
 
     /** 窗口覆盖到的某个月的标题（「2026年9月」/「September 2026」）。 */
@@ -112,6 +125,33 @@ object WidgetStore {
     )
 
     /**
+     * 工资 / 工时卡（v0.15.14）的顶层数据与文案。
+     *
+     * 文案全部由 Dart 侧 `L10n` 产出（Kotlin 侧不许有用户可见字面量）；金额只在
+     * 支持者功能生效、配置已填、且用户打开「在桌面显示预计工资」时才有值 ——
+     * 未开启时 [salaryText] / [salaryMonth] 都是 null（快照里根本没有金额）。
+     */
+    data class WorkCard(
+        /** 每月发薪日 1–31；未设置 / 工资未开启为 null。 */
+        val payday: Int?,
+        /** 「预计工资 ¥12,345」整行；默认隐藏金额时为 null。 */
+        val salaryText: String?,
+        /** [salaryText] 生成时的年月（yyyyMM）—— 跨月后旧估算不再当作本月显示。 */
+        val salaryMonth: Int?,
+        val toStart: String,
+        val toEnd: String,
+        val done: String,
+        val rest: String,
+        val noShift: String,
+        val hoursLabel: String,
+        val hourUnit: String,
+        val minUnit: String,
+        val unitSep: String,
+        val paydayToday: String,
+        val paydayFormat: String,
+    )
+
+    /**
      * 一份完整的快照。
      *
      * [themeMode] 是 `"system" | "light" | "dark"` —— **模式，不是解析结果**。
@@ -160,6 +200,8 @@ object WidgetStore {
          */
         val months: List<MonthTitle>,
         val todayCard: TodayCard?,
+        /** 工资 / 工时卡（v0.15.14）；旧快照没有这个键 → null。 */
+        val workCard: WorkCard?,
     ) {
         /** 今天在 [days] 里的下标；快照过期（对不上）时返回 -1。 */
         fun indexOfToday(): Int {
@@ -291,6 +333,12 @@ object WidgetStore {
                 // 键。`isNull` 对「键不存在」也为 true，两种都解析成 null；不先判的话
                 // `optString` 会把 JSON null 读成字面 `"null"` 印到卡片上。
                 note = if (d.isNull("note")) null else d.optString("note"),
+                // v0.15.14 工资工时卡：可空字段同样先 isNull 判（缺键 / JSON null
+                // 都是 null），数值字段缺键按 0。
+                workStartMs = if (d.isNull("workStartMs")) null else d.optLong("workStartMs"),
+                workEndMs = if (d.isNull("workEndMs")) null else d.optLong("workEndMs"),
+                workMinutes = d.optInt("workMinutes", 0),
+                paydayInDays = if (d.isNull("paydayInDays")) null else d.optInt("paydayInDays"),
             )
         }
         if (days.isEmpty()) return null
@@ -344,6 +392,27 @@ object WidgetStore {
             )
         }
 
+        val wcObj = o.optJSONObject("workCard")
+        val workCard = wcObj?.let { w ->
+            val l = w.optJSONObject("labels") ?: JSONObject()
+            WorkCard(
+                payday = if (w.isNull("payday")) null else w.optInt("payday"),
+                salaryText = if (w.isNull("salaryText")) null else w.optString("salaryText"),
+                salaryMonth = if (w.isNull("salaryMonth")) null else w.optInt("salaryMonth"),
+                toStart = l.optString("toStart", ""),
+                toEnd = l.optString("toEnd", ""),
+                done = l.optString("done", ""),
+                rest = l.optString("rest", ""),
+                noShift = l.optString("noShift", ""),
+                hoursLabel = l.optString("hoursLabel", ""),
+                hourUnit = l.optString("hourUnit", ""),
+                minUnit = l.optString("minUnit", ""),
+                unitSep = l.optString("unitSep", ""),
+                paydayToday = l.optString("paydayToday", ""),
+                paydayFormat = l.optString("paydayFormat", ""),
+            )
+        }
+
         return Snapshot(
             themeMode = o.optString("themeMode", "system"),
             accent = o.optInt("accent", 0),
@@ -359,6 +428,7 @@ object WidgetStore {
             weekdays = weekdays,
             months = months,
             todayCard = todayCard,
+            workCard = workCard,
         )
     }
 }

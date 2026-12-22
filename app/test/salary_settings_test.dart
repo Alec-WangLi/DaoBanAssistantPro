@@ -636,6 +636,10 @@ void main() {
     expect(cfg.yearEndBonuses, {202612: 500000});
     expect(cfg.monthAdjustments, {202610: 8000});
     expect(find.byType(SalarySettingsScreen), findsNothing);
+    // v0.15.14 表单多了「桌面小组件」分组，页面变高，恢复默认按钮落进了浮动提示条
+    // 的位置 —— 等「已保存」那条（2 秒）自动收起再重新进入。
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
 
     // 重新进入 → 恢复默认：两个新 map 与按月补发一起清空。
     await tester.tap(find.byKey(const Key('open-settings')));
@@ -678,6 +682,60 @@ void main() {
     expect(cfg.fixedCents, 80000);
     expect(cfg.monthlyBonusOverrides, {202610: 80000});
     expect(cfg.yearEndBonuses, {202612: 500000});
+    await _dispose(tester);
+  });
+
+  // ── v0.15.14：发薪日 + 桌面小组件显示预计工资开关 ─────────────────────────
+
+  testWidgets('v0.15.14 发薪日与桌面显示金额开关：默认关、保存落盘', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    expect(find.text(L10n.salaryPaydayLabel), findsOneWidget);
+    expect(find.text(L10n.salaryWidgetShowAmount), findsOneWidget);
+    final sp0 = await SharedPreferences.getInstance();
+    expect(sp0.getBool('showSalaryOnWidget'), isNull,
+        reason: '显示金额开关默认关（prefs 里没写过）');
+
+    await _enter(tester, 'basic', '5000');
+    await _enter(tester, 'payday', '15');
+    await _tap(tester, find.byKey(const Key('salary-widget-show-amount-switch')));
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.payday, 15);
+    expect(sp.getBool('showSalaryOnWidget'), isTrue);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.14 发薪日留空 = 未设置（0）；越界值被拦下不写 prefs', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    await _enter(tester, 'basic', '5000');
+    await _enter(tester, 'payday', '32');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.text(L10n.salaryInvalidNumber(L10n.salaryPaydayLabel)),
+        findsOneWidget);
+    expect(find.byType(SalarySettingsScreen), findsOneWidget,
+        reason: '非法输入不该关掉设置页');
+    var sp = await SharedPreferences.getInstance();
+    expect(sp.getString(kSalaryConfigKey), isNull,
+        reason: '被拦下时不该写 prefs');
+
+    // 改成合法值再保存；然后把发薪日清空 → 0（未设置）。
+    await _enter(tester, 'payday', '1');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    sp = await SharedPreferences.getInstance();
+    expect(parseSalaryConfig(sp.getString(kSalaryConfigKey)).payday, 1);
+
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await _enter(tester, 'payday', '');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    sp = await SharedPreferences.getInstance();
+    expect(parseSalaryConfig(sp.getString(kSalaryConfigKey)).payday, 0);
     await _dispose(tester);
   });
 }

@@ -33,6 +33,10 @@ const String kSalaryMonthlyActualsKey = 'salaryMonthlyActuals';
 /// `{"YYYY": 全年收入（分）}`。
 const String kSalaryAnnualActualsKey = 'salaryAnnualActuals';
 
+/// 桌面「工资 / 工时」卡是否显示本月预计工资（隐私开关，默认关）。
+/// 与工资配置分开放：它只是桌面显示开关，清空 / 改配置不带走它。
+const String kShowSalaryOnWidgetKey = 'showSalaryOnWidget';
+
 /// 当前进程里「工资计算」是否真的生效（支持者解锁 && 开关打开）。
 ///
 /// 与 [overlayFeatureActive] 同一条模式：非 Riverpod 路径读模块级标志，界面走
@@ -93,6 +97,7 @@ class AppSettings {
     this.salaryDayOverridesJson = '',
     this.salaryMonthlyActualsJson = '',
     this.salaryAnnualActualsJson = '',
+    this.showSalaryOnWidget = false,
     this.fontSize = AppFontSize.standard,
     this.customLeaveTypes = const <String>[],
   });
@@ -153,6 +158,10 @@ class AppSettings {
   /// （prefs 键 [kSalaryAnnualActualsKey]）。
   final String salaryAnnualActualsJson;
 
+  /// 桌面「工资 / 工时」卡是否显示本月预计工资（prefs 键 [kShowSalaryOnWidgetKey]）。
+  /// **默认关**：桌面上默认只有发薪日天数，金额要用户自己在工资设置页打开。
+  final bool showSalaryOnWidget;
+
   /// 真正生效的工资计算 = 已解锁支持者 && 用户打开了开关。
   bool get salaryFeatureActive => supporterUnlocked && salaryEnabled;
 
@@ -183,6 +192,7 @@ class AppSettings {
     String? salaryDayOverridesJson,
     String? salaryMonthlyActualsJson,
     String? salaryAnnualActualsJson,
+    bool? showSalaryOnWidget,
     AppFontSize? fontSize,
     List<String>? customLeaveTypes,
   }) {
@@ -203,6 +213,7 @@ class AppSettings {
           salaryMonthlyActualsJson ?? this.salaryMonthlyActualsJson,
       salaryAnnualActualsJson:
           salaryAnnualActualsJson ?? this.salaryAnnualActualsJson,
+      showSalaryOnWidget: showSalaryOnWidget ?? this.showSalaryOnWidget,
       fontSize: fontSize ?? this.fontSize,
       customLeaveTypes: customLeaveTypes ?? this.customLeaveTypes,
     );
@@ -276,6 +287,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
           sp.getString(kSalaryMonthlyActualsKey) ?? '';
       final salaryAnnualActualsJson =
           sp.getString(kSalaryAnnualActualsKey) ?? '';
+      final showSalaryOnWidget =
+          sp.getBool(kShowSalaryOnWidgetKey) ?? false;
       // 工装横向对比三档时用 `christmasLook` 这个整数下标；正式设置只写
       // `christmasTheme` 布尔值，所以真机上永远落到「正式档」。
       final lookIndex = sp.getInt('christmasLook');
@@ -313,6 +326,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         salaryDayOverridesJson: salaryDayOverridesJson,
         salaryMonthlyActualsJson: salaryMonthlyActualsJson,
         salaryAnnualActualsJson: salaryAnnualActualsJson,
+        showSalaryOnWidget: showSalaryOnWidget,
         fontSize: AppFontSize.values.firstWhere(
           (f) => f.name == fontSizeName,
           orElse: () => AppFontSize.standard,
@@ -425,6 +439,13 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     state = state.copyWith(salaryAnnualActualsJson: json);
     final sp = await SharedPreferences.getInstance();
     await sp.setString(kSalaryAnnualActualsKey, json);
+  }
+
+  /// 桌面「工资 / 工时」卡是否显示本月预计工资（默认关）。
+  Future<void> setShowSalaryOnWidget(bool value) async {
+    state = state.copyWith(showSalaryOnWidget: value);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool(kShowSalaryOnWidgetKey, value);
   }
 
   Future<void> setFontSize(AppFontSize size) async {

@@ -14,7 +14,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// 会渲染真数据的那 9 张。`widget_preview_*` 是静态缩略图（永远不渲染数据），
+/// 会渲染真数据的那 10 张（v0.15.14 加第 4 张卡 `work_card`）。`widget_preview_*` 是静态缩略图（永远不渲染数据），
 /// 按设计豁免 —— 但**这份清单本身就是自证的一部分**，见下面第一条。
 const List<String> kWidgetLayouts = [
   'month_card',
@@ -24,6 +24,7 @@ const List<String> kWidgetLayouts = [
   'strip_cell',
   'week_strip',
   'crew_chip',
+  'work_card',
   'empty',
   'placeholder',
 ];
@@ -85,16 +86,21 @@ String _stripKotlinComments(String s) {
 }
 
 void main() {
-  test('自证：清单里是 9 张、且 preview 那三张确实不在里面', () {
-    expect(kWidgetLayouts, hasLength(9),
+  test('自证：清单里是 10 张、且 preview 那四张确实不在里面', () {
+    expect(kWidgetLayouts, hasLength(10),
         reason: '清单被改短了 —— 那样后面的扫描就会「一个都没扫到」也报绿');
-    for (final n in ['preview_month', 'preview_strip', 'preview_today']) {
+    for (final n in [
+      'preview_month',
+      'preview_strip',
+      'preview_today',
+      'preview_work'
+    ]) {
       expect(kWidgetLayouts.contains(n), false,
           reason: '$n 是静态缩略图，按设计豁免');
     }
   });
 
-  test('这 9 张布局里一个 sp 都没有（含注释之外的每一处 textSize）', () {
+  test('这 10 张布局里一个 sp 都没有（含注释之外的每一处 textSize）', () {
     final offenders = <String>[];
     for (final n in kWidgetLayouts) {
       final xml = _stripXmlComments(_read(n));

@@ -136,3 +136,11 @@
 - 页面（`SalaryAiBriefScreen` 改 `ConsumerStatefulWidget`，可带设置页草稿 `config`；`_openBrief` 传 `initialConfig`）：首次打开（无 `initialBrief`）`initState` 调 `_loadAuto(all: true)` 填全部自动项；「再编辑」保留上次值、不自动覆盖；`_pickMonth` 换月后 `_loadAuto(all: false)` 只重算排班方式 / 每班时长 / 上班与夜班班数，**保留**用户手改的配置口径项；第三组顶部加提示行（`salaryBriefAutoHint`）与「重新带入」胶囊（`GlassPill`，key `salary-brief-auto-reload`，`_loadAuto(all: true)` 覆盖全部自动项，但不动工资条 / 个税 App / 奖金发放方式 / 备注）。`_loadSeq` 防并发乱序；排班方式 `maxLength` 120。
 - 隐私红线不变：自动带入的排班信息同样只在页面 State 内存里，不写 prefs、不落盘、不联网；切换语言沿用 `L10n` 双语模板。
 - 测试：新 `salary_ai_brief_auto_test.dart` 9 条（周期 / 按月 / 空白表 / 无排班 / 多时长 / 中途换方案 / 附加排班 / 请假 / 英文）；`salary_ai_brief_screen_test.dart` 重写 7 条（默认上月自动带入、换月重算保留手改、重新带入、再编辑不覆盖等）；`salary_ai_screen_test.dart` 3 条适配异步自动带入；单测 1889 → **1901**。视觉工装新增 `122_salary_ai_brief_auto`（`makeUniformTwelveHourCurrent` 造 12 小时两班倒，样本全虚构；`text_fit_guard` / `render_screens` 全过）。
+
+## v0.15.14：发薪日 + 桌面「工资 / 工时」卡
+
+- **`SalaryConfig.payday`**（1–31；0 = 未设置）：纯 JSON 字段（`salaryConfig` prefs 里的 `payday`），**没有新表、没有迁移**；旧 JSON 没这个键自动读 0，`fromJson` 越界夹到 0..31。规则只在 `domain/salary_widget` 同处的 `paydayDaysLeft`（`widget_snapshot.dart`）：今天就是发薪日返回 0，当月没有该日按当月最后一天（31 → 2 月 28/29、30 天月 30 日），否则数到未来最近一个发薪日；按日烘焙进快照 `days[].paydayInDays`，原生只读数字。
+- **设置页「桌面小组件」分组**（`salary_settings_form.dart`）：每月发薪日输入框（留空 = 0，越界 1–31 之外拦下不保存）+「在桌面小组件显示预计工资」开关（prefs `showSalaryOnWidget`，`AppSettings.showSalaryOnWidget`，**默认关**，拨动即写 prefs 并触发桌面重推；不随 `SalaryConfig` 保存/恢复默认清掉）。
+- **隐私与支持者闸门**：预计工资（`salaryForCalendarMonth().grossBeforeTaxCents`）只在 `salaryFeatureActive`（支持者解锁 && 工资开关）且 `SalaryConfig.isConfigured` 且 `showSalaryOnWidget` 时才由 `WidgetService.push` 计算并进入快照 `workCard.salaryText`；未开启时 `buildWidgetSnapshot` 也会把传入的估算丢掉 —— 快照 JSON 里不出现任何金额字段。`salaryMonth` 记录生成月份，跨月后原生不再把旧估算当本月显示。
+- **口径**：本月累计工时 = `days[].workMinutes` 之和（`shiftStatsFor` 单日口径：正常工时扣请假 + 加班，整天请假不计，跨零点夜班整段归上班开始那天），原生按「当前月、截至今天」求和。
+- 测试：`salary_config_test` +3、`widget_snapshot_test` +6、`widget_push_dedup_test` +1、`salary_settings_test` +2、`home_shell_nav_test` +1、新 `widget_work_card_guard_test` +5。

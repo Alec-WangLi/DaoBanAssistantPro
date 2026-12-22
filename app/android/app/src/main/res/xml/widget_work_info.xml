@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  4×2 工资 / 工时（v0.15.14）。固定尺寸、不可拉伸。配方与 `widget_today_info` 同源，
+  只记不同点：minHeight 110dp 是 2 行格的折算（70 × 2 − 30），给「倒计时 + 本月工时
+  + 发薪日 / 预计工资」三行排下；`targetCellHeight="2"` 给 Android 12+ 的桌面按格子摆。
+
+  预览两条一起给：`previewLayout`（别的启动器可能认）与 `previewImage`（小米/HyperOS
+  实测只认这个，见 `widget_preview_work_img.xml`）。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="none"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_placeholder"
+    android:previewLayout="@layout/widget_preview_work"
+    android:previewImage="@drawable/widget_preview_work_img" />
