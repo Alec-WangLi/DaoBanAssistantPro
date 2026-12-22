@@ -1065,6 +1065,153 @@ void main() {
     expect(span.adjustCents, 4000, reason: '-4000 + 8000');
   });
 
+  test('v0.15.9 月度奖金覆盖：覆盖值生效并标明本月覆盖，0 覆盖不加行', () {
+    final cfg = _base.copyWith(
+      bonusCents: 100000,
+      monthlyBonusOverrides: const {202611: 80000, 202612: 0},
+    );
+    final chain = _chain(_always(_work8()));
+    final nov = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+    );
+    expect(nov.bonusCents, 80000);
+    final novBonus =
+        nov.lines.firstWhere((l) => l.label == L10n.salaryLineBonus);
+    expect(novBonus.amountCents, 80000);
+    expect(novBonus.detail, L10n.salaryLineBonusOverrideDetail);
+    expect(nov.grossBeforeTaxCents, 435000 + 80000);
+
+    // 12 月覆盖为 0：本月没有奖金，不加行、不进应发。
+    final dec = _calc(
+      config: cfg,
+      from: _d(2026, 12, 2),
+      to: _d(2026, 12, 2),
+      chain: chain,
+    );
+    expect(dec.bonusCents, 0);
+    expect(dec.lines.any((l) => l.label == L10n.salaryLineBonus), isFalse);
+    expect(dec.grossBeforeTaxCents, 435000);
+
+    // 没覆盖的月份仍用默认奖金，且没有「本月覆盖」说明。
+    final oct = _calc(
+      config: cfg,
+      from: _d(2026, 10, 12),
+      to: _d(2026, 10, 12),
+      chain: chain,
+    );
+    expect(oct.bonusCents, 100000);
+    final octBonus =
+        oct.lines.firstWhere((l) => l.label == L10n.salaryLineBonus);
+    expect(octBonus.amountCents, 100000);
+    expect(octBonus.detail, isNull);
+
+    // 计件制同样按覆盖生效（共用 addBonusLine）。
+    final piece = _calc(
+      config: cfg.copyWith(mode: SalaryPayMode.piece),
+      from: _d(2026, 11, 1),
+      to: _d(2026, 11, 30),
+      pieceEntries: [
+        PieceEntry(
+            day: _n(2026, 11, 2),
+            processName: '车缝',
+            unitPriceCents: 250,
+            count: 100),
+      ],
+    );
+    expect(piece.bonusCents, 80000);
+    final pieceBonus =
+        piece.lines.firstWhere((l) => l.label == L10n.salaryLineBonus);
+    expect(pieceBonus.detail, L10n.salaryLineBonusOverrideDetail);
+    expect(piece.grossBeforeTaxCents, 25000 + 80000);
+  });
+
+  test('v0.15.9 年终奖：四种计薪方式加行并计入应发，开个税时给并入综合所得警告', () {
+    final chain = _chain(_always(_work8()));
+    final cfg = _base.copyWith(
+      taxEnabled: true,
+      yearEndBonuses: const {202611: 500000, 202612: 0},
+    );
+    final nov = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+    );
+    final ye =
+        nov.lines.firstWhere((l) => l.label == L10n.salaryLineYearEndBonus);
+    expect(ye.amountCents, 500000);
+    expect(nov.grossBeforeTaxCents, 435000 + 500000);
+    expect(nov.warnings, contains(L10n.salaryWarnYearEndBonusTax));
+    // 累计应纳税所得额 = 9350 − 5000 = 4350 元 × 3% = 130.50 元。
+    expect(nov.taxCents, 13050);
+
+    // 没开个税：仍然加行、计入应发，但不提示个税警告。
+    final noTax = _calc(
+      config: _base.copyWith(yearEndBonuses: const {202611: 500000}),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+    );
+    expect(noTax.grossBeforeTaxCents, 935000);
+    expect(noTax.warnings, isNot(contains(L10n.salaryWarnYearEndBonusTax)));
+
+    // 没设年终奖的月份不加行。
+    final dec = _calc(
+      config: cfg,
+      from: _d(2026, 12, 2),
+      to: _d(2026, 12, 2),
+      chain: chain,
+    );
+    expect(dec.lines.any((l) => l.label == L10n.salaryLineYearEndBonus), isFalse);
+    expect(dec.grossBeforeTaxCents, 435000);
+    expect(dec.taxCents, 0, reason: '4350 − 5000 < 0，不用交税');
+
+    // 计件制同样加年终奖行。
+    final piece = _calc(
+      config: _base.copyWith(
+        mode: SalaryPayMode.piece,
+        yearEndBonuses: const {202611: 500000},
+      ),
+      from: _d(2026, 11, 1),
+      to: _d(2026, 11, 30),
+      pieceEntries: [
+        PieceEntry(
+            day: _n(2026, 11, 2),
+            processName: '车缝',
+            unitPriceCents: 250,
+            count: 100),
+      ],
+    );
+    expect(piece.lines.any((l) => l.label == L10n.salaryLineYearEndBonus),
+        isTrue);
+    expect(piece.grossBeforeTaxCents, 25000 + 500000);
+
+    // 累计预扣：1 月的年终奖进入 2 月的 priorGross。
+    final janCfg = cfg.copyWith(yearEndBonuses: const {202601: 500000});
+    final jan = _calc(
+      config: janCfg,
+      from: _d(2026, 1, 2),
+      to: _d(2026, 1, 2),
+      chain: chain,
+      isMakeup: (_) => false,
+      isHolidaySpan: (_) => false,
+    );
+    expect(jan.grossBeforeTaxCents, 935000);
+    final ctx = taxContextForMonth(
+      config: janCfg,
+      monthOf: _d(2026, 2, 1),
+      chain: chain,
+      isStatutory: _isStat,
+      isMakeup: (_) => false,
+      isHolidaySpan: (_) => false,
+      pieceEntries: const [],
+    );
+    expect(ctx.priorGross, [935000]);
+  });
+
   test('v0.15.7 企业年金扣现金也减税；其他税前扣除只减税', () {
     const base20k = SalaryConfig(basicCents: 2000000, taxEnabled: true);
     final chain = _chain(_always(_work8()));

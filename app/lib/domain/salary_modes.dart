@@ -12,14 +12,27 @@ import 'salary_config.dart';
 import 'salary_model.dart';
 import 'salary_tax.dart';
 
+/// 月度奖金明细行（生效奖金 > 0 才加行），并把金额写进 `draft.bonusCents`。
+///
+/// 按 `draft.fromDay..toDay` 命中月份取生效奖金：某月有按月覆盖用覆盖值
+/// （0 = 本月没有奖金，不加行），否则用默认 `bonusCents`；覆盖生效时明细
+/// detail 标明「本月覆盖」。月薪 / 时薪 / 日薪由 [addNightAndAllowances] 调用，
+/// 计件在 `salary_calc.dart` 里直接调用（E19：这份配方只有一处）。
+void addBonusLine(SalaryConfig config, SalaryDraft draft) {
+  final bonus = effectiveBonusInRange(config, draft.fromDay, draft.toDay);
+  if (bonus.cents <= 0) return;
+  draft.bonusCents = bonus.cents;
+  draft.lines.add(SalaryLine(
+    label: L10n.salaryLineBonus,
+    amountCents: bonus.cents,
+    detail: bonus.overridden ? L10n.salaryLineBonusOverrideDetail : null,
+  ));
+}
+
 /// 夜班津贴 + 奖金 + 其他月度补贴 + 其他加项（为 0 的不加行）。
 void addNightAndAllowances(
     SalaryConfig config, SalaryDraft draft, int nightCents) {
-  if (config.bonusCents > 0) {
-    draft.bonusCents = config.bonusCents;
-    draft.lines.add(SalaryLine(
-        label: L10n.salaryLineBonus, amountCents: config.bonusCents));
-  }
+  addBonusLine(config, draft);
   if (nightCents > 0) {
     draft.allowanceCents += nightCents;
     draft.lines.add(SalaryLine(

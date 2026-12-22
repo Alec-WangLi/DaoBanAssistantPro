@@ -266,4 +266,125 @@ void main() {
     // 超上限丢弃。
     expect(monthAdjustmentsFromJson('{"2026-11":99999999999}'), isEmpty);
   });
+
+  test('v0.15.9 月度奖金覆盖与年终奖：默认值 / 便捷方法 / copyWith / JSON 往返',
+      () {
+    const c = SalaryConfig();
+    expect(c.monthlyBonusOverrides, isEmpty);
+    expect(c.yearEndBonuses, isEmpty);
+    expect(c.monthlyBonusOverrideFor(2026, 11), isNull);
+    expect(c.effectiveBonusCentsForMonth(2026, 11), 0);
+    expect(c.yearEndBonusForMonth(2026, 12), 0);
+
+    const full = SalaryConfig(
+      bonusCents: 150000,
+      monthlyBonusOverrides: {202611: 80000, 202612: 0},
+      yearEndBonuses: {202612: 500000},
+    );
+    expect(full.monthlyBonusOverrideFor(2026, 11), 80000);
+    expect(full.monthlyBonusOverrideFor(2026, 12), 0);
+    expect(full.monthlyBonusOverrideFor(2026, 10), isNull);
+    expect(full.effectiveBonusCentsForMonth(2026, 11), 80000);
+    expect(full.effectiveBonusCentsForMonth(2026, 12), 0,
+        reason: '0 是有效覆盖，不回落默认');
+    expect(full.effectiveBonusCentsForMonth(2026, 10), 150000);
+    expect(full.yearEndBonusForMonth(2026, 12), 500000);
+    expect(full.yearEndBonusForMonth(2026, 1), 0);
+
+    final copied = full.copyWith(basicCents: 1);
+    expect(copied.monthlyBonusOverrides, {202611: 80000, 202612: 0});
+    expect(copied.yearEndBonuses, {202612: 500000});
+    expect(copied.copyWith(monthlyBonusOverrides: const {202701: 100})
+        .monthlyBonusOverrides, {202701: 100});
+    expect(copied.copyWith(yearEndBonuses: const {}).yearEndBonuses, isEmpty);
+
+    final json = Map<String, Object?>.from(full.toJson());
+    expect(json['monthlyBonusOverrides'], '{"2026-11":80000,"2026-12":0}');
+    expect(json['yearEndBonuses'], '{"2026-12":500000}');
+    final back = SalaryConfig.fromJson(json);
+    expect(back, full);
+    expect(back.hashCode, full.hashCode);
+
+    // 旧的 monthAdjust 仍独立往返，互不混用。
+    final withAdjust = full.copyWith(monthAdjustments: const {202611: 4000});
+    final back2 =
+        SalaryConfig.fromJson(Map<String, Object?>.from(withAdjust.toJson()));
+    expect(back2.monthAdjustmentFor(2026, 11), 4000);
+    expect(back2.monthlyBonusOverrides, full.monthlyBonusOverrides);
+    expect(back2.yearEndBonuses, full.yearEndBonuses);
+  });
+
+  test('v0.15.9 月度奖金覆盖 / 年终奖 JSON：丢负数与越界、容错坏数据', () {
+    expect(monthlyBonusOverridesToJson(const {202612: 0, 202601: 80000}),
+        '{"2026-01":80000,"2026-12":0}');
+    expect(monthlyBonusOverridesToJson(const {}), '{}');
+    expect(monthlyBonusOverridesToJson(const {202611: -1, 202613: 100}), '{}');
+    expect(
+        monthlyBonusOverridesFromJson(
+            '{"2026-11":0,"2026-12":80000,"2026-13":1,"bad":1,"2026-10":-5,"2026-09":"x"}'),
+        {202611: 0, 202612: 80000});
+    expect(monthlyBonusOverridesFromJson(<String, Object?>{'2026-11': 800.0}),
+        {202611: 800});
+    expect(monthlyBonusOverridesFromJson('not json'), isEmpty);
+    expect(monthlyBonusOverridesFromJson(''), isEmpty);
+    expect(monthlyBonusOverridesFromJson(null), isEmpty);
+
+    expect(yearEndBonusesToJson(const {202612: 0, 202601: 500000}),
+        '{"2026-01":500000}');
+    expect(
+        yearEndBonusesFromJson(
+            '{"2026-12":0,"2026-01":500000,"2026-02":-1,"bad":1}'),
+        {202601: 500000});
+    expect(yearEndBonusesFromJson(<String, Object?>{'2026-12': 5000.0}),
+        {202612: 5000});
+    expect(yearEndBonusesFromJson('not json'), isEmpty);
+    expect(yearEndBonusesFromJson(null), isEmpty);
+
+    final cfg = SalaryConfig.fromJson(<String, Object?>{
+      'monthlyBonusOverrides': '{"2026-11":80000,"2026-12":0,"2026-13":5}',
+      'yearEndBonuses': '{"2026-12":500000,"2026-01":-1}',
+    });
+    expect(cfg.monthlyBonusOverrides, {202611: 80000, 202612: 0});
+    expect(cfg.yearEndBonuses, {202612: 500000});
+  });
+
+  test('v0.15.9 按区间命中月份取生效奖金 / 年终奖', () {
+    final cfg = const SalaryConfig(
+      bonusCents: 100000,
+      monthlyBonusOverrides: {202611: 80000, 202612: 0},
+      yearEndBonuses: {202611: 300000, 202612: 500000},
+    );
+    int day(int y, int m, int d) =>
+        DateTime.utc(y, m, d).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+    expect(salaryMonthsInRange(day(2026, 11, 1), day(2026, 11, 30)),
+        [202611]);
+    expect(
+        salaryMonthsInRange(day(2026, 11, 15), day(2027, 1, 2)),
+        [202611, 202612, 202701]);
+    expect(salaryMonthsInRange(day(2026, 12, 2), day(2026, 12, 1)), isEmpty);
+
+    final nov = effectiveBonusInRange(
+        cfg, day(2026, 11, 1), day(2026, 11, 30));
+    expect(nov.cents, 80000);
+    expect(nov.overridden, isTrue);
+    final dec = effectiveBonusInRange(
+        cfg, day(2026, 12, 1), day(2026, 12, 31));
+    expect(dec.cents, 0);
+    expect(dec.overridden, isTrue);
+    final oct = effectiveBonusInRange(
+        cfg, day(2026, 10, 1), day(2026, 10, 31));
+    expect(oct.cents, 100000);
+    expect(oct.overridden, isFalse);
+    final span = effectiveBonusInRange(
+        cfg, day(2026, 10, 1), day(2026, 11, 30));
+    expect(span.cents, 180000, reason: '10 月默认 1000 + 11 月覆盖 800');
+    expect(span.overridden, isTrue);
+
+    expect(yearEndBonusInRange(cfg, day(2026, 11, 1), day(2026, 11, 30)),
+        300000);
+    expect(yearEndBonusInRange(cfg, day(2026, 10, 1), day(2026, 12, 31)),
+        800000);
+    expect(yearEndBonusInRange(cfg, day(2026, 10, 1), day(2026, 10, 31)), 0);
+  });
 }

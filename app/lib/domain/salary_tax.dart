@@ -197,12 +197,20 @@ SalaryResult finishSalary({
         amountCents: -adjust,
         isDeduction: true));
   }
+  // 年终奖按区间命中月份累加（只有 > 0 才加行），与月度奖金 / 补发补扣同一套
+  // 「月份与区间有重叠即命中」口径；四种计薪方式都经过这里，计入应发与累计预扣。
+  final yearEnd = yearEndBonusInRange(config, draft.fromDay, draft.toDay);
+  if (yearEnd > 0) {
+    lines.add(SalaryLine(
+        label: L10n.salaryLineYearEndBonus, amountCents: yearEnd));
+  }
   final gross = draft.baseCents +
       draft.fixedCents +
       draft.bonusCents +
       draft.allowanceCents +
       draft.variableCents +
       config.otherAddCents +
+      yearEnd +
       adjust -
       draft.leaveDeductCents;
 
@@ -267,6 +275,12 @@ SalaryResult finishSalary({
       isDeduction: true,
     ));
   }
+  // 年终奖「单独计税 / 并入综合所得」双算法本版不做：开了个税且有年终奖时
+  // 只在提示里说明当前按并入综合所得估算。
+  final warnings = List<String>.of(draft.warnings);
+  if (config.taxEnabled && yearEnd > 0) {
+    warnings.add(L10n.salaryWarnYearEndBonusTax);
+  }
 
   return SalaryResult(
     fromDay: draft.fromDay,
@@ -307,7 +321,7 @@ SalaryResult finishSalary({
     compOffsetRestMinutes: draft.compOffsetRestMinutes,
     uncoveredCompMinutes: draft.uncoveredCompMinutes,
     pieceEntries: List<PieceEntry>.unmodifiable(draft.pieceEntries),
-    warnings: List<String>.unmodifiable(draft.warnings),
+    warnings: List<String>.unmodifiable(warnings),
   );
 }
 

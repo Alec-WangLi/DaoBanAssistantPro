@@ -25,6 +25,14 @@ const String kSalaryConfigKey = 'salaryConfig';
 /// 与配置分开放：模板 / 备份 / 清空重置各自独立，不会互相带走。
 const String kSalaryDayOverridesKey = 'salaryDayOverrides';
 
+/// 发薪后对账的月度实际收入（JSON，见 `salaryMonthlyActualsToJson`）：
+/// `{"YYYYMM": 实际应发（分）}`。与配置分开，清空重置 / 改配置不带走。
+const String kSalaryMonthlyActualsKey = 'salaryMonthlyActuals';
+
+/// 年度对账的个税 App 全年收入（JSON，见 `salaryAnnualActualsToJson`）：
+/// `{"YYYY": 全年收入（分）}`。
+const String kSalaryAnnualActualsKey = 'salaryAnnualActuals';
+
 /// 当前进程里「工资计算」是否真的生效（支持者解锁 && 开关打开）。
 ///
 /// 与 [overlayFeatureActive] 同一条模式：非 Riverpod 路径读模块级标志，界面走
@@ -83,6 +91,8 @@ class AppSettings {
     this.salaryEnabled = false,
     this.salaryConfigJson = '',
     this.salaryDayOverridesJson = '',
+    this.salaryMonthlyActualsJson = '',
+    this.salaryAnnualActualsJson = '',
     this.fontSize = AppFontSize.standard,
     this.customLeaveTypes = const <String>[],
   });
@@ -136,6 +146,13 @@ class AppSettings {
   /// 逐日日期性质覆盖的 JSON 原文（prefs 键 [kSalaryDayOverridesKey]）。
   final String salaryDayOverridesJson;
 
+  /// 月度实际收入的 JSON 原文（prefs 键 [kSalaryMonthlyActualsKey]）。
+  final String salaryMonthlyActualsJson;
+
+  /// 年度实际收入（个税 App 全年收入）的 JSON 原文
+  /// （prefs 键 [kSalaryAnnualActualsKey]）。
+  final String salaryAnnualActualsJson;
+
   /// 真正生效的工资计算 = 已解锁支持者 && 用户打开了开关。
   bool get salaryFeatureActive => supporterUnlocked && salaryEnabled;
 
@@ -164,6 +181,8 @@ class AppSettings {
     bool? salaryEnabled,
     String? salaryConfigJson,
     String? salaryDayOverridesJson,
+    String? salaryMonthlyActualsJson,
+    String? salaryAnnualActualsJson,
     AppFontSize? fontSize,
     List<String>? customLeaveTypes,
   }) {
@@ -180,6 +199,10 @@ class AppSettings {
       salaryConfigJson: salaryConfigJson ?? this.salaryConfigJson,
       salaryDayOverridesJson:
           salaryDayOverridesJson ?? this.salaryDayOverridesJson,
+      salaryMonthlyActualsJson:
+          salaryMonthlyActualsJson ?? this.salaryMonthlyActualsJson,
+      salaryAnnualActualsJson:
+          salaryAnnualActualsJson ?? this.salaryAnnualActualsJson,
       fontSize: fontSize ?? this.fontSize,
       customLeaveTypes: customLeaveTypes ?? this.customLeaveTypes,
     );
@@ -249,6 +272,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       final salaryConfigJson = sp.getString(kSalaryConfigKey) ?? '';
       final salaryDayOverridesJson =
           sp.getString(kSalaryDayOverridesKey) ?? '';
+      final salaryMonthlyActualsJson =
+          sp.getString(kSalaryMonthlyActualsKey) ?? '';
+      final salaryAnnualActualsJson =
+          sp.getString(kSalaryAnnualActualsKey) ?? '';
       // 工装横向对比三档时用 `christmasLook` 这个整数下标；正式设置只写
       // `christmasTheme` 布尔值，所以真机上永远落到「正式档」。
       final lookIndex = sp.getInt('christmasLook');
@@ -284,6 +311,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         salaryEnabled: salaryEnabled,
         salaryConfigJson: salaryConfigJson,
         salaryDayOverridesJson: salaryDayOverridesJson,
+        salaryMonthlyActualsJson: salaryMonthlyActualsJson,
+        salaryAnnualActualsJson: salaryAnnualActualsJson,
         fontSize: AppFontSize.values.firstWhere(
           (f) => f.name == fontSizeName,
           orElse: () => AppFontSize.standard,
@@ -382,6 +411,20 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     state = state.copyWith(salaryDayOverridesJson: json);
     final sp = await SharedPreferences.getInstance();
     await sp.setString(kSalaryDayOverridesKey, json);
+  }
+
+  /// 写入月度实际收入（JSON 原文）。
+  Future<void> setSalaryMonthlyActualsJson(String json) async {
+    state = state.copyWith(salaryMonthlyActualsJson: json);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(kSalaryMonthlyActualsKey, json);
+  }
+
+  /// 写入年度实际收入（JSON 原文）。
+  Future<void> setSalaryAnnualActualsJson(String json) async {
+    state = state.copyWith(salaryAnnualActualsJson: json);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(kSalaryAnnualActualsKey, json);
   }
 
   Future<void> setFontSize(AppFontSize size) async {

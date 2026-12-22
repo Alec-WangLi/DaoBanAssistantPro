@@ -148,6 +148,8 @@ class SalaryConfig {
     this.overtimeNextMonth = false,
     this.monthlyStandardMode = MonthlyStandardMode.fixed,
     this.monthAdjustments = const <int, int>{},
+    this.monthlyBonusOverrides = const <int, int>{},
+    this.yearEndBonuses = const <int, int>{},
   });
 
   final SalaryPayMode mode;
@@ -255,6 +257,26 @@ class SalaryConfig {
   int monthAdjustmentFor(int year, int month) =>
       monthAdjustments[year * 100 + month] ?? 0;
 
+  /// 按月覆盖的月度奖金 / 绩效（分）：键 = 年 × 100 + 月，值 = 分；0 是有效的
+  /// 覆盖值（该月没有奖金）。有覆盖用覆盖值，否则用默认 [bonusCents]。
+  /// 与 [monthAdjustments]（补发 / 补扣）互不混用。
+  final Map<int, int> monthlyBonusOverrides;
+
+  /// 某个年 / 月的年终奖（分）：键 = 年 × 100 + 月，只在该月生效；非负，0 不入表。
+  final Map<int, int> yearEndBonuses;
+
+  /// 某年某月的月度奖金覆盖值（分）；没设过返回 null（走默认 [bonusCents]）。
+  int? monthlyBonusOverrideFor(int year, int month) =>
+      monthlyBonusOverrides[year * 100 + month];
+
+  /// 某年某月实际生效的月度奖金（分）：覆盖优先（可为 0），否则默认 [bonusCents]。
+  int effectiveBonusCentsForMonth(int year, int month) =>
+      monthlyBonusOverrides[year * 100 + month] ?? bonusCents;
+
+  /// 某年某月的年终奖（分）；没设过返回 0。
+  int yearEndBonusForMonth(int year, int month) =>
+      yearEndBonuses[year * 100 + month] ?? 0;
+
   /// 小时工资的分子分母口径（算钱时用）：
   /// 小时工资 = 加班基数 ÷ (月计薪天数/100) ÷ (日标准工时/60)。
   /// 这里只暴露一个折算工具，避免调用点各写一次算式。
@@ -322,6 +344,8 @@ class SalaryConfig {
     bool? overtimeNextMonth,
     MonthlyStandardMode? monthlyStandardMode,
     Map<int, int>? monthAdjustments,
+    Map<int, int>? monthlyBonusOverrides,
+    Map<int, int>? yearEndBonuses,
   }) {
     return SalaryConfig(
       mode: mode ?? this.mode,
@@ -378,6 +402,9 @@ class SalaryConfig {
           breakMinutesPerShift ?? this.breakMinutesPerShift,
       annuityCents: annuityCents ?? this.annuityCents,
       monthAdjustments: monthAdjustments ?? this.monthAdjustments,
+      monthlyBonusOverrides:
+          monthlyBonusOverrides ?? this.monthlyBonusOverrides,
+      yearEndBonuses: yearEndBonuses ?? this.yearEndBonuses,
     );
   }
 
@@ -443,6 +470,9 @@ class SalaryConfig {
         // 存成规范 JSON 字符串（不是嵌套 Map）：`==` / `hashCode` 靠下面逐项
         // 比较 toJson 的值，嵌套 Map 比的是引用。
         'monthAdjust': monthAdjustmentsToJson(monthAdjustments),
+        'monthlyBonusOverrides':
+            monthlyBonusOverridesToJson(monthlyBonusOverrides),
+        'yearEndBonuses': yearEndBonusesToJson(yearEndBonuses),
       };
 
   /// 容错解析：任何脏值 / 缺字段 / 越界值退回默认值或夹到合法区间，
@@ -546,6 +576,9 @@ class SalaryConfig {
       breakMinutesPerShift:
           intOf('breakMinutesPerShift', d.breakMinutesPerShift, max: 720),
       monthAdjustments: monthAdjustmentsFromJson(raw['monthAdjust']),
+      monthlyBonusOverrides:
+          monthlyBonusOverridesFromJson(raw['monthlyBonusOverrides']),
+      yearEndBonuses: yearEndBonusesFromJson(raw['yearEndBonuses']),
     );
   }
 
@@ -615,6 +648,135 @@ Map<int, int> monthAdjustmentsFromJson(Object? raw) {
     out[y * 100 + mo] = cents;
   }
   return out;
+}
+
+/// 按月奖金覆盖 / 年终奖 → 规范 JSON 字符串（键 `yyyy-MM` 升序，值 = 分）。
+///
+/// 月度奖金覆盖保留 0（0 表示该月没有奖金，是有效覆盖）；年终奖丢 0。
+/// 负数与越界逐条丢弃。
+String _monthCentMapToJson(Map<int, int> map, {required bool keepZero}) {
+  final keys = <int>[
+    for (final e in map.entries)
+      if ((keepZero || e.value != 0) &&
+          e.value >= 0 &&
+          e.value <= 9999999999 &&
+          e.key >= 200001 &&
+          e.key <= 210012)
+        e.key,
+  ]..sort();
+  final out = <String, int>{};
+  for (final k in keys) {
+    final y = k ~/ 100, m = k % 100;
+    if (m < 1 || m > 12) continue;
+    out['${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}'] =
+        map[k]!;
+  }
+  return jsonEncode(out);
+}
+
+/// 容错解析按月奖金覆盖 / 年终奖：接受 JSON 字符串或已解好的 Map，
+/// 坏键 / 负值 / 超过上限的值逐条丢弃。年终奖丢 0，月度奖金覆盖保留 0。
+Map<int, int> _monthCentMapFromJson(Object? raw, {required bool keepZero}) {
+  Object? decoded = raw;
+  if (raw is String) {
+    if (raw.trim().isEmpty) return const <int, int>{};
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return const <int, int>{};
+    }
+  }
+  if (decoded is! Map) return const <int, int>{};
+  final out = <int, int>{};
+  final keyPattern = RegExp(r'^(\d{4})-(\d{2})$');
+  for (final e in decoded.entries) {
+    final m = keyPattern.firstMatch('${e.key}'.trim());
+    if (m == null) continue;
+    final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+    if (y < 2000 || y > 2100 || mo < 1 || mo > 12) continue;
+    final v = e.value;
+    int? cents;
+    if (v is int) cents = v;
+    if (v is num) cents = v.round();
+    if (cents == null || cents < 0) continue;
+    if (cents == 0 && !keepZero) continue;
+    if (cents > 9999999999) continue;
+    out[y * 100 + mo] = cents;
+  }
+  return out;
+}
+
+/// 按月月度奖金覆盖 → 规范 JSON 字符串。
+String monthlyBonusOverridesToJson(Map<int, int> overrides) =>
+    _monthCentMapToJson(overrides, keepZero: true);
+
+/// 容错解析按月月度奖金覆盖（坏键 / 负值丢弃，0 保留）。
+Map<int, int> monthlyBonusOverridesFromJson(Object? raw) =>
+    _monthCentMapFromJson(raw, keepZero: true);
+
+/// 年终奖 → 规范 JSON 字符串（0 不入表）。
+String yearEndBonusesToJson(Map<int, int> bonuses) =>
+    _monthCentMapToJson(bonuses, keepZero: false);
+
+/// 容错解析年终奖（坏键 / 负值 / 0 丢弃）。
+Map<int, int> yearEndBonusesFromJson(Object? raw) =>
+    _monthCentMapFromJson(raw, keepZero: false);
+
+/// 闭区间 [fromDay]..[toDay]（`dayNumber`）命中的月份，YYYYMM 升序。
+List<int> salaryMonthsInRange(int fromDay, int toDay) {
+  if (toDay < fromDay) return const <int>[];
+  final start = DateTime.fromMillisecondsSinceEpoch(
+      fromDay * Duration.millisecondsPerDay,
+      isUtc: true);
+  final end = DateTime.fromMillisecondsSinceEpoch(
+      toDay * Duration.millisecondsPerDay,
+      isUtc: true);
+  final out = <int>[];
+  var y = start.year, m = start.month;
+  final last = end.year * 100 + end.month;
+  while (y * 100 + m <= last) {
+    out.add(y * 100 + m);
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return out;
+}
+
+/// 区间内生效的月度奖金（分）与是否用了按月覆盖。
+///
+/// 与 `salary_tax.dart` 的 `monthAdjustmentInRange` 同一套「月份与区间有重叠
+/// 即命中」口径：单月区间取该月生效奖金（覆盖优先，否则默认 `bonusCents`）；
+/// 跨月区间按命中月份逐月相加。任一命中月份有覆盖时 [overridden] 为 true。
+({int cents, bool overridden}) effectiveBonusInRange(
+    SalaryConfig config, int fromDay, int toDay) {
+  final months = salaryMonthsInRange(fromDay, toDay);
+  if (months.isEmpty) {
+    return (cents: config.bonusCents, overridden: false);
+  }
+  var total = 0;
+  var overridden = false;
+  for (final k in months) {
+    final o = config.monthlyBonusOverrides[k];
+    if (o != null) {
+      total += o;
+      overridden = true;
+    } else {
+      total += config.bonusCents;
+    }
+  }
+  return (cents: total, overridden: overridden);
+}
+
+/// 区间内生效的年终奖合计（分）：命中月份逐月相加。
+int yearEndBonusInRange(SalaryConfig config, int fromDay, int toDay) {
+  var total = 0;
+  for (final k in salaryMonthsInRange(fromDay, toDay)) {
+    total += config.yearEndBonuses[k] ?? 0;
+  }
+  return total;
 }
 
 /// 把 prefs 里的 JSON 原文解析成配置；空串 / 脏数据回退默认配置。

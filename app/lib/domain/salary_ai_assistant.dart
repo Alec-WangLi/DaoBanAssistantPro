@@ -123,6 +123,11 @@ SalaryAiImportResult parseSalaryAiReply(
   final ignored = <String>[...extracted.invalid];
   final monthAdjust = Map<int, int>.of(base.monthAdjustments);
   var monthAdjustSeen = false;
+  // 按月奖金覆盖（0 是有效覆盖值）与年终奖（0 = 删除该月）各自作为整组变更。
+  final monthlyBonus = Map<int, int>.of(base.monthlyBonusOverrides);
+  var monthlyBonusSeen = false;
+  final yearEnd = Map<int, int>.of(base.yearEndBonuses);
+  var yearEndSeen = false;
 
   void track(
     String key,
@@ -200,6 +205,28 @@ SalaryAiImportResult parseSalaryAiReply(
             monthAdjust.remove(k);
           } else {
             monthAdjust[k] = v;
+          }
+        }
+      case 'monthlybonus':
+        final parsed = _parseMonthAdjust(raw, allowNegative: false);
+        if (parsed == null) {
+          ignored.add('$key=$display');
+        } else {
+          monthlyBonusSeen = true;
+          // 0 也是有效覆盖（该月没有奖金 / 绩效），照常写入。
+          monthlyBonus[parsed.$1] = parsed.$2;
+        }
+      case 'yearendbonus':
+        final parsed = _parseMonthAdjust(raw, allowNegative: false);
+        if (parsed == null) {
+          ignored.add('$key=$display');
+        } else {
+          yearEndSeen = true;
+          // 年终奖 0 表示清掉该月（规范表里 0 不入表）。
+          if (parsed.$2 == 0) {
+            yearEnd.remove(parsed.$1);
+          } else {
+            yearEnd[parsed.$1] = parsed.$2;
           }
         }
       case 'nightmode':
@@ -453,6 +480,35 @@ SalaryAiImportResult parseSalaryAiReply(
       newText,
       (c) => c.copyWith(monthAdjustments: finalMap),
       zeroing: base.monthAdjustments.isNotEmpty && monthAdjust.isEmpty,
+    );
+  }
+  if (monthlyBonusSeen) {
+    final finalMap = Map<int, int>.unmodifiable(monthlyBonus);
+    // 把该月已有的非零生效奖金（覆盖值或默认 bonus）改成 0 时要确认。
+    final zeroing = monthlyBonus.entries.any((e) =>
+        e.value == 0 &&
+        base.effectiveBonusCentsForMonth(e.key ~/ 100, e.key % 100) != 0);
+    track(
+      'monthlybonus',
+      L10n.salaryMonthlyBonusTitle,
+      _monthBonusText(base.monthlyBonusOverrides, showZero: true),
+      _monthBonusText(finalMap, showZero: true),
+      (c) => c.copyWith(monthlyBonusOverrides: finalMap),
+      zeroing: zeroing,
+    );
+  }
+  if (yearEndSeen) {
+    final finalMap = Map<int, int>.unmodifiable(yearEnd);
+    // 把该月已有的非零年终奖清零 / 删掉时要确认。
+    final zeroing = base.yearEndBonuses.entries
+        .any((e) => e.value != 0 && !yearEnd.containsKey(e.key));
+    track(
+      'yearendbonus',
+      L10n.salaryYearEndBonusTitle,
+      _monthBonusText(base.yearEndBonuses, showZero: false),
+      _monthBonusText(finalMap, showZero: false),
+      (c) => c.copyWith(yearEndBonuses: finalMap),
+      zeroing: zeroing,
     );
   }
 

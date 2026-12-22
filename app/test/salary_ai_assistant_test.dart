@@ -20,6 +20,7 @@ void main() {
       'fixed',
       'otherAllowance',
       'bonus',
+      'monthlyBonus',
       'otherAdd',
       'otherDeduct',
       'nightMode',
@@ -58,6 +59,7 @@ void main() {
       'annuity',
       'taxPriorWithheld',
       'monthAdjust',
+      'yearEndBonus',
     ];
     L10n.locale = 'zh';
     final zh = buildSalaryAiPrompt();
@@ -485,5 +487,134 @@ unknownField=1
     );
     expect(same.changes, isEmpty);
     expect(same.unchanged.single.key, 'monthadjust');
+  });
+
+  test('v0.15.9 提示词：新增 monthlyBonus / yearEndBonus 键、规则与虚构示例行', () {
+    for (final locale in ['zh', 'en']) {
+      L10n.locale = locale;
+      final p = buildSalaryAiPrompt();
+      expect(p, contains('monthlyBonus'));
+      expect(p, contains('yearEndBonus'));
+      expect(p, contains('monthlyBonus=2026-11:800'));
+      expect(p, contains('YYYY-MM'));
+      // 旧示例仍在，没有把既有内容删掉。
+      expect(p, contains('monthAdjust=2026-11:40'));
+    }
+    L10n.locale = 'zh';
+    final zh = buildSalaryAiPrompt();
+    expect(zh, contains('只覆盖该月'));
+    expect(zh, contains('0 是有效的覆盖值'));
+    expect(zh, contains('年终奖'));
+    expect(zh, contains('十三薪'));
+    expect(zh, isNot(contains('monthlyBonus=2026-11:0')));
+    L10n.locale = 'en';
+    final en = buildSalaryAiPrompt();
+    expect(en, contains('overrides that month only'));
+    expect(en, contains('0 is a valid override'));
+    expect(en, contains('13th-month bonus'));
+    expect(en.toLowerCase(), contains('fictional'));
+  });
+
+  test('v0.15.9 monthlyBonus / yearEndBonus：多行解析、0 覆盖有效、与原表合并', () {
+    const base = SalaryConfig(
+      bonusCents: 100000,
+      monthlyBonusOverrides: {202610: 90000},
+      yearEndBonuses: {202401: 200000},
+    );
+    const reply = '''
+monthlyBonus=2026-11:800
+monthlyBonus=2026-12:0
+yearEndBonus=2026-12:5000
+yearEndBonus=2026-11 = 3000元
+yearEndBonus=2024-01:0
+''';
+    final r = parseSalaryAiReply(reply, base: base);
+    expect(r.ignored, isEmpty);
+    final c = r.config;
+    expect(c.monthlyBonusOverrides, {202610: 90000, 202611: 80000, 202612: 0});
+    expect(c.yearEndBonuses, {202612: 500000, 202611: 300000});
+    final mb = r.changes.firstWhere((x) => x.key == 'monthlybonus');
+    expect(mb.label, L10n.salaryMonthlyBonusTitle);
+    expect(mb.newValue, contains('2026-11'));
+    expect(mb.newValue, contains('¥800'));
+    expect(mb.newValue, contains('¥0'));
+    expect(mb.needsConfirm, isTrue, reason: '12 月把默认奖金 1000 改成 0');
+    final ye = r.changes.firstWhere((x) => x.key == 'yearendbonus');
+    expect(ye.label, L10n.salaryYearEndBonusTitle);
+    expect(ye.newValue, contains('¥5,000'));
+    expect(ye.newValue, contains('¥3,000'));
+    expect(ye.newValue, isNot(contains('2024-01')));
+    expect(ye.needsConfirm, isTrue, reason: '把已有的 2024-01 年终奖清零');
+
+    // 只勾选 monthlybonus：年终奖保持原样。
+    final picked = r.applySelected(base, {'monthlybonus'});
+    expect(picked.monthlyBonusOverrides[202611], 80000);
+    expect(picked.monthlyBonusOverrides[202612], 0);
+    expect(picked.yearEndBonuses, {202401: 200000});
+    final both = r.applySelected(base, {'monthlybonus', 'yearendbonus'});
+    expect(both.yearEndBonuses, {202612: 500000, 202611: 300000});
+    expect(both.monthlyBonusOverrides, {202610: 90000, 202611: 80000, 202612: 0});
+  });
+
+  test('v0.15.9 monthlyBonus / yearEndBonus：相同进 unchanged、非法值进 ignored', () {
+    const base = SalaryConfig(
+      bonusCents: 100000,
+      monthlyBonusOverrides: {202611: 80000},
+      yearEndBonuses: {202612: 500000},
+    );
+    final same = parseSalaryAiReply(
+      'monthlyBonus=2026-11:800\nyearEndBonus=2026-12:5000\n',
+      base: base,
+    );
+    expect(same.changes, isEmpty);
+    expect(same.unchanged.map((c) => c.key),
+        containsAll(['monthlybonus', 'yearendbonus']));
+
+    final bad = parseSalaryAiReply(
+      'monthlyBonus=2026-11:-5\nmonthlyBonus=bad\nmonthlyBonus=2026-13:100\nyearEndBonus=2026-12:-1\nyearEndBonus=oops\n',
+      base: base,
+    );
+    expect(bad.changes, isEmpty);
+    expect(bad.ignored, hasLength(5));
+    expect(bad.config, base);
+
+    // 把已有非零生效奖金 / 年终奖改成 0 才 needsConfirm；原本就是 0 的不提醒。
+    const zeroBase = SalaryConfig(
+      bonusCents: 0,
+      monthlyBonusOverrides: {202611: 0, 202612: 80000},
+    );
+    final clear = parseSalaryAiReply(
+      'monthlyBonus=2026-11:0\nmonthlyBonus=2026-12:0\n',
+      base: zeroBase,
+    );
+    final ch = clear.changes.single;
+    expect(ch.key, 'monthlybonus');
+    expect(ch.needsConfirm, isTrue);
+    final clearOnlyZero = parseSalaryAiReply(
+      'monthlyBonus=2026-11:0\n',
+      base: zeroBase,
+    );
+    expect(clearOnlyZero.changes, isEmpty);
+
+    final clearYearEnd = parseSalaryAiReply(
+      'yearEndBonus=2026-12:0\n',
+      base: base,
+    );
+    expect(clearYearEnd.changes.single.needsConfirm, isTrue);
+    expect(clearYearEnd.config.yearEndBonuses, isEmpty);
+  });
+
+  test('v0.15.9 JSON 形态：monthlyBonus / yearEndBonus 对象与数组都能解析', () {
+    const reply = '''
+{
+  "basic": 5000,
+  "monthlyBonus": {"2026-11": 800, "2026-12": 0},
+  "yearEndBonus": ["2026-12:5000"]
+}
+''';
+    final r = parseSalaryAiReply(reply, base: const SalaryConfig());
+    expect(r.ignored, isEmpty);
+    expect(r.config.monthlyBonusOverrides, {202611: 80000, 202612: 0});
+    expect(r.config.yearEndBonuses, {202612: 500000});
   });
 }

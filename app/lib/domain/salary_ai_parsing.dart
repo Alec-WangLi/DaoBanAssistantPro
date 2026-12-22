@@ -133,14 +133,27 @@ List<MapEntry<String, dynamic>>? _tryJson(String text) {
   for (final e in decoded.entries) {
     final key = _normKey('${e.key}');
     if (key.isEmpty) continue;
-    if (key == 'monthadjust' && e.value is Map) {
-      for (final m in (e.value as Map).entries) {
-        out.add(MapEntry<String, dynamic>(
-            'monthadjust', '${m.key}:${m.value}'));
+    if (key == 'monthadjust' &&
+        (e.value is Map || e.value is List)) {
+      if (e.value is Map) {
+        for (final m in (e.value as Map).entries) {
+          out.add(MapEntry<String, dynamic>(key, '${m.key}:${m.value}'));
+        }
+      } else {
+        for (final v in (e.value as List)) {
+          out.add(MapEntry<String, dynamic>(key, '$v'));
+        }
       }
-    } else if (key == 'monthadjust' && e.value is List) {
+    } else if ((key == 'monthlybonus' || key == 'yearendbonus') &&
+        e.value is Map) {
+      // JSON 里的 {"2026-11": 800} 拆成按月多行。
+      for (final m in (e.value as Map).entries) {
+        out.add(MapEntry<String, dynamic>(key, '${m.key}:${m.value}'));
+      }
+    } else if ((key == 'monthlybonus' || key == 'yearendbonus') &&
+        e.value is List) {
       for (final v in (e.value as List)) {
-        out.add(MapEntry<String, dynamic>('monthadjust', '$v'));
+        out.add(MapEntry<String, dynamic>(key, '$v'));
       }
     } else {
       out.add(MapEntry<String, dynamic>(key, e.value));
@@ -293,13 +306,14 @@ MonthlyStandardMode? _parseStdMode(Object? raw) {
 }
 
 /// `2026-11:80` / `2026-11 = -40` / `2026-11 80元` → (202611, 分)。
-(int, int)? _parseMonthAdjust(Object? raw) {
+/// [allowNegative] 为 false 时负数（含 `-0`）视为非法返回 null。
+(int, int)? _parseMonthAdjust(Object? raw, {bool allowNegative = true}) {
   if (raw is Map) {
     // JSON 里可能写成 {"month":"2026-11","amount":80}，少见但顺手兜住。
     final m = '${raw['month'] ?? ''}';
     final a = raw['amount'];
     if (m.isEmpty || a == null) return null;
-    return _parseMonthAdjust('$m:$a');
+    return _parseMonthAdjust('$m:$a', allowNegative: allowNegative);
   }
   final s = _parseText(raw);
   if (s == null) return null;
@@ -307,6 +321,7 @@ MonthlyStandardMode? _parseStdMode(Object? raw) {
           r'^(\d{4})[-/.](\d{1,2})\s*[:=＝：]?\s*([-+]?)\s*[¥￥]?\s*([\d,]+(?:\.\d+)?)\s*元?$')
       .firstMatch(s);
   if (m == null) return null;
+  if (!allowNegative && m.group(3) == '-') return null;
   final y = int.parse(m.group(1)!);
   final mo = int.parse(m.group(2)!);
   if (y < 2000 || y > 2100 || mo < 1 || mo > 12) return null;
@@ -334,6 +349,20 @@ String _adjustText(Map<int, int> m) {
     final sign = v > 0 ? '+' : '-';
     parts.add('$y-${mo.toString().padLeft(2, '0')} $sign'
         '${formatYuan(v.abs())}');
+  }
+  return parts.isEmpty ? '—' : parts.join(L10n.isEn ? ', ' : '、');
+}
+
+/// 按月奖金覆盖 / 年终奖的展示文本：`2026-11 ¥800、2026-12 ¥0`，空表给 `—`。
+String _monthBonusText(Map<int, int> m, {required bool showZero}) {
+  if (m.isEmpty) return '—';
+  final keys = m.keys.toList()..sort();
+  final parts = <String>[];
+  for (final k in keys) {
+    final v = m[k]!;
+    if (v == 0 && !showZero) continue;
+    final y = k ~/ 100, mo = k % 100;
+    parts.add('$y-${mo.toString().padLeft(2, '0')} ${formatYuan(v)}');
   }
   return parts.isEmpty ? '—' : parts.join(L10n.isEn ? ', ' : '、');
 }

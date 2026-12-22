@@ -2267,6 +2267,15 @@ class L10n {
 
   // ── 工资计算（v0.15.7）：补齐结构性字段 + 就地说明 + AI 填写助手 ──────────
   static String get salaryLineBonus => t('奖金', 'Bonus');
+  static String get salaryLineBonusOverrideDetail =>
+      t('本月覆盖', 'Monthly override');
+  static String get salaryLineYearEndBonus => t('年终奖', 'Year-end bonus');
+  static String get salaryYearEndBonusTitle => t('年终奖', 'Year-end bonus');
+  static String get salaryMonthlyBonusTitle =>
+      t('月度奖金覆盖', 'Monthly bonus override');
+  static String get salaryWarnYearEndBonusTax => t(
+      '年终奖个税暂按并入综合所得估算，未按单独计税',
+      'Year-end bonus tax is estimated as part of comprehensive income, not taxed separately');
   static String get salaryLineAnnuity => t('企业年金', 'Enterprise annuity');
   static String get salaryLineBackPay => t('补发', 'Back pay');
   static String get salaryLineBackDeduct => t('补扣', 'Back deduction');
@@ -2392,6 +2401,105 @@ class L10n {
   static String get salaryExampleExpand => t('展开查看', 'Show');
   static String get salaryExampleCollapse => t('收起', 'Hide');
 
+  // ── 工资资料模板（v0.15.9）：填表后生成固定格式文本给 AI ──────────────────
+  static String get salaryBriefSep => t('；', '; ');
+  static String salaryBriefPayslipHeader(int year, int month) => t(
+      '【工资条 · $year年$month月】',
+      '[Payslip · $year-${month.toString().padLeft(2, '0')}]');
+  static String get salaryBriefPayslipHeaderPlain => t('【工资条】', '[Payslip]');
+  static String salaryBriefTaxAppHeader(int year, int month) => t(
+      '【个税 App · $year年$month月】',
+      '[Tax app · $year-${month.toString().padLeft(2, '0')}]');
+  static String get salaryBriefTaxAppHeaderPlain =>
+      t('【个税 App】', '[Tax app]');
+  static String get salaryBriefGrossSubtotal =>
+      t('应发小计', 'Gross subtotal');
+  static String get salaryBriefNetPay => t('实发', 'Net pay');
+  static String get salaryBriefIncomeTax => t('个人所得税', 'Income tax');
+  static String get salaryBriefPayslipItems => t('工资条项目', 'Payslip items');
+  static String get salaryBriefTaxAppIncome =>
+      t('本期收入', 'Current income');
+  static String get salaryBriefSpecialDeduction =>
+      t('专项附加扣除', 'Special additional deductions');
+  static String get salaryBriefTaxOtherItems =>
+      t('本期其他扣除明细', 'Other deductions this period');
+  static String get salaryBriefPriorWithheldTax =>
+      t('本年此前已预扣个税', 'Tax withheld earlier this year');
+  static String get salaryBriefShiftSectionHeader =>
+      t('【排班与口径】', '[Schedule & conventions]');
+  static String get salaryBriefShiftPattern => t('排班方式', 'Shift pattern');
+  static String salaryBriefShiftHoursPart(String hours) =>
+      t('每班时长：$hours 小时', 'Hours per shift: $hours h');
+  static String salaryBriefBreakPart(String minutes) =>
+      t('每班扣休息：$minutes 分钟', 'Break per shift: $minutes min');
+  static String salaryBriefShiftsBoth(int work, int night) => t(
+      '本月：上班 $work 个班，其中夜班 $night 个',
+      'This month: $work shifts worked, $night night shifts');
+  static String salaryBriefShiftsWork(int work) =>
+      t('本月：上班 $work 个班', 'This month: $work shifts worked');
+  static String salaryBriefShiftsNight(int night) =>
+      t('本月：其中夜班 $night 个', 'This month: $night night shifts');
+  static String get salaryBriefOvertimeOwnership =>
+      t('加班费归属', 'Overtime paid from');
+  static String get salaryBriefOvertimeCurrent =>
+      t('当月排班', 'this month\'s schedule');
+  static String get salaryBriefOvertimePrev =>
+      t('上月排班', 'last month\'s schedule');
+  static String get salaryBriefWorkHourSystem =>
+      t('工时制度', 'Working-hour system');
+  static String get salaryBriefSystemStandard =>
+      t('标准工时', 'Standard hours');
+  static String get salaryBriefSystemComprehensive =>
+      t('综合计算工时', 'Comprehensive working hours');
+  static String get salaryBriefMonthlyStandard =>
+      t('月标准口径', 'Monthly standard');
+  static String get salaryBriefStandardStatutory =>
+      t('当月法定工作日 × 日标准工时', 'statutory workdays × daily hours');
+  static String salaryBriefStandardFixed(String hours) =>
+      t('固定小时数（$hours 小时）', 'fixed $hours h');
+  static String get salaryBriefStandardFixedPlain =>
+      t('固定小时数', 'Fixed hours');
+  static String get salaryBriefOvertimeBase => t('加班基数', 'Overtime base');
+  static String get salaryBriefOtBaseBasic => t('基本工资', 'Basic salary');
+  static String get salaryBriefOtBasePlus =>
+      t('基本 + 固定补贴', 'Basic + fixed allowance');
+  static String get salaryBriefOtBaseCustomPlain =>
+      t('自定义金额', 'Custom amount');
+  static String salaryBriefOtBaseCustom(String yuan) =>
+      t('自定义金额（$yuan 元）', 'custom amount (CNY $yuan)');
+  static String get salaryBriefOtBaseUnsure => t(
+      '不确定（让 AI 按加班费反推）',
+      'Not sure (let the AI derive it from overtime pay)');
+  static String get salaryBriefBonusPattern => t('奖金发放', 'Bonus pattern');
+  static String get salaryBriefBonusFixed =>
+      t('每月固定', 'Fixed every month');
+  static String get salaryBriefBonusVariable =>
+      t('每月浮动', 'Varies each month');
+  static String get salaryBriefBonusOneOff =>
+      t('本月一次性', 'One-off this month');
+  static String get salaryBriefBonusUnsure => t('不确定', 'Not sure');
+  static String get salaryBriefSocialBase =>
+      t('社保缴费基数', 'Social insurance base');
+  static String get salaryBriefHousingBase =>
+      t('公积金缴费基数', 'Housing fund base');
+  static String get salaryBriefOtherNotes => t('其他说明', 'Other notes');
+
+  /// 「标签：金额 元」。
+  static String salaryBriefAmountLine(String label, String yuan) =>
+      t('$label：$yuan 元', '$label: CNY $yuan');
+
+  /// 「标签：金额 元/月」。
+  static String salaryBriefMonthlyAmountLine(String label, String yuan) =>
+      t('$label：$yuan 元/月', '$label: CNY $yuan/month');
+
+  /// 「标签：文本」。
+  static String salaryBriefTextLine(String label, String value) =>
+      t('$label：$value', '$label: $value');
+
+  /// 「标签：」换行后接多行原文。
+  static String salaryBriefBlockLine(String label, String block) =>
+      t('$label：\n$block', '$label:\n$block');
+
   // 虚构示例对照
   static String get salaryExampleTitle =>
       t('示例对照（虚构数字）', 'Worked example (fictional numbers)');
@@ -2450,14 +2558,16 @@ class L10n {
 - overtimeBaseMode 与 overtimeBaseCustom：用「工资条加班费 ÷ 加班小时数 ÷ 倍率」与候选基数换算出的小时工资对比，能对上才写；没有加班小时数或对不上就不要写，并把疑问写进说明。
 - taxSpecial（专项附加扣除）：只能来自个税 App 的专项附加扣除；绝不能把工资条上的「个人所得税」税额当成专项附加扣除；我没提供个税 App 专项附加信息就不要输出这一行（不要写 0）。
 - breakMinutes（每班扣休息分钟）：不确定就不要写。
-- bonus（奖金）：说明这笔奖金是否每月固定；不固定时可填常见月度奖金，并用 monthAdjust 补当月与常见值的差额；只在当月出现的一次性奖金直接写 monthAdjust。
+- 奖金按是否固定分流：每月固定 → bonus=金额（默认月度奖金）；当月浮动 / 绩效 / 一次性 → monthlyBonus=YYYY-MM:金额（只覆盖该月，不改默认 bonus）；补发 / 补扣仍用 monthAdjust。
+- monthlyBonus=YYYY-MM:金额 可写多行，金额非负；0 是有效的覆盖值（表示该月没有奖金 / 绩效）。
+- yearEndBonus=YYYY-MM:金额 是某月年终奖 / 十三薪（可写多行，金额非负），只在该月生效；不是每月固定项，不要写成 bonus 或 monthlyBonus。
 - 社保 / 公积金比例：可由「个人扣款 ÷ 缴费基数」反推；基数不确定就不要写 socialBase，比例不能反推就不要写。
 - 专项附加扣除、其他税前扣除、企业年金是三个不同的东西：taxSpecial=个税 App 专项附加扣除；taxOther=个税 App「本期其他扣除」里不含企业年金的部分（公务交通、通讯等，不扣现金）；annuity=企业年金个人部分（既扣现金也减税）。taxOther 与工资条里的某笔补贴金额相同是可能的，前提是工资条计入应税收入、个税 App 又把它列为其他扣除。
 - monthAdjust=YYYY-MM:金额（正补发、负数补扣），可写多行；补发 / 补扣的月份要具体到工资条所属月份。
 
 App 的计算口径：
 - 计薪方式 mode：monthly 月薪（按排班自动算）、hourly 时薪、daily 日薪、piece 计件。
-- 月薪应发 = basic + fixed + bonus + otherAllowance + otherAdd + 夜班津贴 + 加班费 + 补发 / 补扣 − 请假扣款；otherDeduct 在税后扣。
+- 月薪应发 = basic + fixed + 奖金（monthlyBonus 覆盖优先，否则默认 bonus）+ 年终奖 yearEndBonus + otherAllowance + otherAdd + 夜班津贴 + 加班费 + 补发 / 补扣 − 请假扣款；otherDeduct 在税后扣。
 - 小时工资 = 加班基数 ÷ monthPaidDays ÷ dailyStandardHours（默认 21.75 天、8 小时）。overtimeBaseMode：basic 只算 basic、basicPlusFixed 基本 + 固定补贴、custom 自定义 overtimeBaseCustom。
 - 加班倍率：工作日超出日标准 rateWorkday（默认 150）、休息日 rateRest（默认 200）、法定节假日 rateHoliday（默认 300）；holidayTotalMode=false 表示法定当天另付 3 倍（当天工资照发），true 表示合计 3 倍（只补 200%）。
 - 综合工时制 comprehensive=true：工作日与休息日工时合并，超过月标准工时的部分按工作日倍率；月标准工时用 monthStandardHours（默认 165.33 小时），或 monthStandardMode=statutoryWorkdays 按当月法定工作日 × dailyStandardHours 自动算。
@@ -2469,7 +2579,7 @@ App 的计算口径：
 - 加班费次月发放 overtimeNextMonth=true：本月工资条里的加班费其实是上个月排班产生的（本月排班的加班下月发）。
 
 可用的字段键（只输出有把握的）：
-mode, basic, fixed, otherAllowance, bonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust。
+mode, basic, fixed, otherAllowance, bonus, monthlyBonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust, yearEndBonus。
 
 输出示例（数字为虚构，不要照抄）：
 说明：假设岗位工资归入 basic；工龄津贴归入 fixed；通讯补贴归入 otherAllowance；……
@@ -2481,6 +2591,7 @@ monthStandardMode=statutoryWorkdays
 comprehensive=true
 taxSpecial=1500
 monthAdjust=2026-11:40
+monthlyBonus=2026-11:800
 
 写完请自查：如果我的消息里有本月上班班数、夜班班数、每班时长或加班小时数，请按你给出的设置验算加班费与应发合计是否与工资条一致；对不上就在说明里指出差在哪，并考虑省略拿不准的字段。不要输出模板默认值或你无法解释的数字。''';
 
@@ -2498,14 +2609,16 @@ Be especially careful with these fields (omit the line if unsure):
 - overtimeBaseMode and overtimeBaseCustom: compare payslip overtime / overtime hours / multiplier with the hourly rate from each candidate base; write only if it matches, otherwise omit and mention the doubt in the notes.
 - taxSpecial (special additional deductions): comes only from the tax app; never put the income-tax amount from the payslip into taxSpecial; if I did not provide tax-app special deductions, omit this line (do not write 0).
 - breakMinutes: omit if unsure.
-- bonus: state whether the bonus repeats every month; if not, put a typical monthly bonus in bonus and adjust that month with monthAdjust, or use monthAdjust alone for a one-off bonus.
+- Bonus routing: fixed every month -> bonus=amount (default monthly bonus); month-specific variable / performance / one-off -> monthlyBonus=YYYY-MM:amount (overrides that month only and leaves bonus unchanged); back pay / deduction still uses monthAdjust.
+- monthlyBonus=YYYY-MM:amount may repeat for several months, amount >= 0; 0 is a valid override meaning no bonus / performance pay that month.
+- yearEndBonus=YYYY-MM:amount is the year-end / 13th-month bonus for that month (may repeat, amount >= 0); it applies only to that month and is not a monthly item - do not write it as bonus or monthlyBonus.
 - Social insurance / housing fund rates: derive from employee deduction / contribution base; omit socialBase if the base is unknown and omit a rate you cannot derive.
 - taxSpecial, taxOther and annuity are different: taxSpecial = special additional deductions from the tax app; taxOther = the part of the tax app's "other deductions" excluding the enterprise annuity (business transport, phone allowance, etc. - not deducted in cash); annuity = the employee's enterprise annuity (deducted in cash and pre-tax). taxOther may equal a payslip allowance when that allowance is taxable income and also listed as other deduction in the tax app.
 - monthAdjust=YYYY-MM:amount (positive back pay, negative deduction); can repeat for several months; use the month the payslip belongs to.
 
 How the app calculates:
 - Pay mode mode: monthly, hourly, daily, piece.
-- Monthly gross = basic + fixed + bonus + otherAllowance + otherAdd + night allowance + overtime + back pay/deduction - leave deduction; otherDeduct is deducted after tax.
+- Monthly gross = basic + fixed + bonus (or the month's monthlyBonus override) + year-end bonus (yearEndBonus) + otherAllowance + otherAdd + night allowance + overtime + back pay/deduction - leave deduction; otherDeduct is deducted after tax.
 - Hourly wage = overtime base / monthPaidDays / dailyStandardHours (default 21.75 days, 8 hours). overtimeBaseMode: basic = basic salary only, basicPlusFixed = basic + fixed allowance, custom = overtimeBaseCustom.
 - Overtime multipliers: weekday hours beyond the daily standard rateWorkday (default 150), rest days rateRest (default 200), statutory holidays rateHoliday (default 300); holidayTotalMode=false pays 3x on top of the day's pay, true means 3x in total (only 2x extra).
 - Comprehensive working hours comprehensive=true: weekday and rest-day hours are pooled; hours above the monthly standard use the weekday rate. Monthly standard is monthStandardHours (default 165.33 h), or monthStandardMode=statutoryWorkdays to use the month's statutory workdays x dailyStandardHours.
@@ -2517,7 +2630,7 @@ How the app calculates:
 - overtimeNextMonth=true: the overtime on this month's payslip comes from last month's schedule (this month's overtime is paid next month).
 
 Accepted field keys (output only those you are sure about):
-mode, basic, fixed, otherAllowance, bonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust.
+mode, basic, fixed, otherAllowance, bonus, monthlyBonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust, yearEndBonus.
 
 Example output (fictional numbers - never copy them):
 Notes: assuming position salary goes to basic; seniority allowance goes to fixed; phone allowance goes to otherAllowance; ...
@@ -2529,6 +2642,7 @@ monthStandardMode=statutoryWorkdays
 comprehensive=true
 taxSpecial=1500
 monthAdjust=2026-11:40
+monthlyBonus=2026-11:800
 
 Before answering, check your own work: if my message includes the number of shifts worked this month, night shifts, shift length or overtime hours, recompute the overtime pay and gross with your settings and compare them with the payslip; if they do not match, say where in the notes and consider omitting fields you are unsure about. Never output placeholder defaults or numbers you cannot explain.''';
 }

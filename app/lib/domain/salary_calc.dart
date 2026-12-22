@@ -463,11 +463,8 @@ SalaryResult _salaryPiece({
   draft.variableCents = total;
   draft.pieceEntries.addAll(pieceOut);
   if (pieceOut.isEmpty) draft.warnings.add(L10n.salaryWarnNoPieces);
-  if (config.bonusCents > 0) {
-    draft.bonusCents = config.bonusCents;
-    draft.lines.add(SalaryLine(
-        label: L10n.salaryLineBonus, amountCents: config.bonusCents));
-  }
+  // 月度奖金与月薪 / 时薪 / 日薪共用同一配方（按月覆盖 + 默认 bonusCents）。
+  addBonusLine(config, draft);
   if (config.otherAllowanceCents > 0) {
     draft.allowanceCents += config.otherAllowanceCents;
     draft.lines.add(SalaryLine(
