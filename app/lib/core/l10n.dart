@@ -2745,10 +2745,10 @@ class L10n {
             'Turn on Pay calculator under Me → Supporter → Supporter features (supporter-only); an entry appears at the top of Statistics'),
         t('支持月薪 / 时薪 / 日薪 / 计件；设置页每个分组下面有一句「对照工资条」的说明，顶部还有虚构示例对照',
             'Monthly, hourly, daily and piecework pay are supported; each settings group carries a payslip-matching hint and the top has a fictional worked example'),
-        t('设置页顶部的「AI 填写助手」可以复制提示词给 AI，再把回答粘回来解析预览、逐项勾选后应用（App 本身不联网；建议把排班方式、本月上班班数和夜班班数一起发给 AI）',
-            'AI setup helper at the top of Pay settings copies a prompt for an AI; paste the reply back, preview, tick the fields and apply (the app stays offline; include your shift pattern, days worked and night shifts when asking the AI)'),
-        t('奖金、按月补发 / 补扣、企业年金、其他税前扣除与加班费次月发放都在设置页里；工资页右上角可导出 CSV',
-            'Bonus, monthly back pay / deduction, enterprise annuity, other pre-tax deductions and next-month overtime all live in Pay settings; export CSV from the pay page'),
+        t('设置页顶部的「AI 填写助手」可先点「填写我的工资资料」填好资料模板（只存内存与剪贴板，不写入手机），再复制提示词和资料给 AI，把回答粘回来解析预览、逐项勾选后应用（App 本身不联网）',
+            'AI setup helper at the top of Pay settings opens Fill my pay details to build a details template (kept in memory and clipboard only, never saved); then copy the prompt and details for an AI, paste the reply back, preview, tick the fields and apply (the app stays offline)'),
+        t('奖金、按月补发 / 补扣、企业年金、其他税前扣除与加班费次月发放都在设置页里；工资页可每月单独设奖金 / 绩效与年终奖、发薪后对账，年视图有年度对账，右上角可导出 CSV',
+            'Bonus, monthly back pay / deduction, enterprise annuity, other pre-tax deductions and next-month overtime live in Pay settings; the pay page lets you set a bonus / performance amount and year-end bonus per month and reconcile after payday, the year view has a yearly reconcile, and CSV exports from the top right'),
       ];
 
   static const String _salaryAiPromptZh = r'''你是「倒班助手Pro」的工资设置助手。请阅读我随后提供的工资条、个税 App 信息以及（如有）排班说明，帮我算出 App 里「工资计算」的设置。

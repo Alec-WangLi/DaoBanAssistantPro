@@ -1,4 +1,4 @@
-# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手；v0.15.8 AI 助手 2.0）
+# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手；v0.15.8 AI 助手 2.0；v0.15.9 资料模板 / 月度对账）
 
 > 只读这一节；改工资相关代码前先看这里。范围：`domain/salary_*.dart`、`domain/piece_work.dart`、`domain/statutory_holiday.dart`、`features/salary/`、`AppSettings` 的 `salary*` 字段、`SalaryProcesses` / `SalaryPieceEntries` 两张表。
 
@@ -91,3 +91,36 @@
 - **预览**（`features/salary/salary_ai_preview.dart` `SalaryAiPreview`）：① 将要修改的字段逐行 `GlassPressable`（`Key('salary-ai-row-<key>')`）切换勾选，默认全选；摘要 `salaryAiSelectedSummary(selected,total)`，`needsConfirm` 行显示红字 `salaryAiNeedsConfirm`；全部取消时 `salary-ai-apply` 禁用；② 「AI 也给出了、与当前设置相同」折叠只读（`salary-ai-unchanged-toggle`）；③ 「AI 的说明 / 假设」折叠只读（`salary-ai-notes-toggle`）；④ 「没认出的行 / 无效的值」只列表；无改动时显示 `salaryAiNoChanges`。`salary_ai_screen.dart` 持有 `_selected`（解析后默认全部 change key），应用经 `applySelected` 回传设置表单，仍由用户点「保存」落盘。
 - **文案**：`salaryAiTip` 建议发提示词时一并说明排班方式 / 本月班数 / 夜班班数 / 每班时长；`salaryHintNight` 写明工资条夜班津贴通常是月总额（每班 = 总额 ÷ 夜班数）；`salaryHintOvertime` 补基数口径；帮助页 FAQ 第 3 条与 `guidePayDesc` 同步；`salaryAiChangeLine` 用「改为 / to」替代 `→`（工装字体缺字形会显示方框）。
 - **隐私红线**：用户真实工资条数字不进仓库 / 测试 / 示例 / 注释；测试与视觉屏全用虚构数字。
+
+## v0.15.9：工资资料模板 + 月度浮动项 + 发薪后对账 / 年度对账
+
+背景：v0.15.8 的 AI 导入预览仍需用户口头把工资条、个税 App、排班口径写在提示词旁边，AI 常因缺信息漏字段或猜错；奖金每月浮动却只能改设置默认值（连带改掉别的月份）或写按月补发补扣；发薪后没有把工资条实际数与 App 估算对照并吸收差额的入口。方案定稿见 `docs/superpowers/specs/2026-12-22-salary-monthly-brief-reconcile-design.md`，分两批实现（`16f66f1` 领域层、`a4e7b0e` UI / 测试 / 视觉工装）。**没有新表、没有数据库迁移**（仍 schema 24）。
+
+### 数据模型与 prefs
+
+- `SalaryConfig.monthlyBonusOverrides: Map<int,int>`（键 `YYYYMM`，分）—— 某月实际奖金 / 绩效，**该月有覆盖用覆盖值（可为 0），否则用默认 `bonusCents`**；非负、非法键 / 值丢弃。`yearEndBonuses: Map<int,int>`（键 `YYYYMM`，分）—— 某月年终奖，仅该月生效；非负、非法丢弃；不设默认年终奖。两者沿用 `monthAdjustments` 的 JSON 对象编解码（键为月份字符串）与容错，`copyWith` / `toJson` / `fromJson` / 相等性都覆盖；便捷方法 `monthlyBonusOverrideFor` / `effectiveBonusCentsForMonth` / `yearEndBonusForMonth`。三者互不混用：奖金覆盖管本月奖金、`yearEndBonuses` 管年终奖、`monthAdjustments` 仍专管按月补发 / 补扣。
+- 新 prefs（`AppSettings`，与 `salaryConfig` 同级）：`salaryMonthlyActuals`（`{"YYYYMM": 实际应发（分）}`，`kSalaryMonthlyActualsKey`）与 `salaryAnnualActuals`（`{"YYYY": 个税 App 全年收入（分）}`，`kSalaryAnnualActualsKey`），字段 `salaryMonthlyActualsJson` / `salaryAnnualActualsJson` + setter。**整份备份 `encodePrefs` 自动带走**，恢复后经既有 `appSettingsProvider` 读回，无需改备份格式。
+- 编解码与容错在 `domain/salary_reconcile.dart`；资料模板在 `domain/salary_ai_brief.dart`。
+
+### 计算口径
+
+- **月度奖金覆盖**：新增共用配方 `addBonusLine`（`salary_modes.dart`，`addNightAndAllowances` 与 `salary_calc.dart` 的计件路径都调它，E19 唯一一处）；不再直接读 `config.bonusCents`，改按 `draft.fromDay..toDay` 命中的月份取「生效奖金」；覆盖生效时明细行 `detail` 为 `L10n.salaryLineBonusOverrideDetail`（「本月覆盖 / Monthly override」）。四种计薪方式都走这条。
+- **年终奖**：`finishSalary`（`salary_tax.dart`）在所有计薪方式下都加一行年终奖（> 0 才加），计入应发与累计预扣；`taxEnabled && 年终奖 > 0` 时结果带警告 `salaryWarnYearEndBonusTax`（「年终奖个税暂按并入综合所得估算，未按单独计税」）—— **单独计税留二期**，月卡显示 `salary-year-end-tax-hint`。累计个税 `taxContextForMonth` 逐月调 `salaryFor`，覆盖与年终奖按各自月份自动生效，签名不变。
+- **年视图**：`combineSalaryResults` 逐月结果合并，年终奖行合并到「年终奖」标签。
+
+### 对账规则（纯函数在 `salary_reconcile.dart`）
+
+- 月度实际收入保存「应发合计」或个税 App「本期收入」（均为税前，分）；App 估算应发使用 `SalaryResult.grossBeforeTaxCents`。**差额 = 实际 − 估算**：0 保存为「已对上」；≠ 0 时三种处理 —— ① **记入本月奖金 / 绩效**：新覆盖值 = 当前生效奖金 + 差额（< 0 时禁用，提示改用补发补扣）；② **记入补发 / 补扣**：`monthAdjustments[YYYYMM] += 差额`（结果 0 删键）；③ **只记实际收入，不改计算**。
+- 年度对账：全年应发取年视图汇总应发；已录月份合计只统计有实际收入的月份并显示未录月份数；可另填个税 App 全年收入（`salaryAnnualActuals`）与全年应发对比；12 个月都录且差额都为 0 时提示「全年已对上」。
+
+### 页面 / 组件 / 视觉工装
+
+- 新 `salary_ai_brief_screen.dart`（`SalaryAiBriefScreen`）：分「1. 工资条 / 2. 个税 App / 3. 排班与口径」三组；空项省略、空分组不出标题；**数据只在页面内存与剪贴板，不写 prefs、不落盘，返回即清空**（界面明示 `salaryBriefPrivacy`）；月份默认上一个自然月。注意用 `1. / 2. / 3.` 而非圈码（工装字体缺 ①②③）；「每班扣休息」留空不写入（填 0 会写入「每班扣休息：0 分钟」）。
+- `salary_ai_brief.dart`：`SalaryAiBrief` + `buildSalaryAiBriefText`（中英走 `L10n`，格式 `【工资条 · YYYY年M月】/【个税 App · YYYY年M月】/【排班与口径】`）+ `buildSalaryAiBundleText` = 提示词 + `salaryAiBundleDivider` + 资料文本（无资料只返回提示词）。
+- AI 页（`salary_ai_screen.dart`）：顶部步骤改为「1）填写我的工资资料（可选）→ 2）复制提示词和我的资料 → 3）粘回解析预览」；入口 `salary-ai-brief-open`（有资料后变「再编辑我的工资资料」）、`salary-ai-brief-clear`、主按钮 `salary-ai-copy-bundle`「复制提示词和我的资料」、保留 `salary-ai-copy`「只复制提示词」。
+- 工资页（`salary_screen.dart`）：月视图插 `SalaryMonthlyChangesCard`（`salary_reconcile_cards.dart`：`salary-month-bonus-row` 本月奖金 / 绩效、`salary-year-end-row` 年终奖、`salary-year-end-tax-hint`、`salary-reconcile-row` 发薪后对账），对应弹层 `showSalaryBonusOverrideSheet` / `showSalaryYearEndBonusSheet`（`salary_bonus_sheets.dart`）与 `showSalaryReconcileSheet`（`salary_reconcile_sheet.dart`）；年视图插 `SalaryYearReconcileCard`（全年应发、已录 / 未录月份、已录差额、`salary-year-income-row` 个税 App 全年收入与差额、全年对上提示），弹层 `showSalaryAnnualIncomeSheet`。均用 `showGlassSheet` + `GlassSheetPanel`。`salary_widgets.dart` 新增 `formatSignedYuan`（`+¥200` / `-¥200` / `¥0`）。
+- 设置页：奖金标签改 `salaryDefaultBonusLabel`「默认月度奖金（每月固定才填）」+ `salaryDefaultBonusHint`；保存 / 恢复默认 / AI 应用保留两张新 map（恢复默认清空，与按月补发一致）。`glass_field.dart` 标签 `maxLines: 1 → 2`，长标签在 320 宽 / 特大字号 / 英文下折行不截字（原有短标签一行放得下时不变）。
+- 帮助：`help_content.dart` 的 AI 助手 FAQ 改写为「先填我的工资资料 → 再复制提示词和资料」，新增「奖金每月不固定 / 年终奖怎么填」与「发薪后对账」两条 FAQ（工资计算小节 4 → 6 条）；`L10n.guidePayDesc` 同步。提示词本体新增 `monthlyBonus` / `yearEndBonus` 两键及示例（见 `salary_ai_assistant.dart` / `l10n.dart`），旧回复完全兼容。
+- 视觉工装（`tool/visual/visual_screens.dart`）：新增 `119_salary_ai_brief`、`120_salary_reconcile`（月卡：有覆盖 + 有差额）、`121_salary_year_reconcile`（年卡）；`screenExtraPrefs` 注入样本 prefs（月份键按 `appNow()` 动态生成；样本全为虚构数字），`visualScrollDown` 加 `119: 2000`；全部走 `text_fit_guard`。
+- **二期未做**：年终奖单独计税 / 并入综合所得双算法；从排班自动计算班数带入资料；个税 App 自动导入。
+- **隐私红线**：资料页数据只在内存 + 剪贴板，不落盘、不写 prefs；真实工资条数字不进仓库 / 测试 / 示例 / 注释，测试与视觉样本一律虚构。

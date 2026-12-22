@@ -183,8 +183,8 @@ const List<HelpFaqGroup> helpFaqGroups = [
             question: L10nText('不想一项项查，能不能让 AI 帮我对照工资条填设置？',
                 'Can an AI map my payslip to the settings for me?'),
             answer: L10nText(
-              '可以。打开设置页顶部「AI 填写助手」→ 复制提示词 → 把提示词、你的排班方式（例如白夜休休、本月上了几个班、其中几个夜班、每班几小时）和工资条文字或截图一起发给豆包等 AI → 把 AI 的回答整段粘回本页 → 点「解析预览」：逐项勾选要采用的字段（默认全选；会把已有数值改成 0 或关闭的行会有红字提醒），展开看 AI 的说明 / 假设以及「和当前设置相同」的字段 → 点「应用到设置」→ 回到设置页核对并点「保存」。App 本身不联网，提示词里只有字段说明和虚构示例、不含工资数字；工资条属于个人隐私，请只发给可信的 AI 服务。AI 没提到或格式不对的字段会原样保留。',
-              'Yes. Open "AI setup helper" at the top of the settings page, copy the prompt, and send it with your shift pattern (for example days and nights in rotation, how many shifts you worked this month, how many were night shifts, and shift length) plus the payslip text or screenshot to an AI such as Doubao. Paste the whole reply back, tap Preview, tick the fields you want to keep (all ticked by default; rows that would set an existing value to 0 or turn it off show a red warning), expand the AI notes and the fields already matching your settings, tap Apply to settings, then review and tap Save on the settings page. The app itself never goes online and the prompt contains only field descriptions and a fictional example, no salary figures; a payslip is private, so only send it to an AI service you trust. Fields the AI omits or formats wrongly are left as they are.',
+              '可以。先在设置页顶部「AI 填写助手」里点「填写我的工资资料」（可选）：按工资条、个税 App、排班与口径三组填好您手上有的信息，生成固定格式的资料文本（只保存在填写页内存与剪贴板里，不写入手机，返回即清空；留空的项不会写入）。再点「复制提示词和我的资料」发给豆包等 AI → 把 AI 的回答整段粘回本页 → 点「解析预览」：逐项勾选要采用的字段（默认全选；会把已有数值改成 0 或关闭的行会有红字提醒），展开看 AI 的说明 / 假设以及「和当前设置相同」的字段 → 点「应用到设置」→ 回到设置页核对并点「保存」。App 本身不联网，提示词里只有字段说明和虚构示例、不含工资数字；工资条属于个人隐私，请只发给可信的 AI 服务。AI 没提到或格式不对的字段会原样保留。',
+              'Yes. First open "AI setup helper" at the top of the settings page and tap Fill my pay details (optional): fill in the three groups - payslip, tax app, schedule and conventions - with what you have, and generate a fixed-format text (kept only in the page memory and clipboard, never saved to the phone, cleared when you leave; blank fields are omitted). Then tap Copy prompt + my details and send it to an AI such as Doubao. Paste the whole reply back, tap Preview, tick the fields you want to keep (all ticked by default; rows that would set an existing value to 0 or turn it off show a red warning), expand the AI notes and the fields already matching your settings, tap Apply to settings, then review and tap Save on the settings page. The app itself never goes online and the prompt contains only field descriptions and a fictional example, no salary figures; a payslip is private, so only send it to an AI service you trust. Fields the AI omits or formats wrongly are left as they are.',
             ),
           ),
           (
@@ -193,6 +193,22 @@ const List<HelpFaqGroup> helpFaqGroups = [
             answer: L10nText(
               '工资条上养老、医疗、失业、公积金各有一笔个人扣款：用工资金额 ÷ 缴费比例能反推缴费基数，基数常和社保不同就选「手动」填基数。个税 App 里的专项附加扣除照抄到「专项附加扣除」；「本期其他扣除」里去掉企业年金的剩余部分填到「其他税前扣除」；企业年金个人部分填在社保分组里的「企业年金」。年中才开始用时，可把年初到上月已经预扣的个税填到「此前已预扣税额」。',
               'Each of pension, medical, unemployment and housing fund shows an employee deduction: deduction ÷ rate gives the contribution base, and if the housing fund base differs, pick Manual and enter it. Copy special deductions from the tax app into Special deductions; take the other deductions in the tax app, remove the enterprise annuity, and enter the rest as Other pre-tax deduction; enter the employee enterprise annuity under Enterprise annuity in the Social insurance group. If you start mid-year, put the tax already withheld earlier this year into Tax already withheld.',
+            ),
+          ),
+          (
+            question: L10nText('奖金每月不固定、还有年终奖，怎么填？',
+                'My bonus varies each month and there is a year-end bonus - how do I enter them?'),
+            answer: L10nText(
+              '设置页工资分组里的奖金是每月固定的默认值（每月固定才填）。某个月的奖金或绩效不一样，就到工资页月视图的「本月变动与对账」里把「本月奖金 / 绩效」设成当月金额（可以是 0，只影响该月，点「恢复默认」还原），不用改默认值；也可以用「按月补发 / 补扣」记差额。年终奖在同一张卡片里按月单列填写。让 AI 填写时：每月固定写 bonus=金额，某月浮动写 monthlyBonus=YYYY-MM:金额，年终奖写 yearEndBonus=YYYY-MM:金额。年终奖个税目前暂按并入综合所得估算（打开个税时工资页会提示），单独计税留待后续版本。',
+              'The bonus field in the pay settings is the fixed monthly default (fill it only if paid every month). When a month bonus or performance pay differs, set Monthly bonus / performance on the This month changes & reconcile card in the month view of the pay page (it may be 0, affects that month only, and Use default restores it) without changing the default; you can also record the difference with monthly back pay / deduction. Year-end bonus is entered per month on the same card. When asking an AI: write bonus=amount for a fixed monthly bonus, monthlyBonus=YYYY-MM:amount for a variable month, and yearEndBonus=YYYY-MM:amount for a year-end bonus. Year-end bonus tax is currently estimated as merged into comprehensive income (noted on the pay page when income tax is on); separate taxation comes in a later version.',
+            ),
+          ),
+          (
+            question: L10nText('发工资后发现 App 估的数和工资条对不上，怎么办？',
+                'After payday the app estimate does not match my payslip - what now?'),
+            answer: L10nText(
+              '到工资页月视图的「本月变动与对账」里点「发薪后对账」，填工资条应发合计（或个税 App 的本期收入），会自动显示与 App 估算应发的差额。差额为 0 记为「已对上」；不为 0 时可以一键选「记入本月奖金 / 绩效」（把差额加到本月奖金覆盖值，结果小于 0 时不可用）、「记入补发 / 补扣」（差额写入该月按月补发补扣）或「只记实际收入，不改计算」。年视图的「年度对账」汇总全年应发、已录与未录月份，还能填个税 App 全年收入来对比。实际收入只保存在本机，不上传。',
+              'Open This month changes & reconcile in the month view of the pay page and tap Paycheck reconcile, then enter the payslip gross (or the current income from the tax app): the difference from the app estimate appears right away. A zero difference is saved as Matched; otherwise pick in one tap Add to this month bonus / performance (adds the difference to this month bonus override, unavailable if the result would be negative), Add to back pay / deduction (writes the difference into that month monthly back pay / deduction), or Record actual only, keep calculation. Yearly reconcile in the year view summarises the full-year gross, months entered and missing, and accepts an optional tax-app full-year income to compare. Actual income is stored on your phone only and never uploaded.',
             ),
           ),
         ],

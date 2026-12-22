@@ -49,6 +49,14 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.9\n'
+    '· 「AI 填写助手」新增「我的工资资料」填写页：按工资条、个税 App、排班与口径三组填写（带「示例对照」提示），一键生成固定格式的资料文本，再复制「提示词和我的资料」发给豆包等 AI；资料只保存在填写页内存与剪贴板里，不写入手机、不上传，返回即清空\n'
+    '· 月度奖金 / 绩效可以按月单独设置（不影响默认值），年终奖按月单列；工资页月视图新增「本月变动与对账」卡片，可改本月奖金 / 绩效、年终奖，并发薪后对账——填入工资条应发合计（或个税 App 本期收入），与 App 估算对比，差额可一键记入本月奖金 / 绩效或补发 / 补扣，也可只记实际收入、不改计算\n'
+    '· 年视图新增「年度对账」卡片：显示全年应发、已录与未录月份、已录月份差额，还可填个税 App 全年收入与全年应发对比\n'
+    '· 年终奖个税目前暂按并入综合所得估算，打开个税时会在工资页给出提示（单独计税留待后续版本）\n'
+    '· 帮助页更新 AI 填写助手说明（先填工资资料，再复制提示词和资料），并新增「奖金每月不固定 / 年终奖怎么填」与「发薪后对账」两条常见问题\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.8\n'
     '· 「AI 填写助手」更省心：提示词重写，要求 AI 只写有把握的字段、不要照抄示例默认值，并补充夜班每班金额、综合工时、加班基数、专项附加扣除等易错字段的规则与自查\n'
     '· 解析预览改为逐项勾选（默认全选），没勾的字段保持原值；会把已有数值改成 0 或关掉的行用红字提醒确认；AI 的说明 / 假设与「和当前设置相同」的字段分块折叠，不再混进「没认出的行」\n'
@@ -98,15 +106,17 @@ const String _changelogZh =
     '· 法定节假日数据补到 2027，并接入 holiday-cn、chinese-days 两个开源上游 —— 自家数据缺年份时自动补齐\n'
     '· 「关于」页新增酷安 / 小红书反馈入口；只改备注不选班次也能保存了；换月转场更顺、后台响铃更省电\n'
     '\n'
-        'v0.14.32\n'
-    '· 日历顶部「2026年12月」的雪顶挂件重画：雪檐顺着胶囊轮廓收进圆角里、不再溢出边缘，雪滴自然垂落带着接触阴影，冬青红果与双铃缩进胶囊顶带；弹窗、底部弹层、信息卡与三页页顶的雪檐也换成同样的雪唇与两端收薄\n'
-    '· 「我的」与闹钟页右上角的角簇换成了一棵完整的小圣诞树：三层松枝覆霜、四颗红果、金树干、雪堆、小礼盒与顶星；闹钟页的那棵挪到雪檐下方右侧\n'
-    '· 打开圣诞外观的过场多了整幅圣诞夜景：极光星点、雪坡、两棵挂满彩灯的圣诞树、小松树、礼盒与雪人从雪地弹入，雪花落满全屏；「12·25」金胶囊改挂在贺卡正上方\n'
-    '· 底部导航的雪檐改成铺满胶囊全宽、顺着圆角收薄，并放到滑块与液态透镜的下面 —— 滑块永远在最上层；原先拖动时挂件被透镜挤压与色散的联动去掉了\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.9\n'
+    '· The AI setup helper gains a My pay details page: fill in three groups (payslip, tax app, schedule and conventions with example hints) and generate a fixed-format text, then copy Prompt + my details for an AI such as Doubao; the details stay only in the page memory and clipboard - never saved to the phone or uploaded, and cleared when you leave\n'
+    '· Monthly bonus / performance can now be set per month without changing the default, and year-end bonus is listed per month; the month view of the pay page gains a This month changes & reconcile card to edit this month bonus / year-end bonus and reconcile after payday - enter the payslip gross (or the tax app current income), compare with the app estimate, and put the difference into this month bonus / performance or back pay / deduction in one tap, or just record the actual income without changing the calculation\n'
+    '· The year view gains a Yearly reconcile card: full-year estimated gross, months entered and missing, difference on entered months, plus an optional tax-app full-year income to compare against the full-year gross\n'
+    '· Year-end bonus tax is currently estimated as merged into comprehensive income, with a note on the pay page when income tax is on (separate taxation comes in a later version)\n'
+    '· The help page updates the AI helper answer (fill in your pay details first, then copy the prompt and details) and adds two FAQs: variable monthly bonus / year-end bonus, and reconciling after payday\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.8\n'
     '· The AI setup helper is easier to trust: a rewritten prompt asks the AI to output only fields it is confident about, never copy placeholder defaults from the example, and spells out the tricky fields (night allowance per shift, comprehensive hours, overtime base, special deductions) plus a self-check\n'
     '· The preview now has a tick box per field (all ticked by default) and unticked fields keep their current value; rows that would set an existing value to 0 or turn it off show a red warning; the AI notes and the fields already matching your settings fold into their own sections instead of mixing with unrecognised lines\n'
@@ -155,12 +165,6 @@ const String _changelogEn =
     '· Calendar and widgets: a six-row month fits on a 360x780 screen and extra-large text no longer clips the last row; days with a note show a blue dot in the top-left corner; home widget month view fades days from adjacent months as a whole\n'
     '· Public holiday data now covers 2027 and pulls missing years from the open-source holiday-cn and chinese-days feeds\n'
     '· Feedback entries for Coolapk and Xiaohongshu on the About page; notes can now be saved without picking a shift first; smoother month transitions and lower background alarm power use\n'
-    '\n'
-            'v0.14.32\n'
-    '· The snow trim on the calendar month pill is redrawn: the snow eave follows the pill outline and stays inside its rounded corners, with soft drips, a contact shadow, holly berries and twin bells tucked into the top band; dialog, sheet, info card and page-top eaves get the same tapered snow lip\n'
-    '· The corner ornament on the Me and Alarm pages is now a proper little Christmas tree - three frosted pine tiers, four red berries, a golden trunk, a snow drift, a tiny gift and a topper star; on the Alarm page it moves under the snow eave on the right\n'
-    '· Turning on the Christmas look now plays a full winter-night stage: aurora and stars, snowy hills, two decorated Christmas trees, a small pine, gifts and a snowman rising out of the snow, plus falling snow across the screen; the 12·25 gold pill now sits right above the card\n'
-    '· The bottom nav snow now spans the whole capsule, tapers into its rounded ends and sits beneath the slider and liquid lens - the slider is always on top; the old lens squeeze and dispersion on ornaments is removed\n'
     '\n'
     ;
 
