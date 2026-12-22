@@ -445,7 +445,9 @@ void main() {
         findsOneWidget);
     expect(find.text(L10n.salaryBonusDefaultHint(formatYuan(100000))),
         findsOneWidget);
-    expect(find.byKey(const Key('salary-year-end-tax-hint')), findsOneWidget);
+    // v0.15.10：开了个税且有年终奖时，提示只在警告卡里出现一次，行下不再重复。
+    expect(find.byKey(const Key('salary-year-end-tax-hint')), findsNothing);
+    expect(find.text(L10n.salaryWarnYearEndBonusTax), findsOneWidget);
     expect(find.text(L10n.salaryReconcileNotRecorded), findsOneWidget);
     expect(
         find.descendant(
@@ -521,6 +523,32 @@ void main() {
             of: find.byKey(const Key('salary-year-end-row')),
             matching: find.text(formatYuan(0))),
         findsOneWidget);
+    expect(find.text(L10n.salaryWarnYearEndBonusTax), findsNothing);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.10 月卡：年终奖为 0 时不显示年终奖个税提示', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        mode: SalaryPayMode.monthly,
+        name: '张三',
+        basicCents: 435000,
+        bonusCents: 100000,
+        taxEnabled: true,
+      ).toJson()),
+    });
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    await _scrollTo(tester, find.byKey(const Key('salary-year-end-row')));
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('salary-year-end-row')),
+            matching: find.text(formatYuan(0))),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-year-end-tax-hint')), findsNothing);
+    expect(find.text(L10n.salaryWarnYearEndBonusTax), findsNothing);
     await _dispose(tester);
   });
 

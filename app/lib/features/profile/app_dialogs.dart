@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.10\n'
+    '· 修了工资页月视图的一处提示：「年终奖个税暂按并入综合所得估算」这行小字在没填年终奖时也会一直显示，填了年终奖后又会和上方警告卡重复；现在只在开了个税且本月年终奖大于 0 时，由警告卡提示一次\n'
+    '\n'
         'v0.15.9\n'
     '· 「AI 填写助手」新增「我的工资资料」填写页：按工资条、个税 App、排班与口径三组填写（带「示例对照」提示），一键生成固定格式的资料文本，再复制「提示词和我的资料」发给豆包等 AI；资料只保存在填写页内存与剪贴板里，不写入手机、不上传，返回即清空\n'
     '· 月度奖金 / 绩效可以按月单独设置（不影响默认值），年终奖按月单列；工资页月视图新增「本月变动与对账」卡片，可改本月奖金 / 绩效、年终奖，并发薪后对账——填入工资条应发合计（或个税 App 本期收入），与 App 估算对比，差额可一键记入本月奖金 / 绩效或补发 / 补扣，也可只记实际收入、不改计算\n'
@@ -95,20 +98,12 @@ const String _changelogZh =
         'v0.15.1\n'
     '· 这一版没有新功能，是一次例行月度升级：通知引擎、数据库引擎与 Android 构建链都换到当前维护版本，更稳定也更安全；已在真机上覆盖安装验证，原有排班、待办、设置与闹钟保持原样\n'
     '\n'
-        'v0.15.0\n'
-    '· 「附加排班」上线（支持者专属）：在「我的 → 支持者 → 支持者功能」打开后，可在「排班管理」给主排班最多添加 3 个附加排班（可设显示名称、显示颜色、生效日期、单独停用）；同一天多个班次一起显示、各自响闹钟，还能临时加一班，存模板时一并带走\n'
-    '· 班次闹钟可设「固定 / 上班 / 下班」时刻锚点：上班或下班会跟着当天班次的实际时间走，改班次、改时间后自动跟着变\n'
-    '· 自定义闹钟可以起标题，重复方式新增「按班次」（休班也能选）—— 到这些班次那天按与班次闹钟同一套落点规则响\n'
-    '· 「我的」页收短了：权限卡收成摘要并列出当前关着的项，点进去是整页明细；语言 / 字号 / 液态玻璃 / 触觉收进「外观设置」子页，主题与主色调仍在外观卡上\n'
-    '· 支持者圣诞外观「极夜霜光」：整套节日配色与逐帧落雪，日历信息卡、弹窗、底部弹层、底栏与闹钟 / 待办 / 我的三页都加上雪檐、松枝、铃铛、红果和小圣诞树挂件；支持者页有 264 高夜景贺卡，打开外观时放一场 2.6 秒圣诞夜景烟花过场。可随时关闭，关掉逐像素还原\n'
-    '· 闹钟更顺手：响铃可开启「渐响」（20 秒由无声升到设定音量）；横屏下闹钟页分左右两栏、日历改成左右分栏；自定义闹钟空态不再白占半屏\n'
-    '· 日历与桌面：360×780 的六行月份能整屏看全，特大字号不再裁掉最后一行；写了备注的日子格子左上角有深蓝点；桌面月历小组件相邻月整格变淡\n'
-    '· 法定节假日数据补到 2027，并接入 holiday-cn、chinese-days 两个开源上游 —— 自家数据缺年份时自动补齐\n'
-    '· 「关于」页新增酷安 / 小红书反馈入口；只改备注不选班次也能保存了；换月转场更顺、后台响铃更省电\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.10\n'
+    '· Fixed a hint on the pay page month view: the note that year-end bonus tax is estimated as part of comprehensive income used to stay visible even with no year-end bonus and appeared twice once a bonus was set; it now shows once in the warnings card only when income tax is on and this month year-end bonus is above 0\n'
+    '\n'
             'v0.15.9\n'
     '· The AI setup helper gains a My pay details page: fill in three groups (payslip, tax app, schedule and conventions with example hints) and generate a fixed-format text, then copy Prompt + my details for an AI such as Doubao; the details stay only in the page memory and clipboard - never saved to the phone or uploaded, and cleared when you leave\n'
     '· Monthly bonus / performance can now be set per month without changing the default, and year-end bonus is listed per month; the month view of the pay page gains a This month changes & reconcile card to edit this month bonus / year-end bonus and reconcile after payday - enter the payslip gross (or the tax app current income), compare with the app estimate, and put the difference into this month bonus / performance or back pay / deduction in one tap, or just record the actual income without changing the calculation\n'
@@ -154,17 +149,6 @@ const String _changelogEn =
     '\n'
             'v0.15.1\n'
     '· No new features this time - a routine monthly upgrade: the notification engine, database engine and Android build chain move to their current maintained versions for better stability and security; verified with an in-place install on a real device, so existing schedules, to-dos, settings and alarms stay exactly as they were\n'
-    '\n'
-            'v0.15.0\n'
-    '· Additional schedules arrive (supporter feature): turn the switch on under Me > Supporter > Supporter features, then add up to 3 additional schedules to your main schedule under Schedule management (display name, colour, active dates, enable/disable each). Every shift on a day shows and rings its own alarms; you can also add a one-off shift, and templates now carry additional schedules along\n'
-    '· Shift alarms can anchor to Fixed, Start or End: Start and End follow that day\'s actual shift times and update automatically when the shift or its time changes\n'
-    '· Custom alarms can have a title and a new By shift repeat (rest shifts included) - they ring on those shifts using the same day-placement rules as shift alarms\n'
-    '· The Me page is shorter: permissions collapse into a summary that still lists anything switched off, with a full detail page behind it; language, text size, liquid glass and haptics move into an Appearance settings sub-page while theme and accent colour stay on the Appearance card\n'
-    '· Supporter Christmas look "Polar Night": a full festive palette with frame-by-frame snow, snow eaves, pine sprigs, bells, berries and little Christmas trees on the calendar info card, dialogs, bottom sheets, navigation bar and the Alarm / To-do / Me pages; a 264-tall night-scene card on the Supporter page, and a 2.6-second Christmas night fireworks celebration when you switch it on. Turn it off anytime to restore the normal look pixel for pixel\n'
-    '· Nicer alarms: an optional Fade in rises from silence to your set volume over 20 seconds; in landscape the alarm page splits into two columns and the calendar becomes a two-pane layout; empty custom alarms no longer leave half the screen blank\n'
-    '· Calendar and widgets: a six-row month fits on a 360x780 screen and extra-large text no longer clips the last row; days with a note show a blue dot in the top-left corner; home widget month view fades days from adjacent months as a whole\n'
-    '· Public holiday data now covers 2027 and pulls missing years from the open-source holiday-cn and chinese-days feeds\n'
-    '· Feedback entries for Coolapk and Xiaohongshu on the About page; notes can now be saved without picking a shift first; smoother month transitions and lower background alarm power use\n'
     '\n'
     ;
 

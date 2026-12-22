@@ -155,15 +155,8 @@ class SalaryMonthlyChangesCard extends ConsumerWidget {
             value: formatYuan(yearEnd),
             onTap: () => _editYearEnd(context, ref),
           ),
-          if (config.taxEnabled)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppTokens.spaceXs),
-              child: Text(
-                L10n.salaryWarnYearEndBonusTax,
-                key: const Key('salary-year-end-tax-hint'),
-                style: AppTokens.microText.copyWith(color: muted),
-              ),
-            ),
+          // 年终奖个税提示只由上方 `SalaryWarningsCard` 渲染（条件：开了个税且
+          // 本月年终奖 > 0）；这里不再重复，金额为 0 时也不该出现（v0.15.10）。
           GlassValueRow(
             key: const Key('salary-reconcile-row'),
             label: L10n.salaryReconcileRowLabel,
