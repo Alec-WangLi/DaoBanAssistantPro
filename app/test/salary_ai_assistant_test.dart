@@ -370,4 +370,120 @@ otherAllowance=300
     expect(r.config.dailyRateCents, 30000);
     expect(r.config.monthlyStandardMode, MonthlyStandardMode.fixed);
   });
+
+  test('v0.15.8 提示词：示例是虚构且自洽的值，并含防照抄默认值与高风险字段规则', () {
+    L10n.locale = 'zh';
+    final zh = buildSalaryAiPrompt();
+    expect(zh, contains('monthAdjust=2026-11:40'));
+    expect(zh, isNot(contains('monthAdjust=2026-11:0\n')));
+    expect(zh, contains('statutoryWorkdays'));
+    expect(zh, contains('comprehensive=true'));
+    expect(zh, contains('overtimeBaseMode=basic'));
+    expect(zh, contains('taxSpecial'));
+    expect(zh, contains('不要'));
+    // 提示词本身仍然不含任何用户数字：示例只有小整数 / 整百整千。
+    expect(zh, contains('5000'));
+    expect(zh, contains('虚构'));
+    L10n.locale = 'en';
+    final en = buildSalaryAiPrompt();
+    expect(en, contains('monthAdjust=2026-11:40'));
+    expect(en, contains('statutoryWorkdays'));
+    expect(en, contains('fictional'));
+  });
+
+  test('v0.15.8 说明 / 假设段落进 notes，不再混进 ignored', () {
+    const reply = '''
+说明：假设每月固定有 8 个夜班，每个夜班 70 元
+假设你本月没有请假
+basic=5000
+unknownField=1
+''';
+    final r = parseSalaryAiReply(reply, base: const SalaryConfig());
+    expect(r.changes.single.key, 'basic');
+    expect(r.notes, hasLength(2));
+    expect(r.notes.first, contains('说明：假设'));
+    expect(r.notes.last, contains('假设你本月没有请假'));
+    expect(r.ignored, contains('unknownfield=1'));
+    expect(r.ignored, hasLength(1), reason: '说明行不算无效行');
+    expect(r.hasFields, isTrue);
+  });
+
+  test('v0.15.8 与现值相同的字段进 unchanged，仍可看到 AI 给出的值', () {
+    const base = SalaryConfig(
+      basicCents: 500000,
+      comprehensive: false,
+      nightAllowanceCents: 7000,
+    );
+    final r = parseSalaryAiReply(
+      'basic=5000\ncomprehensive=false\nnight=70\n',
+      base: base,
+    );
+    expect(r.changes, isEmpty);
+    expect(r.hasChanges, isFalse);
+    expect(r.unchanged, hasLength(3));
+    expect(r.hasFields, isTrue, reason: '只有未变字段也算解析出了内容');
+    final comp =
+        r.unchanged.firstWhere((x) => x.label == L10n.salaryComprehensive);
+    expect(comp.newValue, comp.oldValue);
+    expect(r.applySelected(base, {'basic'}).basicCents, 500000);
+  });
+
+  test('v0.15.8 按勾选应用：没勾的保持原值；把已有值改 0 / 关的标 needsConfirm',
+      () {
+    const base = SalaryConfig(
+      basicCents: 400000,
+      fixedCents: 30000,
+      nightAllowanceCents: 5000,
+      socialEnabled: true,
+    );
+    final r = parseSalaryAiReply(
+      'basic=5000\nfixed=800\nnight=0\nsocialEnabled=false\ncomprehensive=true\n',
+      base: base,
+    );
+    final byKey = {for (final c in r.changes) c.key: c};
+    expect(byKey['basic']!.needsConfirm, isFalse);
+    expect(byKey['fixed']!.needsConfirm, isFalse);
+    expect(byKey['night']!.needsConfirm, isTrue);
+    expect(byKey['socialenabled']!.needsConfirm, isTrue);
+    expect(byKey['comprehensive']!.needsConfirm, isFalse,
+        reason: '关 → 开不算清空已有值');
+
+    final picked = r.applySelected(base, {'basic', 'comprehensive'});
+    expect(picked.basicCents, 500000);
+    expect(picked.comprehensive, isTrue);
+    expect(picked.fixedCents, 30000, reason: '没勾的 fixed 保持原值');
+    expect(picked.nightAllowanceCents, 5000, reason: '没勾的 night 保持原值');
+    expect(picked.socialEnabled, isTrue);
+  });
+
+  test('v0.15.8 按月补发补扣整组：可勾选应用；与原表相同则进 unchanged', () {
+    const base = SalaryConfig(monthAdjustments: {202611: 8000});
+    final r = parseSalaryAiReply(
+      'monthAdjust=2026-11:0\nmonthAdjust=2026-12:40\n',
+      base: base,
+    );
+    final ch = r.changes.single;
+    expect(ch.key, 'monthadjust');
+    expect(ch.needsConfirm, isFalse, reason: '新表非空，不是清空整组');
+    expect(ch.newValue, isNot(contains('2026-11')));
+    expect(ch.newValue, contains('2026-12'));
+    final skipped = r.applySelected(base, <String>{});
+    expect(skipped.monthAdjustments, {202611: 8000});
+    final picked = r.applySelected(base, {'monthadjust'});
+    expect(picked.monthAdjustmentFor(2026, 12), 4000);
+    expect(picked.monthAdjustmentFor(2026, 11), 0);
+
+    final cleared = parseSalaryAiReply(
+      'monthAdjust=2026-11:0\n',
+      base: base,
+    );
+    expect(cleared.changes.single.needsConfirm, isTrue);
+
+    final same = parseSalaryAiReply(
+      'monthAdjust=2026-11:80\n',
+      base: base,
+    );
+    expect(same.changes, isEmpty);
+    expect(same.unchanged.single.key, 'monthadjust');
+  });
 }

@@ -1,7 +1,8 @@
 // app/lib/features/salary/salary_ai_screen.dart
 //
-// 「AI 填写助手」页（v0.15.7）：复制提示词 → 用户在外部 AI 里对照工资条得到
-// 字段行 → 粘回本页 → 「解析预览」核对改动 → 「应用到设置」把配置交回设置表单。
+// 「AI 填写助手」页（v0.15.7 起，v0.15.8 加逐项勾选与说明分区）：复制提示词 →
+// 用户在外部 AI 里对照工资条得到字段行 → 粘回本页 → 「解析预览」逐项勾选并核对
+// → 「应用到设置」把勾选后的配置交回设置表单。
 //
 // 本页不联网、不落盘：解析纯逻辑在 `domain/salary_ai_assistant.dart`；应用结果
 // 只回传给设置表单（由用户核对并点「保存」后才写 prefs）。
@@ -19,6 +20,7 @@ import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../domain/salary_ai_assistant.dart';
 import '../../domain/salary_config.dart';
+import 'salary_ai_preview.dart';
 
 class SalaryAiAssistantScreen extends StatefulWidget {
   const SalaryAiAssistantScreen({super.key, this.initialConfig});
@@ -34,6 +36,7 @@ class SalaryAiAssistantScreen extends StatefulWidget {
 class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
   final TextEditingController _pasteCtrl = TextEditingController();
   SalaryAiImportResult? _result;
+  Set<String> _selected = <String>{};
 
   @override
   void dispose() {
@@ -53,21 +56,35 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
       _pasteCtrl.text,
       base: widget.initialConfig ?? const SalaryConfig(),
     );
-    if (!r.hasChanges && r.ignored.isEmpty) {
-      setState(() => _result = null);
+    if (!r.hasFields) {
+      setState(() {
+        _result = null;
+        _selected = <String>{};
+      });
       showGlassSnack(context, L10n.salaryAiParseFailed,
           icon: Icons.error_outline);
       return;
     }
     Haptics.select();
-    setState(() => _result = r);
+    setState(() {
+      _result = r;
+      _selected = r.changes.map((c) => c.key).toSet();
+    });
+  }
+
+  void _toggle(String key) {
+    setState(() {
+      if (!_selected.add(key)) _selected.remove(key);
+    });
   }
 
   void _apply() {
     final r = _result;
-    if (r == null || !r.hasChanges) return;
+    if (r == null || _selected.isEmpty) return;
+    final base = widget.initialConfig ?? const SalaryConfig();
+    final next = r.applySelected(base, _selected);
     Haptics.commit();
-    Navigator.of(context).pop(r.config);
+    Navigator.of(context).pop(next);
   }
 
   @override
@@ -96,6 +113,19 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
                 label: L10n.salaryAiCopyPrompt,
                 icon: const Icon(Icons.copy_outlined),
                 onPressed: _copyPrompt,
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline,
+                      size: AppTokens.iconSm, color: muted),
+                  const SizedBox(width: AppTokens.spaceXs),
+                  Expanded(
+                    child: Text(L10n.salaryAiTip,
+                        style: AppTokens.microText.copyWith(color: muted)),
+                  ),
+                ],
               ),
               const SizedBox(height: AppTokens.spaceSm),
               Row(
@@ -138,7 +168,12 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
             ]),
             if (r != null) ...[
               const SizedBox(height: AppTokens.spaceMd),
-              _resultTile(r),
+              SalaryAiPreview(
+                result: r,
+                selectedKeys: _selected,
+                onToggle: _toggle,
+                onApply: _apply,
+              ),
             ],
           ],
         ),
@@ -154,45 +189,4 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
           children: children,
         ),
       );
-
-  Widget _resultTile(SalaryAiImportResult r) {
-    final muted = AppTokens.inkMuted(context);
-    return _tile([
-      Text(L10n.salaryAiChangesTitle, style: AppTokens.labelStrong),
-      const SizedBox(height: AppTokens.spaceSm),
-      if (r.changes.isEmpty)
-        Text(L10n.salaryAiNoChanges,
-            style: AppTokens.microText.copyWith(color: muted))
-      else
-        for (final c in r.changes)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
-            child: Text(
-              L10n.salaryAiChangeLine(c.label, c.oldValue, c.newValue),
-              style: AppTokens.rowSecondary,
-            ),
-          ),
-      if (r.ignored.isNotEmpty) ...[
-        const SizedBox(height: AppTokens.spaceMd),
-        Text(L10n.salaryAiIgnoredTitle, style: AppTokens.labelStrong),
-        const SizedBox(height: AppTokens.spaceXs),
-        for (final line in r.ignored)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.gapHair),
-            child: Text(line,
-                style: AppTokens.microText.copyWith(color: muted)),
-          ),
-      ],
-      if (r.hasChanges) ...[
-        const SizedBox(height: AppTokens.spaceMd),
-        GlassActionButton(
-          key: const Key('salary-ai-apply'),
-          variant: GlassActionVariant.primary,
-          label: L10n.salaryAiApply,
-          icon: const Icon(Icons.check_outlined),
-          onPressed: _apply,
-        ),
-      ],
-    ]);
-  }
 }

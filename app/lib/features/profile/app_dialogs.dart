@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.8\n'
+    '· 「AI 填写助手」更省心：提示词重写，要求 AI 只写有把握的字段、不要照抄示例默认值，并补充夜班每班金额、综合工时、加班基数、专项附加扣除等易错字段的规则与自查\n'
+    '· 解析预览改为逐项勾选（默认全选），没勾的字段保持原值；会把已有数值改成 0 或关掉的行用红字提醒确认；AI 的说明 / 假设与「和当前设置相同」的字段分块折叠，不再混进「没认出的行」\n'
+    '· 设置页的夜班 / 加班说明与帮助页的 AI 助手常见问题同步更新（建议发提示词时一并说明排班方式、本月班数、夜班班数与每班时长）\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.7\n'
     '· 工资设置更好填了：每个分组下面多了一句「对照工资条」的说明，顶部新增可展开的虚构「示例对照」，帮助页也多了「工资计算」一节与四条常见问题\n'
     '· 新增「AI 填写助手」：复制提示词发给豆包等 AI，把它的回答整段粘回来，解析预览要改的字段后一键应用到设置（App 本身不联网，提示词里不含您的工资数字；应用后仍需点保存）\n'
@@ -98,15 +104,15 @@ const String _changelogZh =
     '· 打开圣诞外观的过场多了整幅圣诞夜景：极光星点、雪坡、两棵挂满彩灯的圣诞树、小松树、礼盒与雪人从雪地弹入，雪花落满全屏；「12·25」金胶囊改挂在贺卡正上方\n'
     '· 底部导航的雪檐改成铺满胶囊全宽、顺着圆角收薄，并放到滑块与液态透镜的下面 —— 滑块永远在最上层；原先拖动时挂件被透镜挤压与色散的联动去掉了\n'
     '\n'
-        'v0.14.31\n'
-    '· 日历「今日」信息卡围上一圈圣诞边饰：顶雪檐、底雪线、四角冬青红果、两侧松枝彩球金铃与礼盒、顶星暖光点 —— 只画在留白边框里，卡片高度与内容一点不变（小窗紧凑卡也同款）\n'
-    '· 闹钟、待办、我的三页也有了节日装饰：页顶一道雪檐，标题右上松枝金铃角簇；闹钟页「下一次响铃」行首换上小金铃，空列表上方挂一只蝴蝶结花环（极小窗让位）；待办「重复待办」胶囊戴雪帽、新建按钮右上斜搭一顶圣诞帽、空页也挂花环；我的「外观」卡套上雪檐冬青环带\n'
-    '· 支持者页的「圣诞快乐」贺卡重做成一张 264 高的夜景卡：霜夜档是亮窗小木屋、两盏路灯、圣诞树与礼盒；松绿档是戴圣诞帽的雪人与金丝带圣诞树；莓红档是一只装着圣诞树的玻璃雪球与糖果拐杖 —— 卡里还飘着雪，右上「12·25」金胶囊\n'
-    '· 打开圣诞外观那一刻会放一场 2.6 秒的过场：六发烟花错峰绽放，弹性弹入「圣诞快乐」贺卡，雪花金尘与彩纸散开；不挡任何点击，系统关闭动画时不播放\n'
-    '\n'
     ;
 
 const String _changelogEn =
+            'v0.15.8\n'
+    '· The AI setup helper is easier to trust: a rewritten prompt asks the AI to output only fields it is confident about, never copy placeholder defaults from the example, and spells out the tricky fields (night allowance per shift, comprehensive hours, overtime base, special deductions) plus a self-check\n'
+    '· The preview now has a tick box per field (all ticked by default) and unticked fields keep their current value; rows that would set an existing value to 0 or turn it off show a red warning; the AI notes and the fields already matching your settings fold into their own sections instead of mixing with unrecognised lines\n'
+    '· Night allowance and overtime hints plus the AI helper FAQ are updated (send your shift pattern, shifts this month, night shifts and shift length with the prompt)\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.7\n'
     '· Pay settings are easier to fill in: each group now has a payslip-matching hint under its title, a collapsible fictional worked example sits at the top, and the help page gains a Pay calculator section with four common questions\n'
     '· New AI setup helper: copy the prompt and send it to an AI such as Doubao, paste the whole reply back, preview the fields to change and apply them to the settings in one tap (the app stays offline, the prompt contains no salary figures, and you still tap Save afterwards)\n'
@@ -155,12 +161,6 @@ const String _changelogEn =
     '· The corner ornament on the Me and Alarm pages is now a proper little Christmas tree - three frosted pine tiers, four red berries, a golden trunk, a snow drift, a tiny gift and a topper star; on the Alarm page it moves under the snow eave on the right\n'
     '· Turning on the Christmas look now plays a full winter-night stage: aurora and stars, snowy hills, two decorated Christmas trees, a small pine, gifts and a snowman rising out of the snow, plus falling snow across the screen; the 12·25 gold pill now sits right above the card\n'
     '· The bottom nav snow now spans the whole capsule, tapers into its rounded ends and sits beneath the slider and liquid lens - the slider is always on top; the old lens squeeze and dispersion on ornaments is removed\n'
-    '\n'
-            'v0.14.31\n'
-    '· The calendar info card gets a Christmas border: a snow eave on top, a snow line below, holly berries in the corners, pine sprigs with baubles, bells and gift boxes along the sides, a star and warm lights - drawn only in the padding, so the card height and content stay exactly the same (the compact card in small windows too)\n'
-    '· The Alarm, To-do and Me pages join in: a snow eave at the top of each page and a pine-and-bells cluster beside the title; the next-alarm line on Alarm opens with a little golden bell, empty lists sit under a ribboned wreath (hidden in very small windows); the Recurring to-dos pill wears a snow cap, the new-item button gets a Santa hat resting on its corner, the empty to-do page shows a wreath, and the Appearance card on Me gets a snow-eave and holly trim\n'
-    '· The Merry Christmas card on the Supporter page is now a 264-tall night scene: the frost look shows a lit-window cabin, two lampposts, a decorated tree and gift boxes; the festive look a snowman in a Santa hat beside a gold-ribboned tree; the playful look a glass snow globe with a tree inside and a candy cane - snow falls inside the card and a gold 12·25 pill sits top right\n'
-    '· Turning the Christmas look on now plays a 2.6-second celebration: six fireworks in staggered bursts, a bouncy Merry Christmas card, a burst of snow and gold dust and confetti; it never blocks taps and is skipped when system animations are turned off\n'
     '\n'
     ;
 

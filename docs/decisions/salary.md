@@ -1,4 +1,4 @@
-# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手）
+# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手；v0.15.8 AI 助手 2.0）
 
 > 只读这一节；改工资相关代码前先看这里。范围：`domain/salary_*.dart`、`domain/piece_work.dart`、`domain/statutory_holiday.dart`、`features/salary/`、`AppSettings` 的 `salary*` 字段、`SalaryProcesses` / `SalaryPieceEntries` 两张表。
 
@@ -41,7 +41,7 @@
 - **`showGlassSheet` 调用点挪文件会撞 `glass_sheet_handle_guard_test`**：它按文件数 `showGlassSheet<` 与 `GlassSheetPanel(`，二者必须在同一个文件里配对；弹层工厂函数（`showSalaryProcessSheet` / `showSalaryReverseHourlySheet`）放 `salary_piece_reverse_sheets.dart`，调用方只调工厂。
 - **part 文件里的方法不能调 `setState`（protected）**：`salary_settings_sections.dart` 是 part，经 `_setState` 转发；`build` 必须留在类体（`salary_settings_form.dart`），extension 不能 override。
 - **E14**：`salary_screen.dart`（~780 行）再长就继续往 `salary_cards.dart` / `salary_widgets.dart` 拆；`salary_settings_form.dart` / `salary_settings_sections.dart` / `salary_sheets.dart` / `salary_piece_reverse_sheets.dart` 各自都留了余量。
-- **视觉工装屏单**：`111_salary_empty`、`112_salary_month`、`113_salary_hourly`、`114_salary_piece`、`115_salary_settings`、`116_supporter_salary_on`、`117_salary_ai`（v0.15.7）；`screenExtraPrefs` 里注入 `supporterUnlocked` / `salaryEnabled` / `salaryConfig`（三种计薪各一份 JSON 样本）。注意 `115` 若从 prefs 读配置要看 `didUpdateWidget` 回填是否生效。
+- **视觉工装屏单**：`111_salary_empty`、`112_salary_month`、`113_salary_hourly`、`114_salary_piece`、`115_salary_settings`、`116_supporter_salary_on`、`117_salary_ai`（v0.15.7）、`118_salary_ai_preview`（v0.15.8，宿主 `_SalaryAiPreviewHost` 直接渲染 `SalaryAiPreview`，因为预览只在解析后出现、117 拍不到）；`screenExtraPrefs` 里注入 `supporterUnlocked` / `salaryEnabled` / `salaryConfig`（三种计薪各一份 JSON 样本）。注意 `115` 若从 prefs 读配置要看 `didUpdateWidget` 回填是否生效。
 
 ## v0.15.7：补齐的结构性字段与口径（2026-12-22）
 
@@ -81,3 +81,13 @@
   2. **只从金额反推**：条件不足、不唯一，不建议作为主打。
 - **成本粗估**：先只做「对照校验」（输入工资条各项 → 看 App 算出的应发 / 到手 / 个税与实际差多少，1–2 天）；再做完整向导（项目字典 + 归类步骤 + 校验 + 用例，约 1–2 周，还要加上多套虚构工资条样本做回归）。全程离线可行，不涉及联网与隐私外发。
 - **建议**：本次已上线「AI 填写助手 + 就地提示 + 虚构示例 + 帮助」作为更轻的替代（任意工资项目名由外部 AI 理解，用户只在 App 内确认字段）；先看测试版反馈，再决定是否做离线反推向导。若做，优先做第 1 种形态的「校验」部分，再叠加规则词典，不做纯数字反推。
+
+## v0.15.8：AI 填写助手 2.0（提示词 / 解析 / 预览）
+
+背景：旧提示词让 AI 照抄模板里的占位默认值（如 `comprehensive=false`、`overtimeBaseMode=basicPlusFixed`），还把夜班津贴月总额当成每班金额、把工资条个税税额填成专项附加扣除；预览又把说明句混进「没认出的行」、未变字段完全看不见、不能逐项取舍。实测核对后用户拍板「按这个做」。
+
+- **提示词**（`l10n.dart` `_salaryAiPromptZh/_En`）：只写有把握的字段；明确不要照抄占位默认值（0 / false / 150 / 200 / 300 / 21.75 / 165.33 / 8 / 2 / 0.5 / 12）；以「说明：」开头写假设、归属与省略原因，然后一行一个 `key=value`，不出表格；高风险字段逐条给规则（`night` 每班 = 月夜班津贴总额 ÷ 夜班数；`comprehensive` 只在确认或能由加班费验算时写 true，拿不准省略；`monthStandardMode` 只在综合工时且知道口径时写；`overtimeBaseMode` 用「加班费 ÷ 加班小时 ÷ 倍率」对算；`taxSpecial` 只来自个税 App、绝不填工资条税额；`breakMinutes` 拿不准省略；`bonus` 按月 vs `monthAdjust`；社保 / 公积金基数与比例反推；`taxSpecial` / `taxOther` / `annuity` 区分），示例为自洽虚构值（`basic=5000` `fixed=300` `overtimeBaseMode=basic` `night=70` `monthStandardMode=statutoryWorkdays` `comprehensive=true` `taxSpecial=1500` `monthAdjust=2026-11:40`），末尾自查（若有班数 / 夜班数 / 每班时长 / 加班小时，验算加班费与应发合计并与工资条对照）。**提示词仍然不含任何真实用户数字。**
+- **解析**（`salary_ai_assistant.dart` + part `salary_ai_parsing.dart`，拆 part 守 E14）：`_extractEntries` 把围栏 / 列表 / 反引号 / 加粗 / 全角冒号处理后再分类 —— 英文键一律当字段候选（未知键进 `ignored`）；中文键中带「说明 / 假设 / 备注 / 注意 / 理由 / 结论 / 解释 / 依据 / 计算 / 自查 / 无法 / 未能 / 未输出 / 省略 / 需要 / 提示」开头、长度 >10、值 >40 字或含句读 / 括号的当 `notes`；其余短中文键与无分隔行分别进 `ignored` / `notes`。`SalaryAiChange` 增 `key` 与 `needsConfirm`；`SalaryAiImportResult` 增 `unchanged`、`notes`、`hasFields`（changes / unchanged / ignored 任一非空；纯聊天仍走 `salaryAiParseFailed`）与 `applySelected(base, selectedKeys)`（逐个执行勾选项的 applier，未勾选项保持 base 原值）。`needsConfirm`：金额字段已有非零值而本次为 0、开关原本开着而本次关掉、比例 / 请假 / 休息分钟原本非零而本次为 0、`monthAdjust` 原本非空而本次清空整组。按月补发整组作为单个变更项（`key='monthadjust'`），applier 用解析后完整 map；与 base 相同则进 `unchanged`。
+- **预览**（`features/salary/salary_ai_preview.dart` `SalaryAiPreview`）：① 将要修改的字段逐行 `GlassPressable`（`Key('salary-ai-row-<key>')`）切换勾选，默认全选；摘要 `salaryAiSelectedSummary(selected,total)`，`needsConfirm` 行显示红字 `salaryAiNeedsConfirm`；全部取消时 `salary-ai-apply` 禁用；② 「AI 也给出了、与当前设置相同」折叠只读（`salary-ai-unchanged-toggle`）；③ 「AI 的说明 / 假设」折叠只读（`salary-ai-notes-toggle`）；④ 「没认出的行 / 无效的值」只列表；无改动时显示 `salaryAiNoChanges`。`salary_ai_screen.dart` 持有 `_selected`（解析后默认全部 change key），应用经 `applySelected` 回传设置表单，仍由用户点「保存」落盘。
+- **文案**：`salaryAiTip` 建议发提示词时一并说明排班方式 / 本月班数 / 夜班班数 / 每班时长；`salaryHintNight` 写明工资条夜班津贴通常是月总额（每班 = 总额 ÷ 夜班数）；`salaryHintOvertime` 补基数口径；帮助页 FAQ 第 3 条与 `guidePayDesc` 同步；`salaryAiChangeLine` 用「改为 / to」替代 `→`（工装字体缺字形会显示方框）。
+- **隐私红线**：用户真实工资条数字不进仓库 / 测试 / 示例 / 注释；测试与视觉屏全用虚构数字。

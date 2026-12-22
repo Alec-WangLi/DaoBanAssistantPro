@@ -51,6 +51,8 @@ import 'package:shiftassistantpro/features/profile/supporter_screen.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_panel.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_series_editor.dart';
+import 'package:shiftassistantpro/domain/salary_ai_assistant.dart';
+import 'package:shiftassistantpro/features/salary/salary_ai_preview.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
@@ -1171,6 +1173,13 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // AI 解析预览（v0.15.8）：勾选行 / 红字提醒 / 未变字段折叠 / 说明折叠 / 无效行。
+    slug: '118_salary_ai_preview',
+    title: '工资 · AI 解析预览',
+    build: (db) async => const _SalaryAiPreviewHost(),
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
     // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
     // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
@@ -1216,6 +1225,60 @@ Future<void> seedSalaryPieceSample(AppDatabase db) async {
 /// `RecurringRulePicker` 不是 `*_screen.dart`，`visual_coverage_test` 管不到它；
 /// 它又只在待办弹窗里出现，出图清单里一直没有它 —— 于是「每月那 31 格」的观感
 /// 从上线起没人看过，v0.14.1 修的 AA 违规就长在那里。
+/// AI 解析预览的宿主（v0.15.8）—— 只为工装存在，用虚构回复直接渲染预览卡。
+/// 预览本身只在解析之后才出现在 AI 页里，117 那屏拍不到它。
+class _SalaryAiPreviewHost extends StatefulWidget {
+  const _SalaryAiPreviewHost();
+
+  @override
+  State<_SalaryAiPreviewHost> createState() => _SalaryAiPreviewHostState();
+}
+
+class _SalaryAiPreviewHostState extends State<_SalaryAiPreviewHost> {
+  late final SalaryAiImportResult _result = parseSalaryAiReply(
+    '说明：假设岗位工资归入 basic；本月按 8 个夜班折算每班夜班津贴\n'
+    'basic=5000\n'
+    'fixed=800\n'
+    'night=0\n'
+    'comprehensive=true\n'
+    'monthStandardMode=statutoryWorkdays\n'
+    'taxSpecial=1500\n'
+    'socialEnabled=true\n'
+    'unknownField=1\n',
+    base: const SalaryConfig(
+      basicCents: 435000,
+      fixedCents: 30000,
+      nightAllowanceCents: 5000,
+      socialEnabled: true,
+      taxEnabled: true,
+    ),
+  );
+
+  late final Set<String> _selected = _result.changes
+      .map((c) => c.key)
+      .where((k) => k != 'fixed')
+      .toSet();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppTokens.spaceLg),
+          child: SalaryAiPreview(
+            result: _result,
+            selectedKeys: _selected,
+            onToggle: (k) => setState(() {
+              if (!_selected.add(k)) _selected.remove(k);
+            }),
+            onApply: () {},
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _RecurringRuleHost extends StatelessWidget {
   const _RecurringRuleHost();
 

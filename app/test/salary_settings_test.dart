@@ -448,7 +448,7 @@ void main() {
         .toList();
     expect(copied, isNotEmpty);
     expect(copied.last, contains('basic='));
-    expect(copied.last, contains('monthAdjust=2026-11:0'));
+    expect(copied.last, contains('monthAdjust=2026-11:40'));
     await _dispose(tester);
   });
 
@@ -514,6 +514,96 @@ void main() {
     await _tap(tester, find.byKey(const Key('salary-ai-parse')));
     expect(find.byKey(const Key('salary-ai-apply')), findsNothing);
     expect(find.text(L10n.salaryAiParseFailed), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.8 AI 预览：逐项勾选、把已有值改成 0 的红字提醒、说明与未变字段折叠',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(
+        basicCents: 435000,
+        fixedCents: 30000,
+        nightAllowanceCents: 5000,
+      ).toJson()),
+    });
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-ai-open')));
+    await tester.enterText(
+      find.byKey(const Key('salary-ai-paste-field')),
+      '说明：假设本月有夜班，夜班津贴合计 0 元\n'
+      'basic=4350\n'
+      'fixed=500\n'
+      'night=0\n'
+      'comprehensive=true\n'
+      'unknownField=1\n',
+    );
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-ai-parse')));
+
+    // 说明行不混进「没认出的行」；未变字段不列进改动。
+    expect(find.text(L10n.salaryAiNotesTitle), findsOneWidget);
+    expect(find.text(L10n.salaryAiUnchangedTitle), findsOneWidget);
+    expect(find.text(L10n.salaryAiIgnoredTitle), findsOneWidget);
+    expect(find.text('unknownfield=1'), findsOneWidget);
+    final unchangedLine =
+        L10n.salaryAiSameLine(L10n.salaryBasicSalary, formatYuan(435000));
+    expect(find.text(unchangedLine), findsNothing, reason: '未变字段默认折叠');
+    await _tap(tester, find.byKey(const Key('salary-ai-unchanged-toggle')));
+    expect(find.text(unchangedLine), findsOneWidget);
+
+    final noteLine = '说明：假设本月有夜班，夜班津贴合计 0 元';
+    expect(find.text(noteLine), findsNothing, reason: '说明默认折叠');
+    await _tap(tester, find.byKey(const Key('salary-ai-notes-toggle')));
+    expect(find.text(noteLine), findsOneWidget);
+
+    // 三行改动默认全选；night 会把已有的非零值改成 0，带红字提醒。
+    expect(find.text(L10n.salaryAiNeedsConfirm), findsOneWidget);
+    expect(find.text(L10n.salaryAiSelectedSummary(3, 3)), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('salary-ai-row-night')));
+    expect(find.text(L10n.salaryAiSelectedSummary(2, 3)), findsOneWidget);
+
+    await _tap(tester, find.byKey(const Key('salary-ai-apply')));
+    expect(find.byKey(const Key('salary-ai-paste-field')), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('salary-field-basic')))
+          .controller!
+          .text,
+      '4350',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('salary-field-fixed')))
+          .controller!
+          .text,
+      '500',
+    );
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.basicCents, 435000);
+    expect(cfg.fixedCents, 50000);
+    expect(cfg.comprehensive, isTrue);
+    expect(cfg.nightAllowanceCents, 5000, reason: '没勾选的字段保持原值');
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.8 AI 预览：全部取消勾选后应用按钮不可用', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-ai-open')));
+    await tester.enterText(
+        find.byKey(const Key('salary-ai-paste-field')), 'basic=5000\n');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-ai-parse')));
+    await _tap(tester, find.byKey(const Key('salary-ai-row-basic')));
+    expect(find.text(L10n.salaryAiSelectedSummary(0, 1)), findsOneWidget);
+    final btn = tester.widget<GlassActionButton>(
+        find.byKey(const Key('salary-ai-apply')));
+    expect(btn.onPressed, isNull);
     await _dispose(tester);
   });
 }

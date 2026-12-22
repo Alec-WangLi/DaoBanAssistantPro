@@ -183,8 +183,8 @@ const List<HelpFaqGroup> helpFaqGroups = [
             question: L10nText('不想一项项查，能不能让 AI 帮我对照工资条填设置？',
                 'Can an AI map my payslip to the settings for me?'),
             answer: L10nText(
-              '可以。打开设置页顶部「AI 填写助手」→ 复制提示词 → 把提示词和工资条文字或截图一起发给豆包等 AI → 把 AI 的回答整段粘回本页 → 点「解析预览」核对将要修改的字段 → 点「应用到设置」→ 回到设置页点「保存」。App 本身不联网，提示词里只有字段说明、不含工资数字；工资条属于个人隐私，请只发给可信的 AI 服务。AI 没提到或格式不对的字段会原样保留。',
-              'Yes. Open "AI setup helper" at the top of the settings page, copy the prompt, send it with the payslip text or screenshot to an AI such as Doubao, paste the whole reply back, tap Preview to check the fields to change, tap Apply to settings, then tap Save on the settings page. The app itself never goes online and the prompt contains only field descriptions, no salary figures; a payslip is private, so only send it to an AI service you trust. Fields the AI omits or formats wrongly are left as they are.',
+              '可以。打开设置页顶部「AI 填写助手」→ 复制提示词 → 把提示词、你的排班方式（例如白夜休休、本月上了几个班、其中几个夜班、每班几小时）和工资条文字或截图一起发给豆包等 AI → 把 AI 的回答整段粘回本页 → 点「解析预览」：逐项勾选要采用的字段（默认全选；会把已有数值改成 0 或关闭的行会有红字提醒），展开看 AI 的说明 / 假设以及「和当前设置相同」的字段 → 点「应用到设置」→ 回到设置页核对并点「保存」。App 本身不联网，提示词里只有字段说明和虚构示例、不含工资数字；工资条属于个人隐私，请只发给可信的 AI 服务。AI 没提到或格式不对的字段会原样保留。',
+              'Yes. Open "AI setup helper" at the top of the settings page, copy the prompt, and send it with your shift pattern (for example days and nights in rotation, how many shifts you worked this month, how many were night shifts, and shift length) plus the payslip text or screenshot to an AI such as Doubao. Paste the whole reply back, tap Preview, tick the fields you want to keep (all ticked by default; rows that would set an existing value to 0 or turn it off show a red warning), expand the AI notes and the fields already matching your settings, tap Apply to settings, then review and tap Save on the settings page. The app itself never goes online and the prompt contains only field descriptions and a fictional example, no salary figures; a payslip is private, so only send it to an AI service you trust. Fields the AI omits or formats wrongly are left as they are.',
             ),
           ),
           (
