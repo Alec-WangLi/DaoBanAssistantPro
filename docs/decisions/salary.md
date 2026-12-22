@@ -5,6 +5,7 @@
 ## 开关与入口
 
 - **支持者专属功能开关，默认关**：prefs 键 `salaryEnabled`，与 `overlaySchedules` 同一条路 —— `AppSettings.salaryEnabled`、`salaryFeatureActive = supporterUnlocked && salaryEnabled`、模块级 `salaryFeatureActive`（给非 Riverpod 路径读）、`salaryFeatureActiveProvider`（界面读）。**关掉只是不显示，不清配置**（`salaryConfig` / `salaryDayOverrides` 留在 prefs）；`resetToDefaults` 才复位。
+- **计件录入有两个入口**（v0.15.6 二期）：工资页「计薪记录 → 记一笔」，以及日历单日「调整班次」面板里的「记一件」（`ShiftOverrideIntent.piece`，`Key('shift-override-piece')`，`showShiftOverridePicker(showPieceAction: true)`）。显示条件写死在 `calendar_screen.dart` 的 `adjustDays`：`days.length == 1 && ref.read(salaryFeatureActiveProvider) && parseSalaryConfig(appSettingsProvider.salaryConfigJson).mode == SalaryPayMode.piece`；多天区间不显示（记录属于某一天）。点「记一件」走 `_addPieceEntry`：读 `pieceProcessesProvider.future`，空工序只 `showGlassSnack(salaryProcessEmpty)`；否则 `showSalaryPieceSheet(initialDay: day, processes: ...)` → `addPieceEntry` → `Haptics.commit()` → 「已记录」。**不重排闹钟**（计件记录不影响当天归哪套）。改这块时 `calendar_piece_entry_test` 与 `shift_override_picker_test` 盯着「关着 / 非计件时面板不变」。
 - **入口只两处**：统计页 `StatsPeriodHeader` 下方的 `SalaryEntryCard`（仅 `salaryFeatureActiveProvider` 为真时渲染；未配置显示引导文案，已配置显示当月应发）；支持者页「支持者功能」里的开关卡（`Key('supporter-salary-switch')`，与「附加排班」并列）和打开后的「打开工资计算」行（`Key('supporter-salary-open')`）。
 - **改动支持者页卡序时要顺手改测试**：`supporter_screen_test` 与 `christmas_celebration_test` 的「圣诞外观开关」会被新卡挤到首屏之外，已改为 `scrollUntilVisible`。新插一张卡都先跑这两条。
 

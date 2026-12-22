@@ -49,6 +49,9 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.6\n'
+    '· 工资计算（计件）多了一个顺手入口：在日历里点某一天 →「调整班次」面板多出一行「记一件」，点开就能选工序、调件数记一笔（工资开关要开着、计薪方式是计件；只对单日显示）\n'
+    '\n'
         'v0.15.5\n'
     '· 修了工资计算的三处小问题：年视图里只在某几个月记了计件或补记工时，顶部却仍提示「这段时间还没有记录」；「反推时薪」没算上手动覆盖的日期性质，算出的时薪跟工资页对不上；计件明细的副标题改写成「3 件 · 合计 ¥7.50」，不再让人误当成单价\n'
     '\n'
@@ -99,15 +102,12 @@ const String _changelogZh =
     '· 圣诞外观的挂件更大、更满了：弹窗与底部弹层换成一整圈框边 —— 顶边松枝雪檐、垂挂的金铃、冬青红果、彩球、星星、暖光点与左下角小礼盒，底边一道雪线；底栏是一顶加宽的雪帽加左右两簇铃铛松枝；日历年月胶囊也换上雪顶、冬青与双铃\n'
     '· 挂件用上了圣诞红与松绿：红果、礼盒、蝴蝶结和松枝把节日气氛拉满，同时仍只画在边框留白里，压不到标题、按钮、把手和图标文字\n'
     '· 底部导航的挂件接上了液态玻璃：拖动或切换页面时，透镜边缘扫过雪帽与两端挂件，它们会像图标一样被挤一下、被顶起，并带出冷暖色散与高光；停下就恢复原样\n'
-    '\n'
-        'v0.14.29\n'
-    '· 圣诞外观的雪花更流畅了：改为逐帧驱动、与背景呼吸光效分开，三层远近景深加轻微摇曳，不再一帧一帧地跳\n'
-    '· 圣诞外观多了几处小挂件：底栏胶囊上沿一顶雪帽、右上角一枝松枝金铃；弹窗右上角一颗冬青霜果；底部弹层与日历年月胶囊旁也各添了点缀；关闭圣诞外观时，界面与原来完全一样\n'
-    '· 圣诞外观更好找了：在「我的 → 外观设置」里就有「圣诞外观」入口；1 月 6 日之后开着时，那一行会提示「圣诞季已过，可随时关闭」，不会替您自动关掉\n'
-    '· 省电模式、系统关闭动画或应用退到后台时，雪花会自动停下，回来再接着飘；拖动底部导航时只暂停光晕，雪花照常落\n'
     ;
 
 const String _changelogEn =
+            'v0.15.6\n'
+    '· Piece work now has a quick entry: tap a day in the calendar and the Adjust shift sheet gains an Add piece row that opens the piece-entry sheet (pick a process, adjust the count). Shown only when the pay switch is on, the pay mode is piece work, and a single day is selected\n'
+    '\n'
             'v0.15.5\n'
     '· Three small pay-calculator fixes: in the year view, logging piecework or extra hours in only some months no longer leaves the No records in this period banner at the top; Derive hourly rate now takes your manual day-type overrides into account so it matches the pay page; piecework detail lines now read 3 pcs · total ¥7.50 instead of an unlabeled amount that looked like a unit price\n'
     '\n'
@@ -158,12 +158,6 @@ const String _changelogEn =
     '· Christmas ornaments are bigger and fuller: dialogs and bottom sheets get a full decorative frame - pine boughs and a snow eave along the top, hanging golden bells, holly with red berries, baubles, stars, warm lights and a small gift box at the bottom left, plus a snow line along the bottom; the bottom nav wears a wider snow cap with a cluster of bells and pine at each end; the calendar month pill gets a snow crest, holly and twin bells\n'
     '· Ornaments now use Christmas red and pine green: red berries, gift boxes, bows and pine sprigs bring the festive feel, while still drawing only in the border padding so they never cover titles, buttons, handles or icon labels\n'
     '· Bottom navigation ornaments join the liquid glass: as you drag or switch pages, the lens edge squeezes and lifts the snow cap and end clusters just like the icons, with warm and cool dispersion plus a highlight, then settles back when you stop\n'
-    '\n'
-            'v0.14.29\n'
-    '· Falling snow in the Christmas look is now smooth: it runs every frame, separate from the background glow timer, with three depth layers and a gentle sway instead of stepping in jumps\n'
-    '· The Christmas look gains small ornaments: a snow cap and a pine sprig with a bell on the bottom nav capsule, holly berries in the top-right corner of dialogs, and small sprigs on bottom sheets and beside the calendar month pill; with the Christmas look off, the app is exactly as before\n'
-    '· Easier to find the Christmas look: it now has its own entry in Me > Appearance settings; after January 6, while it is on, that row notes that Christmas is over and you can turn it off anytime - it is never switched off for you\n'
-    '· Snow pauses automatically in battery saver, when system animations are disabled, or while the app is in the background, and resumes when you come back; dragging the bottom navigation only pauses the glow, not the snow\n'
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
