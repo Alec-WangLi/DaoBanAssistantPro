@@ -409,6 +409,44 @@ void main() {
             '（真机上块里的字离上下沿只剩 3.7 / 5.3dp）');
   });
 
+  test('多轨标记：周条与月历格各有一枚极小圆点，双向显隐、走缓存位图', () {
+    // 批次 2：附加排班不再拼进胶囊，但要让用户看得出「这天还有别的班」。
+    // 标记用一枚 5dp 圆点（snap.accent，同一张位图按颜色+尺寸缓存复用 42 格），
+    // 不放进胶囊内部 —— 那会改变胶囊几何、顶破 cell 的宽度预算。
+    final kt = _stripKtComments(_read(
+        'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
+    void check(String xmlName, String id, String sliceFrom, String sliceTo) {
+      final xml = _stripXmlComments(
+          _read('android/app/src/main/res/layout/$xmlName.xml'));
+      final i = xml.indexOf('@+id/$id');
+      expect(i, greaterThanOrEqualTo(0), reason: '$xmlName.xml 里没有 $id');
+      final block = xml.substring(xml.lastIndexOf('<ImageView', i), xml.indexOf('/>', i));
+      expect(block.contains('layout_width="5dp"'), true,
+          reason: '$id 不是 5dp 的极小圆点');
+      expect(block.contains('layout_height="5dp"'), true);
+      expect(block.contains('layout_gravity="top|end"'), true,
+          reason: '$id 应当贴在格子右上角，不参与内容列排版（不改胶囊几何）');
+
+      final slice = kt.substring(kt.indexOf(sliceFrom), kt.indexOf(sliceTo));
+      expect(slice.contains('extraLaneCount > 0'), true,
+          reason: '$xmlName 的渲染没按 extraLaneCount 判多轨');
+      expect(slice.contains('R.id.$id, android.view.View.VISIBLE'), true,
+          reason: '$id 少了「显示」那一支');
+      expect(slice.contains('R.id.$id, android.view.View.GONE'), true,
+          reason: '$id 少了「隐藏」那一支（宿主 reapply 只重放新动作）');
+      expect(
+          RegExp('WidgetChip\\.circle\\(snap\\.accent, dpToPx\\(context, 5\\)\\)')
+              .hasMatch(slice),
+          true,
+          reason: '$id 应走 WidgetChip.circle 缓存位图（主色 5dp），不要按格造唯一位图');
+    }
+
+    check('widget_strip_cell', 'wg_sc_extra_dot', 'private fun weekStrip(',
+        'internal fun monthCovered(');
+    check('widget_month_cell', 'wg_mc_extra_dot', 'private fun monthCard(',
+        'private fun stripCellPx(');
+  });
+
   test('相邻月的格整体再淡一档：胶囊走视图 alpha、简称走 muted，两个方向都设满', () {
     // 2026-12-18 用户反馈：相邻月的日数字已经变灰，但胶囊颜色跟本月一样鲜，
     // 分不出上月 / 当月 / 下月。整格最抢眼的就是那颗胶囊 —— 相邻月压视图 alpha、

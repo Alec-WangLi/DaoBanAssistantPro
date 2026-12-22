@@ -67,7 +67,8 @@
                 android:paddingHorizontal="4dp"
                 android:gravity="center"
                 android:textSize="12dp"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:ellipsize="end" />
         </FrameLayout>
 
         <TextView
@@ -79,4 +80,16 @@
             android:maxLines="1"
             android:ellipsize="end" />
     </LinearLayout>
+
+    <!-- 多轨标记（2026-12-23 批次 2）：与周条同一枚 5dp 主色圆点（缓存位图，42 格共用
+         同一张），贴格子右上角、不参与内容列排版，不改胶囊几何与 monthCellPx。 -->
+    <ImageView
+        android:id="@+id/wg_mc_extra_dot"
+        android:layout_width="5dp"
+        android:layout_height="5dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="3dp"
+        android:layout_marginEnd="3dp"
+        android:scaleType="fitXY"
+        android:contentDescription="@null" />
 </FrameLayout>

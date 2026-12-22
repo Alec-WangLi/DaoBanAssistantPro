@@ -100,7 +100,23 @@
                 android:paddingHorizontal="4dp"
                 android:gravity="center"
                 android:textSize="10dp"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:ellipsize="end" />
         </FrameLayout>
     </LinearLayout>
+
+    <!-- 多轨标记（2026-12-23 批次 2）：当天主班次之外还有附加排班 / 手动临时班次时，
+         显示一枚 5dp 主色极小圆点（`WidgetChip.circle(snap.accent, 5dp)`，缓存复用一张
+         位图）。贴在格子右上角、**不放进胶囊的 FrameLayout 里** —— 那会改变胶囊几何；
+         这里是根 FrameLayout 的覆盖层，5dp 远小于格子，不参与内容列排版，也不动
+         `stripCellPx` / `glassBlock` 的任何数（`widget_cell_block_guard_test` 盯着）。 -->
+    <ImageView
+        android:id="@+id/wg_sc_extra_dot"
+        android:layout_width="5dp"
+        android:layout_height="5dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="4dp"
+        android:scaleType="fitXY"
+        android:contentDescription="@null" />
 </FrameLayout>

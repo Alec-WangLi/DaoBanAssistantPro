@@ -22,6 +22,16 @@
   —— 也就是说「提一档字号」并没有把它撑满，只是把空白从 65dp 收到 88dp 里的一半。
   这一版的处理是**补内容**（下面第 3b / 5 / 6 三处：班次备注、其他班组标签、本月统计，
   与 App 的信息卡对齐），再靠渲染侧按卡内可用高度缩放去吃掉剩下的余量。
+
+  **2026-12-23 批次 2 实测/改动**（同机 1200×2608 @480dpi = 3× · 系统字号 1.0 · 深色档，
+  用合成的「最坏组合」快照：2 行农历 + 2 行备注 + 4 个班组 + 已调班 + 今天有班 +
+  底部工作块含本月工时/发薪/预计工资）：
+    · 4×3 卡实际高 **291.3dp**，上下内边距收到 **16dp** 后仍装不下：自然内容高约
+      **307.4dp**，底部「距下班」被卡底切掉、工时/发薪/工资三行完全不可见；
+    · 4×1 周条卡高 87.0dp ⇒ 每多一行约 +102.2dp ⇒ 4×4 卡高约 **393.5dp**、
+      可用约 **361.5dp**（> 307.4dp，余约 54dp）→ 今日卡升到 4×4；
+    · 行盒逐段量法写进 `WidgetRenderer.TODAY_CARD_DESIGN_H` 注释；
+    · 上下内边距 22 → **16dp**（4dp 栅格），与 `TODAY_CARD_PAD_V` 同源。
   **改这个文件时别再凭估算往头注里写数** —— 量一次，把设备与量法一起写下来。
 -->
 
@@ -31,9 +41,9 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:paddingLeft="0dp"
-    android:paddingTop="22dp"
+    android:paddingTop="16dp"
     android:paddingRight="22dp"
-    android:paddingBottom="22dp">
+    android:paddingBottom="16dp">
 
     <!-- 0. 左边那条**通高**的主色竖条（2026-10-16 用户真机反馈：「最左边的竖条：现在
          怎么只在最顶部那个日期那里？它不应该竖到下面吗？」）。
@@ -49,7 +59,10 @@
          卡片撑高，而卡片尺寸按非目标是不许动的）。这一条由
          `widget_today_card_guard_test.dart` 的「竖条通高」那条护栏盯着。
 
-         ⚠️ 四边内边距**逐个写**：左 0（竖条贴卡最左）、其余 22（与原来一致）。 -->
+         ⚠️ 四边内边距**逐个写**：左 0（竖条贴卡最左）、右 22、上下 **16**（2026-12-23
+         批次 2 从 22 收紧，消掉今日卡上下大片留白；4dp 栅格）。上下 16 与
+         `WidgetRenderer.TODAY_CARD_PAD_V` 及 `fitScale(cardH - 2 * TODAY_CARD_PAD_V, …)`
+         是一组，改一个要改三个（`widget_today_card_guard_test` 盯着）。 -->
     <ImageView
         android:id="@+id/wg_tc_bar"
         android:layout_width="6dp"
@@ -129,7 +142,7 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- 2. 农历。4×3 放的是**完整描述**（快照的 `lunarFull`，App 完整版信息卡同源），
+    <!-- 2. 农历。完整版放的是**完整描述**（快照的 `lunarFull`，App 完整版信息卡同源），
          所以两行、14sp；法定节假日走 holiday 红由渲染侧给色。 -->
     <TextView
         android:id="@+id/wg_tc_lunar"
@@ -306,5 +319,100 @@
         android:textSize="12dp"
         android:maxLines="1"
         android:ellipsize="end" />
+
+    <!-- 7. 工作 / 工时 / 发薪 / 预计工资（2026-12-23 批次 2：原 4×2「工资 / 工时」
+         卡并入今日卡，4×2 已下线）。三行：
+           第 1 行 状态（距上班 / 距下班 / 已下班 / 今日休息 / 今日无排班）+ Chronometer；
+           第 2 行 本月工时（标签 + 值）；
+           第 3 行 发薪日倒计时 + 预计工资（工资功能未开启 / 未配置 / 未开金额开关时
+                   整行或对应项 GONE）。
+         文案全部来自快照 `workCard.labels` / `salaryText`（Kotlin 侧没有用户可见字面量）；
+         整块由渲染侧 `snap.workCard == null`（旧快照）时设 GONE，不占位。
+         字号基准 12 / 16 / 12 / 14 / 12 / 12，由渲染侧 `applyScale(..., s)` 与今日卡
+         其它字一起按卡内可用高缩放（`widget_work_card_guard_test` 盯着两边一致）。 -->
+    <LinearLayout
+        android:id="@+id/wg_tc_work_block"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/wg_tc_work_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <Chronometer
+                android:id="@+id/wg_tc_work_chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textSize="16dp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/wg_tc_work_hours_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/wg_tc_work_hours"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textSize="14dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/wg_tc_work_pay_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/wg_tc_work_payday"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/wg_tc_work_salary"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:gravity="end"
+                android:textSize="12dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
     </LinearLayout>
 </LinearLayout>

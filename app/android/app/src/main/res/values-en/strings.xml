@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  English display names for the four widget cards, resolved by the system at install
+  English display names for the three widget cards (the 4th card "Pay &amp; Hours" was
+  retired in batch 2 / 2026-12-23 and merged into the Today card; widget_work_name is
+  kept as dead copy until cleanup), resolved by the system at install
   time from the device language (see the default res/values/strings.xml for why this
   cannot follow the in-app language switch).
 -->

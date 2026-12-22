@@ -1943,8 +1943,10 @@ class L10n {
       t('距发薪 %d 天', '%d day(s) to payday');
 
   /// 主班次之外还有几条生效轨（附加排班 / 手动临时班次）的提示。
-  /// 桌面周条与今日卡只展示主班次，其余用一个「另 N 班 / +N shifts」小标代替。
-  static String widgetExtraShifts(int n) => t('另 $n 班', '+$n shifts');
+  /// 桌面周条与今日卡只展示主班次，其余用一个「另 N 班 / +N shift(s)」小标代替。
+  /// 英文按 n 走单复数：1 → `+1 shift`，其余 `+N shifts`。
+  static String widgetExtraShifts(int n) =>
+      t('另 $n 班', n == 1 ? '+1 shift' : '+$n shifts');
 
   /// 工资工时卡上的「预计工资」整行（金额经 `formatYuan` 格式化）。
   static String widgetSalaryEstimate(int cents) => t(

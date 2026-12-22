@@ -1,13 +1,14 @@
 // 固定卡的结构护栏 —— 扫源码，把「编译期没有保护」的三处约定钉住。
-// （v0.15.14 起是第 4 张卡「工资 / 工时」：WORK / 4×2，下面的名单与尺寸表同步加上它。）
+// （2026-12-23 桌面小组件整改批次 2 起回到三张卡：4×2「工资 / 工时」并入今日卡并下线，
+// 不再注册；其旧文件保留待主会话清理。下面的名单与尺寸表同步去掉它。）
 //
-// 为什么需要它：这一版把「尺寸分档」换成了「三张各自注册的固定卡」，而三处关键约定
+// 为什么需要它：这一版把「尺寸分档」换成了「各自注册的固定卡」，而三处关键约定
 // 都是字符串/数字，编译器一点忙都帮不上：
 //   ① 月历 42 个槽位的 id 是 `wg_m_slot1..42`，Kotlin 侧靠
 //      `getIdentifier("wg_m_slot${i + 1}")` 拼名字 —— 差一个下标就**静默**空掉一格，
 //      编译、构建、logcat 全都不报错（`getIdentifier` 返回 0 时 setViewVisibility
 //      静默失败）。这一条是审查专门点名的推理陷阱：**「构建过了」不能证明槽位 id 齐全**。
-//   ② manifest 里必须有四个 receiver，少一个那张卡在 release（开 R8）里整个消失。
+//   ② manifest 里必须有三张卡的 receiver + 一个刷新广播落点，少一张那张卡在 release（开 R8）里整个消失。
 //   ③ 三份 `*_info.xml` 的 `minWidth`/`minHeight` 必须与 `targetCellWidth/Height`
 //      同源（Android 12 以下只认前者，折算公式 `70n - 30`）。
 //
@@ -53,13 +54,12 @@ void main() {
         reason: 'Root + 42 格 = 43 个槽位；基数不够时末格会进位撞上下一个实例的 Root');
   });
 
-  test('四张卡的 provider 与刷新广播都在 manifest 里显式声明', () {
+  test('三张卡的 provider 与刷新广播都在 manifest 里显式声明，4×2 已移除', () {
     final manifest = _read('android/app/src/main/AndroidManifest.xml');
     for (final cls in [
       '.WeekStripWidgetProvider',
       '.TodayCardWidgetProvider',
       '.MonthWidgetProvider',
-      '.WorkWidgetProvider',
       '.WidgetRefreshReceiver',
     ]) {
       expect(manifest.contains('android:name="$cls"'), true,
@@ -69,20 +69,23 @@ void main() {
       'widget_week_strip_info',
       'widget_today_info',
       'widget_month_info',
-      'widget_work_info',
     ]) {
       expect(manifest.contains('@xml/$info'), true,
           reason: '缺 $info 的 meta-data 时那张卡拿不到 appwidget-provider 声明');
     }
+    // 4×2 工资工时卡已下线（并入今日卡）：manifest 里不许再出现它的 receiver / 资源。
+    expect(manifest.contains('.WorkWidgetProvider'), false,
+        reason: '4×2 WorkWidgetProvider 已下线，选择器里不该再出现第 4 张卡');
+    expect(manifest.contains('@xml/widget_work_info'), false);
   });
 
-  test('四份 info.xml：不可拉伸，且 min 尺寸与 targetCell 同源（70n-30）', () {
-    // (文件, 格宽, 格高)；v0.15.14 新增第 4 张固定卡 widget_work_info（4×2）。
+  test('三份 info.xml：不可拉伸，且 min 尺寸与 targetCell 同源（70n-30）', () {
+    // (文件, 格宽, 格高)；2026-12-23 批次 2 起三张卡，今日卡因并入工作/工资块升到 4×4
+    // （真机最坏组合在 4×3 装不下，见 docs/decisions/widget.md 批次 2）。
     const cards = [
       ('widget_week_strip_info.xml', 4, 1),
-      ('widget_today_info.xml', 4, 3),
+      ('widget_today_info.xml', 4, 4),
       ('widget_month_info.xml', 4, 5),
-      ('widget_work_info.xml', 4, 2),
     ];
     for (final (file, w, h) in cards) {
       final xml = _read('android/app/src/main/res/xml/$file');

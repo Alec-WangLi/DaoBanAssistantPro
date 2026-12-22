@@ -59,4 +59,31 @@ void main() {
     expect(cardDay == tomorrow, false,
         reason: '这份卡片生成于 9/19，9/20 再看时它不该被当成今天 —— 那时要走降级态');
   });
+
+  test('工作块字段按日烘焙在 days[] 上，不挂在 todayCard 的跨天门控下', () {
+    // 桌面小组件整改批次 2：今日卡底部的工作 / 工时 / 发薪 / 预计工资块，
+    // 数据源是 days[] 的按日字段与顶层 workCard —— 它们跟着日期走，跨天右移后
+    // 仍由原生直接从今日那行读，**不能**放进 todayCard（跨天整块过期就消失）。
+    final generated = DateTime(2026, 9, 19, 23, 0);
+    final s = buildWidgetSnapshot(
+      chain: null,
+      now: generated,
+      themeMode: 'system',
+      accent: 0xFF4F5BE8,
+      todayTodoCount: 0,
+    );
+    final tc = s['todayCard']! as Map;
+    for (final k in ['workStartMs', 'workEndMs', 'workMinutes', 'paydayInDays']) {
+      expect(tc.containsKey(k), false,
+          reason: 'todayCard 上不该有 $k —— 它必须按日烘焙在 days[] 上');
+    }
+    final days = (s['days']! as List).cast<Map>();
+    final tomorrowRow =
+        days.firstWhere((r) => r['day'] == dayNumber(DateTime(2026, 9, 20)));
+    for (final k in ['workStartMs', 'workEndMs', 'workMinutes', 'paydayInDays']) {
+      expect(tomorrowRow.containsKey(k), true, reason: 'days[] 每行都要带 $k');
+    }
+    expect(tomorrowRow['workMinutes'], 0);
+    expect(s['workCard'], isA<Map>(), reason: '顶层 workCard（labels / salaryText / salaryMonth）在');
+  });
 }

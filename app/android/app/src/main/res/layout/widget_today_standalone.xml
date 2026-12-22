@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  4×3 今日卡的**外壳**：只画卡片底 + 一个槽位。
+  4×4 今日卡的**外壳**：只画卡片底 + 一个槽位。
   卡片内容自己**不画底**（widget_today_card.xml 的根没有 background）——
   两层同图叠放会多出一圈圆角描边、悬在外壳边框内侧（v0.8.6 踩过）。
 
-  gravity="center_vertical"：字号与间距在 2026-09-20 的真机反馈后整体提了一档（内层
-  widget_today_card.xml），内容从约 202dp 撑到实测约 232dp、4×3 外壳实测 266dp —— 余量
-  约 34dp（改前约 65dp）。**没到裁决时定的 ≤ 25dp**，差的那 9dp 见 widget_today_card.xml
-  的头注（这一档自己的 +Δ 只有约 +29dp，撑不到 245dp）。余量由这里居中平分到上下。
-  原先的 18dp/20sp/12dp 版在真机上上下各留一截空白（用户原话「上下留了好大的空白」），
-  这一档就是那份裁决的结果；**行高与结构仍然没动**，改的只有字号、间距与徽章/色条。
+  gravity="center_vertical"：内容按自身自然高居中，余量上下平分。
+  ⚠️ 下面那句「内容 232dp / 外壳 266dp / 余量 34dp」是 2026-09-20 的估算，**已过时**：
+  2026-10-15 真机实测（Redmi K90 Pro Max 1200×2608 @480dpi，3×，系统字号 1.0）是
+  外壳 256.3dp、内容 168dp、上下各空 43.0 / 44.7dp；之后又补了用户备注（v0.15.13）与
+  底部工作/工资块（2026-12-23 批次 2），并且今日卡在批次 2 从 4×3 升到 4×4
+  （4×3 装不下最坏组合，真机实测数据见 `docs/decisions/widget.md` 批次 2 与
+  `widget_today_info.xml` 头注）。最新实测以 `WidgetRenderer.TODAY_CARD_DESIGN_H`
+  的注释为准，别再引用旧估算。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wg_ts_root"

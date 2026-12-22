@@ -6,17 +6,18 @@ import android.content.ComponentName
 import android.content.Context
 
 /**
- * 固定卡的注册表（v0.15.14 起四张）。**所有「对全部实例」的操作都必须走这里** ——
+ * 固定卡的注册表（2026-12-23 桌面小组件整改批次 2 起三张：4×2「工资 / 工时」已并入
+ * 今日卡并下线，`WorkWidgetProvider` 不再注册，旧文件保留待主会话清理）。
+ * **所有「对全部实例」的操作都必须走这里** ——
  * 少扫一张卡的症状是静默的：那张卡不刷新、或者卡都删光了刷新闹钟还在跑。
  */
 object ShiftWidgets {
 
-    /** 四张卡的 provider 类。顺序与 `WidgetVariant` 一致，便于对照。 */
+    /** 三张卡的 provider 类。顺序与 `WidgetVariant` 一致，便于对照。 */
     private val PROVIDERS = listOf(
         WeekStripWidgetProvider::class.java,
         TodayCardWidgetProvider::class.java,
         MonthWidgetProvider::class.java,
-        WorkWidgetProvider::class.java,
     )
 
     /** 渲染全部卡的**全部实例**。Dart 侧 push 完快照后调它。 */
@@ -99,6 +100,8 @@ object ShiftWidgets {
         WeekStripWidgetProvider::class.java -> WidgetVariant.WEEK_STRIP
         TodayCardWidgetProvider::class.java -> WidgetVariant.TODAY
         MonthWidgetProvider::class.java -> WidgetVariant.MONTH
-        else -> WidgetVariant.WORK
+        // 4×2 的 WorkWidgetProvider 已下线（2026-12-23 批次 2）：不再把任何未知类
+        // 静默映射到 WORK，漏配一个 provider 应当炸在日志里而不是画错卡。
+        else -> error("Unregistered widget provider: ${cls.name}")
     }
 }

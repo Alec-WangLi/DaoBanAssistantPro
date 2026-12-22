@@ -1330,7 +1330,7 @@ void main() {
       expect(row2['shiftName'], '白班 / 中班 / 替班');
     });
 
-    test('④ extraLabel 中英文案（zh「另 N 班」/ en「+N shifts」）', () {
+    test('④ extraLabel 中英文案（zh「另 N 班」/ en「+N shift(s)」英文单复数）', () {
       final overlays = [
         _overlay(1, _auxSchedule(const [_extraMid])),
         _overlay(2, _auxSchedule(const [_extraLate])),
@@ -1343,8 +1343,13 @@ void main() {
       L10n.locale = 'en';
       addTearDown(() => L10n.locale = 'zh');
       expect(_rowOf(_snap(chain, d18), d18)['extraLabel'], '+2 shifts');
-      expect(L10n.widgetExtraShifts(1), '+1 shifts');
+      expect(L10n.widgetExtraShifts(1), '+1 shift',
+          reason: '英文单复数：1 必须是单数 shift（不是 +1 shifts）');
+      expect(L10n.widgetExtraShifts(2), '+2 shifts');
       expect(L10n.widgetExtraShifts(3), '+3 shifts');
+      // 单条附加轨的当天行也要拿到单数文案。
+      final one = _multiChain(overlays: [_overlay(1, _auxSchedule(const [_extraMid]))]);
+      expect(_rowOf(_snap(one, d18), d18)['extraLabel'], '+1 shift');
     });
 
     test('⑤ 主排班空白时回退到第一条附加轨', () {

@@ -69,7 +69,53 @@ object WidgetStore {
         val workMinutes: Int,
         /** 距下一次发薪还有几天（0 = 今天发薪）；未设置发薪日 / 工资未开启时为 null。 */
         val paydayInDays: Int?,
-    )
+        /**
+         * 桌面小组件整改批次 1 起的主班次可选字段（协议仍 v2，只增不改）。
+         * 旧快照没有这些键 → 全部解析成 null，由下面 resolved* 回退到旧的 join 字段。
+         */
+        val mainShiftName: String?,
+        val mainShiftAbbr: String?,
+        val mainShiftNote: String?,
+        val mainTimeRange: String?,
+        val mainIsRest: Boolean?,
+        /** 主班次之外还有几条生效轨（附加排班 / 手动临时班次）；缺键 / 旧快照 = 0。 */
+        val extraLaneCount: Int,
+        /** 多轨提示（zh「另 N 班」/ en「+N shift(s)」）；无附加轨 / 旧快照 = null。 */
+        val extraLabel: String?,
+    ) {
+        /**
+         * 这份快照是否带主班次字段（批次 1 起带 `mainShiftName` 键）。
+         *
+         * 必须有这个判据才能分开「新快照的故意 null」与「旧快照缺键」：
+         * 新快照里 `mainShiftNote` 为 null 表示多轨且主班次是休班（不许回退到旧的
+         * 多轨 join `shiftNote`），旧快照缺键才回退。
+         */
+        val hasMainFields: Boolean
+            get() = mainShiftName != null
+
+        /** 主班次名；旧快照回退旧 `shiftName`。无班日新快照是空串 `""`（不是 null）。 */
+        val resolvedShiftName: String
+            get() = mainShiftName ?: shiftName
+
+        /** 主班次简称；旧快照回退旧 `shiftAbbr`。 */
+        val resolvedShiftAbbr: String
+            get() = mainShiftAbbr ?: shiftAbbr
+
+        /**
+         * 主班次备注；旧快照缺键才回退 `shiftNote`。新快照 null 就是没有备注
+         * （无班日 / 多轨且主班次休班）。
+         */
+        val resolvedShiftNote: String?
+            get() = if (hasMainFields) mainShiftNote else shiftNote
+
+        /** 主班次时间串；旧快照缺键才回退 `timeRange`。 */
+        val resolvedTimeRange: String?
+            get() = if (hasMainFields) mainTimeRange else timeRange
+
+        /** 主班次是否休班；旧快照缺键才回退 `isRest`（旧语义是「全轨都休」）。 */
+        val resolvedIsRest: Boolean
+            get() = mainIsRest ?: isRest
+    }
 
     /** 窗口覆盖到的某个月的标题（「2026年9月」/「September 2026」）。 */
     data class MonthTitle(
@@ -339,6 +385,15 @@ object WidgetStore {
                 workEndMs = if (d.isNull("workEndMs")) null else d.optLong("workEndMs"),
                 workMinutes = d.optInt("workMinutes", 0),
                 paydayInDays = if (d.isNull("paydayInDays")) null else d.optInt("paydayInDays"),
+                // 批次 1 主班次字段：可空字段一律先 isNull 判（缺键 / JSON null 都是
+                // null → 旧快照回退；新快照的无班日 mainShiftName 是空串 ""，不是 null）。
+                mainShiftName = if (d.isNull("mainShiftName")) null else d.optString("mainShiftName"),
+                mainShiftAbbr = if (d.isNull("mainShiftAbbr")) null else d.optString("mainShiftAbbr"),
+                mainShiftNote = if (d.isNull("mainShiftNote")) null else d.optString("mainShiftNote"),
+                mainTimeRange = if (d.isNull("mainTimeRange")) null else d.optString("mainTimeRange"),
+                mainIsRest = if (d.isNull("mainIsRest")) null else d.optBoolean("mainIsRest"),
+                extraLaneCount = d.optInt("extraLaneCount", 0),
+                extraLabel = if (d.isNull("extraLabel")) null else d.optString("extraLabel"),
             )
         }
         if (days.isEmpty()) return null

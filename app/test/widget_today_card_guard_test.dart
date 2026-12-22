@@ -104,9 +104,9 @@ void main() {
   test('渲染侧读的是快照字段，不是写死的文案', () {
     final kt = _read(
         'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt');
-    expect(kt.contains('d.shiftNote'), true,
-        reason: '班次备注要走按日烘焙的 days[].shiftNote —— 挂 todayCard 的话'
-            '跨天之后它就消失了（原生跨天只重渲染旧快照，不跑 Dart）');
+    expect(kt.contains('d.resolvedShiftNote'), true,
+        reason: '班次备注要走按日烘焙的 days[] 主班次字段（旧快照回退 shiftNote）——'
+            '挂 todayCard 的话跨天之后它就消失了（原生跨天只重渲染旧快照，不跑 Dart）');
     expect(kt.contains('snap.otherCrews'), true);
     expect(kt.contains('?.tally'), true);
     // 两个方向都要设满：宿主 `reapply` 只重放新动作，漏设的一边会留着上一次的状态。
@@ -125,7 +125,7 @@ void main() {
     final i = xml.indexOf('@+id/wg_tc_user_note');
     expect(i, greaterThanOrEqualTo(0), reason: '布局里没有 wg_tc_user_note');
     final block = xml.substring(xml.lastIndexOf('<TextView', i), xml.indexOf('/>', i));
-    expect(block.contains('maxLines="2"'), true, reason: '备注最多两行（4×3 固定卡放不下更多）');
+    expect(block.contains('maxLines="2"'), true, reason: '备注最多两行（4×4 固定卡也放不下更多）');
     expect(block.contains('ellipsize="end"'), true, reason: '超出要省略号，不许硬裁');
     expect(block.contains('layout_width="match_parent"'), true,
         reason: '备注要独占一行（整宽），挤在班次行里会被截没');
@@ -260,6 +260,104 @@ void main() {
     expect(fn.length, greaterThan(100), reason: '没截出 crewChipWidthPx');
     expect(fn.substring(0, fn.indexOf('\n    }')).contains('measureText'), true,
         reason: 'crewChipWidthPx 函数体里没有 measureText —— 宽度不是真按文字量的');
+  });
+
+  test('主班次接入：今日卡 / 周条 / 月历只读主班次字段，旧快照回退，空白表与休班分开判', () {
+    // 批次 1 把 main* 字段发给桌面；批次 2 的渲染器必须改读它们（否则附加排班
+    // 仍会以「白 / 休 / …」拼进标题、周条、月历格并溢出）。旧快照缺 main* 键时
+    // 由 WidgetStore 的 resolved* 回退到旧的 shiftName/shiftAbbr/shiftNote/timeRange。
+    final kt = _stripComments(_read(
+        'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
+    final today = kt.substring(
+        kt.indexOf('private fun renderTodayCard('),
+        kt.indexOf('private fun todayStandalone('));
+    expect(today.length, greaterThan(500), reason: '没截出 renderTodayCard');
+    for (final t in [
+      'resolvedShiftName',
+      'resolvedTimeRange',
+      'resolvedShiftNote',
+      'extraLaneCount',
+      'extraLabel',
+    ]) {
+      expect(today.contains(t), true, reason: '今日卡没用主班次字段 $t');
+    }
+    for (final legacy in ['d.shiftName', 'd.timeRange', 'd.shiftNote']) {
+      expect(today.contains(legacy), false,
+          reason: '今日卡还在直接读旧字段 $legacy（多轨 join 会把附加班拼进今日卡）');
+    }
+    expect(today.contains('resolvedShiftName.isNotEmpty()'), true,
+        reason: '空白表/无班（mainShiftName 为 ""）必须与休班（mainShiftName="休班"）分开判，'
+            '空时走原有空态（weekday），不能靠 mainIsRest 判');
+    expect(today.contains('" · "'), true,
+        reason: '多轨时 extraLabel 要并进备注（有备注用分隔符，无备注直接显示 extraLabel）');
+
+    final weekStrip = kt.substring(
+        kt.indexOf('private fun weekStrip('),
+        kt.indexOf('internal fun monthCovered('));
+    expect(weekStrip.length, greaterThan(500), reason: '没截出 weekStrip');
+    expect(weekStrip.contains('resolvedShiftAbbr'), true,
+        reason: '周条胶囊文案/量宽必须用主班次简称');
+    expect(weekStrip.contains('d.shiftAbbr'), false,
+        reason: '周条还在读旧的多轨 join shiftAbbr（附加班会把胶囊撑爆）');
+    expect(weekStrip.contains('extraLaneCount'), true,
+        reason: '周条需要为多轨画轻量标记');
+
+    final monthCard = kt.substring(
+        kt.indexOf('private fun monthCard('),
+        kt.indexOf('private fun stripCellPx('));
+    expect(monthCard.length, greaterThan(500), reason: '没截出 monthCard');
+    expect(monthCard.contains('resolvedShiftAbbr'), true,
+        reason: '月历格胶囊文案/量宽必须用主班次简称');
+    expect(monthCard.contains('d.shiftAbbr'), false,
+        reason: '月历格还在读旧的多轨 join shiftAbbr');
+    expect(monthCard.contains('extraLaneCount'), true,
+        reason: '月历格需要为多轨画轻量标记');
+
+    // 两个胶囊简称都补 ellipsize 防御（窄格/超长简称不许硬裁）。
+    for (final entry in {
+      'widget_strip_cell.xml': 'wg_sc_abbr',
+      'widget_month_cell.xml': 'wg_mc_abbr',
+    }.entries) {
+      final xml = _stripXmlComments(
+          _read('android/app/src/main/res/layout/${entry.key}'));
+      final i = xml.indexOf('@+id/${entry.value}');
+      expect(i, greaterThanOrEqualTo(0), reason: '${entry.key} 里没有 ${entry.value}');
+      final block = xml.substring(xml.lastIndexOf('<TextView', i), xml.indexOf('/>', i));
+      expect(block.contains('ellipsize="end"'), true,
+          reason: '${entry.value} 缺 ellipsize="end"（长简称会硬裁或被挤出胶囊）');
+    }
+  });
+
+  test('今日卡上下内边距与 fitScale 的扣减常量同源（只缩不放）', () {
+    final xml = _stripXmlComments(
+        _read('android/app/src/main/res/layout/widget_today_card.xml'));
+    final root = xml.substring(xml.indexOf('<LinearLayout'), xml.indexOf('>', xml.indexOf('<LinearLayout')));
+    double padOf(String attr) {
+      final m = RegExp('$attr="([0-9.]+)dp"').firstMatch(root);
+      expect(m, isNotNull, reason: '根布局找不到 $attr —— 护栏自己跟源码对不上了');
+      return double.parse(m!.group(1)!);
+    }
+
+    final padTop = padOf('android:paddingTop');
+    final padBottom = padOf('android:paddingBottom');
+    expect(padTop, inInclusiveRange(14, 16),
+        reason: '今日卡上内边距应在 14–16dp（收紧旧 22dp 的上下留白）');
+    expect(padBottom, padTop, reason: '上下内边距应当一致（居中外壳平分余量）');
+
+    final kt = _stripComments(_read(
+        'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
+    final m = RegExp(r'TODAY_CARD_PAD_V\s*=\s*([0-9.]+)f').firstMatch(kt);
+    expect(m, isNotNull, reason: '找不到 TODAY_CARD_PAD_V');
+    expect(double.parse(m!.group(1)!), padTop,
+        reason: 'Kotlin 的 TODAY_CARD_PAD_V 与 XML 的 paddingTop/Bottom 分岔了');
+    expect(
+        RegExp(r'fitScale\(cardH - 2(?:f)? \* TODAY_CARD_PAD_V, TODAY_CARD_DESIGN_H\)')
+            .hasMatch(kt),
+        true,
+        reason: 'fitScale 仍扣旧 44 常量？必须 cardH - 2 * 新 padding（只缩不放，不传 maxScale）',
+    );
+    expect(kt.contains('cardH - 44f'), false,
+        reason: '还留着旧的 cardH - 44f —— 改了 padding 没同步缩放可用高');
   });
 
   test('其他班组：槽位自然宽左排，不再四个等宽', () {
