@@ -1,0 +1,373 @@
+// app/test/salary_ai_assistant_test.dart
+//
+// AI 填写助手（v0.15.7）：提示词覆盖所有可导入字段、解析器对提示词格式 /
+// 脏格式 / JSON 回退 / 未知键 / 非法值的处理，以及「只覆盖给出的字段」。
+// 所有数字都是虚构示例，不含任何真实工资信息。
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/domain/salary_ai_assistant.dart';
+import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_model.dart' show formatYuan;
+
+void main() {
+  setUp(() => L10n.locale = 'zh');
+  tearDown(() => L10n.locale = 'zh');
+
+  test('提示词：中英文都列出所有可导入的键，且注明只给字段不给用户数字', () {
+    const keys = [
+      'mode',
+      'basic',
+      'fixed',
+      'otherAllowance',
+      'bonus',
+      'otherAdd',
+      'otherDeduct',
+      'nightMode',
+      'night',
+      'hourly',
+      'daily',
+      'overtimeBaseMode',
+      'overtimeBaseCustom',
+      'rateWorkday',
+      'rateRest',
+      'rateHoliday',
+      'holidayTotalMode',
+      'dailyStandardHours',
+      'monthPaidDays',
+      'monthStandardHours',
+      'monthStandardMode',
+      'comprehensive',
+      'overtimeNextMonth',
+      'breakMinutes',
+      'leaveAnnual',
+      'leavePersonal',
+      'leaveSick',
+      'leaveOther',
+      'socialEnabled',
+      'socialBaseMode',
+      'socialBase',
+      'pension',
+      'medical',
+      'unemployment',
+      'housingFund',
+      'socialMin',
+      'socialMax',
+      'taxEnabled',
+      'taxSpecial',
+      'taxOther',
+      'annuity',
+      'taxPriorWithheld',
+      'monthAdjust',
+    ];
+    L10n.locale = 'zh';
+    final zh = buildSalaryAiPrompt();
+    L10n.locale = 'en';
+    final en = buildSalaryAiPrompt();
+    expect(zh, isNot(equals(en)));
+    for (final k in keys) {
+      expect(zh, contains(k), reason: '中文提示词缺 $k');
+      expect(en, contains(k), reason: '英文提示词缺 $k');
+    }
+    expect(zh, contains('虚构'));
+    expect(en.toLowerCase(), contains('fictional'));
+  });
+
+  test('按提示词格式的干净回复：每个字段都落到配置里，预览列出改动', () {
+    const base = SalaryConfig();
+    const reply = '''
+下面是建议的设置（数字均为虚构）：
+mode=monthly
+basic=5000
+fixed=500
+otherAllowance=300
+bonus=1000
+otherAdd=0
+otherDeduct=0
+nightMode=perShift
+night=50
+overtimeBaseMode=basic
+rateWorkday=150
+rateRest=200
+rateHoliday=300
+holidayTotalMode=false
+dailyStandardHours=8
+monthPaidDays=21.75
+monthStandardHours=168
+monthStandardMode=statutoryWorkdays
+comprehensive=true
+overtimeNextMonth=true
+breakMinutes=60
+leaveAnnual=0
+leavePersonal=100
+leaveSick=60
+leaveOther=100
+socialEnabled=true
+socialBaseMode=manual
+socialBase=5000
+pension=8
+medical=2
+unemployment=0.5
+housingFund=12
+socialMin=0
+socialMax=0
+taxEnabled=true
+taxSpecial=1500
+taxOther=300
+annuity=200
+taxPriorWithheld=0
+monthAdjust=2026-11:80
+monthAdjust=2026-10:-40
+''';
+    final r = parseSalaryAiReply(reply, base: base);
+    expect(r.ignored, isEmpty);
+    final c = r.config;
+    expect(c.mode, SalaryPayMode.monthly);
+    expect(c.basicCents, 500000);
+    expect(c.fixedCents, 50000);
+    expect(c.otherAllowanceCents, 30000);
+    expect(c.bonusCents, 100000);
+    expect(c.otherAddCents, 0);
+    expect(c.otherDeductCents, 0);
+    expect(c.nightMode, NightAllowanceMode.perShift);
+    expect(c.nightAllowanceCents, 5000);
+    expect(c.overtimeBaseMode, OvertimeBaseMode.basic);
+    expect(c.overtimeWorkdayPercent, 150);
+    expect(c.overtimeRestPercent, 200);
+    expect(c.overtimeHolidayPercent, 300);
+    expect(c.holidayTotalMode, isFalse);
+    expect(c.dailyStandardMinutes, 480);
+    expect(c.monthPaidDaysCenti, 2175);
+    expect(c.monthlyStandardMinutes, 168 * 60);
+    expect(c.monthlyStandardMode, MonthlyStandardMode.statutoryWorkdays);
+    expect(c.comprehensive, isTrue);
+    expect(c.overtimeNextMonth, isTrue);
+    expect(c.breakMinutesPerShift, 60);
+    expect(c.leaveAnnualPercent, 0);
+    expect(c.leavePersonalPercent, 100);
+    expect(c.leaveSickPercent, 60);
+    expect(c.leaveOtherPercent, 100);
+    expect(c.socialEnabled, isTrue);
+    expect(c.socialBaseMode, SocialBaseMode.manual);
+    expect(c.socialBaseManualCents, 500000);
+    expect(c.pensionBp, 800);
+    expect(c.medicalBp, 200);
+    expect(c.unemploymentBp, 50);
+    expect(c.housingFundBp, 1200);
+    expect(c.taxEnabled, isTrue);
+    expect(c.taxSpecialMonthlyCents, 150000);
+    expect(c.taxOtherMonthlyCents, 30000);
+    expect(c.annuityCents, 20000);
+    expect(c.monthAdjustmentFor(2026, 11), 8000);
+    expect(c.monthAdjustmentFor(2026, 10), -4000);
+
+    // 预览：基本工资一行从 ¥0 → ¥5,000；零值字段没变就不列。
+    final basic =
+        r.changes.firstWhere((x) => x.label == L10n.salaryBasicSalary);
+    expect(basic.oldValue, formatYuan(0));
+    expect(basic.newValue, formatYuan(500000));
+    expect(r.changes.any((x) => x.label == L10n.salaryOtherAdd), isFalse);
+    final adj = r.changes.firstWhere((x) => x.label == L10n.salaryMonthAdjustTitle);
+    expect(adj.newValue, contains('2026-10'));
+    expect(adj.newValue, contains('-¥40'));
+    expect(adj.newValue, contains('+¥80'));
+    expect(r.hasChanges, isTrue);
+  });
+
+  test('脏格式：围栏 / 列表 / 加粗 / 反引号 / 全角冒号 / 单位 / 中文枚举都能认', () {
+    const reply = '''
+好的，下面是可以直接粘贴的设置：
+
+```text
+- **mode**：月薪制
+- `basic`：¥5,000.00
+* fixed = 500元
++ otherAllowance : 300
+- bonus: 1000元/月
+- nightMode：按班
+- night：50元/班
+- overtimeBaseMode = 基本+固定
+- rateWorkday = 150%
+- dailyStandardHours：8小时
+- monthPaidDays：21.75 天
+- monthStandardMode：当月法定工作日
+- comprehensive：是
+- overtimeNextMonth：否
+- socialEnabled = true
+- socialBaseMode：手动
+- socialBase：5000
+- pension：8%
+- medical = 2%
+- unemployment = 0.5%
+- housingFund：12%
+- taxEnabled：打开
+- taxSpecial：1500
+- taxOther：300
+- annuity：200
+- monthAdjust：2026-11 = 80
+- monthAdjust：2026-12: -40 元
+```
+''';
+    final r = parseSalaryAiReply(reply, base: const SalaryConfig());
+    expect(r.ignored, isEmpty, reason: '全部行都应认出来');
+    final c = r.config;
+    expect(c.mode, SalaryPayMode.monthly);
+    expect(c.basicCents, 500000);
+    expect(c.fixedCents, 50000);
+    expect(c.otherAllowanceCents, 30000);
+    expect(c.bonusCents, 100000);
+    expect(c.nightMode, NightAllowanceMode.perShift);
+    expect(c.nightAllowanceCents, 5000);
+    expect(c.overtimeBaseMode, OvertimeBaseMode.basicPlusFixed);
+    expect(c.overtimeWorkdayPercent, 150);
+    expect(c.dailyStandardMinutes, 480);
+    expect(c.monthPaidDaysCenti, 2175);
+    expect(c.monthlyStandardMode, MonthlyStandardMode.statutoryWorkdays);
+    expect(c.comprehensive, isTrue);
+    expect(c.overtimeNextMonth, isFalse);
+    expect(c.socialEnabled, isTrue);
+    expect(c.socialBaseMode, SocialBaseMode.manual);
+    expect(c.socialBaseManualCents, 500000);
+    expect(c.pensionBp, 800);
+    expect(c.medicalBp, 200);
+    expect(c.unemploymentBp, 50);
+    expect(c.housingFundBp, 1200);
+    expect(c.taxEnabled, isTrue);
+    expect(c.taxSpecialMonthlyCents, 150000);
+    expect(c.taxOtherMonthlyCents, 30000);
+    expect(c.annuityCents, 20000);
+    expect(c.monthAdjustmentFor(2026, 11), 8000);
+    expect(c.monthAdjustmentFor(2026, 12), -4000);
+    expect(r.hasChanges, isTrue);
+  });
+
+  test('未知键与非法值进 ignored，其余有效字段照常生效，不抛异常', () {
+    const reply = '''
+basic=abc
+fixed=500
+pension=abc
+rateWorkday=0
+rateHoliday=5000
+dailyStandardHours=100
+monthPaidDays=0
+monthAdjust=2026-13:80
+monthAdjust=bad
+mode=nope
+nightMode=weird
+unknownField=123
+name=某人
+not a key value line
+overtimeNextMonth=maybe
+otherAllowance=300
+''';
+    final r = parseSalaryAiReply(reply, base: const SalaryConfig());
+    final c = r.config;
+    expect(c.basicCents, 0);
+    expect(c.fixedCents, 50000);
+    expect(c.pensionBp, 800, reason: '非法值不改默认');
+    expect(c.overtimeWorkdayPercent, 150);
+    expect(c.overtimeHolidayPercent, 300);
+    expect(c.dailyStandardMinutes, 480);
+    expect(c.monthPaidDaysCenti, 2175);
+    expect(c.monthAdjustments, isEmpty);
+    expect(c.mode, SalaryPayMode.monthly);
+    expect(c.nightMode, NightAllowanceMode.perShift);
+    expect(c.name, '');
+    expect(c.otherAllowanceCents, 30000);
+    expect(r.ignored, contains('basic=abc'));
+    expect(r.ignored, contains('pension=abc'));
+    expect(r.ignored, contains('rateworkday=0'));
+    expect(r.ignored, contains('rateholiday=5000'));
+    expect(r.ignored, contains('monthadjust=bad'));
+    expect(r.ignored, contains('mode=nope'));
+    expect(r.ignored, contains('unknownfield=123'));
+    expect(r.ignored, contains('name=某人'));
+    expect(r.ignored, contains('overtimenextmonth=maybe'));
+    expect(r.hasChanges, isTrue);
+    expect(r.changes.any((x) => x.label == L10n.salaryBasicSalary), isFalse);
+  });
+
+  test('JSON 形态的回复也能解析（数字、布尔、字符串、monthAdjust 对象）', () {
+    const reply = '''
+{
+  "mode": "monthly",
+  "basic": 5000,
+  "bonus": 1000,
+  "nightMode": "perShift",
+  "night": 50,
+  "comprehensive": true,
+  "overtimeNextMonth": true,
+  "monthStandardMode": "statutoryWorkdays",
+  "monthStandardHours": 168,
+  "pension": 8,
+  "unemployment": 0.5,
+  "taxEnabled": true,
+  "taxOther": 300,
+  "annuity": 200,
+  "monthAdjust": {"2026-11": 80, "2026-10": -40}
+}
+''';
+    final r = parseSalaryAiReply(reply, base: const SalaryConfig());
+    expect(r.ignored, isEmpty);
+    final c = r.config;
+    expect(c.basicCents, 500000);
+    expect(c.bonusCents, 100000);
+    expect(c.nightAllowanceCents, 5000);
+    expect(c.comprehensive, isTrue);
+    expect(c.overtimeNextMonth, isTrue);
+    expect(c.monthlyStandardMode, MonthlyStandardMode.statutoryWorkdays);
+    expect(c.monthlyStandardMinutes, 10080);
+    expect(c.pensionBp, 800);
+    expect(c.unemploymentBp, 50);
+    expect(c.taxEnabled, isTrue);
+    expect(c.taxOtherMonthlyCents, 30000);
+    expect(c.annuityCents, 20000);
+    expect(c.monthAdjustmentFor(2026, 11), 8000);
+    expect(c.monthAdjustmentFor(2026, 10), -4000);
+  });
+
+  test('只给部分字段时其余保留原配置；和现值相同的字段不列进改动', () {
+    const base = SalaryConfig(
+      basicCents: 435000,
+      fixedCents: 65000,
+      nightAllowanceCents: 5000,
+      pensionBp: 800,
+      monthAdjustments: {202611: 8000},
+    );
+    final r = parseSalaryAiReply(
+      'basic=4350\nfixed=800\npension=8\nmonthAdjust=2026-11:80\n',
+      base: base,
+    );
+    final c = r.config;
+    expect(c.basicCents, 435000);
+    expect(c.fixedCents, 80000);
+    expect(c.nightAllowanceCents, 5000, reason: '没提到的字段保留');
+    expect(c.pensionBp, 800);
+    expect(c.monthAdjustmentFor(2026, 11), 8000);
+    expect(r.changes.length, 1, reason: '只有 fixed 真变了');
+    expect(r.changes.single.label, L10n.salaryFixedAllowance);
+    expect(r.changes.single.oldValue, formatYuan(65000));
+    expect(r.changes.single.newValue, formatYuan(80000));
+  });
+
+  test('空文本 / 纯闲聊：没有改动也没有异常', () {
+    for (final text in ['', '   ', '我无法根据这些信息判断，请补充工资条。']) {
+      final r = parseSalaryAiReply(text, base: const SalaryConfig());
+      expect(r.changes, isEmpty);
+      expect(r.hasChanges, isFalse);
+      expect(r.ignored, isEmpty);
+      expect(r.config, const SalaryConfig());
+    }
+  });
+
+  test('未设月标准口径时综合工时不改；货币单位后缀（元/小时、元/天）可识别', () {
+    final r = parseSalaryAiReply(
+      'mode=时薪制\nhourly=28.74元/小时\ndaily=300元/天\n',
+      base: const SalaryConfig(),
+    );
+    expect(r.ignored, isEmpty);
+    expect(r.config.mode, SalaryPayMode.hourly);
+    expect(r.config.hourlyRateCents, 2874);
+    expect(r.config.dailyRateCents, 30000);
+    expect(r.config.monthlyStandardMode, MonthlyStandardMode.fixed);
+  });
+}

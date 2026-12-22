@@ -7,11 +7,56 @@ part of 'salary_settings_form.dart';
 extension _SalarySettingsSections on _SalarySettingsFormState {
 
 
-  Widget _section(String title) => Padding(
+  Widget _section(String title, {String? hint}) => Padding(
         padding: const EdgeInsets.fromLTRB(AppTokens.spaceXs, AppTokens.spaceLg,
             AppTokens.spaceXs, AppTokens.spaceSm),
-        child: Text(title, style: AppTokens.titleStrong),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: AppTokens.titleStrong),
+            if (hint != null) ...[
+              const SizedBox(height: AppTokens.gapHair),
+              Text(hint,
+                  style: AppTokens.microText
+                      .copyWith(color: AppTokens.inkMuted(context))),
+            ],
+          ],
+        ),
       );
+
+  Widget _switchRow({
+    required String keyName,
+    required String title,
+    String? subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTokens.labelStrong),
+              if (subtitle != null) ...[
+                const SizedBox(height: AppTokens.gapHair),
+                Text(subtitle,
+                    style: AppTokens.microText
+                        .copyWith(color: AppTokens.inkMuted(context))),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: AppTokens.spaceSm),
+        GlassSwitch(
+          key: Key(keyName),
+          value: value,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
 
   Widget _group(List<Widget> children) => GlassTile(
         translucentFill: false,
@@ -101,6 +146,15 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
         if (_cfg.overtimeBaseMode == OvertimeBaseMode.custom)
           _yuanField('otCustom', L10n.salaryOvertimeBaseCustomLabel),
         const SizedBox(height: AppTokens.spaceSm),
+        _switchRow(
+          keyName: 'salary-overtime-next-month-switch',
+          title: L10n.salaryOvertimeNextMonth,
+          subtitle: L10n.salaryOvertimeNextMonthHint,
+          value: _cfg.overtimeNextMonth,
+          onChanged: (v) =>
+              _setState(() => _cfg = _cfg.copyWith(overtimeNextMonth: v)),
+        ),
+        const SizedBox(height: AppTokens.spaceSm),
       ],
       _chipLabel(L10n.salaryOvertimeRatesLabel),
       _rateRow(),
@@ -165,6 +219,24 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
             ),
           ],
         ),
+      if (showComprehensive && _cfg.comprehensive) ...[
+        const SizedBox(height: AppTokens.spaceSm),
+        _chipLabel(L10n.salaryMonthlyStandardModeLabel),
+        _choiceRow<MonthlyStandardMode>([
+          (MonthlyStandardMode.fixed, L10n.salaryMonthlyStandardFixed),
+          (
+            MonthlyStandardMode.statutoryWorkdays,
+            L10n.salaryMonthlyStandardWorkdays
+          ),
+        ], _cfg.monthlyStandardMode,
+            (v) => _setState(() => _cfg = _cfg.copyWith(monthlyStandardMode: v))),
+        if (_cfg.monthlyStandardMode == MonthlyStandardMode.statutoryWorkdays) ...[
+          const SizedBox(height: AppTokens.gapHair),
+          Text(L10n.salaryMonthlyStandardWorkdaysHint,
+              style: AppTokens.microText
+                  .copyWith(color: AppTokens.inkMuted(context))),
+        ],
+      ],
     ]);
   }
 
@@ -212,7 +284,9 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
         _yuanField('socialMin', L10n.salarySocialMinLabel),
         const SizedBox(height: AppTokens.spaceSm),
         _yuanField('socialMax', L10n.salarySocialMaxLabel),
+        const SizedBox(height: AppTokens.spaceMd),
       ],
+      _yuanField('annuity', L10n.salaryAnnuityLabel),
     ]);
   }
 
@@ -234,6 +308,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
       ),
       if (_cfg.taxEnabled) ...[
         _yuanField('taxSpecial', L10n.salaryTaxSpecialLabel),
+        _yuanField('taxOther', L10n.salaryTaxOtherLabel),
         _yuanField('taxPrior', L10n.salaryTaxPriorLabel),
         Text(L10n.salaryTaxPriorHint,
             style: AppTokens.microText
@@ -380,5 +455,299 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
       _setState(() =>
           _cents['hourly']!.text = (result / 100).toStringAsFixed(2));
     }
+  }
+
+  // ── AI 填写助手 / 虚构示例 / 按月补发补扣 ──────────────────────────────────
+
+  Widget _aiHelperGroup() {
+    final muted = AppTokens.inkMuted(context);
+    return GlassTile(
+      translucentFill: false,
+      padding: const EdgeInsets.all(AppTokens.spaceLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(L10n.salaryAiSubtitle,
+              style: AppTokens.microText.copyWith(color: muted)),
+          const SizedBox(height: AppTokens.spaceMd),
+          GlassActionButton(
+            key: const Key('salary-ai-open'),
+            label: L10n.salaryAiOpen,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            onPressed: _openAiAssistant,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _exampleGroup() {
+    final muted = AppTokens.inkMuted(context);
+    return GlassTile(
+      translucentFill: false,
+      padding: const EdgeInsets.all(AppTokens.spaceLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlassPressable(
+            key: const Key('salary-example-toggle'),
+            onTap: () => _setState(() => _showExample = !_showExample),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _showExample
+                          ? L10n.salaryExampleCollapse
+                          : L10n.salaryExampleExpand,
+                      style: AppTokens.labelSecondary.copyWith(color: muted),
+                    ),
+                  ),
+                  Icon(
+                    _showExample ? Icons.expand_less : Icons.expand_more,
+                    size: AppTokens.iconSm,
+                    color: muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_showExample) ...[
+            const SizedBox(height: AppTokens.spaceSm),
+            Text(L10n.salaryExampleSubtitle, style: AppTokens.labelStrong),
+            for (final line in L10n.salaryExampleLines) ...[
+              const SizedBox(height: AppTokens.spaceSm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('•',
+                      style: AppTokens.microText.copyWith(color: muted)),
+                  const SizedBox(width: AppTokens.spaceXs),
+                  Expanded(
+                    child: Text(line,
+                        style: AppTokens.microText.copyWith(color: muted)),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _monthAdjustGroup() {
+    final muted = AppTokens.inkMuted(context);
+    final entries = _cfg.monthAdjustments.entries
+        .where((e) => e.value != 0)
+        .toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return _group([
+      if (entries.isEmpty)
+        Text(L10n.salaryMonthAdjustEmpty,
+            style: AppTokens.microText.copyWith(color: muted))
+      else
+        for (final e in entries)
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_monthKeyLabel(e.key),
+                        style: AppTokens.rowPrimary),
+                    Text(
+                      e.value > 0
+                          ? '+${formatYuan(e.value)}'
+                          : formatYuan(e.value),
+                      style: AppTokens.microText.copyWith(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: Key('salary-adjust-remove-${_monthKeyLabel(e.key)}'),
+                tooltip: L10n.salaryMonthAdjustRemove,
+                iconSize: AppTokens.iconSm,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _removeMonthAdjust(e.key),
+              ),
+            ],
+          ),
+      GlassActionButton(
+        key: const Key('salary-adjust-add'),
+        label: L10n.salaryMonthAdjustAdd,
+        icon: const Icon(Icons.add_outlined),
+        onPressed: _addMonthAdjust,
+      ),
+    ]);
+  }
+
+  String _monthKeyLabel(int key) =>
+      '${key ~/ 100}-${(key % 100).toString().padLeft(2, '0')}';
+
+  Future<void> _openAiAssistant() async {
+    final result = await Navigator.of(context).push<SalaryConfig>(
+      MaterialPageRoute(
+        builder: (_) =>
+            SalaryAiAssistantScreen(initialConfig: _formConfigDraft()),
+      ),
+    );
+    if (!mounted || result == null) return;
+    _setState(() {
+      _disposeControllers();
+      _applyConfig(result);
+    });
+    showGlassSnack(context, L10n.salaryAiApplied,
+        icon: Icons.check_circle_outline);
+  }
+
+  Future<void> _addMonthAdjust() async {
+    final now = appNow();
+    final picked = await showGlassMonthPicker(context,
+        initialMonth: DateTime(now.year, now.month, 1));
+    if (!mounted || picked == null) return;
+    final key = picked.year * 100 + picked.month;
+    final saved = await showGlassDialog<int>(
+      context: context,
+      builder: (_) => _MonthAdjustDialog(
+        monthLabel: _monthKeyLabel(key),
+        initialCents: _cfg.monthAdjustments[key] ?? 0,
+      ),
+    );
+    if (!mounted || saved == null) return;
+    final next = Map<int, int>.of(_cfg.monthAdjustments);
+    if (saved == 0) {
+      next.remove(key);
+    } else {
+      next[key] = saved;
+    }
+    _setState(() =>
+        _cfg = _cfg.copyWith(monthAdjustments: Map<int, int>.unmodifiable(next)));
+    showGlassSnack(context, L10n.salaryMonthAdjustSaved,
+        icon: Icons.check_circle_outline);
+  }
+
+  void _removeMonthAdjust(int key) {
+    final next = Map<int, int>.of(_cfg.monthAdjustments)..remove(key);
+    _setState(() =>
+        _cfg = _cfg.copyWith(monthAdjustments: Map<int, int>.unmodifiable(next)));
+    showGlassSnack(context, L10n.salaryMonthAdjustSaved,
+        icon: Icons.check_circle_outline);
+  }
+}
+
+/// 输入按月补发 / 补扣金额的弹窗：正数补发、负数补扣、0 表示删除该月。
+int? _parseSignedYuan(String raw) {
+  var t = raw
+      .trim()
+      .replaceAll(',', '')
+      .replaceAll('¥', '')
+      .replaceAll('￥', '')
+      .replaceAll(' ', '');
+  if (t.isEmpty) return null;
+  var neg = false;
+  if (t.startsWith('-') || t.startsWith('−')) {
+    neg = true;
+    t = t.substring(1);
+  } else if (t.startsWith('+')) {
+    t = t.substring(1);
+  }
+  if (t.isEmpty) return null;
+  final c = parseYuanToCents(t);
+  if (c == null) return null;
+  return neg ? -c : c;
+}
+
+class _MonthAdjustDialog extends StatefulWidget {
+  const _MonthAdjustDialog({
+    required this.monthLabel,
+    required this.initialCents,
+  });
+
+  final String monthLabel;
+  final int initialCents;
+
+  @override
+  State<_MonthAdjustDialog> createState() => _MonthAdjustDialogState();
+}
+
+class _MonthAdjustDialogState extends State<_MonthAdjustDialog> {
+  late final TextEditingController _ctrl;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.initialCents;
+    _ctrl = TextEditingController(
+        text: c == 0
+            ? ''
+            : (c % 100 == 0
+                ? (c ~/ 100).toString()
+                : (c / 100).toStringAsFixed(2)));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final c = _parseSignedYuan(_ctrl.text);
+    if (c == null) {
+      setState(() => _error = L10n.salaryMonthAdjustInvalid);
+      return;
+    }
+    Navigator.pop(context, c);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppTokens.inkMuted(context);
+    return GlassDialog(
+      title: L10n.salaryMonthAdjustAddTitle,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.monthLabel, style: AppTokens.labelStrong),
+          const SizedBox(height: AppTokens.spaceSm),
+          GlassField(
+            label: L10n.salaryMonthAdjustAmountLabel,
+            child: TextField(
+              key: const Key('salary-adjust-amount'),
+              controller: _ctrl,
+              autofocus: true,
+              keyboardType:
+                  const TextInputType.numberWithOptions(signed: true, decimal: true),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              style: AppTokens.rowPrimary,
+              decoration: glassInputDecoration(context)
+                  .copyWith(prefixText: '¥ ', errorText: _error),
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Text(L10n.salaryMonthAdjustAmount,
+              style: AppTokens.microText.copyWith(color: muted)),
+        ],
+      ),
+      actions: [
+        GlassActionButton(
+          label: L10n.cancel,
+          onPressed: () => Navigator.pop(context),
+        ),
+        const SizedBox(width: AppTokens.spaceSm),
+        GlassActionButton(
+          key: const Key('salary-adjust-confirm'),
+          variant: GlassActionVariant.primary,
+          label: L10n.confirm,
+          onPressed: _submit,
+        ),
+      ],
+    );
   }
 }

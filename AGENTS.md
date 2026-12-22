@@ -86,7 +86,7 @@ core/haptics.dart            触觉词汇表：三档 `Haptics.select()/commit()
 core/widgets/                共享玻璃组件（见下）
 domain/shift_rotation.dart   轮换引擎（纯 Dart 可单测）+ dayNumber()/dateOnly()
 domain/lunar_info.dart       农历（lunar_plus）
-domain/salary_*.dart         工资计算域层（salary_config/salary_model/salary_modes/salary_tax/salary_calc/salary_export + piece_work + statutory_holiday，纯 Dart 可单测）
+domain/salary_*.dart         工资计算域层（salary_config/salary_model/salary_modes/salary_tax/salary_calc/salary_export/salary_ai_assistant + piece_work + statutory_holiday，纯 Dart 可单测）
 data/                        Drift 表 + app_repository + Riverpod providers + seed
 state/app_settings.dart      主题/主色调/语言（Riverpod StateNotifier）
 features/calendar/           月历（+ info_card_metrics：底栏信息卡高度的测算） + 排班编辑器 + 排班管理
@@ -204,9 +204,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.7(+255) 测试版**：**工资设置易用化：就地说明 / 虚构示例 / AI 填写助手 + 补齐字段与口径**（用户 2026-12-22 拍板 1、2、4、5 一起做，方案三只调研）。设置页每个分组下加「对照工资条」提示 + 顶部可展开的虚构「示例对照」（`Key('salary-example-toggle')`）；帮助页新增「工资计算」功能简介（第 12 条）与 4 条 FAQ；`domain/salary_ai_assistant.dart` + `features/salary/salary_ai_screen.dart`（`SalaryAiAssistantScreen`，`117_salary_ai`）做「复制提示词 → 外部 AI → 粘回解析预览 → 应用到表单」，**App 不联网、提示词不含用户数字、应用后仍需保存**；新增奖金 / 按月补发补扣 / 企业年金 / 其他税前扣除、`overtimeNextMonth`（看上月排班）、`monthlyStandardMode=statutoryWorkdays`；`salaryPayCentsForMinutes` 整数分子一次算完（修小时工资分差）。隐私红线：真实工资条数字不进仓库 / 测试 / 示例。新增 24 条用例（单测 1809 → **1833**，`ci.yml` 同步）；方案三可行性调研与两阶段建议见 `docs/decisions/salary.md`。
 - **v0.15.6(+254) 测试版**：**工资计算二期：日历「调整班次」面板加计件「记一件」快捷入口**（独立子会话实现，提交 `5d380c6`）。仅「单日 + 工资开关打开 + 计薪方式为计件」时在「加班」与「临时加一班」之间多一行「记一件」（`Key('shift-override-piece')`）；复用 `showSalaryPieceSheet`（默认日期 = 所选那天）→ `addPieceEntry` → `Haptics.commit()` → 「已记录」，不重排闹钟；空工序只提示 `salaryProcessEmpty`。新增 6 条用例（`calendar_piece_entry_test` 4 + `shift_override_picker_test` 2，单测 1803 → **1809**，`ci.yml` 同步）；发版时无真机连接，未做真机点验。
 - **v0.15.5(+253) 测试版**：**真机覆盖安装实测工资计算，修三处**（2026-12-22，小米 25102RKBEC / Android 17，0.15.3→0.15.4 升级迁移 23→24 与四种计薪点检后还原数据）：① 年视图里只要有一个月有工时 / 考勤 / 计件记录，`combineSalaryResults` 就不再保留逐月的「这段时间没有…记录」提示（原来 12 月记了计件、1–11 月空月的提示会带上来）；② `SalaryReverseHourlySheet` 现读 `salaryDayOverridesJson` 并传 `dayOverrides`，反推时薪与工资页同口径；③ 计件明细副标题 `salaryPieceDetail` 写明「合计」（「3 件 · 合计 ¥7.50」）。新增 2 条用例（单测 1801 → **1803**，`ci.yml` 同步）。
-- **v0.15.4(+252) 测试版**：**工资计算上线（支持者专属功能开关）**。入口两处：统计页顶部「本月预计工资」入口卡（仅 `salaryFeatureActiveProvider` 为真时渲染）与支持者页开关卡 + 「打开工资计算」行；`salaryEnabled` 默认关，关掉不清配置。四种计薪：月薪（21.75 天、150/200/300%、法定另付/合计、综合工时 165h20m、调休抵扣、每班扣休息、请假扣款比例）、时薪 / 日薪（逐天补记工时复用 `ShiftDayExtras`）、计件（工序 + 单价快照，新表 `SalaryProcesses` / `SalaryPieceEntries`，schema **24**）；社保公积金 8/2/0.5/12% 可改、个税累计预扣 7 级、夜班按班/按小时、逐日日期性质覆盖、反推时薪、年视图合并、每笔算式、CSV 导出（BOM + CRLF + RFC4180，走 `BackupIo.saveTempFile`）。域层 `domain/salary_*.dart`、`piece_work.dart`、`statutory_holiday.dart`；页面 `features/salary/`（E14 拆成 screen / cards / widgets / sheets / piece_reverse_sheets / settings_screen / settings_form / settings_sections）；口径与坑见 `docs/decisions/salary.md`。新增 61 条用例（单测 1740 → **1801**，`ci.yml` `EXPECTED_TESTS` 同步），analyze 0 issue；视觉工装新增六屏（111~116），`text_fit_guard` / `contrast_audit` / `render_screens` 全绿。顺手修：月薪明细补「基本工资 / 固定补贴」两行、反推时薪弹层自读 provider、设置表单控制器 `late final` → `late` + `didUpdateWidget` 回填。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

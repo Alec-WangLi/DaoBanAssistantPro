@@ -15,6 +15,7 @@ import '../core/l10n.dart';
 import 'piece_work.dart';
 import 'salary_config.dart';
 import 'salary_model.dart';
+import 'shift_rotation.dart';
 
 /// 小时工资（分）：加班基数 ÷（月计薪天数 ÷ 100）÷（日标准工时 ÷ 60）。
 ///
@@ -25,6 +26,24 @@ int hourlyWageCentsOf(SalaryConfig config) => hourlyFromBaseCents(
     config.overtimeBaseCents(),
     config.monthPaidDaysCenti,
     config.dailyStandardMinutes);
+
+/// 月薪制按分钟算的钱（分）：小时工资用**整数分子一次算完再舍入**。
+///
+/// 小时工资（分/小时）= 加班基数 × 6000 ÷（月计薪天数 × 日标准分钟）；乘回
+/// 分钟与百分比再除 6000，约掉后就是 `基数 × 分钟 × 百分比 ÷ (天数 × 分钟)`。
+/// 先把时薪舍成整分再乘会差几分：比如 5000 元 ÷ 21.75 天 ÷ 8 小时 =
+/// 28.7356 元/小时，1 小时 150% 加班先舍成 28.74 再乘得 43.11 元，
+/// 一次算完是 43.10 元。加班费与请假扣款共用这一个口径（E19）。
+int salaryPayCentsForMinutes(SalaryConfig config, int minutes, int percent) {
+  if (minutes <= 0 || percent <= 0) return 0;
+  final days =
+      config.monthPaidDaysCenti <= 0 ? 2175 : config.monthPaidDaysCenti;
+  final mins =
+      config.dailyStandardMinutes <= 0 ? 480 : config.dailyStandardMinutes;
+  final denom = days * mins;
+  if (denom <= 0) return 0;
+  return salaryRoundDiv(config.overtimeBaseCents() * minutes * percent, denom);
+}
 
 /// 社保 + 公积金的个人部分（分）与缴费基数（分）。
 class SocialDeduction {
@@ -100,7 +119,8 @@ int cumulativeTaxCents(int cumulativeTaxableCents) {
 }
 
 /// 累计应纳税所得额（分）：累计收入 − 5000 × 月数 − 累计专项扣除（社保公积金
-/// 个人部分）− 每月专项附加扣除 × 月数。结果可能为负（不用交税）。
+/// 个人部分）−（专项附加扣除 + 其他税前扣除 + 企业年金）× 月数。
+/// 结果可能为负（不用交税）。
 int cumulativeTaxableCentsFor({
   required SalaryConfig config,
   required int grossBeforeTaxCents,
@@ -114,12 +134,30 @@ int cumulativeTaxableCentsFor({
   final curSocial =
       socialDeductionFor(config, grossBeforeTaxCents).totalCents;
   final monthIndex = priorGross.length + 1;
+  // 「其他扣除」与企业年金也是按月固定额，按累计月数一起减（年金在工资条里
+  // 既扣现金、也进个税 App 的「本期其他扣除」；`taxOtherMonthlyCents` 只减税）。
+  final monthlyDeduct = config.taxSpecialMonthlyCents +
+      config.taxOtherMonthlyCents +
+      config.annuityCents;
   return prevGross +
       grossBeforeTaxCents -
       500000 * monthIndex -
       prevSocial -
       curSocial -
-      config.taxSpecialMonthlyCents * monthIndex;
+      monthlyDeduct * monthIndex;
+}
+
+/// 期间 [fromDay]..[toDay] 里生效的按月补发 / 补扣合计（分，正补发负补扣）。
+int monthAdjustmentInRange(SalaryConfig config, int fromDay, int toDay) {
+  if (config.monthAdjustments.isEmpty) return 0;
+  var total = 0;
+  for (final e in config.monthAdjustments.entries) {
+    final y = e.key ~/ 100, m = e.key % 100;
+    final first = dayNumber(DateTime.utc(y, m, 1));
+    final last = dayNumber(DateTime.utc(y, m + 1, 0));
+    if (last >= fromDay && first <= toDay) total += e.value;
+  }
+  return total;
 }
 
 /// 当月应预扣个税（分）：累计应纳税额 − 已预扣合计，小于 0 按 0。
@@ -149,11 +187,23 @@ SalaryResult finishSalary({
   int? withheldSoFarCents,
 }) {
   final lines = List<SalaryLine>.of(draft.lines);
+  final adjust = monthAdjustmentInRange(config, draft.fromDay, draft.toDay);
+  if (adjust > 0) {
+    lines.add(SalaryLine(
+        label: L10n.salaryLineBackPay, amountCents: adjust));
+  } else if (adjust < 0) {
+    lines.add(SalaryLine(
+        label: L10n.salaryLineBackDeduct,
+        amountCents: -adjust,
+        isDeduction: true));
+  }
   final gross = draft.baseCents +
       draft.fixedCents +
+      draft.bonusCents +
       draft.allowanceCents +
       draft.variableCents +
-      config.otherAddCents -
+      config.otherAddCents +
+      adjust -
       draft.leaveDeductCents;
 
   var social = 0, housing = 0;
@@ -177,6 +227,15 @@ SalaryResult finishSalary({
         isDeduction: true,
       ));
     }
+  }
+
+  final annuity = config.annuityCents > 0 ? config.annuityCents : 0;
+  if (annuity > 0) {
+    lines.add(SalaryLine(
+      label: L10n.salaryLineAnnuity,
+      amountCents: annuity,
+      isDeduction: true,
+    ));
   }
 
   var tax = 0;
@@ -215,16 +274,19 @@ SalaryResult finishSalary({
     mode: config.mode,
     baseCents: draft.baseCents,
     fixedCents: draft.fixedCents,
+    bonusCents: draft.bonusCents,
     allowanceCents: draft.allowanceCents,
     overtimeCents: draft.variableCents,
     otherAddCents: config.otherAddCents,
     leaveDeductCents: draft.leaveDeductCents,
     socialCents: social,
     housingFundCents: housing,
+    annuityCents: annuity,
     taxCents: tax,
     otherDeductCents: config.otherDeductCents,
+    adjustCents: adjust,
     grossBeforeTaxCents: gross,
-    netCents: gross - social - housing - tax - config.otherDeductCents,
+    netCents: gross - social - housing - annuity - tax - config.otherDeductCents,
     lines: List<SalaryLine>.unmodifiable(lines),
     hoursLines: List<SalaryLine>.unmodifiable(draft.hoursLines),
     days: List<SalaryDayFact>.unmodifiable(draft.days),

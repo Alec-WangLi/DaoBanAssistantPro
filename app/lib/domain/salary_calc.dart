@@ -81,6 +81,37 @@ SalaryDayKind salaryDayKindOf(
   return SalaryDayKind.workday;
 }
 
+/// 某个月的「法定工作日」数：周一至周五去掉放假区间，加上调休上班日；
+/// 法定节假日当天不算。综合工时「按当月法定工作日 × 日标准工时」口径用。
+int statutoryWorkdaysInMonth(
+  DateTime month, {
+  bool Function(DateTime)? isStatutory,
+  bool Function(DateTime)? isMakeup,
+  bool Function(DateTime)? isHolidaySpan,
+}) {
+  final stat = isStatutory ?? isStatutoryHoliday;
+  final make = isMakeup ?? isMakeupWorkdayOf;
+  final span = isHolidaySpan ?? (DateTime d) => holidayNameOf(d) != null;
+  final y = month.year, m = month.month;
+  final days = DateTime.utc(y, m + 1, 0).day;
+  var count = 0;
+  for (var d = 1; d <= days; d++) {
+    final date = DateTime.utc(y, m, d);
+    if (salaryDayKindOf(
+          date,
+          hasShiftEntry: false,
+          hasWorkingShift: false,
+          isStatutory: stat,
+          isMakeup: make,
+          isHolidaySpan: span,
+        ) ==
+        SalaryDayKind.workday) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /// 请假类型键 → 扣款比例（百分数）。年假 / 调休共用 `leaveAnnualPercent`（默认 0）。
 int salaryLeavePercentFor(SalaryConfig config, String? kind) {
   switch (kind) {
@@ -341,9 +372,44 @@ SalaryResult salaryFor({
       draft.statutoryDaysWorked++;
     }
   }
+  List<SalaryDayFact>? overtimeFacts;
+  int? monthlyStdOverride;
+  if (config.mode == SalaryPayMode.monthly) {
+    if (config.overtimeNextMonth) {
+      // 加班费次月发放：本月的加班费按上个月（日历上的前一个月）的排班算。
+      // 上个月跨到去年 12 月也照算（排班链按日期可取到）。
+      overtimeFacts = salaryDayFactsFor(
+        config: config,
+        from: DateTime.utc(from.year, from.month - 1, 1),
+        to: DateTime.utc(from.year, from.month, 0),
+        chain: chain,
+        extras: extras,
+        scope: scope,
+        isStatutory: isStatutory,
+        isMakeup: isMakeup,
+        isHolidaySpan: isHolidaySpan,
+        dayOverrides: dayOverrides,
+      );
+    }
+    if (config.comprehensive &&
+        config.monthlyStandardMode == MonthlyStandardMode.statutoryWorkdays) {
+      final stdMonth = config.overtimeNextMonth
+          ? DateTime.utc(from.year, from.month - 1, 1)
+          : DateTime.utc(from.year, from.month, 1);
+      final workdays = statutoryWorkdaysInMonth(stdMonth,
+          isStatutory: isStatutory,
+          isMakeup: isMakeup,
+          isHolidaySpan: isHolidaySpan);
+      final daily =
+          config.dailyStandardMinutes > 0 ? config.dailyStandardMinutes : 480;
+      monthlyStdOverride = workdays * daily;
+    }
+  }
   switch (config.mode) {
     case SalaryPayMode.monthly:
-      fillMonthlySalary(config, draft, facts);
+      fillMonthlySalary(config, draft, facts,
+          overtimeFacts: overtimeFacts,
+          monthlyStandardOverride: monthlyStdOverride);
     case SalaryPayMode.hourly:
       fillHourlySalary(config, draft, facts);
     case SalaryPayMode.daily:
@@ -397,6 +463,11 @@ SalaryResult _salaryPiece({
   draft.variableCents = total;
   draft.pieceEntries.addAll(pieceOut);
   if (pieceOut.isEmpty) draft.warnings.add(L10n.salaryWarnNoPieces);
+  if (config.bonusCents > 0) {
+    draft.bonusCents = config.bonusCents;
+    draft.lines.add(SalaryLine(
+        label: L10n.salaryLineBonus, amountCents: config.bonusCents));
+  }
   if (config.otherAllowanceCents > 0) {
     draft.allowanceCents += config.otherAllowanceCents;
     draft.lines.add(SalaryLine(
@@ -577,8 +648,10 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
     }
   }
 
-  var base = 0, fixed = 0, allowance = 0, ot = 0, otherAdd = 0, leave = 0;
-  var social = 0, housing = 0, tax = 0, otherDeduct = 0, gross = 0, net = 0;
+  var base = 0, fixed = 0, bonus = 0, allowance = 0, ot = 0, otherAdd = 0;
+  var leave = 0, adjust = 0;
+  var social = 0, housing = 0, annuity = 0, tax = 0, otherDeduct = 0;
+  var gross = 0, net = 0;
   var workDays = 0, workMinutes = 0, normalMin = 0;
   var otWd = 0, otRd = 0, otHd = 0, nightShifts = 0, nightMinutes = 0;
   var statDays = 0, leaveMin = 0, missing = 0, unscheduled = 0, blank = 0;
@@ -590,12 +663,15 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
     days.addAll(r.days);
     base += r.baseCents;
     fixed += r.fixedCents;
+    bonus += r.bonusCents;
     allowance += r.allowanceCents;
     ot += r.overtimeCents;
     otherAdd += r.otherAddCents;
     leave += r.leaveDeductCents;
+    adjust += r.adjustCents;
     social += r.socialCents;
     housing += r.housingFundCents;
+    annuity += r.annuityCents;
     tax += r.taxCents;
     otherDeduct += r.otherDeductCents;
     gross += r.grossBeforeTaxCents;
@@ -675,14 +751,17 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
     mode: parts.first.mode,
     baseCents: base,
     fixedCents: fixed,
+    bonusCents: bonus,
     allowanceCents: allowance,
     overtimeCents: ot,
     otherAddCents: otherAdd,
     leaveDeductCents: leave,
     socialCents: social,
     housingFundCents: housing,
+    annuityCents: annuity,
     taxCents: tax,
     otherDeductCents: otherDeduct,
+    adjustCents: adjust,
     grossBeforeTaxCents: gross,
     netCents: net,
     lines: List<SalaryLine>.unmodifiable([for (final k in order) merged[k]!]),

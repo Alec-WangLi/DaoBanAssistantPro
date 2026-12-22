@@ -51,6 +51,7 @@ import 'package:shiftassistantpro/features/profile/supporter_screen.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_fields.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_panel.dart';
 import 'package:shiftassistantpro/features/schedule/recurring_series_editor.dart';
+import 'package:shiftassistantpro/features/salary/salary_ai_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
@@ -157,6 +158,11 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
       '116_supporter_salary_on' => const <String, Object>{
           'supporterUnlocked': true,
           'salaryEnabled': true,
+        },
+      '117_salary_ai' => <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualConfigJson,
         },
       _ => const <String, Object>{},
     };
@@ -1153,6 +1159,15 @@ final List<VisualScreen> visualScreens = [
     slug: '116_supporter_salary_on',
     title: '支持者专属 · 工资计算已开',
     build: (db) async => const SupporterScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // AI 填写助手（v0.15.7）：说明 / 隐私提示 / 复制提示词 / 粘贴框 / 解析预览。
+    slug: '117_salary_ai',
+    title: '工资 · AI 填写助手',
+    build: (db) async => const SalaryAiAssistantScreen(
+        initialConfig:
+            SalaryConfig(basicCents: 435000, fixedCents: 30000)),
     needsOnboardingPrefs: false,
   ),
   (

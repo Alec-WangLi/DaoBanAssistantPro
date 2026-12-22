@@ -161,6 +161,43 @@ const List<HelpFaqGroup> helpFaqGroups = [
         ],
       ),
       (
+        heading: L10nText('工资计算', 'Pay calculator'),
+        items: [
+          (
+            question: L10nText('工资条上的项目该填到设置页哪里？',
+                'Where does each payslip line go in the settings?'),
+            answer: L10nText(
+              '对照设置页每个分组下面那行小字：基本工资 = 岗位 / 岗技工资；固定补贴 = 工龄、上岗、保留等每月固定的津贴；其他月度补贴 = 通讯、交通等按月发的补贴；奖金单列；夜班津贴按班或按小时；社保公积金可改手动基数（用养老扣款 ÷ 养老比例反推）；企业年金既从工资里扣现金也减个税；其他税前扣除填个税 App「本期其他扣除」里不扣现金的部分（不含年金）；专项附加扣除照个税 App 填。设置页顶部还有一份虚构的「示例对照」可以展开看。',
+              'Follow the hint under each group in the settings: Basic = position or grade salary; Fixed allowance = seniority, post and retention allowances paid every month; Other allowance = monthly allowances such as phone and transport; Bonus is separate; night allowance is per shift or per hour; social insurance accepts a manual base (deduction ÷ rate); enterprise annuity is deducted in cash and pre-tax; Other pre-tax deduction holds the non-cash items from the other deductions section of the tax app (without the annuity); Special deductions copy the tax app. There is also a fictional worked example at the top of the settings page.',
+            ),
+          ),
+          (
+            question: L10nText('工资条上的加班费跟这个月排班对不上',
+                'Overtime on my payslip does not match this month'),
+            answer: L10nText(
+              '先看是不是「加班费次月发放」：公司本月发的是上个月排班的加班费时，在设置页「加班」分组打开同名开关，加班费就按上月排班算，本月的出勤工时不变。综合工时制还要看月标准工时口径：公司按当月法定工作日 × 8 小时算时，在「工时」分组把口径改成「当月法定工作日 × 日标准」，每月标准工时会跟着当月日历自动变，不用再手改。',
+              'First check whether overtime is paid one month later: if this month pays overtime from last month, turn on "Overtime paid next month" under Overtime — overtime then follows the previous schedule while this month worked hours stay the same. For comprehensive working hours also check the monthly standard: if the company uses the month statutory workdays × 8 h, pick "Workdays × hours/day" under Hours and the monthly standard follows each calendar month automatically.',
+            ),
+          ),
+          (
+            question: L10nText('不想一项项查，能不能让 AI 帮我对照工资条填设置？',
+                'Can an AI map my payslip to the settings for me?'),
+            answer: L10nText(
+              '可以。打开设置页顶部「AI 填写助手」→ 复制提示词 → 把提示词和工资条文字或截图一起发给豆包等 AI → 把 AI 的回答整段粘回本页 → 点「解析预览」核对将要修改的字段 → 点「应用到设置」→ 回到设置页点「保存」。App 本身不联网，提示词里只有字段说明、不含工资数字；工资条属于个人隐私，请只发给可信的 AI 服务。AI 没提到或格式不对的字段会原样保留。',
+              'Yes. Open "AI setup helper" at the top of the settings page, copy the prompt, send it with the payslip text or screenshot to an AI such as Doubao, paste the whole reply back, tap Preview to check the fields to change, tap Apply to settings, then tap Save on the settings page. The app itself never goes online and the prompt contains only field descriptions, no salary figures; a payslip is private, so only send it to an AI service you trust. Fields the AI omits or formats wrongly are left as they are.',
+            ),
+          ),
+          (
+            question: L10nText('社保、公积金和个税 App 上的数怎么对应？',
+                'How do social insurance, housing fund and the tax app numbers map?'),
+            answer: L10nText(
+              '工资条上养老、医疗、失业、公积金各有一笔个人扣款：用工资金额 ÷ 缴费比例能反推缴费基数，基数常和社保不同就选「手动」填基数。个税 App 里的专项附加扣除照抄到「专项附加扣除」；「本期其他扣除」里去掉企业年金的剩余部分填到「其他税前扣除」；企业年金个人部分填在社保分组里的「企业年金」。年中才开始用时，可把年初到上月已经预扣的个税填到「此前已预扣税额」。',
+              'Each of pension, medical, unemployment and housing fund shows an employee deduction: deduction ÷ rate gives the contribution base, and if the housing fund base differs, pick Manual and enter it. Copy special deductions from the tax app into Special deductions; take the other deductions in the tax app, remove the enterprise annuity, and enter the rest as Other pre-tax deduction; enter the employee enterprise annuity under Enterprise annuity in the Social insurance group. If you start mid-year, put the tax already withheld earlier this year into Tax already withheld.',
+            ),
+          ),
+        ],
+      ),
+      (
         heading: L10nText('闹钟', 'Alarms'),
         items: [
           (

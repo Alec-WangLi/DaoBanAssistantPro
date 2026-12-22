@@ -13,6 +13,7 @@ import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/piece_work.dart';
 import 'package:shiftassistantpro/domain/salary_calc.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_tax.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/domain/shift_stats.dart';
@@ -983,5 +984,291 @@ void main() {
       to: _d(2026, 11, 2),
     );
     expect(noBasic.warnings, contains(L10n.salaryWarnNoBasic));
+  });
+
+  // ── v0.15.7：奖金 / 按月补发补扣 / 企业年金 / 其他税前扣除 / 次月发加班 /
+  //    综合工时「当月法定工作日 × 日标准」 / 小时工资整数分子一次算完 ──────────
+
+  test('v0.15.7 小时工资用整数分子一次算完：5000 元 ÷ 21.75 ÷ 8 的 1h 150%', () {
+    const cfg = SalaryConfig(basicCents: 500000);
+    // 精确：5000 × 1 × 1.5 ÷ (21.75 × 8) = 43.1034… 元 → 4310 分。
+    expect(salaryPayCentsForMinutes(cfg, 60, 150), 4310);
+    expect(salaryPayCentsForMinutes(cfg, 480, 100), 22989);
+    expect(salaryPayCentsForMinutes(cfg, 0, 150), 0);
+    expect(salaryPayCentsForMinutes(cfg, 60, 0), 0);
+    // 4350 元 → 25 元/小时，整除不受影响。
+    expect(salaryPayCentsForMinutes(_base, 180, 150), 11250);
+
+    // 月薪制 1 小时工作日加班：按整数分子算 43.10 元（不是先舍成 28.74 × 1.5）。
+    final r = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work8())),
+      extras: {
+        _n(2026, 11, 2): {1: const DayExtra(overtimeMinutes: 60)},
+      },
+    );
+    expect(r.overtimeWorkdayMinutes, 60);
+    expect(r.overtimeCents, 4310);
+  });
+
+  test('v0.15.7 奖金进应发与明细；按月补发 / 补扣只作用于对应月份', () {
+    final cfg = _base.copyWith(
+      bonusCents: 100000,
+      monthAdjustments: const {202611: 8000, 202610: -4000},
+    );
+    final nov = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work8())),
+    );
+    expect(nov.bonusCents, 100000);
+    expect(nov.adjustCents, 8000);
+    expect(nov.grossBeforeTaxCents, 435000 + 100000 + 8000);
+    expect(nov.lines.firstWhere((l) => l.label == L10n.salaryLineBonus).amountCents,
+        100000);
+    final back = nov.lines.firstWhere((l) => l.label == L10n.salaryLineBackPay);
+    expect(back.amountCents, 8000);
+    expect(back.isDeduction, isFalse);
+
+    // 10 月的补扣 -40 元：只影响 10 月，11 月不重复计。
+    final oct = _calc(
+      config: cfg,
+      from: _d(2026, 10, 2),
+      to: _d(2026, 10, 2),
+      chain: _chain(_always(_work8())),
+    );
+    expect(oct.adjustCents, -4000);
+    expect(oct.grossBeforeTaxCents, 435000 + 100000 - 4000);
+    final deduct =
+        oct.lines.firstWhere((l) => l.label == L10n.salaryLineBackDeduct);
+    expect(deduct.amountCents, 4000);
+    expect(deduct.isDeduction, isTrue);
+    expect(oct.lines.any((l) => l.label == L10n.salaryLineBackPay), isFalse);
+
+    // 没有配置补发的月份不受影响；跨月区间只叠加落在其中的月份。
+    final dec = _calc(
+      config: cfg,
+      from: _d(2026, 12, 2),
+      to: _d(2026, 12, 2),
+      chain: _chain(_always(_work8())),
+    );
+    expect(dec.adjustCents, 0);
+    final span = _calc(
+      config: cfg,
+      from: _d(2026, 10, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work8())),
+    );
+    expect(span.adjustCents, 4000, reason: '-4000 + 8000');
+  });
+
+  test('v0.15.7 企业年金扣现金也减税；其他税前扣除只减税', () {
+    const base20k = SalaryConfig(basicCents: 2000000, taxEnabled: true);
+    final chain = _chain(_always(_work8()));
+    final none = _calc(
+      config: base20k,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+    );
+    // 20000 − 5000 = 15000 元 × 3% = 450 元。
+    expect(none.taxCents, 45000);
+    expect(none.annuityCents, 0);
+    expect(none.netCents, 2000000 - 45000);
+
+    final both = _calc(
+      config: base20k.copyWith(
+        annuityCents: 20000, // 200 元
+        taxOtherMonthlyCents: 30000, // 300 元
+      ),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+    );
+    // 应纳税所得额 = 20000 − 5000 − 200 − 300 = 14500 元 × 3% = 435 元。
+    expect(both.taxCents, 43500);
+    expect(both.annuityCents, 20000);
+    expect(both.grossBeforeTaxCents, 2000000, reason: '年金不从应发里扣');
+    expect(both.hasDeductions, isTrue);
+    expect(both.lines.firstWhere((l) => l.label == L10n.salaryLineAnnuity).amountCents,
+        20000);
+    expect(both.lines.firstWhere((l) => l.label == L10n.salaryLineAnnuity).isDeduction,
+        isTrue);
+    expect(both.netCents, 2000000 - 20000 - 43500);
+  });
+
+  test('v0.15.7 加班费次月发放：本月加班费按上个月排班算，本月出勤工时不变', () {
+    final chain = _cycleChain(
+      [_work8(), _work8(), _work8(), _work8(), _work8(), _rest(), _rest()],
+      const [0, 1, 2, 3, 4, 5, 6],
+      _d(2026, 10, 5), // 周一
+    );
+    final extras = {
+      _n(2026, 10, 6): {1: const DayExtra(overtimeMinutes: 60)},
+    };
+    final cfg = _base.copyWith(overtimeNextMonth: true);
+    final next = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+      extras: extras,
+      isStatutory: (_) => false,
+    );
+    expect(next.normalWorkedMinutes, 480, reason: '本月仍是 11/2 的 8h');
+    expect(next.workDays, 1);
+    expect(next.overtimeWorkdayMinutes, 60, reason: '取 10/6 的 1h 加班');
+    expect(next.overtimeCents, 3750, reason: '25 元 × 1.5 × 1h');
+    final otLine = next.lines
+        .firstWhere((l) => l.label == L10n.salaryLineOvertimeWorkday);
+    expect(otLine.detail, contains('1小时'));
+
+    // 同一个 11/2，不开次月发放时没有加班费。
+    final same = _calc(
+      config: _base,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+      extras: extras,
+      isStatutory: (_) => false,
+    );
+    expect(same.overtimeCents, 0);
+    expect(same.overtimeWorkdayMinutes, 0);
+
+    // 1 月会回看上一年 12 月，不越界也不报错。
+    final jan = _calc(
+      config: cfg,
+      from: _d(2027, 1, 4),
+      to: _d(2027, 1, 4),
+      chain: chain,
+      extras: extras,
+      isStatutory: (_) => false,
+    );
+    expect(jan.grossBeforeTaxCents, 435000);
+  });
+
+  test('v0.15.7 综合工时「当月法定工作日 × 日标准工时」：11 月 21 天 × 8h = 168h', () {
+    expect(
+        statutoryWorkdaysInMonth(
+          DateTime.utc(2026, 11, 1),
+          isStatutory: (_) => false,
+          isMakeup: (_) => false,
+          isHolidaySpan: (_) => false,
+        ),
+        21,
+        reason: '2026-11 共 21 个周一至周五，无法定节假日与调休');
+    expect(
+        statutoryWorkdaysInMonth(
+          DateTime.utc(2026, 11, 1),
+          isStatutory: (d) => d.day == 11,
+          isMakeup: (_) => false,
+          isHolidaySpan: (_) => false,
+        ),
+        20,
+        reason: '周三 11/11 定为法定节假日 → 少一天');
+    expect(
+        statutoryWorkdaysInMonth(
+          DateTime.utc(2026, 11, 1),
+          isStatutory: (d) => d.day == 11,
+          isMakeup: (d) => d.day == 7, // 周六 11/7 调休上班
+          isHolidaySpan: (_) => false,
+        ),
+        21);
+    expect(
+        statutoryWorkdaysInMonth(
+          DateTime.utc(2026, 10, 1),
+          isStatutory: (d) => d.month == 10 && d.day == 1,
+          isMakeup: (_) => false,
+          isHolidaySpan: (_) => false,
+        ),
+        21,
+        reason: '2026-10 共 22 个工作日，10/1 周四法定 → 21');
+
+    final chain = _chain(_always(_work12()));
+    final workdaysCfg = _base.copyWith(
+      comprehensive: true,
+      monthlyStandardMode: MonthlyStandardMode.statutoryWorkdays,
+    );
+    bool noStat(DateTime d) => false;
+    // 单日 12h（720 分钟）< 168h 月标准 → 不超额。
+    final one = _calc(
+      config: workdaysCfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+      isStatutory: noStat,
+      isHolidaySpan: noStat,
+    );
+    expect(one.overtimeCents, 0);
+    // 同样一天，固定月标准 8h → 超额 4h × 25 元 × 1.5 = 150 元。
+    final fixed = _calc(
+      config: _base.copyWith(
+        comprehensive: true,
+        monthlyStandardMinutes: 480,
+        monthlyStandardMode: MonthlyStandardMode.fixed,
+      ),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: chain,
+      isStatutory: noStat,
+      isHolidaySpan: noStat,
+    );
+    expect(fixed.overtimeCents, 15000);
+
+    // 11/2..11/30 全部 12h 班：29 天 × 720 = 20880 分钟；标准 21 × 480 = 10080；
+    // 超额 10800 分钟（180h）→ 200 × 10800 × 150 ÷ 480 = 675000 分。
+    final month = _calc(
+      config: workdaysCfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 30),
+      chain: chain,
+      isStatutory: noStat,
+      isHolidaySpan: noStat,
+    );
+    expect(month.overtimeWorkdayMinutes, 10800);
+    expect(month.overtimeCents, 675000);
+
+    // 把 11/11 当法定节假日：标准 20 × 480 = 9600；且当天 720 分钟走法定 300%。
+    final withHol = _calc(
+      config: workdaysCfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 30),
+      chain: chain,
+      isStatutory: (d) => d.day == 11,
+      isHolidaySpan: noStat,
+    );
+    // 28 天合计 20160 − 9600 = 10560 分钟超额 → 200 × 10560 × 150 ÷ 480 = 660000；
+    // 法定日 720 分钟 × 25 × 3 = 90000。
+    expect(withHol.overtimeWorkdayMinutes, 10560);
+    expect(withHol.overtimeHolidayMinutes, 720);
+    expect(withHol.overtimeCents, 660000 + 90000);
+  });
+
+  test('v0.15.7 次月发加班 + 综合工时按上月法定工作日：月标准取上个月', () {
+    final chain = _chain(_always(_work12()));
+    bool noStat(DateTime d) => false;
+    final cfg = _base.copyWith(
+      comprehensive: true,
+      overtimeNextMonth: true,
+      monthlyStandardMode: MonthlyStandardMode.statutoryWorkdays,
+    );
+    // 11 月 11/2..11/30 排 12h 班；加班费看 10 月（10/1 法定）：
+    //   10 月其它 30 天 × 720 = 21600 分钟，10/1 法定 720；
+    //   标准 = 10 月 21 个法定工作日 × 480 = 10080 → 超额 11520 分钟。
+    //   超额 = 200 × 11520 × 150 ÷ 480 = 720000；法定 = 720 × 25 × 3 = 90000。
+    final r = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 30),
+      chain: chain,
+      isStatutory: (d) => d.month == 10 && d.day == 1,
+      isHolidaySpan: noStat,
+    );
+    expect(r.overtimeWorkdayMinutes, 11520);
+    expect(r.overtimeHolidayMinutes, 720);
+    expect(r.overtimeCents, 720000 + 90000);
   });
 }

@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -339,6 +340,180 @@ void main() {
       L10n.salaryHourlyWagePreview(260),
     );
 
+    await _dispose(tester);
+  });
+
+  // ── v0.15.7：新字段 / 次月发加班 / 月标准口径 / 按月补发 / 示例 / AI 助手 ──
+
+  testWidgets('v0.15.7 新字段与开关：保存后全部落盘 prefs JSON', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+
+    await _enter(tester, 'basic', '5000');
+    await _enter(tester, 'bonus', '1000');
+    await _enter(tester, 'otherAdd', '150');
+    await _enter(tester, 'otherDeduct', '50');
+    await _enter(tester, 'annuity', '200');
+    await _tap(tester, find.byKey(const Key('salary-tax-switch')));
+    await _enter(tester, 'taxSpecial', '1500');
+    await _enter(tester, 'taxOther', '300');
+    await _tap(tester, find.byKey(const Key('salary-overtime-next-month-switch')));
+    await _tap(tester, find.byKey(const Key('salary-comprehensive-switch')));
+    await _tap(tester, find.text(L10n.salaryMonthlyStandardWorkdays));
+    expect(find.text(L10n.salaryMonthlyStandardWorkdaysHint), findsOneWidget);
+
+    // 按月补发 / 补扣：月份选择器默认停在锚点月份（2026-10），填 80 元。
+    await _tap(tester, find.byKey(const Key('salary-adjust-add')));
+    await _tap(tester, find.text(L10n.monthShort(10)));
+    await tester.enterText(
+        find.byKey(const Key('salary-adjust-amount')), '80');
+    await _tap(tester, find.byKey(const Key('salary-adjust-confirm')));
+    expect(find.text('2026-10'), findsOneWidget);
+    expect(find.text('+¥80'), findsOneWidget);
+
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.basicCents, 500000);
+    expect(cfg.bonusCents, 100000);
+    expect(cfg.otherAddCents, 15000);
+    expect(cfg.otherDeductCents, 5000);
+    expect(cfg.annuityCents, 20000);
+    expect(cfg.taxSpecialMonthlyCents, 150000);
+    expect(cfg.taxOtherMonthlyCents, 30000);
+    expect(cfg.overtimeNextMonth, isTrue);
+    expect(cfg.comprehensive, isTrue);
+    expect(cfg.monthlyStandardMode, MonthlyStandardMode.statutoryWorkdays);
+    expect(cfg.monthAdjustmentFor(2026, 10), 8000);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.7 按月补发的金额弹窗：空值 / 0 字被拦下，负数补扣可保存', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(const SalaryConfig(basicCents: 500000).toJson()),
+    });
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-adjust-add')));
+    await _tap(tester, find.text(L10n.monthShort(10)));
+    await _tap(tester, find.byKey(const Key('salary-adjust-confirm')));
+    expect(find.text(L10n.salaryMonthAdjustInvalid), findsOneWidget,
+        reason: '空值不关弹窗、给出提示');
+    await tester.enterText(
+        find.byKey(const Key('salary-adjust-amount')), '-40');
+    await _tap(tester, find.byKey(const Key('salary-adjust-confirm')));
+    expect(find.text('-¥40'), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.monthAdjustmentFor(2026, 10), -4000);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.7 虚构示例对照：默认收起，点一下展开，再点收起', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    expect(find.text(L10n.salaryExampleLines.first), findsNothing);
+    await _tap(tester, find.byKey(const Key('salary-example-toggle')));
+    expect(find.text(L10n.salaryExampleLines.first), findsOneWidget);
+    expect(find.text(L10n.salaryExampleSubtitle), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('salary-example-toggle')));
+    expect(find.text(L10n.salaryExampleLines.first), findsNothing);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.7 AI 填写助手：复制提示词取到完整字段模板', (tester) async {
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform,
+        (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-ai-open')));
+    expect(find.byKey(const Key('salary-ai-paste-field')), findsOneWidget);
+    expect(find.byKey(const Key('salary-ai-apply')), findsNothing,
+        reason: '还没解析时不出现「应用到设置」');
+    await _tap(tester, find.byKey(const Key('salary-ai-copy')));
+    final copied = calls
+        .where((c) => c.method == 'Clipboard.setData')
+        .map((c) => (c.arguments as Map)['text'] as String)
+        .toList();
+    expect(copied, isNotEmpty);
+    expect(copied.last, contains('basic='));
+    expect(copied.last, contains('monthAdjust=2026-11:0'));
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.7 AI 填写助手：粘贴 → 解析预览 → 应用到设置表单 → 保存', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-ai-open')));
+    await tester.enterText(
+      find.byKey(const Key('salary-ai-paste-field')),
+      'basic=5000\nfixed=800\nmonthAdjust=2026-10:80\nunknownField=1\n',
+    );
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-ai-parse')));
+
+    expect(
+      find.text(L10n.salaryAiChangeLine(
+          L10n.salaryBasicSalary, formatYuan(0), formatYuan(500000))),
+      findsOneWidget,
+    );
+    expect(
+      find.text(L10n.salaryAiChangeLine(
+          L10n.salaryFixedAllowance, formatYuan(0), formatYuan(80000))),
+      findsOneWidget,
+    );
+    expect(find.text(L10n.salaryAiIgnoredTitle), findsOneWidget);
+    expect(find.text('unknownfield=1'), findsOneWidget);
+
+    await _tap(tester, find.byKey(const Key('salary-ai-apply')));
+    expect(find.byKey(const Key('salary-ai-paste-field')), findsNothing,
+        reason: '应用后回到设置页');
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('salary-field-basic')))
+          .controller!
+          .text,
+      '5000',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('salary-field-fixed')))
+          .controller!
+          .text,
+      '800',
+    );
+    expect(find.text('+¥80'), findsOneWidget);
+
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.basicCents, 500000);
+    expect(cfg.fixedCents, 80000);
+    expect(cfg.monthAdjustmentFor(2026, 10), 8000);
+    await _dispose(tester);
+  });
+
+  testWidgets('v0.15.7 AI 填写助手：无可用字段时提示且不出现应用按钮', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-ai-open')));
+    await tester.enterText(
+        find.byKey(const Key('salary-ai-paste-field')), '我看不出这些信息。');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('salary-ai-parse')));
+    expect(find.byKey(const Key('salary-ai-apply')), findsNothing);
+    expect(find.text(L10n.salaryAiParseFailed), findsOneWidget);
     await _dispose(tester);
   });
 }

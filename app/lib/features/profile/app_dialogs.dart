@@ -49,6 +49,13 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.7\n'
+    '· 工资设置更好填了：每个分组下面多了一句「对照工资条」的说明，顶部新增可展开的虚构「示例对照」，帮助页也多了「工资计算」一节与四条常见问题\n'
+    '· 新增「AI 填写助手」：复制提示词发给豆包等 AI，把它的回答整段粘回来，解析预览要改的字段后一键应用到设置（App 本身不联网，提示词里不含您的工资数字；应用后仍需点保存）\n'
+    '· 工资字段更全：新增奖金、按月补发 / 补扣、企业年金、其他税前扣除；月薪制新增「加班费次月发放」开关；综合工时的月标准工时可改为「当月法定工作日 × 日标准工时」自动计算\n'
+    '· 小时工资改用整数分子一次算完再取整，修复按小时加班 / 请假扣款偶尔多算几分钱（如 1 小时 150% 由 43.11 元变回 43.10 元）\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.6\n'
     '· 工资计算（计件）多了一个顺手入口：在日历里点某一天 →「调整班次」面板多出一行「记一件」，点开就能选工序、调件数记一笔（工资开关要开着、计薪方式是计件；只对单日显示）\n'
     '\n'
@@ -97,14 +104,16 @@ const String _changelogZh =
     '· 支持者页的「圣诞快乐」贺卡重做成一张 264 高的夜景卡：霜夜档是亮窗小木屋、两盏路灯、圣诞树与礼盒；松绿档是戴圣诞帽的雪人与金丝带圣诞树；莓红档是一只装着圣诞树的玻璃雪球与糖果拐杖 —— 卡里还飘着雪，右上「12·25」金胶囊\n'
     '· 打开圣诞外观那一刻会放一场 2.6 秒的过场：六发烟花错峰绽放，弹性弹入「圣诞快乐」贺卡，雪花金尘与彩纸散开；不挡任何点击，系统关闭动画时不播放\n'
     '\n'
-        'v0.14.30\n'
-    '· 雪花不再糊成一团：换成六臂晶体、六角星与小圆点三套清晰贴图，中近景的雪花缓缓自转，雪也比以前更亮更清楚\n'
-    '· 圣诞外观的挂件更大、更满了：弹窗与底部弹层换成一整圈框边 —— 顶边松枝雪檐、垂挂的金铃、冬青红果、彩球、星星、暖光点与左下角小礼盒，底边一道雪线；底栏是一顶加宽的雪帽加左右两簇铃铛松枝；日历年月胶囊也换上雪顶、冬青与双铃\n'
-    '· 挂件用上了圣诞红与松绿：红果、礼盒、蝴蝶结和松枝把节日气氛拉满，同时仍只画在边框留白里，压不到标题、按钮、把手和图标文字\n'
-    '· 底部导航的挂件接上了液态玻璃：拖动或切换页面时，透镜边缘扫过雪帽与两端挂件，它们会像图标一样被挤一下、被顶起，并带出冷暖色散与高光；停下就恢复原样\n'
     ;
 
 const String _changelogEn =
+            'v0.15.7\n'
+    '· Pay settings are easier to fill in: each group now has a payslip-matching hint under its title, a collapsible fictional worked example sits at the top, and the help page gains a Pay calculator section with four common questions\n'
+    '· New AI setup helper: copy the prompt and send it to an AI such as Doubao, paste the whole reply back, preview the fields to change and apply them to the settings in one tap (the app stays offline, the prompt contains no salary figures, and you still tap Save afterwards)\n'
+    '· More pay fields: bonus, monthly back pay / deduction, enterprise annuity and other pre-tax deductions; monthly pay gains an Overtime paid next month switch; comprehensive hours can use the month statutory workdays x daily hours as the monthly standard\n'
+    '· Hourly pay is now computed from the exact integer ratio and rounded once, fixing a few cents of drift in hourly overtime and leave deductions (e.g. 1 h at 150% now gives 43.10 instead of 43.11)\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.6\n'
     '· Piece work now has a quick entry: tap a day in the calendar and the Adjust shift sheet gains an Add piece row that opens the piece-entry sheet (pick a process, adjust the count). Shown only when the pay switch is on, the pay mode is piece work, and a single day is selected\n'
     '\n'
@@ -153,11 +162,6 @@ const String _changelogEn =
     '· The Merry Christmas card on the Supporter page is now a 264-tall night scene: the frost look shows a lit-window cabin, two lampposts, a decorated tree and gift boxes; the festive look a snowman in a Santa hat beside a gold-ribboned tree; the playful look a glass snow globe with a tree inside and a candy cane - snow falls inside the card and a gold 12·25 pill sits top right\n'
     '· Turning the Christmas look on now plays a 2.6-second celebration: six fireworks in staggered bursts, a bouncy Merry Christmas card, a burst of snow and gold dust and confetti; it never blocks taps and is skipped when system animations are turned off\n'
     '\n'
-            'v0.14.30\n'
-    '· Snowflakes no longer blur into blobs: they now use crisp three-tile sprites - six-armed crystals, six-point stars and small dots - the mid and near flakes slowly rotate, and the snow is brighter and clearer\n'
-    '· Christmas ornaments are bigger and fuller: dialogs and bottom sheets get a full decorative frame - pine boughs and a snow eave along the top, hanging golden bells, holly with red berries, baubles, stars, warm lights and a small gift box at the bottom left, plus a snow line along the bottom; the bottom nav wears a wider snow cap with a cluster of bells and pine at each end; the calendar month pill gets a snow crest, holly and twin bells\n'
-    '· Ornaments now use Christmas red and pine green: red berries, gift boxes, bows and pine sprigs bring the festive feel, while still drawing only in the border padding so they never cover titles, buttons, handles or icon labels\n'
-    '· Bottom navigation ornaments join the liquid glass: as you drag or switch pages, the lens edge squeezes and lifts the snow cap and end clusters just like the icons, with warm and cool dispersion plus a highlight, then settles back when you stop\n'
     ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

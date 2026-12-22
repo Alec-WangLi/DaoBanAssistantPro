@@ -17,6 +17,8 @@ import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_input.dart';
+import '../../core/widgets/glass_pickers.dart';
+import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../data/app_repository.dart';
@@ -24,6 +26,7 @@ import '../../domain/piece_work.dart';
 import '../../domain/salary_calc.dart';
 import '../../domain/salary_config.dart';
 import '../../state/app_settings.dart';
+import 'salary_ai_screen.dart';
 import 'salary_piece_reverse_sheets.dart';
 
 part 'salary_settings_sections.dart';
@@ -55,6 +58,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
   late Map<String, TextEditingController> _nums;
   late TextEditingController _nameCtrl;
   bool _saving = false;
+  bool _showExample = false;
 
   /// part 里的 extension 不能直接调 `setState`（protected），经此转发。
   void _setState(VoidCallback fn) => setState(fn);
@@ -86,6 +90,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       'basic': _yuan(c.basicCents),
       'fixed': _yuan(c.fixedCents),
       'otherAllowance': _yuan(c.otherAllowanceCents),
+      'bonus': _yuan(c.bonusCents),
       'otherAdd': _yuan(c.otherAddCents),
       'otherDeduct': _yuan(c.otherDeductCents),
       'night': _yuan(c.nightAllowanceCents),
@@ -96,7 +101,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       'socialMin': _yuan(c.socialBaseMinCents),
       'socialMax': _yuan(c.socialBaseMaxCents),
       'taxSpecial': _yuan(c.taxSpecialMonthlyCents),
+      'taxOther': _yuan(c.taxOtherMonthlyCents),
       'taxPrior': _yuan(c.taxPriorWithheldCents),
+      'annuity': _yuan(c.annuityCents),
     };
     _nums = {
       'rateWd': _numCtrl(c.overtimeWorkdayPercent.toString()),
@@ -185,11 +192,79 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
         SalaryPayMode.piece => L10n.salaryModeHintPiece,
       };
 
+  /// 表单当前值（非法输入回退到上次应用的配置）：给 AI 填写助手当基准配置，
+  /// 这样「应用到设置」不会把用户已经手填但还没保存的内容冲掉。
+  SalaryConfig _formConfigDraft() {
+    final b = _cfg;
+    int cents(String k, int fallback) => _parseCents(k) ?? fallback;
+    int bp(String k, int fallback) {
+      final v = _parseNum(k);
+      return v == null ? fallback : (v * 100).round().clamp(0, 10000);
+    }
+
+    final dailyHours = _parseNum('dailyStdHours');
+    final monthDays = _parseNum('monthDays');
+    final monthStdHours = _parseNum('monthStdHours');
+    return b.copyWith(
+      name: _nameCtrl.text.trim(),
+      basicCents: cents('basic', b.basicCents),
+      fixedCents: cents('fixed', b.fixedCents),
+      otherAllowanceCents: cents('otherAllowance', b.otherAllowanceCents),
+      bonusCents: cents('bonus', b.bonusCents),
+      otherAddCents: cents('otherAdd', b.otherAddCents),
+      otherDeductCents: cents('otherDeduct', b.otherDeductCents),
+      nightAllowanceCents: cents('night', b.nightAllowanceCents),
+      hourlyRateCents: cents('hourly', b.hourlyRateCents),
+      dailyRateCents: cents('daily', b.dailyRateCents),
+      overtimeBaseCustomCents:
+          cents('otCustom', b.overtimeBaseCustomCents),
+      socialBaseManualCents: cents('socialManual', b.socialBaseManualCents),
+      socialBaseMinCents: cents('socialMin', b.socialBaseMinCents),
+      socialBaseMaxCents: cents('socialMax', b.socialBaseMaxCents),
+      taxSpecialMonthlyCents:
+          cents('taxSpecial', b.taxSpecialMonthlyCents),
+      taxOtherMonthlyCents: cents('taxOther', b.taxOtherMonthlyCents),
+      taxPriorWithheldCents: cents('taxPrior', b.taxPriorWithheldCents),
+      annuityCents: cents('annuity', b.annuityCents),
+      overtimeWorkdayPercent:
+          _parseNumInt('rateWd', min: 1, max: 1000) ?? b.overtimeWorkdayPercent,
+      overtimeRestPercent:
+          _parseNumInt('rateRest', min: 1, max: 1000) ?? b.overtimeRestPercent,
+      overtimeHolidayPercent:
+          _parseNumInt('rateHoliday', min: 1, max: 1000) ??
+              b.overtimeHolidayPercent,
+      dailyStandardMinutes: dailyHours == null
+          ? b.dailyStandardMinutes
+          : (dailyHours * 60).round().clamp(60, 1440),
+      monthPaidDaysCenti: monthDays == null
+          ? b.monthPaidDaysCenti
+          : (monthDays * 100).round().clamp(100, 3100),
+      monthlyStandardMinutes: monthStdHours == null
+          ? b.monthlyStandardMinutes
+          : (monthStdHours * 60).round().clamp(60, 744 * 60),
+      breakMinutesPerShift:
+          _parseNumInt('breakMin', max: 720) ?? b.breakMinutesPerShift,
+      leaveAnnualPercent:
+          _parseNumInt('leaveAnnual', max: 100) ?? b.leaveAnnualPercent,
+      leavePersonalPercent:
+          _parseNumInt('leavePersonal', max: 100) ?? b.leavePersonalPercent,
+      leaveSickPercent:
+          _parseNumInt('leaveSick', max: 100) ?? b.leaveSickPercent,
+      leaveOtherPercent:
+          _parseNumInt('leaveOther', max: 100) ?? b.leaveOtherPercent,
+      pensionBp: bp('pension', b.pensionBp),
+      medicalBp: bp('medical', b.medicalBp),
+      unemploymentBp: bp('unemployment', b.unemploymentBp),
+      housingFundBp: bp('housing', b.housingFundBp),
+    );
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final basic = _parseCents('basic');
     final fixed = _parseCents('fixed');
     final otherAllowance = _parseCents('otherAllowance');
+    final bonus = _parseCents('bonus');
     final otherAdd = _parseCents('otherAdd');
     final otherDeduct = _parseCents('otherDeduct');
     final night = _parseCents('night');
@@ -200,7 +275,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     final socialMin = _parseCents('socialMin');
     final socialMax = _parseCents('socialMax');
     final taxSpecial = _parseCents('taxSpecial');
+    final taxOther = _parseCents('taxOther');
     final taxPrior = _parseCents('taxPrior');
+    final annuity = _parseCents('annuity');
     final rateWd = _parseNumInt('rateWd', min: 1, max: 1000);
     final rateRest = _parseNumInt('rateRest', min: 1, max: 1000);
     final rateHoliday = _parseNumInt('rateHoliday', min: 1, max: 1000);
@@ -221,6 +298,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       (basic, L10n.salaryBasicSalary),
       (fixed, L10n.salaryFixedAllowance),
       (otherAllowance, L10n.salaryOtherAllowance),
+      (bonus, L10n.salaryBonusLabel),
       (otherAdd, L10n.salaryOtherAdd),
       (otherDeduct, L10n.salaryOtherDeduct),
       (night, L10n.salaryNightAmountShift),
@@ -231,7 +309,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       (socialMin, L10n.salarySocialMinLabel),
       (socialMax, L10n.salarySocialMaxLabel),
       (taxSpecial, L10n.salaryTaxSpecialLabel),
+      (taxOther, L10n.salaryTaxOtherLabel),
       (taxPrior, L10n.salaryTaxPriorLabel),
+      (annuity, L10n.salaryAnnuityLabel),
       (rateWd, L10n.salaryRateWeekday),
       (rateRest, L10n.salaryRateRest),
       (rateHoliday, L10n.salaryRateHoliday),
@@ -264,6 +344,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       basicCents: basic,
       fixedCents: fixed,
       otherAllowanceCents: otherAllowance,
+      bonusCents: bonus,
       otherAddCents: otherAdd,
       otherDeductCents: otherDeduct,
       nightAllowanceCents: night,
@@ -289,7 +370,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       unemploymentBp: (unemployment! * 100).round().clamp(0, 10000),
       housingFundBp: (housing! * 100).round().clamp(0, 10000),
       taxSpecialMonthlyCents: taxSpecial,
+      taxOtherMonthlyCents: taxOther,
       taxPriorWithheldCents: taxPrior,
+      annuityCents: annuity,
     );
     setState(() => _saving = true);
     try {
@@ -320,6 +403,10 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _section(L10n.salaryAiTitle),
+        _aiHelperGroup(),
+        _section(L10n.salaryExampleTitle),
+        _exampleGroup(),
         _section(L10n.salaryModeTitle),
         GlassTile(
           translucentFill: false,
@@ -351,19 +438,20 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
           ),
         ),
         if (isMonthly) ...[
-          _section(L10n.salaryGroupIncome),
+          _section(L10n.salaryGroupIncome, hint: L10n.salaryHintIncome),
           _group([
             _yuanField('basic', L10n.salaryBasicSalary),
             _yuanField('fixed', L10n.salaryFixedAllowance),
             _yuanField('otherAllowance', L10n.salaryOtherAllowance),
+            _yuanField('bonus', L10n.salaryBonusLabel),
           ]),
-          _section(L10n.salaryGroupNight),
+          _section(L10n.salaryGroupNight, hint: L10n.salaryHintNight),
           _nightGroup(),
-          _section(L10n.salaryGroupOvertime),
+          _section(L10n.salaryGroupOvertime, hint: L10n.salaryHintOvertime),
           _overtimeGroup(showBase: true),
-          _section(L10n.salaryGroupHours),
+          _section(L10n.salaryGroupHours, hint: L10n.salaryHintHours),
           _hoursGroup(showComprehensive: true),
-          _section(L10n.salaryGroupLeave),
+          _section(L10n.salaryGroupLeave, hint: L10n.salaryHintLeave),
           _group([
             _numField('leaveAnnual', L10n.salaryLeaveAnnual, suffix: '%'),
             _numField('leavePersonal', L10n.salaryLeavePersonal, suffix: '%'),
@@ -372,11 +460,11 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
             Text(L10n.salaryLeaveCompHint,
                 style: AppTokens.microText.copyWith(color: muted)),
           ]),
-          _section(L10n.salaryGroupSocial),
+          _section(L10n.salaryGroupSocial, hint: L10n.salaryHintSocial),
           _socialGroup(),
-          _section(L10n.salaryGroupTax),
+          _section(L10n.salaryGroupTax, hint: L10n.salaryHintTax),
           _taxGroup(),
-          _section(L10n.salaryGroupOther),
+          _section(L10n.salaryGroupOther, hint: L10n.salaryHintOther),
           _group([
             _yuanField('otherAdd', L10n.salaryOtherAdd),
             _yuanField('otherDeduct', L10n.salaryOtherDeduct),
@@ -395,19 +483,20 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
               onPressed: _openReverseSheet,
             ),
           ]),
-          _section(L10n.salaryGroupNight),
+          _section(L10n.salaryGroupNight, hint: L10n.salaryHintNight),
           _nightGroup(),
-          _section(L10n.salaryGroupOvertime),
+          _section(L10n.salaryGroupOvertime, hint: L10n.salaryHintOvertime),
           _overtimeGroup(showBase: false),
-          _section(L10n.salaryGroupHours),
+          _section(L10n.salaryGroupHours, hint: L10n.salaryHintHours),
           _hoursGroup(showComprehensive: false),
-          _section(L10n.salaryGroupSocial),
+          _section(L10n.salaryGroupSocial, hint: L10n.salaryHintSocial),
           _socialGroup(),
-          _section(L10n.salaryGroupTax),
+          _section(L10n.salaryGroupTax, hint: L10n.salaryHintTax),
           _taxGroup(),
-          _section(L10n.salaryGroupOther),
+          _section(L10n.salaryGroupOther, hint: L10n.salaryHintOther),
           _group([
             _yuanField('otherAllowance', L10n.salaryOtherAllowance),
+            _yuanField('bonus', L10n.salaryBonusLabel),
             _yuanField('otherAdd', L10n.salaryOtherAdd),
             _yuanField('otherDeduct', L10n.salaryOtherDeduct),
           ]),
@@ -418,36 +507,40 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
             Text(L10n.salaryDailyRateHint,
                 style: AppTokens.microText.copyWith(color: muted)),
           ]),
-          _section(L10n.salaryGroupOvertime),
+          _section(L10n.salaryGroupOvertime, hint: L10n.salaryHintOvertime),
           _overtimeGroup(showBase: false),
-          _section(L10n.salaryGroupHours),
+          _section(L10n.salaryGroupHours, hint: L10n.salaryHintHours),
           _group([
             _numField('dailyStdHours', L10n.salaryDailyStandardLabel, suffix: L10n.salaryUnitHour),
           ]),
-          _section(L10n.salaryGroupSocial),
+          _section(L10n.salaryGroupSocial, hint: L10n.salaryHintSocial),
           _socialGroup(),
-          _section(L10n.salaryGroupTax),
+          _section(L10n.salaryGroupTax, hint: L10n.salaryHintTax),
           _taxGroup(),
-          _section(L10n.salaryGroupOther),
+          _section(L10n.salaryGroupOther, hint: L10n.salaryHintOther),
           _group([
             _yuanField('otherAllowance', L10n.salaryOtherAllowance),
+            _yuanField('bonus', L10n.salaryBonusLabel),
             _yuanField('otherAdd', L10n.salaryOtherAdd),
             _yuanField('otherDeduct', L10n.salaryOtherDeduct),
           ]),
         ] else if (isPiece) ...[
-          _section(L10n.salaryGroupPiece),
+          _section(L10n.salaryGroupPiece, hint: L10n.salaryHintPiece),
           _pieceGroup(),
-          _section(L10n.salaryGroupSocial),
+          _section(L10n.salaryGroupSocial, hint: L10n.salaryHintSocial),
           _socialGroup(),
-          _section(L10n.salaryGroupTax),
+          _section(L10n.salaryGroupTax, hint: L10n.salaryHintTax),
           _taxGroup(),
-          _section(L10n.salaryGroupOther),
+          _section(L10n.salaryGroupOther, hint: L10n.salaryHintOther),
           _group([
             _yuanField('otherAllowance', L10n.salaryOtherAllowance),
+            _yuanField('bonus', L10n.salaryBonusLabel),
             _yuanField('otherAdd', L10n.salaryOtherAdd),
             _yuanField('otherDeduct', L10n.salaryOtherDeduct),
           ]),
         ],
+        _section(L10n.salaryMonthAdjustTitle, hint: L10n.salaryHintMonthAdjust),
+        _monthAdjustGroup(),
         const SizedBox(height: AppTokens.spaceLg),
         GlassActionButton(
           key: const Key('salary-save-button'),

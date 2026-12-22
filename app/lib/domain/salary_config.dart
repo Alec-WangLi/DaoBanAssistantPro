@@ -16,7 +16,7 @@
 // 行业最常见口径，其余全部可在设置页改 —— 调研下来没有唯一法定算法，与其猜一个
 // 唯一答案，不如把口径摊开让用户改。
 
-import 'dart:convert' show jsonDecode;
+import 'dart:convert' show jsonDecode, jsonEncode;
 
 /// 计薪方式。
 enum SalaryPayMode {
@@ -76,8 +76,23 @@ enum SocialBaseMode {
       s == 'manual' ? manual : gross;
 }
 
+/// 综合工时制「月标准工时」的口径。
+enum MonthlyStandardMode {
+  /// 手填固定小时数（`monthlyStandardMinutes`，默认 165h20m）。
+  fixed,
+
+  /// 按当月法定工作日 × 日标准工时自动算（例如 11 月 21 天 × 8 = 168 小时）。
+  statutoryWorkdays;
+
+  static MonthlyStandardMode fromName(String? s) =>
+      s == 'statutoryWorkdays' ? statutoryWorkdays : fixed;
+}
+
 /// 小时工资折算（分）：`base × 6000 ÷ (days × mins)`（半进位）。默认 21.75 天、
 /// 480 分钟即「月工资 ÷ 21.75 ÷ 8」。全 app 的折算口径只有这一处（E19）。
+///
+/// 注意：这里返回的是**用来显示 / 整小时**的舍入值；按分钟算钱（加班、请假）
+/// 走 `salary_tax.dart` 的 `salaryPayCentsForMinutes`，用整数分子一次舍完。
 int hourlyFromBaseCents(int baseCents, int monthPaidDaysCenti, int dailyStandardMinutes) {
   final days = monthPaidDaysCenti <= 0 ? 2175 : monthPaidDaysCenti;
   final mins = dailyStandardMinutes <= 0 ? 480 : dailyStandardMinutes;
@@ -125,8 +140,14 @@ class SalaryConfig {
     this.socialBaseMaxCents = 0,
     this.taxEnabled = false,
     this.taxSpecialMonthlyCents = 0,
+    this.taxOtherMonthlyCents = 0,
     this.taxPriorWithheldCents = 0,
     this.breakMinutesPerShift = 0,
+    this.bonusCents = 0,
+    this.annuityCents = 0,
+    this.overtimeNextMonth = false,
+    this.monthlyStandardMode = MonthlyStandardMode.fixed,
+    this.monthAdjustments = const <int, int>{},
   });
 
   final SalaryPayMode mode;
@@ -140,6 +161,9 @@ class SalaryConfig {
   final int otherAllowanceCents;
   final int otherAddCents;
   final int otherDeductCents;
+
+  /// 月度奖金（默认每月相同，算进应发）；某个月不同就写进 [monthAdjustments]。
+  final int bonusCents;
 
   // ── 夜班津贴（月薪 / 时薪）─────────────────────────────────────────────
   final NightAllowanceMode nightMode;
@@ -175,8 +199,15 @@ class SalaryConfig {
   /// 综合工时制的月标准工时（分钟）：默认 165 小时 20 分（≈ 20.67 天 × 8）。
   final int monthlyStandardMinutes;
 
+  /// 综合工时制的月标准工时口径（只作用于月薪制 + 综合工时）。
+  final MonthlyStandardMode monthlyStandardMode;
+
   /// 是否综合计算工时制（只作用于月薪制）。
   final bool comprehensive;
+
+  /// 加班（值班）费次月发放：月薪制下，本月工资里的加班费按**上个月**的排班
+  /// 与加班记录算（本月排班产生的加班算到下个月）。默认 false。
+  final bool overtimeNextMonth;
 
   // ── 请假扣款比例（百分数）───────────────────────────────────────────────
   final int leaveAnnualPercent;
@@ -203,11 +234,26 @@ class SalaryConfig {
   /// 每月专项附加扣除合计（分）。
   final int taxSpecialMonthlyCents;
 
+  /// 每月「其他扣除」（分）：个税 App「本期其他扣除」里不带扣款的项目（公务交通、
+  /// 通讯补贴等免税部分）。只减少应纳税所得额，不从应发里扣钱。
+  final int taxOtherMonthlyCents;
+
+  /// 企业年金（个人部分，分/月）：既从应发里扣（进到手），也减少应纳税所得额。
+  final int annuityCents;
+
   /// 本年此前已预扣税额（分）：年中开始用本 App 时填写，用来修正累计预扣。
   final int taxPriorWithheldCents;
 
   /// 每个班次扣除的休息 / 用餐时间（分钟）—— 12 小时班常见扣 30–90 分钟。
   final int breakMinutesPerShift;
+
+  /// 按月补发 / 补扣：键 = 年 × 100 + 月，值 = 分；正数补发、负数补扣。
+  /// 只有落在所算期间里的月份才生效（见 `monthAdjustmentFor`）。
+  final Map<int, int> monthAdjustments;
+
+  /// 某年某月的补发 / 补扣（分）；没设过返回 0。
+  int monthAdjustmentFor(int year, int month) =>
+      monthAdjustments[year * 100 + month] ?? 0;
 
   /// 小时工资的分子分母口径（算钱时用）：
   /// 小时工资 = 加班基数 ÷ (月计薪天数/100) ÷ (日标准工时/60)。
@@ -268,8 +314,14 @@ class SalaryConfig {
     int? socialBaseMaxCents,
     bool? taxEnabled,
     int? taxSpecialMonthlyCents,
+    int? taxOtherMonthlyCents,
     int? taxPriorWithheldCents,
     int? breakMinutesPerShift,
+    int? bonusCents,
+    int? annuityCents,
+    bool? overtimeNextMonth,
+    MonthlyStandardMode? monthlyStandardMode,
+    Map<int, int>? monthAdjustments,
   }) {
     return SalaryConfig(
       mode: mode ?? this.mode,
@@ -279,6 +331,7 @@ class SalaryConfig {
       otherAllowanceCents: otherAllowanceCents ?? this.otherAllowanceCents,
       otherAddCents: otherAddCents ?? this.otherAddCents,
       otherDeductCents: otherDeductCents ?? this.otherDeductCents,
+      bonusCents: bonusCents ?? this.bonusCents,
       nightMode: nightMode ?? this.nightMode,
       nightAllowanceCents: nightAllowanceCents ?? this.nightAllowanceCents,
       hourlyRateCents: hourlyRateCents ?? this.hourlyRateCents,
@@ -298,6 +351,8 @@ class SalaryConfig {
       monthlyStandardMinutes:
           monthlyStandardMinutes ?? this.monthlyStandardMinutes,
       comprehensive: comprehensive ?? this.comprehensive,
+      monthlyStandardMode: monthlyStandardMode ?? this.monthlyStandardMode,
+      overtimeNextMonth: overtimeNextMonth ?? this.overtimeNextMonth,
       leaveAnnualPercent: leaveAnnualPercent ?? this.leaveAnnualPercent,
       leavePersonalPercent: leavePersonalPercent ?? this.leavePersonalPercent,
       leaveSickPercent: leaveSickPercent ?? this.leaveSickPercent,
@@ -315,10 +370,14 @@ class SalaryConfig {
       taxEnabled: taxEnabled ?? this.taxEnabled,
       taxSpecialMonthlyCents:
           taxSpecialMonthlyCents ?? this.taxSpecialMonthlyCents,
+      taxOtherMonthlyCents:
+          taxOtherMonthlyCents ?? this.taxOtherMonthlyCents,
       taxPriorWithheldCents:
           taxPriorWithheldCents ?? this.taxPriorWithheldCents,
       breakMinutesPerShift:
           breakMinutesPerShift ?? this.breakMinutesPerShift,
+      annuityCents: annuityCents ?? this.annuityCents,
+      monthAdjustments: monthAdjustments ?? this.monthAdjustments,
     );
   }
 
@@ -359,6 +418,10 @@ class SalaryConfig {
         'monthPaidDaysCenti': monthPaidDaysCenti,
         'monthlyStandardMinutes': monthlyStandardMinutes,
         'comprehensive': comprehensive,
+        'monthlyStandardMode': monthlyStandardMode.name,
+        'overtimeNextMonth': overtimeNextMonth,
+        'bonusCents': bonusCents,
+        'annuityCents': annuityCents,
         'leaveAnnualPercent': leaveAnnualPercent,
         'leavePersonalPercent': leavePersonalPercent,
         'leaveSickPercent': leaveSickPercent,
@@ -374,8 +437,12 @@ class SalaryConfig {
         'socialBaseMaxCents': socialBaseMaxCents,
         'taxEnabled': taxEnabled,
         'taxSpecialMonthlyCents': taxSpecialMonthlyCents,
+        'taxOtherMonthlyCents': taxOtherMonthlyCents,
         'taxPriorWithheldCents': taxPriorWithheldCents,
         'breakMinutesPerShift': breakMinutesPerShift,
+        // 存成规范 JSON 字符串（不是嵌套 Map）：`==` / `hashCode` 靠下面逐项
+        // 比较 toJson 的值，嵌套 Map 比的是引用。
+        'monthAdjust': monthAdjustmentsToJson(monthAdjustments),
       };
 
   /// 容错解析：任何脏值 / 缺字段 / 越界值退回默认值或夹到合法区间，
@@ -443,6 +510,13 @@ class SalaryConfig {
           'monthlyStandardMinutes', d.monthlyStandardMinutes,
           min: 60, max: 744 * 60),
       comprehensive: boolOf('comprehensive', d.comprehensive),
+      monthlyStandardMode: MonthlyStandardMode.fromName(
+          raw['monthlyStandardMode'] is String
+              ? raw['monthlyStandardMode'] as String
+              : null),
+      overtimeNextMonth: boolOf('overtimeNextMonth', d.overtimeNextMonth),
+      bonusCents: intOf('bonusCents', d.bonusCents),
+      annuityCents: intOf('annuityCents', d.annuityCents),
       leaveAnnualPercent:
           intOf('leaveAnnualPercent', d.leaveAnnualPercent, max: 100),
       leavePersonalPercent:
@@ -465,10 +539,13 @@ class SalaryConfig {
       taxEnabled: boolOf('taxEnabled', d.taxEnabled),
       taxSpecialMonthlyCents:
           intOf('taxSpecialMonthlyCents', d.taxSpecialMonthlyCents),
+      taxOtherMonthlyCents:
+          intOf('taxOtherMonthlyCents', d.taxOtherMonthlyCents),
       taxPriorWithheldCents:
           intOf('taxPriorWithheldCents', d.taxPriorWithheldCents),
       breakMinutesPerShift:
           intOf('breakMinutesPerShift', d.breakMinutesPerShift, max: 720),
+      monthAdjustments: monthAdjustmentsFromJson(raw['monthAdjust']),
     );
   }
 
@@ -489,6 +566,55 @@ class SalaryConfig {
 
   @override
   String toString() => 'SalaryConfig(mode=${mode.name}, basic=$basicCents)';
+}
+
+/// 按月补发 / 补扣 → 规范 JSON 字符串（键 `yyyy-MM` 升序，值 = 分）。
+///
+/// 入参的键是 `年 × 100 + 月`；越界或 0 值直接丢掉。不合法输入返回 `{}`。
+String monthAdjustmentsToJson(Map<int, int> adjustments) {
+  final keys = <int>[
+    for (final e in adjustments.entries)
+      if (e.value != 0 && e.key >= 200001 && e.key <= 210012) e.key,
+  ]..sort();
+  final out = <String, int>{};
+  for (final k in keys) {
+    final y = k ~/ 100, m = k % 100;
+    if (m < 1 || m > 12) continue;
+    out['${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}'] =
+        adjustments[k]!;
+  }
+  return jsonEncode(out);
+}
+
+/// 容错解析按月补发 / 补扣：接受 prefs 里的 JSON 字符串（也接受已经解好的 Map）。
+/// 坏键 / 坏值逐条丢弃；金额绝对值上限 99,999,999 元。
+Map<int, int> monthAdjustmentsFromJson(Object? raw) {
+  Object? decoded = raw;
+  if (raw is String) {
+    if (raw.trim().isEmpty) return const <int, int>{};
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return const <int, int>{};
+    }
+  }
+  if (decoded is! Map) return const <int, int>{};
+  final out = <int, int>{};
+  final keyPattern = RegExp(r'^(\d{4})-(\d{2})$');
+  for (final e in decoded.entries) {
+    final m = keyPattern.firstMatch('${e.key}'.trim());
+    if (m == null) continue;
+    final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+    if (y < 2000 || y > 2100 || mo < 1 || mo > 12) continue;
+    final v = e.value;
+    int? cents;
+    if (v is int) cents = v;
+    if (v is num) cents = v.round();
+    if (cents == null || cents == 0) continue;
+    if (cents.abs() > 9999999999) continue;
+    out[y * 100 + mo] = cents;
+  }
+  return out;
 }
 
 /// 把 prefs 里的 JSON 原文解析成配置；空串 / 脏数据回退默认配置。

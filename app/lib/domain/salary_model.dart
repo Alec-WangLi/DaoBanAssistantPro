@@ -175,13 +175,16 @@ class SalaryResult {
     this.mode = SalaryPayMode.monthly,
     this.baseCents = 0,
     this.fixedCents = 0,
+    this.bonusCents = 0,
     this.allowanceCents = 0,
     this.overtimeCents = 0,
     this.otherAddCents = 0,
     this.leaveDeductCents = 0,
     this.socialCents = 0,
     this.housingFundCents = 0,
+    this.annuityCents = 0,
     this.taxCents = 0,
+    this.adjustCents = 0,
     this.otherDeductCents = 0,
     this.grossBeforeTaxCents = 0,
     this.netCents = 0,
@@ -216,6 +219,9 @@ class SalaryResult {
   final int baseCents;
   final int fixedCents;
 
+  /// 月度奖金（配置里的每月固定奖金）。
+  final int bonusCents;
+
   /// 津贴合计（夜班 + 其他月度补贴）。
   final int allowanceCents;
 
@@ -225,8 +231,14 @@ class SalaryResult {
   final int leaveDeductCents;
   final int socialCents;
   final int housingFundCents;
+
+  /// 企业年金（个人部分）：从应发里扣，也进个税「其他扣除」。
+  final int annuityCents;
   final int taxCents;
   final int otherDeductCents;
+
+  /// 本期补发（正）/ 补扣（负），来自 `SalaryConfig.monthAdjustments`。
+  final int adjustCents;
 
   /// 税前应发合计（个税累计预扣的「累计收入」用这个）。
   final int grossBeforeTaxCents;
@@ -273,6 +285,7 @@ class SalaryResult {
   bool get hasDeductions =>
       socialCents > 0 ||
       housingFundCents > 0 ||
+      annuityCents > 0 ||
       taxCents > 0 ||
       otherDeductCents > 0;
 
@@ -315,6 +328,7 @@ class SalaryDraft {
 
   int baseCents = 0;
   int fixedCents = 0;
+  int bonusCents = 0;
   int allowanceCents = 0;
   int variableCents = 0;
   int leaveDeductCents = 0;

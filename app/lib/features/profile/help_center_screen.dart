@@ -78,7 +78,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
     );
   }
 
-  /// 十一条功能块简介。
+  /// 功能块简介（v0.15.7 起十二条，多了「工资计算」）。
   ///
   /// **每条必须是一个 widget 而不是数据行** —— 「桌面小组件」那一条要挂
   /// [GlobalKey]（[scrollToWidgets] 的落点），而 key 是建 widget 时给的。
@@ -104,6 +104,10 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
           icon: Icons.pie_chart_outline,
           title: L10n.guideStatsTitle,
           lines: L10n.guideStatsDesc),
+      HelpEntry(
+          icon: Icons.payments_outlined,
+          title: L10n.guidePayTitle,
+          lines: L10n.guidePayDesc),
       HelpEntry(
           icon: Icons.backup_outlined,
           title: L10n.guideBackupTitle,

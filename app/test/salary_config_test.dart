@@ -195,4 +195,75 @@ void main() {
     expect(SocialBaseMode.fromName('manual'), SocialBaseMode.manual);
     expect(SocialBaseMode.fromName('x'), SocialBaseMode.gross);
   });
+
+  test('v0.15.7 新字段默认值：奖金 / 年金 / 其他税前扣除 / 次月发加班 / 月标准口径 / 按月补发', () {
+    const c = SalaryConfig();
+    expect(c.bonusCents, 0);
+    expect(c.annuityCents, 0);
+    expect(c.taxOtherMonthlyCents, 0);
+    expect(c.overtimeNextMonth, isFalse);
+    expect(c.monthlyStandardMode, MonthlyStandardMode.fixed);
+    expect(c.monthAdjustments, isEmpty);
+    expect(c.monthAdjustmentFor(2026, 11), 0);
+  });
+
+  test('v0.15.7 新字段 copyWith + JSON 往返（含按月补发与正负值）', () {
+    const c = SalaryConfig(
+      basicCents: 435000,
+      bonusCents: 150000,
+      annuityCents: 20000,
+      taxOtherMonthlyCents: 30000,
+      overtimeNextMonth: true,
+      monthlyStandardMode: MonthlyStandardMode.statutoryWorkdays,
+      monthAdjustments: {202611: 8000, 202612: -4000},
+    );
+    expect(c.copyWith(bonusCents: 1).bonusCents, 1);
+    expect(c.copyWith(bonusCents: 1).annuityCents, 20000);
+    expect(c.copyWith(annuityCents: 1).taxOtherMonthlyCents, 30000);
+    expect(c.copyWith(taxOtherMonthlyCents: 1).overtimeNextMonth, isTrue);
+    expect(c.copyWith(overtimeNextMonth: false).bonusCents, 150000);
+    expect(c.copyWith(monthlyStandardMode: MonthlyStandardMode.fixed)
+        .monthlyStandardMode, MonthlyStandardMode.fixed);
+    expect(c.copyWith(monthAdjustments: const {202701: 100}).monthAdjustments,
+        {202701: 100});
+
+    final back = SalaryConfig.fromJson(
+        Map<String, Object?>.from(c.toJson()));
+    expect(back, c);
+    expect(back.hashCode, c.hashCode);
+    expect(back.monthAdjustmentFor(2026, 11), 8000);
+    expect(back.monthAdjustmentFor(2026, 12), -4000);
+    expect(back.monthAdjustmentFor(2027, 1), 0);
+    expect(c.toJson()['monthAdjust'], '{"2026-11":8000,"2026-12":-4000}');
+  });
+
+  test('MonthlyStandardMode.fromName 容错', () {
+    expect(MonthlyStandardMode.fromName('statutoryWorkdays'),
+        MonthlyStandardMode.statutoryWorkdays);
+    expect(MonthlyStandardMode.fromName('fixed'), MonthlyStandardMode.fixed);
+    expect(MonthlyStandardMode.fromName('nope'), MonthlyStandardMode.fixed);
+    expect(MonthlyStandardMode.fromName(null), MonthlyStandardMode.fixed);
+  });
+
+  test('按月补发 / 补扣 JSON：排序、丢 0 与越界、容错坏数据', () {
+    expect(monthAdjustmentsToJson(const {202612: 8000, 202601: -4000, 202602: 0}),
+        '{"2026-01":-4000,"2026-12":8000}');
+    expect(monthAdjustmentsToJson(const {}), '{}');
+    expect(monthAdjustmentsToJson(const {202613: 100, 199901: 100}), '{}');
+    expect(monthAdjustmentsFromJson('{"2026-11":8000,"2026-12":-4000}'),
+        {202611: 8000, 202612: -4000});
+    // 已经解好的 Map 也接受。
+    expect(monthAdjustmentsFromJson(<String, Object?>{'2026-11': 8000.0}),
+        {202611: 8000});
+    // 坏键 / 坏值 / 越界逐条丢弃。
+    expect(
+        monthAdjustmentsFromJson(
+            '{"2026-11":8000,"2026-13":100,"bad":100,"2026-12":"x","2026-10":0}'),
+        {202611: 8000});
+    expect(monthAdjustmentsFromJson('not json'), isEmpty);
+    expect(monthAdjustmentsFromJson(null), isEmpty);
+    expect(monthAdjustmentsFromJson(''), isEmpty);
+    // 超上限丢弃。
+    expect(monthAdjustmentsFromJson('{"2026-11":99999999999}'), isEmpty);
+  });
 }

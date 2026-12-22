@@ -12,9 +12,14 @@ import 'salary_config.dart';
 import 'salary_model.dart';
 import 'salary_tax.dart';
 
-/// 夜班津贴 + 其他月度补贴 + 其他加项（为 0 的不加行）。
+/// 夜班津贴 + 奖金 + 其他月度补贴 + 其他加项（为 0 的不加行）。
 void addNightAndAllowances(
     SalaryConfig config, SalaryDraft draft, int nightCents) {
+  if (config.bonusCents > 0) {
+    draft.bonusCents = config.bonusCents;
+    draft.lines.add(SalaryLine(
+        label: L10n.salaryLineBonus, amountCents: config.bonusCents));
+  }
   if (nightCents > 0) {
     draft.allowanceCents += nightCents;
     draft.lines.add(SalaryLine(
@@ -47,12 +52,54 @@ int holidayExtraPercent(SalaryConfig config) {
   return hp > 100 ? hp - 100 : 0;
 }
 
-void fillMonthlySalary(
-    SalaryConfig config, SalaryDraft draft, List<SalaryDayFact> facts) {
+/// 一组逐日事实里的正常工时与三类加班分钟。
+({int normal, int wd, int rd, int hd}) _otTotalsOf(
+    List<SalaryDayFact> facts, int std) {
+  var normal = 0, wd = 0, rd = 0, hd = 0;
+  for (final f in facts) {
+    final w = f.workedMinutes;
+    final x = f.extraOvertimeMinutes;
+    if (f.hasWorkingShift) {
+      switch (f.kind) {
+        case SalaryDayKind.workday:
+          normal += w < std ? w : std;
+          wd += (w > std ? w - std : 0) + x;
+        case SalaryDayKind.restday:
+          rd += w + x;
+        case SalaryDayKind.statutoryHoliday:
+          hd += w + x;
+      }
+    } else if (x > 0) {
+      switch (f.kind) {
+        case SalaryDayKind.workday:
+          wd += x;
+        case SalaryDayKind.restday:
+          rd += x;
+        case SalaryDayKind.statutoryHoliday:
+          hd += x;
+      }
+    }
+  }
+  return (normal: normal, wd: wd, rd: rd, hd: hd);
+}
+
+/// 月薪制明细。
+///
+/// [overtimeFacts]：「加班费次月发放」时传**上个月**的逐日事实 —— 加班三类分钟
+/// 与综合工时超额都按它算，而基本工资、请假、夜班、出勤天数仍按 [facts]（本月）。
+/// [monthlyStandardOverride]：综合工时「按当月法定工作日 × 日标准工时」时由调用
+/// 方算好的月标准分钟数（见 `salary_calc.dart`），为 null 时用配置里的固定值。
+void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
+    List<SalaryDayFact> facts,
+    {List<SalaryDayFact>? overtimeFacts, int? monthlyStandardOverride}) {
   final std =
       config.dailyStandardMinutes > 0 ? config.dailyStandardMinutes : 480;
   final hourly = hourlyWageCentsOf(config);
-  var workDays = 0, normal = 0, wdMin = 0, rdMin = 0, hdMin = 0;
+  final cur = _otTotalsOf(facts, std);
+  final ot = _otTotalsOf(overtimeFacts ?? facts, std);
+  final normal = cur.normal;
+  var wdMin = ot.wd, rdMin = ot.rd, hdMin = ot.hd;
+  var workDays = 0;
   var leaveDeduct = 0;
   final paidFacts = <SalaryDayFact>[];
 
@@ -60,31 +107,11 @@ void fillMonthlySalary(
     final w = f.workedMinutes;
     final x = f.extraOvertimeMinutes;
     if (w + x > 0) workDays++;
-    if (f.hasWorkingShift) {
-      switch (f.kind) {
-        case SalaryDayKind.workday:
-          normal += w < std ? w : std;
-          wdMin += (w > std ? w - std : 0) + x;
-        case SalaryDayKind.restday:
-          rdMin += w + x;
-        case SalaryDayKind.statutoryHoliday:
-          hdMin += w + x;
-      }
-    } else if (x > 0) {
-      switch (f.kind) {
-        case SalaryDayKind.workday:
-          wdMin += x;
-        case SalaryDayKind.restday:
-          rdMin += x;
-        case SalaryDayKind.statutoryHoliday:
-          hdMin += x;
-      }
-    }
     if (f.kind == SalaryDayKind.workday &&
         f.leaveMinutes > 0 &&
         f.leavePercent > 0) {
       leaveDeduct +=
-          salaryRoundDiv(hourly * f.leaveMinutes * f.leavePercent, 6000);
+          salaryPayCentsForMinutes(config, f.leaveMinutes, f.leavePercent);
     }
     paidFacts.add(f);
   }
@@ -102,6 +129,7 @@ void fillMonthlySalary(
   }
   draft.workDays = workDays;
   draft.normalWorkedMinutes = normal;
+  draft.workMinutes = cur.normal + cur.wd + cur.rd + cur.hd;
   draft.leaveDeductCents = leaveDeduct;
 
   final wdPct = config.overtimeWorkdayPercent;
@@ -111,14 +139,15 @@ void fillMonthlySalary(
   if (config.comprehensive) {
     // 综合工时：把「工作日正常 + 工作日加班 + 休息日工时」合并，超过月标准工时的
     // 部分按工作日倍率；法定节假日单独算、不并入超额比较；休息日不单独 200%。
-    final totalForCap = normal + wdMin + rdMin;
-    final stdMonth = config.monthlyStandardMinutes > 0
-        ? config.monthlyStandardMinutes
-        : 9920;
+    final totalForCap = ot.normal + wdMin + rdMin;
+    final stdMonth = monthlyStandardOverride ??
+        (config.monthlyStandardMinutes > 0
+            ? config.monthlyStandardMinutes
+            : 9920);
     final excess = totalForCap > stdMonth ? totalForCap - stdMonth : 0;
     var pay = 0;
     if (excess > 0) {
-      pay = salaryRoundDiv(hourly * excess * wdPct, 6000);
+      pay = salaryPayCentsForMinutes(config, excess, wdPct);
       draft.lines.add(SalaryLine(
         label: L10n.salaryLineOvertimeComprehensive,
         amountCents: pay,
@@ -127,7 +156,7 @@ void fillMonthlySalary(
       ));
     }
     if (hdMin > 0 && holidayPct > 0) {
-      final hdPay = salaryRoundDiv(hourly * hdMin * holidayPct, 6000);
+      final hdPay = salaryPayCentsForMinutes(config, hdMin, holidayPct);
       pay += hdPay;
       draft.lines.add(SalaryLine(
         label: L10n.salaryLineOvertimeHoliday,
@@ -140,11 +169,10 @@ void fillMonthlySalary(
     draft.otWorkday = excess;
     draft.otRest = 0;
     draft.otHoliday = hdMin;
-    draft.workMinutes = totalForCap + hdMin;
   } else {
     // 调休抵扣：先抵工作日加班，再抵休息日加班，法定节假日不抵。
     var comp = 0;
-    for (final f in facts) {
+    for (final f in (overtimeFacts ?? facts)) {
       comp += f.compLeaveMinutes;
     }
     final takeWd = comp < wdMin ? comp : wdMin;
@@ -159,11 +187,10 @@ void fillMonthlySalary(
     draft.otWorkday = wdMin;
     draft.otRest = rdMin;
     draft.otHoliday = hdMin;
-    draft.workMinutes = normal + wdMin + rdMin + hdMin;
 
     var pay = 0;
     if (wdMin > 0) {
-      final p = salaryRoundDiv(hourly * wdMin * wdPct, 6000);
+      final p = salaryPayCentsForMinutes(config, wdMin, wdPct);
       pay += p;
       draft.lines.add(SalaryLine(
         label: L10n.salaryLineOvertimeWorkday,
@@ -172,7 +199,7 @@ void fillMonthlySalary(
       ));
     }
     if (rdMin > 0) {
-      final p = salaryRoundDiv(hourly * rdMin * rdPct, 6000);
+      final p = salaryPayCentsForMinutes(config, rdMin, rdPct);
       pay += p;
       draft.lines.add(SalaryLine(
         label: L10n.salaryLineOvertimeRest,
@@ -181,7 +208,7 @@ void fillMonthlySalary(
       ));
     }
     if (hdMin > 0 && holidayPct > 0) {
-      final p = salaryRoundDiv(hourly * hdMin * holidayPct, 6000);
+      final p = salaryPayCentsForMinutes(config, hdMin, holidayPct);
       pay += p;
       draft.lines.add(SalaryLine(
         label: L10n.salaryLineOvertimeHoliday,
@@ -251,7 +278,15 @@ void fillHourlySalary(
     SalaryConfig config, SalaryDraft draft, List<SalaryDayFact> facts) {
   final std =
       config.dailyStandardMinutes > 0 ? config.dailyStandardMinutes : 480;
+  final explicit = config.hourlyRateCents > 0;
   final rate = config.effectiveHourlyCents();
+  // 填了时薪 → 时薪是整数分，直接乘；没填走折算 → 用整数分子一次舍完。
+  int pay(int minutes, int percent) => explicit
+      ? salaryRoundDiv(config.hourlyRateCents * minutes * percent, 6000)
+      : salaryPayCentsForMinutes(config, minutes, percent);
+  int normalPay(int minutes) => explicit
+      ? salaryRoundDiv(config.hourlyRateCents * minutes, 60)
+      : salaryPayCentsForMinutes(config, minutes, 100);
   var workDays = 0, normal = 0, wdMin = 0, rdMin = 0, hdMin = 0, worked = 0;
   final paidFacts = <SalaryDayFact>[];
 
@@ -272,17 +307,14 @@ void fillHourlySalary(
         final ex = mins - n;
         normal += n;
         wdMin += ex;
-        dayPay = salaryRoundDiv(rate * n, 60) +
-            salaryRoundDiv(rate * ex * config.overtimeWorkdayPercent, 6000);
+        dayPay = normalPay(n) + pay(ex, config.overtimeWorkdayPercent);
       case SalaryDayKind.restday:
         rdMin += mins;
-        dayPay =
-            salaryRoundDiv(rate * mins * config.overtimeRestPercent, 6000);
+        dayPay = pay(mins, config.overtimeRestPercent);
       case SalaryDayKind.statutoryHoliday:
         hdMin += mins;
         // 时薪 / 日薪制没有「月薪里已含的 1 倍」，holidayTotalMode 不改倍率。
-        dayPay =
-            salaryRoundDiv(rate * mins * config.overtimeHolidayPercent, 6000);
+        dayPay = pay(mins, config.overtimeHolidayPercent);
     }
     draft.variableCents += dayPay;
     paidFacts.add(f.withPay(dayPay));
@@ -366,8 +398,9 @@ void fillDailySalary(
     if (f.kind == SalaryDayKind.workday && mins > std) {
       final over = mins - std;
       wdMin += over;
-      final p =
-          salaryRoundDiv(hourly * over * config.overtimeWorkdayPercent, 6000);
+      // 日薪 ÷ 日标准小时的精确分子一次舍完：rate × 分钟 × 倍率 ÷ (分钟 × 100)。
+      final p = salaryRoundDiv(
+          rate * over * config.overtimeWorkdayPercent, std * 100);
       otPay += p;
       dayPay += p;
     } else if (f.kind == SalaryDayKind.statutoryHoliday) {
@@ -402,7 +435,7 @@ void fillDailySalary(
     draft.lines.add(SalaryLine(
       label: L10n.salaryLineOvertimeWorkday,
       amountCents: salaryRoundDiv(
-          hourly * wdMin * config.overtimeWorkdayPercent, 6000),
+          rate * wdMin * config.overtimeWorkdayPercent, std * 100),
       detail: L10n.salaryOvertimeDetail(
           wdMin, formatYuan(hourly), config.overtimeWorkdayPercent),
     ));

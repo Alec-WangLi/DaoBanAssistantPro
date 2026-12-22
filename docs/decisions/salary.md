@@ -1,4 +1,4 @@
-# 决策与坑 · 工资计算（v0.15.4 起）
+# 决策与坑 · 工资计算（v0.15.4 起；v0.15.7 补字段 / 就地说明 / AI 填写助手）
 
 > 只读这一节；改工资相关代码前先看这里。范围：`domain/salary_*.dart`、`domain/piece_work.dart`、`domain/statutory_holiday.dart`、`features/salary/`、`AppSettings` 的 `salary*` 字段、`SalaryProcesses` / `SalaryPieceEntries` 两张表。
 
@@ -13,14 +13,14 @@
 
 - **小时工资折算只有一处**：`hourlyWageCentsOf`（`salary_tax.dart`）→ `hourlyFromBaseCents`（`salary_config.dart`），`base × 6000 ÷ (计薪天数百分之一天 × 日标准分钟)`，默认 21.75 天 × 480 分钟。全 app（含反推时薪、日薪加班折算）都用它。
 - **金额全程用分（`int`）**：按分钟汇总完再 `salaryRoundDiv` 半进位取整一次到分；不允许先按天取整再相加（会差几毛）。`salaryRoundDiv` 对负数也对半进位。
-- **月薪制**：基本工资 + 固定补贴 + 月度补贴 + 其他加项。工作日超日标准的部分按 150%、休息日按 200%、法定节假日按 300%（`holidayTotalMode=false` 另付 300%；`true` 合计 300% 即只补 200%）。**明细里基本工资 / 固定补贴 0 不加行**。每班扣休息分钟从工时里扣（扣完少于 0 按 0）。请假只在工作日扣（年假默认 0%、事假 100%、病假 / 其他可调）。
+- **月薪制**：基本工资 + 固定补贴 + 奖金（`bonusCents`，每月固定，经 `addNightAndAllowances` 首行进应发；各月不同用「按月补发 / 补扣」补差额）+ 月度补贴 + 其他加项。工作日超日标准的部分按 150%、休息日按 200%、法定节假日按 300%（`holidayTotalMode=false` 另付 300%；`true` 合计 300% 即只补 200%）。**明细里基本工资 / 固定补贴 0 不加行**。每班扣休息分钟从工时里扣（扣完少于 0 按 0）。请假只在工作日扣（年假默认 0%、事假 100%、病假 / 其他可调）。
 - **调休抵扣**：先抵工作日加班、再抵休息日加班、**法定节假日不抵**；抵不完的记 `uncoveredCompMinutes` 并出「调休未抵完」提示，**不扣工资**。
 - **综合工时**（`comprehensive=true`）：工作日正常 + 工作日加班 + 休息日工时合并，超过月标准（默认 9920 分 = 165h20m）的部分按工作日倍率；休息日不单独 200%；**法定节假日单独 300%、不并入超额比较**。
 - **时薪制**：日标准内 100%、超出按工作日倍率；休息日 200%、法定日 300%（不读 `holidayTotalMode`）；有排班按排班工时，没排班按当天补记工时。**日薪制**：出勤一天拿一天，工作日超时按加班、休息日不另加、法定日合计补到 300%；`baseCents = 日薪 × 出勤天`。
 - **计件制**：按工序聚合（同工序多条合并为一行），单价用写入时的快照；忽略 0 件。工序被删后记录仍保留、显示快照名。
 - **夜班津贴**：按班（`nightShifts`）或按小时（`nightMinutes` 的实际工时）。只有带夜班标记且出勤的班才算。
 - **社保公积金**（个人）：默认养老 8% / 医疗 2% / 失业 0.5% / 公积金 12%（基点），基数默认当月应发、可手填；可设基数下限 / 上限（0 表示不限）。当月没开社保时不算。
-- **个税**：累计预扣。累计应纳税所得额 = 本年此前各月应发 + 当月应发 − 5000 × 月数 − 此前各月社保公积金（按月应发算） − 当月社保公积金 − 专项附加 × 月数；7 级综合所得税率表（`cumulativeTaxCents`）；当月税 = 累计应纳税额 − 已预扣（`taxPriorWithheldCents` 可填年中启用的此前已预扣），小于 0 按 0。`taxContextForMonth` 对四种计薪方式都生效（时薪 / 日薪 / 计件有多个收入月时也要累计）。
+- **个税**：累计预扣。累计应纳税所得额 = 本年此前各月应发 + 当月应发 − 5000 × 月数 − 此前各月社保公积金（按月应发算） − 当月社保公积金 −（专项附加 + 其他税前扣除 + 企业年金）× 月数；7 级综合所得税率表（`cumulativeTaxCents`）；当月税 = 累计应纳税额 − 已预扣（`taxPriorWithheldCents` 可填年中启用的此前已预扣），小于 0 按 0。`taxContextForMonth` 对四种计薪方式都生效（时薪 / 日薪 / 计件有多个收入月时也要累计）。
 - **法定节假日**：`domain/statutory_holiday.dart`（内置 holiday_table 的法定日集合 + 放假区间 / 调休上班日）；`salaryDayKindOf` 五层优先级：手动覆盖 > 法定日 > 放假区间非工作日归休息日 > 调休上班日 / 周末 > 排班；空白表（跟随法定节假日）按法定判。**跨零点夜班整段归上班开始那天**，跨月也不拆。
 
 ## 日期性质覆盖与读流程
@@ -41,4 +41,43 @@
 - **`showGlassSheet` 调用点挪文件会撞 `glass_sheet_handle_guard_test`**：它按文件数 `showGlassSheet<` 与 `GlassSheetPanel(`，二者必须在同一个文件里配对；弹层工厂函数（`showSalaryProcessSheet` / `showSalaryReverseHourlySheet`）放 `salary_piece_reverse_sheets.dart`，调用方只调工厂。
 - **part 文件里的方法不能调 `setState`（protected）**：`salary_settings_sections.dart` 是 part，经 `_setState` 转发；`build` 必须留在类体（`salary_settings_form.dart`），extension 不能 override。
 - **E14**：`salary_screen.dart`（~780 行）再长就继续往 `salary_cards.dart` / `salary_widgets.dart` 拆；`salary_settings_form.dart` / `salary_settings_sections.dart` / `salary_sheets.dart` / `salary_piece_reverse_sheets.dart` 各自都留了余量。
-- **视觉工装屏单**：`111_salary_empty`、`112_salary_month`、`113_salary_hourly`、`114_salary_piece`、`115_salary_settings`、`116_supporter_salary_on`；`screenExtraPrefs` 里注入 `supporterUnlocked` / `salaryEnabled` / `salaryConfig`（三种计薪各一份 JSON 样本）。注意 `115` 若从 prefs 读配置要看 `didUpdateWidget` 回填是否生效。
+- **视觉工装屏单**：`111_salary_empty`、`112_salary_month`、`113_salary_hourly`、`114_salary_piece`、`115_salary_settings`、`116_supporter_salary_on`、`117_salary_ai`（v0.15.7）；`screenExtraPrefs` 里注入 `supporterUnlocked` / `salaryEnabled` / `salaryConfig`（三种计薪各一份 JSON 样本）。注意 `115` 若从 prefs 读配置要看 `didUpdateWidget` 回填是否生效。
+
+## v0.15.7：补齐的结构性字段与口径（2026-12-22）
+
+> **隐私红线**：用户提供过真实工资条用于核对口径，**不得把任何真实数字写进仓库、文档、测试、提示词示例或记忆**；所有示例一律用虚构数字（设置页「示例对照（虚构数字）」与 `salary_ai_assistant_test` 里的数字都是虚构的）。
+
+- **奖金 `bonusCents`**：每月固定，进应发（`draft.bonusCents`，明细行 `salaryLineBonus` 在 `addNightAndAllowances` 里最先加）；四种计薪方式都走 `addNightAndAllowances`，所以时薪 / 日薪 / 计件也能填。某个月奖金不同：把常见月度奖金填在 `bonus`，差额用「按月补发 / 补扣」补。
+- **按月补发 / 补扣 `monthAdjustments`**：`Map<int,int>`，键 = `year*100+month`，值 = 分（正补发、负补扣）。
+  - prefs JSON 里存成规范字符串 `monthAdjust`：`monthAdjustmentsToJson` 键 `yyyy-MM` 升序、丢 0 与越界；`monthAdjustmentsFromJson` 容错（坏键 / 坏值 / 绝对值 > 99,999,999.99 元逐条丢弃，接受 JSON 字符串或 Map）。
+  - `monthAdjustmentInRange(config, fromDay, toDay)` 按**月份与区间有重叠**求和（因此单月视图 / 跨月区间都能带出落在其中的月份）；`finishSalary` 加一行 `salaryLineBackPay`（正）或 `salaryLineBackDeduct`（负，`isDeduction: true`），直接加减应发；四种计薪方式都生效。
+- **企业年金 `annuityCents`**：`finishSalary` 在社保 / 公积金之后、个税之前加一条扣款行 `salaryLineAnnuity`（从到手现金里扣，不从应发里扣），同时计入 `cumulativeTaxableCentsFor` 的按月扣除项（既扣现金也减税）。
+- **其他税前扣除 `taxOtherMonthlyCents`**：只进 `cumulativeTaxableCentsFor`（按累计月数减），不从工资里扣现金、不单独出行；设置页填在个税分组、社保分组里另有「企业年金」。
+- **加班费次月发放 `overtimeNextMonth`**（仅月薪制）：`salaryFor` 在 `mode == monthly && overtimeNextMonth` 时用 `salaryDayFactsFor` 取**上一个自然月**（`from` 前一个日历月 1 日 ~ 月末，跨年照算）的逐日事实作 `overtimeFacts` 传给 `fillMonthlySalary`。`fillMonthlySalary` 里**加班三类分钟、综合工时超额、非综合的调休抵扣**都按 `overtimeFacts` 算；**基本工资、固定补贴、奖金、请假扣款、夜班、出勤天数、`normalWorkedMinutes` / `workMinutes`** 仍按本月 `facts`。注意：只影响 `salaryFor`（含 `salaryForCalendarMonth` 与年视图逐月调用）；月薪制以外不生效。
+- **综合工时月标准口径 `monthlyStandardMode`**：`fixed`（默认，用 `monthlyStandardMinutes`，默认 9920 分 = 165h20m）或 `statutoryWorkdays`（`statutoryWorkdaysInMonth` 数当月 `salaryDayKindOf(hasShiftEntry:false, hasWorkingShift:false)` 判为 `workday` 的天数，× `dailyStandardMinutes` 得 `monthlyStdOverride`）。**`overtimeNextMonth` 打开时 `statutoryWorkdays` 取上一个自然月的工作日数**（因为加班工时来自上月排班）。例：2026-11 共 21 个工作日 × 8h = 168h。
+- **小时工资整数分子一次算完**：`salaryPayCentsForMinutes(config, minutes, percent)` = `salaryRoundDiv(加班基数 × minutes × percent, 月计薪天数 × 日标准分钟)`（E19 唯一口径）。月薪制的加班 / 请假扣款 / 综合工时超额、时薪制**未填时薪**时的兜底、日薪制工作日超时都用它；小时工资展示仍走 `hourlyWageCentsOf`（整分）。例：5000 元 ÷ 21.75 ÷ 8，1 小时 150% 以前先舍成 28.74 × 1.5 = 43.11 元，现在 43.10 元。**显式填了时薪**（`hourlyRateCents > 0`）仍按整分时薪乘（`rate × minutes × percent ÷ 6000`），因为用户填的就是整分单价。
+
+## v0.15.7：就地说明 / 虚构示例 / AI 填写助手
+
+- **设置页就地提示**：`salary_settings_sections.dart` 的 `_section(title, {hint})` 在标题下画一句 `salaryHint*`；每个分组（工资构成 / 夜班 / 加班 / 工时 / 请假 / 社保 / 个税 / 其他 / 工序 / 按月补发）都有；`_switchRow` 供「加班费次月发放」等开关行复用（标题 + 副标题 + `GlassSwitch`，窄窗不挤）。
+- **虚构示例对照**：`L10n.salaryExampleLines`（12 行，数字全部虚构），折叠卡默认收起，`Key('salary-example-toggle')`；**不要**把示例换成任何真实工资条。
+- **AI 填写助手（方案二）**：
+  - 纯逻辑在 `domain/salary_ai_assistant.dart`：`buildSalaryAiPrompt()` 取 `L10n.salaryAiPrompt`（中英 raw 三引号常量在 `l10n.dart`，末尾注明模板数字为虚构示例）；`parseSalaryAiReply(text, base:)` 返回 `SalaryAiImportResult(config, changes, ignored)`，**不抛异常**。
+  - 解析：整段 JSON（或夹在说明里的 `{...}`）优先；否则逐行 `key=value` / `key: value`（容忍围栏、列表符号、反引号 / 加粗、引号、全角冒号、单位 `元/小时`、`%`、中文枚举与开关词）。金额用 `parseYuanToCents`（不接受负，`monthAdjust` 例外：`YYYY-MM:金额` 可负、可多行、0 删除）；百分比 → 基点 ×100、小时 → 分钟 ×60、天 → 百分之一天 ×100。认不出的键与非法值进 `ignored`，与现值相同的不进 `changes`。
+  - 界面 `features/salary/salary_ai_screen.dart`（`SalaryAiAssistantScreen`，视觉屏 `117_salary_ai`）：`salary-ai-copy` 复制提示词（`Clipboard.setData`，不联网）、`salary-ai-paste-field` 多行粘贴、`salary-ai-parse` 预览改动与未识别行、`salary-ai-apply` 把配置 `Navigator.pop` 回设置表单。设置页 `_openAiAssistant` 以 `_formConfigDraft()`（表单当前手填值，非法项回退 `_cfg`）为基准，避免把未保存的输入冲掉；应用后只回填表单并提示，**仍需用户点保存才写 prefs**。无改动且无 ignored 时提示 `salaryAiParseFailed` 不出现应用按钮。
+  - 隐私：App 不联网；提示词本身只有字段说明、不含用户数字；界面与帮助都提醒工资条属个人隐私、只发给可信 AI。
+- **帮助**：`help_content.dart` 第一组在「统计」之后新增「工资计算」小节 4 条（字段对照 / 加班费对不上 / AI 助手 / 社保个税 App 对应）；`help_center_screen.dart` 功能简介新增 `guidePayTitle`（第 12 条），`help_center_test` 的 `_guideTitles` 与 markdown 名单同步。
+- **测试**：`salary_config_test` +4、`salary_calc_test` +6、`salary_ai_assistant_test` +8（新文件）、`salary_settings_test` +6；单测 1809 → **1833**（`ci.yml` 同步）；新增视觉屏 `117_salary_ai`（`text_fit_guard` 全尺寸通过）。
+- **E14 余量**：`salary_calc.dart` 已 789 行（≤800，再加东西先拆）；`salary_settings_sections.dart` ~752、`salary_ai_assistant.dart` ~756、`salary_settings_form.dart` ~631、`salary_ai_screen.dart` ~198。
+
+## 方案三调研：工资条 → 设置「反推向导」（v0.15.7 只记结论，未实现）
+
+用户在 v0.15.7 提过「方案三可以先记下，看着还不错，不知道可行性高不高」，本轮未写代码，结论如下：
+
+- **难点不在算，在「归类 + 口径」**：每家公司的工资条项目名与组成差异极大（岗位 / 岗技 / 等级工资、绩效、全勤、工龄、上岗、保留、通讯、交通、餐补、夜班津贴、加班费、补发 / 补扣、代扣代缴……），同一项在不同公司可能属于基本工资、固定补贴或其他月度补贴；加班基数可能是基本工资或基本 + 固定；加班费可能当月发或次月发；综合工时月标准可能是固定工时或当月法定工作日 × 8；社保基数可能按应发或固定基数，公积金基数又常与社保不同；企业年金、个税 App 的「本期其他扣除」与专项附加扣除并不都出现在工资条上。App 现在的设计就是「口径全部可调」，没有唯一法定算法，所以反推必然是多解或需要用户确认假设。
+- **只靠总额数字反推不可靠**：同一个应发 / 到手可以由多组配置凑出来（如固定补贴 vs 其他补贴、奖金 vs 补发），条件不足、解不唯一；必须结合工资条项目名和个税 App 数据。
+- **可做的两种形态**：
+  1. **离线引导式向导（规则引擎 + 校验）**：让用户录入或粘贴一个月工资条的项目名与金额、个税 App 的专项附加 / 其他扣除，按关键词字典给出字段映射建议 → 让用户改「归类不对」的行 → 生成候选配置 → **用该月排班重算应发 / 到手 / 个税并与工资条实际数字对照**，差异大时列出最可能的缺口（漏了奖金 / 加班费次月 / 基数不对 / 综合工时口径）。对常见工资结构可行，但需要持续维护项目名词典，遇到非常规公司仍要用户手改；且校验需要该月的排班与请假加班记录、日历法定数据一致，否则差异无法归因。
+  2. **只从金额反推**：条件不足、不唯一，不建议作为主打。
+- **成本粗估**：先只做「对照校验」（输入工资条各项 → 看 App 算出的应发 / 到手 / 个税与实际差多少，1–2 天）；再做完整向导（项目字典 + 归类步骤 + 校验 + 用例，约 1–2 周，还要加上多套虚构工资条样本做回归）。全程离线可行，不涉及联网与隐私外发。
+- **建议**：本次已上线「AI 填写助手 + 就地提示 + 虚构示例 + 帮助」作为更轻的替代（任意工资项目名由外部 AI 理解，用户只在 App 内确认字段）；先看测试版反馈，再决定是否做离线反推向导。若做，优先做第 1 种形态的「校验」部分，再叠加规则词典，不做纯数字反推。

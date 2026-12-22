@@ -2264,4 +2264,298 @@ class L10n {
   static String get salaryResetDone => t('已恢复默认设置', 'Settings reset');
   static String get salarySaved => t('已保存', 'Saved');
   static String get salaryResetConfirm => t('恢复默认', 'Reset');
+
+  // ── 工资计算（v0.15.7）：补齐结构性字段 + 就地说明 + AI 填写助手 ──────────
+  static String get salaryLineBonus => t('奖金', 'Bonus');
+  static String get salaryLineAnnuity => t('企业年金', 'Enterprise annuity');
+  static String get salaryLineBackPay => t('补发', 'Back pay');
+  static String get salaryLineBackDeduct => t('补扣', 'Back deduction');
+  static String get salaryBonusLabel => t('奖金', 'Bonus');
+  static String get salaryAnnuityLabel => t('企业年金', 'Enterprise annuity');
+  static String get salaryTaxOtherLabel =>
+      t('其他税前扣除', 'Other pre-tax deduction');
+  static String get salaryOvertimeNextMonth =>
+      t('加班费次月发放', 'Overtime paid next month');
+  static String get salaryOvertimeNextMonthHint => t(
+      '公司本月发的是上个月排班的加班费：打开后本月工资里的加班费按上个月排班算（只影响月薪制）。',
+      'If this month\'s pay holds last month\'s overtime: overtime is computed from the previous month\'s schedule (monthly pay only).');
+  static String get salaryMonthlyStandardModeLabel =>
+      t('月标准工时口径', 'Monthly standard hours');
+  static String get salaryMonthlyStandardFixed => t('固定小时数', 'Fixed hours');
+  static String get salaryMonthlyStandardWorkdays =>
+      t('当月法定工作日 × 日标准', 'Workdays × hours/day');
+  static String get salaryMonthlyStandardWorkdaysHint => t(
+      '按日历上当月法定工作日 × 日标准工时自动算（例如 11 月 21 天 × 8 = 168 小时）。',
+      'Uses the month\'s statutory workdays × standard daily hours (e.g. 21 days × 8 = 168 h).');
+  static String get salaryMonthAdjustTitle =>
+      t('按月补发 / 补扣', 'Monthly back pay / deduction');
+  static String get salaryMonthAdjustEmpty =>
+      t('没有按月补发或补扣。', 'No monthly back pay or deduction.');
+  static String get salaryMonthAdjustAdd => t('添加月份', 'Add month');
+  static String get salaryMonthAdjustAmount =>
+      t('金额（元，正数补发、负数补扣）', 'Amount (CNY; positive back pay, negative deduction)');
+  static String get salaryMonthAdjustInvalid => t(
+      '请填一个非 0 金额（正数补发、负数补扣）',
+      'Enter a non-zero amount (positive = back pay, negative = deduction)');
+  static String get salaryMonthAdjustSaved =>
+      t('已更新按月补发 / 补扣', 'Monthly adjustment saved');
+  static String get salaryMonthAdjustRemove => t('删除', 'Remove');
+  static String get salaryMonthAdjustAmountLabel =>
+      t('补发 / 补扣金额', 'Back pay / deduction amount');
+
+  // 设置页每个分组下方的「对照工资条」说明
+  static String get salaryHintIncome => t(
+      '对照工资条：基本工资 = 岗位 / 岗技工资；固定补贴 = 工龄 + 上岗 + 保留津贴等每月固定的项；其他月度补贴 = 通讯 + 交通等按月发的补贴；奖金 = 当月奖金 / 绩效。',
+      'Match your payslip: Basic = position / grade salary; Fixed allowance = seniority + post + retention allowances; Other allowance = monthly allowances such as phone and transport; Bonus = monthly bonus / performance pay.');
+  static String get salaryHintNight => t(
+      '工资条上单列的「夜班津贴」：按班填每班金额，按小时填每小时金额。',
+      'The "night allowance" line on your payslip: enter the amount per shift or per hour.');
+  static String get salaryHintOvertime => t(
+      '加班基数 = 换算小时工资用的月工资（常见是岗位工资）；「另付」= 当天工资照发再付 3 倍，「合计」= 3 倍里已含当天工资。',
+      'Overtime base = monthly wage used to derive the hourly rate (often position salary); "In addition" pays 3× on top of the day\'s pay; "Total" includes the day\'s pay in the 3×.');
+  static String get salaryHintHours => t(
+      '日标准工时常见 8 小时，月计薪天数国标 21.75 天；「每班扣休息」填 12 小时班里吃饭休息不计薪的分钟数（如 60）；综合工时制按公司口径选月标准工时的算法。',
+      'A standard day is usually 8 h; statutory paid days per month is 21.75; "Break per shift" is unpaid meal or rest minutes in a shift (e.g. 60); under comprehensive working hours pick how the monthly standard is set.');
+  static String get salaryHintSocial => t(
+      '比例照工资条上个人扣款金额 ÷ 缴费基数反推（如养老 8%）；公积金基数常与社保不同，可把缴费基数改成手动填写。',
+      'Derive each rate from the employee deduction on your payslip ÷ contribution base (e.g. pension 8%); the housing fund base often differs, so switch the base to manual if needed.');
+  static String get salaryHintTax => t(
+      '专项附加扣除 = 个税 App 里的专项附加扣除；其他税前扣除 = 个税 App「本期其他扣除」里不扣现金的项目（公务交通、通讯补贴等）；企业年金既扣现金也减税，填在社保公积金里的「企业年金」。',
+      'Special deductions = the figure in the tax app; Other pre-tax deduction = items in "other deductions" not deducted in cash (e.g. transport or phone allowance); enterprise annuity is deducted in cash and pre-tax — enter it under "Enterprise annuity" in Social insurance.');
+  static String get salaryHintLeave => t(
+      '请假只在工作日扣款；调休不扣工资，用来抵扣加班。',
+      'Leave is deducted on workdays only; time off in lieu offsets overtime instead of pay.');
+  static String get salaryHintOther => t(
+      '其他加项 / 扣项每月固定（奖金填上面的「奖金」；一次性的补发 / 补扣填「按月补发 / 补扣」）。',
+      'Other additions / deductions repeat every month (put bonus in "Bonus" above; one-off back pay / deduction goes under "Monthly back pay / deduction").');
+  static String get salaryHintMonthAdjust => t(
+      '一次性的补发 / 补扣按月份生效：正数加到应发，负数从应发里扣；只影响对应月份。',
+      'One-off back pay or deduction applies to its own month: positive adds to gross, negative subtracts; other months are unaffected.');
+  static String get salaryHintPiece => t(
+      '按件计酬：先在这里添加工序与每件单价，之后在工资页或日历「调整班次」里「记一件」。',
+      'Piecework: add processes and unit prices here, then record pieces from the pay page or from "Adjust shift" in the calendar.');
+
+  // AI 填写助手
+  static String get salaryAiTitle => t('AI 填写助手', 'AI setup helper');
+  static String get salaryAiSubtitle => t(
+      '让豆包等 AI 对照工资条给出设置，再把回答粘回来',
+      'Let an AI such as Doubao map your payslip to the fields, then paste the reply back');
+  static String get salaryAiIntro => t(
+      '全程离线：App 不会联网，也不会把任何内容发出去。步骤：1）复制提示词，连同您的工资条文字或截图发给 AI；2）把 AI 的回答整段粘贴到下面的输入框；3）点「解析预览」，核对要改的字段后点「应用到设置」，最后在设置页点保存。',
+      'Fully offline: the app never connects to the network or sends anything. Steps: (1) copy the prompt and send it to an AI with your payslip text or screenshot; (2) paste the whole reply below; (3) tap Preview, check the fields to change, tap Apply to settings, then tap Save on the settings page.');
+  static String get salaryAiPrivacy => t(
+      '提示：提示词本身只有字段说明、不含您的工资数字；发给 AI 的工资条属于个人隐私，请确认对方可信再发送。',
+      'Note: the prompt only describes the fields and contains none of your salary figures. A payslip you send to an AI is private — only send it to a service you trust.');
+  static String get salaryAiCopyPrompt => t('复制提示词', 'Copy prompt');
+  static String get salaryAiCopied =>
+      t('提示词已复制，请连同工资条一起发给 AI', 'Prompt copied — send it with your payslip to an AI');
+  static String get salaryAiPasteLabel => t('粘贴 AI 的回复', 'Paste the AI reply');
+  static String get salaryAiPasteHint => t(
+      '把 AI 回复里带有 basic=… 这类字段的整段内容粘到这里',
+      'Paste the part of the reply containing lines such as basic=…');
+  static String get salaryAiParse => t('解析预览', 'Preview');
+  static String get salaryAiApply => t('应用到设置', 'Apply to settings');
+  static String get salaryAiApplied =>
+      t('已填入设置表单，请核对后点保存', 'Filled into the form — review and tap Save');
+  static String get salaryAiParseFailed => t(
+      '没有认出任何可用的字段，请确认粘贴的是按提示词格式给出的回复',
+      "No usable fields found — make sure you pasted a reply in the prompt's format");
+  static String get salaryAiChangesTitle => t('将要修改的字段', 'Fields to change');
+  static String get salaryAiNoChanges =>
+      t('与当前设置一致，没有字段需要修改', 'Identical to the current settings — nothing to change');
+  static String get salaryAiIgnoredTitle =>
+      t('没认出的行 / 无效的值', 'Lines not recognised / invalid values');
+  static String salaryAiChangeLine(String label, String oldValue, String newValue) =>
+      t('$label：$oldValue → $newValue', '$label: $oldValue → $newValue');
+  static String get salaryAiPrompt => t(_salaryAiPromptZh, _salaryAiPromptEn);
+  static String get salaryAiOpen => t('打开 AI 填写助手', 'Open AI setup helper');
+  static String get salaryMonthAdjustMonthLabel =>
+      t('补发 / 补扣月份', 'Back pay / deduction month');
+  static String get salaryMonthAdjustAddTitle =>
+      t('添加按月补发 / 补扣', 'Add monthly back pay / deduction');
+  static String get salaryExampleExpand => t('展开查看', 'Show');
+  static String get salaryExampleCollapse => t('收起', 'Hide');
+
+  // 虚构示例对照
+  static String get salaryExampleTitle =>
+      t('示例对照（虚构数字）', 'Worked example (fictional numbers)');
+  static String get salaryExampleSubtitle =>
+      t('一张虚构的工资条怎么填进设置页', 'How a fictional payslip maps to the fields');
+  static List<String> get salaryExampleLines => [
+        t('「岗位（岗技）工资 5000」→ 基本工资 5000',
+            '"Position / grade salary 5000" → Basic 5000'),
+        t('「工龄津贴 200 + 上岗津贴 300」→ 固定补贴 500',
+            '"Seniority 200 + post allowance 300" → Fixed allowance 500'),
+        t('「通讯补贴 100 + 交通补贴 200」→ 其他月度补贴 300',
+            '"Phone 100 + transport 200" → Other allowance 300'),
+        t('「奖金 1500」→ 奖金 1500', '"Bonus 1500" → Bonus 1500'),
+        t('「夜班津贴 400（8 个夜班）」→ 夜班津贴按班 50 元/班',
+            '"Night allowance 400 (8 night shifts)" → Night allowance per shift 50'),
+        t('「加班费 900」→ 不用填，按排班自动算；本月发的是上月加班就打开「加班费次月发放」',
+            '"Overtime 900" → no field needed; turn on "Overtime paid next month" if this month pays last month\'s overtime'),
+        t('「补发 / 补扣 80」→ 按月补发 / 补扣：该月填 80（补扣填负数）',
+            '"Back pay / deduction 80" → Monthly back pay / deduction: 80 for that month (negative for a deduction)'),
+        t('「养老 400 / 医疗 100 / 失业 25 / 公积金 600」→ 社保公积金：手动基数 5000，比例 8 / 2 / 0.5 / 12',
+            '"Pension 400 / medical 100 / unemployment 25 / housing fund 600" → Social insurance: manual base 5000, rates 8 / 2 / 0.5 / 12'),
+        t('「企业年金 200」→ 企业年金 200（既扣现金，也自动算进个税「其他扣除」）',
+            '"Enterprise annuity 200" → Enterprise annuity 200 (deducted in cash and pre-tax)'),
+        t('个税 App「其他扣除」里公务交通 200 + 通讯 100 → 其他税前扣除 300（不含年金）',
+            '"Other deductions" in the tax app: transport 200 + phone 100 → Other pre-tax deduction 300 (excluding annuity)'),
+        t('个税 App「专项附加扣除 1500」→ 专项附加扣除 1500',
+            '"Special deductions 1500" in the tax app → Special deductions 1500'),
+        t('综合工时、月标准 168 小时 → 打开综合计算工时制，月标准工时选「当月法定工作日 × 日标准」或手填 168',
+            'Comprehensive hours, monthly standard 168 h → turn on Comprehensive working hours and pick "Workdays × hours/day" or enter 168'),
+      ];
+
+  // 帮助 · 工资计算
+  static String get guidePayTitle => t('工资计算', 'Pay calculator');
+  static List<String> get guidePayDesc => [
+        t('在「我的 → 支持者 → 支持者功能」打开工资计算（支持者专属），统计页顶部会出现本月预计工资入口',
+            'Turn on Pay calculator under Me → Supporter → Supporter features (supporter-only); an entry appears at the top of Statistics'),
+        t('支持月薪 / 时薪 / 日薪 / 计件；设置页每个分组下面有一句「对照工资条」的说明，顶部还有虚构示例对照',
+            'Monthly, hourly, daily and piecework pay are supported; each settings group carries a payslip-matching hint and the top has a fictional worked example'),
+        t('设置页顶部的「AI 填写助手」可以复制提示词给 AI，再把回答粘回来解析预览、确认后应用（App 本身不联网）',
+            'AI setup helper at the top of Pay settings copies a prompt for an AI; paste the reply back, preview, confirm and apply (the app stays offline)'),
+        t('奖金、按月补发 / 补扣、企业年金、其他税前扣除与加班费次月发放都在设置页里；工资页右上角可导出 CSV',
+            'Bonus, monthly back pay / deduction, enterprise annuity, other pre-tax deductions and next-month overtime all live in Pay settings; export CSV from the pay page'),
+      ];
+
+  static const String _salaryAiPromptZh = r'''你是「倒班助手Pro」的工资设置助手。请阅读我随后提供的工资条与个税 App 信息，帮我算出 App 里「工资计算」的各项设置。
+
+规则：
+1. 先写一两句你做的假设（哪些工资条项目归到了哪个字段），然后另起一段只输出「输出格式」里列出的键值行，每行一项，格式为 key=value；不要用表格，拿不准的字段直接省略（不要编造）。
+2. 金额单位一律是元（可带两位小数）；百分比填数字（8 表示 8%）；工时填小时；天数填天；分钟填分钟；开关填 true 或 false。
+3. 工资条上的项目按含义归并，不必与名字一字不差。
+
+App 的计算口径：
+- 计薪方式 mode：monthly 月薪（按排班自动算）、hourly 时薪、daily 日薪、piece 计件。
+- 月薪应发 = 基本工资 basic + 固定补贴 fixed + 奖金 bonus + 其他月度补贴 otherAllowance + 其他加项 otherAdd + 夜班津贴 + 加班费 + 补发 − 请假扣款；其他扣项 otherDeduct 在税后扣。
+- 小时工资 = 加班基数 ÷ 月计薪天数 monthPaidDays ÷ 日标准工时 dailyStandardHours（默认 21.75 天、8 小时）。加班基数 overtimeBaseMode：basic 只算基本工资、basicPlusFixed 基本 + 固定补贴、custom 自定义 overtimeBaseCustom。
+- 加班倍率：工作日超出日标准的部分 rateWorkday（默认 150）、休息日 rateRest（默认 200）、法定节假日当天 rateHoliday（默认 300）；holidayTotalMode=false 表示法定当天另付 3 倍（当天工资照发），true 表示合计 3 倍（只补 200%）。
+- 综合工时制 comprehensive=true：工作日与休息日工时合并，超过月标准工时的部分按工作日倍率；月标准工时 monthStandardHours（默认 165.33 小时），或 monthStandardMode=workdays 按当月法定工作日 × 日标准工时自动算。
+- 每班扣休息 breakMinutes：从每个上班班次时长里先扣掉的用餐 / 休息分钟（12 小时班常见 30–90）。
+- 夜班津贴 nightMode=perShift 按班（每班 night 元）或 perHour 按小时（每小时 night 元）。
+- 请假扣款比例（百分数）：leaveAnnual 年假、leavePersonal 事假、leaveSick 病假、leaveOther 其他假；调休不扣工资。
+- 社保公积金：socialEnabled=true 才扣个人部分；缴费基数 socialBaseMode=gross 按当月应发，或 manual 手动填 socialBase（工资条上养老、医疗、失业、公积金常按同一基数，可用「养老扣款 ÷ 养老比例」反推）；比例 pension 养老、medical 医疗、unemployment 失业、housingFund 公积金（默认 8 / 2 / 0.5 / 12）；socialMin / socialMax 是基数上下限，不填为 0。
+- 个税 taxEnabled=true 时按累计预扣估算：累计应纳税所得额 = 累计应发 − 5000 × 月数 − 社保公积金个人部分 − 专项附加扣除 taxSpecial × 月数 − 其他税前扣除 taxOther × 月数 − 企业年金 annuity × 月数。taxSpecial 是个税 App 里的专项附加扣除；taxOther 是个税 App「本期其他扣除」里不含企业年金的部分（公务交通、通讯补贴等，不从工资里扣现金）；annuity 是企业年金个人部分（既从工资里扣现金，也减税）；taxPriorWithheld 是年初到开始用 App 之前已预扣的个税（不确定就省略）。
+- 加班费次月发放 overtimeNextMonth=true：本月工资条里的加班费其实是上个月排班产生的（本月排班的加班下月发）。
+- 按月补发 / 补扣 monthAdjust=YYYY-MM:金额（正数补发、负数补扣）：某个月一次性的补发或补扣；如果各月奖金不同，可把 bonus 填常见月度奖金，再用 monthAdjust 补该月差额。
+
+输出格式（key 固定为英文，一行一项，等号两边不要加引号；下面模板里的数字只是虚构的格式示例，请按我的工资条替换，不适用或拿不准的行直接省略）：
+mode=monthly
+basic=0
+fixed=0
+otherAllowance=0
+bonus=0
+otherAdd=0
+otherDeduct=0
+nightMode=perShift
+night=0
+hourly=0
+daily=0
+overtimeBaseMode=basic
+overtimeBaseCustom=0
+rateWorkday=150
+rateRest=200
+rateHoliday=300
+holidayTotalMode=false
+dailyStandardHours=8
+monthPaidDays=21.75
+monthStandardHours=165.33
+monthStandardMode=fixed
+comprehensive=false
+overtimeNextMonth=false
+breakMinutes=0
+leaveAnnual=0
+leavePersonal=100
+leaveSick=100
+leaveOther=100
+socialEnabled=false
+socialBaseMode=gross
+socialBase=0
+pension=8
+medical=2
+unemployment=0.5
+housingFund=12
+socialMin=0
+socialMax=0
+taxEnabled=false
+taxSpecial=0
+taxOther=0
+annuity=0
+taxPriorWithheld=0
+monthAdjust=2026-11:0
+
+（上面是模板，请替换成根据我的工资条算出的值；不适用的行直接省略。）
+''';
+
+  static const String _salaryAiPromptEn = r'''You are the pay-settings assistant for Shift Assistant Pro. Read the payslip and tax-app details I provide next and work out the values for the app's Pay calculator settings.
+
+Rules:
+1. First write one or two sentences on your assumptions (which payslip line went to which field), then on a new paragraph output ONLY the key=value lines from "Output format", one per line. No tables; omit any field you are unsure about (do not make values up).
+2. Amounts are in CNY (up to two decimals); percentages are plain numbers (8 means 8%); hours in hours; days in days; minutes in minutes; switches true or false.
+3. Group payslip items by meaning rather than exact wording.
+
+How the app calculates:
+- Pay type mode: monthly (computed from the schedule), hourly, daily, piece.
+- Monthly gross = basic + fixed + bonus + otherAllowance + otherAdd + night allowance + overtime + back pay - leave deduction; otherDeduct is taken after tax.
+- Hourly rate = overtime base / monthPaidDays / dailyStandardHours (defaults 21.75 days, 8 h). overtimeBaseMode: basic (basic only), basicPlusFixed (basic + fixed allowance), custom (overtimeBaseCustom).
+- Overtime multipliers: weekday hours beyond the daily standard rateWorkday (default 150), rest days rateRest (default 200), statutory holidays rateHoliday (default 300); holidayTotalMode=false pays 3x on top of the day's pay, true means 3x in total (only 2x extra).
+- Comprehensive working hours comprehensive=true: weekday and rest-day hours are pooled; hours above the monthly standard use the weekday rate. Monthly standard is monthStandardHours (default 165.33 h), or monthStandardMode=workdays to use the month's statutory workdays x dailyStandardHours.
+- Break per shift breakMinutes: unpaid meal/rest minutes deducted from each working shift first (typically 30-90 for 12 h shifts).
+- Night allowance nightMode=perShift (night CNY per shift) or perHour (night CNY per hour).
+- Leave deduction percentages: leaveAnnual, leavePersonal, leaveSick, leaveOther; time off in lieu never deducts pay.
+- Social insurance & housing fund: deducted only when socialEnabled=true; contribution base socialBaseMode=gross (monthly gross) or manual (socialBase). Payslips usually use one base for pension, medical, unemployment and housing fund - derive it from "pension deduction / pension rate". Rates: pension, medical, unemployment, housingFund (defaults 8 / 2 / 0.5 / 12); socialMin / socialMax clamp the base, 0 means none.
+- Income tax is estimated with cumulative withholding when taxEnabled=true: cumulative taxable = cumulative gross - 5000 x months - social/housing fund - taxSpecial x months - taxOther x months - annuity x months. taxSpecial is special additional deductions from the tax app; taxOther is the part of "other deductions" in the tax app excluding the enterprise annuity (business transport, phone allowance, etc. - not deducted in cash); annuity is the employee's enterprise annuity (deducted in cash and pre-tax); taxPriorWithheld is tax already withheld this year before using the app (omit if unsure).
+- overtimeNextMonth=true: the overtime on this month's payslip comes from last month's schedule (this month's overtime is paid next month).
+- monthAdjust=YYYY-MM:amount (positive = back pay, negative = deduction) for one-off adjustments in a given month; if bonuses vary by month, put a typical bonus in bonus and adjust the difference for that month with monthAdjust.
+
+Output format (keys are fixed English, one per line, no quotes around values; the numbers in the template below are fictional examples for format only — replace them with values from my payslip and omit any line that does not apply or you are unsure about):
+mode=monthly
+basic=0
+fixed=0
+otherAllowance=0
+bonus=0
+otherAdd=0
+otherDeduct=0
+nightMode=perShift
+night=0
+hourly=0
+daily=0
+overtimeBaseMode=basic
+overtimeBaseCustom=0
+rateWorkday=150
+rateRest=200
+rateHoliday=300
+holidayTotalMode=false
+dailyStandardHours=8
+monthPaidDays=21.75
+monthStandardHours=165.33
+monthStandardMode=fixed
+comprehensive=false
+overtimeNextMonth=false
+breakMinutes=0
+leaveAnnual=0
+leavePersonal=100
+leaveSick=100
+leaveOther=100
+socialEnabled=false
+socialBaseMode=gross
+socialBase=0
+pension=8
+medical=2
+unemployment=0.5
+housingFund=12
+socialMin=0
+socialMax=0
+taxEnabled=false
+taxSpecial=0
+taxOther=0
+annuity=0
+taxPriorWithheld=0
+monthAdjust=2026-11:0
+
+(The block above is a template - replace values with those derived from my payslip and omit lines that do not apply.)
+''';
 }
+
