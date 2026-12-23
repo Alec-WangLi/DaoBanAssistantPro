@@ -13,16 +13,17 @@
 //
 // 运行条件（两道闸，缺一即跳过并保留确定性自检）：
 //   1) `Platform.isLinux` —— Windows / macOS 不比对像素金样；
-//   2) 环境变量 `VISUAL_GOLDEN=1` —— 防止每日全量 `flutter test tool/visual/`
-//      在基准尚未入库时被这个文件拖红；由 `.github/workflows/visual.yml` 的
-//      golden job 显式打开。
+//   2) 环境变量 `VISUAL_GOLDEN=1` —— 让每日全量 `flutter test tool/visual/`
+//      默认跳过像素比对（Linux 金样比对只由 `.github/workflows/visual.yml` 的
+//      golden job 显式打开；基准 9 张已入库 `app/tool/visual/goldens/`）。
 //
 // 本地验证（Windows 也能跑）：
 //   bash tools/flutter-test.sh --no-pub tool/visual/golden_screens_test.dart
 //   → 确定性自检始终执行（同屏两次渲染 PNG 字节必须一致、尺寸 = 逻辑 dp × 2）；
 //     Linux 金样用例按上面两道闸跳过。
 // 本机诊断（任意平台跑同一采集 + 比对路径，产物落 gitignored 的
-// `app/build/visual/goldens_diag/`，不碰正式 `goldens/`）：
+// `app/build/visual/goldens_diag/`，不碰正式 `goldens/`；目录缺失时按需创建，
+// 不依赖 `app/build/visual/` 事先存在）：
 //   VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub --update-goldens \
 //     tool/visual/golden_screens_test.dart   # 先写入诊断金样
 //   VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub \
@@ -174,13 +175,43 @@ Future<Uint8List> _renderOne(
   }
 }
 
+/// 诊断金样目录（相对测试文件所在目录 tool/visual/ → gitignored 的
+/// app/build/visual/goldens_diag）。
+const String kGoldenDiagDir = '../../build/visual/goldens_diag';
+
+/// 金样 uri 的解析基准目录（与 `matchesGoldenFile` 内部 comparator 同源：
+/// LocalFileComparator.basedir = 测试文件所在目录）。
+Uri _goldenBaseDir() {
+  final comparator = goldenFileComparator;
+  if (comparator is LocalFileComparator) return comparator.basedir;
+  return Uri.directory('${Directory.current.path}${Platform.pathSeparator}');
+}
+
+/// 诊断模式先按需创建金样目录（含缺失的父目录）。
+/// `matchesGoldenFile` 比对模式只读、不建目录 —— 干净构建（app/build/visual
+/// 不存在）下诊断比对会报 non-existent file；这里提前建好，不再依赖出图步骤
+/// 先碰过 build/visual。`diag=false` 时什么都不做（正式 goldens/ 已入库）。
+void ensureDiagnosticGoldenDir(
+  String goldenDir, {
+  required bool diag,
+  required Uri Function() baseDir,
+}) {
+  if (!diag) return;
+  Directory.fromUri(baseDir().resolve(goldenDir)).createSync(recursive: true);
+}
+
 void main() {
   // 固定时钟：2026-10-15（kAnchor，5 行月）—— 视觉截图 / 基线 / 金样不随墙钟漂移。
   useFixedNow();
+  // 本机诊断开关：任意平台走同一采集 + 比对路径，金样路径改到 gitignored 的
+  // build/visual/goldens_diag/，不污染正式 goldens/。仅用于复现 / 验证采集与
+  // matchesGoldenFile 路径；正式像素基准仍只认 Linux CI。
+  final bool goldenDiag = Platform.environment['VISUAL_GOLDEN_DIAG'] == '1';
   setUpAll(() async {
     await initializeDateFormatting('zh');
     await initializeDateFormatting('en');
     await ensureVisualFonts();
+    ensureDiagnosticGoldenDir(kGoldenDiagDir, diag: goldenDiag, baseDir: _goldenBaseDir);
   });
   setUp(setUpVisualPrefs);
 
@@ -213,16 +244,24 @@ void main() {
     expect(h, (kPhone393Size.height * kVisualDpr).round(), reason: 'PNG 高');
   });
 
+  test('自证：诊断金样目录缺失时按需创建（不依赖 app/build/visual 预先存在）', () {
+    final tmp = Directory.systemTemp.createTempSync('visual-golden-diag-');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final base = tmp.uri.resolve('tool/visual/');
+    final target = Directory.fromUri(base.resolve(kGoldenDiagDir));
+    // 未开诊断：不创建（正式流程不碰 goldens_diag）。
+    ensureDiagnosticGoldenDir(kGoldenDiagDir, diag: false, baseDir: () => base);
+    expect(target.existsSync(), isFalse);
+    // 开诊断：父目录 build/visual 整个缺失也一次建好。
+    ensureDiagnosticGoldenDir(kGoldenDiagDir, diag: true, baseDir: () => base);
+    expect(target.existsSync(), isTrue);
+  });
+
   final bool goldenEnabled =
       Platform.isLinux && Platform.environment['VISUAL_GOLDEN'] == '1';
-  // 本机诊断开关：任意平台走同一采集 + 比对路径，金样路径改到 gitignored 的
-  // build/visual/goldens_diag/，不污染正式 goldens/。仅用于复现 / 验证采集与
-  // matchesGoldenFile 路径；正式像素基准仍只认 Linux CI。
-  final bool goldenDiag = Platform.environment['VISUAL_GOLDEN_DIAG'] == '1';
   final bool runGolden = goldenEnabled || goldenDiag;
   // 相对 test 文件目录（app/tool/visual/）→ app/build/visual/goldens_diag（gitignored）。
-  final String goldenDir =
-      goldenDiag ? '../../build/visual/goldens_diag' : 'goldens';
+  final String goldenDir = goldenDiag ? kGoldenDiagDir : 'goldens';
 
   for (final c in kGoldenCases) {
     testWidgets(

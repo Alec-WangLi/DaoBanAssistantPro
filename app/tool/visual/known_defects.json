@@ -6,7 +6,7 @@
     "linux",
     "windows"
   ],
-  "note": "App 自管字号矩阵的存量不变量缺陷（schema 2：稳定身份 + 平台校准量级）。overflow/text 为精确签名；tap 为身份→平台→实测尺寸（WxH）；contrast 为身份→平台（linux / windows）→对比度桶（<=x.x）。tap/contrast 的身份跨平台稳定，量级按平台切片分别校准：实证 Windows/Linux tap 尺寸差 0.1~1dp 且个别量级一侧缺失，contrast 同键比值差最大 2.6、桶集合形态不同、边界键一侧整体通过 —— 统一容差无法同时压住，按平台校准才能在共用一份基线时如实反映每个平台的新增/恶化/修复。计数为单配置最大出现次数。由 visual_invariant_test.dart 的 VISUAL_BASELINE_UPDATE=1 完整运行生成（只替换当前平台 tap/contrast 切片）；新增/恶化/修复都会让护栏红，修复后按提示更新基线。",
+  "note": "App 自管字号矩阵的存量不变量缺陷（schema 2：稳定身份 + 平台校准量级）。overflow/text 为精确签名；tap 为身份→平台→实测尺寸（WxH）；contrast 为身份→平台（linux / windows）→对比度桶（<=x.x）。tap/contrast 的身份跨平台稳定，量级按平台切片分别校准：实证 Windows/Linux tap 尺寸差 0.1~1dp 且个别量级一侧缺失，contrast 同键比值差最大 2.6、桶集合形态不同、边界键一侧整体通过 —— 统一容差无法同时压住，按平台校准才能在共用一份基线时如实反映每个平台的新增/恶化/修复。计数为单配置内同一签名/量级的最大出现次数（已知局限：跨配置同签名不合并 —— 同一签名/量级若开始出现在另一配置、而单配置次数不增，不触发红；新身份、新量级、次数激增与消失仍会红）。由 visual_invariant_test.dart 的 VISUAL_BASELINE_UPDATE=1 完整运行生成（只替换当前平台 tap/contrast 切片；残缺 / 有失败的本轮运行拒绝覆盖基线）；新增/恶化/修复都会让护栏红，修复后按提示更新基线。",
   "screens": {
     "00_home_shell": {
       "overflow": {

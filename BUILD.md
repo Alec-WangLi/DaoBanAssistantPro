@@ -78,12 +78,14 @@ Linux + `VISUAL_GOLDEN=1` 比对，Windows/macOS 只跑确定性自检；本机�
 只改那一处（`device_matrix_test.dart` 守门）。
 
 CI：`.github/workflows/ci.yml` 的 `visual-invariants` job 是 **PR 必过门禁**（矩阵守卫 + 文字护栏 +
-不变量，约 3 分钟；Windows 本机与 Linux CI 用同一份 schema 2 基线各自全绿）；`.github/workflows/visual.yml`
-仍是每日巡场（出图，只报告）并含两个手动项：`update_goldens=true`（Linux 生成金样 artifact）与
-`update_baseline=true`（Linux 刷新 `known_defects.json` 的 linux tap/contrast 切片 artifact），都不自动提交。
+不变量，约 3 分钟；Windows 本机与 Linux CI 用同一份 schema 2 基线，均已实跑全绿 —— Linux 2026-12-23
+`+4367`，本轮加 1 条更新完整性自证后本地 `+4368`）；`.github/workflows/visual.yml` 的每日巡场（出图，只报告）之外含两个**硬门禁**手动项：
+`update_goldens=true`（Linux 生成金样 artifact，仅生成成功时上传）与 `update_baseline=true`
+（Linux 刷新 `known_defects.json` 的 linux tap/contrast 切片 artifact，仅生成成功时上传），都不自动提交。
+日常金样比对（默认 `update_goldens=false`）用已入库的 9 张 `app/tool/visual/goldens/*.png`，失败即阻断。
 Windows 本机不生成 / 不比对跨平台像素金样；本地逐条命令见 `docs/decisions/ui-rules.md`「视觉工装矩阵」条。
 
-金样采集 / 比对本机诊断（任意平台，路径仍按逻辑 dp × 2）：
+金样采集 / 比对本机诊断（任意平台，路径仍按逻辑 dp × 2；`app/build/visual/goldens_diag/` 缺失时自动创建）：
 
 ```bash
 VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub --update-goldens tool/visual/golden_screens_test.dart
@@ -103,12 +105,13 @@ VISUAL_CJK_FONT=/path/to/your-font.ttf bash tools/flutter-test.sh tool/visual/
 ⚠️ 它们是**许可资产**：Noto 走 SIL OFL 1.1（子集，未声明 Reserved Font Name），Roboto 与
 Material Icons 走 Apache 2.0，全文与来源说明在 `app/test/fonts/README.md` 同目录。删之前先想清楚。
 
-**它不进 CI 主流程，只有一条每日巡场。** `.github/workflows/visual.yml` 每天 02:00（北京时间，
+**每日巡场（出图，只报告）不进 CI 主流程，只有这一条。** `.github/workflows/visual.yml` 每天 02:00（北京时间，
 cron 写的是 UTC `0 18 * * *`）跑一次，也可以在 Actions 页手动触发：出图（张数与体积以 job summary 为准）整个上传成
-artifact（留 7 天），job summary 里写出图张数、体积、耗时和日志末行 —— **结论永远是绿的**
-（`continue-on-error: true` 是刻意的）。理由与本地跑法一样直接：图是字体画的，字体换一版、字距
+artifact（留 7 天），job summary 里写出图张数、体积、耗时和日志末行 —— **巡场 `visual` job 的结论永远是绿的**
+（`continue-on-error: true` 是刻意只给它的；同 workflow 的 `golden` 像素金样与 `baseline` 手动刷新 job 是硬门禁，失败即红）。
+理由与本地跑法一样直接：图是字体画的，字体换一版、字距
 微调几百分之一，图就变而 App 一个像素都没坏；拿它当红灯，假红会把真红一起淹掉，几次之后所有人
-学会无视它。它只回答「今天画得出来、画出来几张」，与上一版比像素是下一步的事。
+学会无视它。它只回答「今天画得出来、画出来几张」；像素比对由 `golden` job 负责。
 
 ### 4. 出 APK
 

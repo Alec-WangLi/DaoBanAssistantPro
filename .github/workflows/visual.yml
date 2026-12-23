@@ -1,12 +1,14 @@
 name: visual
 
-# 每日视觉巡场。只报告，不拦截 —— `continue-on-error: true` 是刻意的，别改成 false。
+# 每日视觉巡场（`visual` job）只报告，不拦截 —— 它的 `continue-on-error: true` 是刻意的，别改成 false。
+# （`golden` 像素金样与 `baseline` 不变量基线刷新是手动 job，基准已入库 / 生成要求完整，
+# 失败即红，不带 continue-on-error。）
 #
-# 为什么不拿它当红灯：图是字体画出来的。字体换一版、字距微调几个 hundredth，图就变，
+# 为什么不拿巡场当红灯：图是字体画出来的。字体换一版、字距微调几个 hundredth，图就变，
 # 而 App 一个像素都没坏。真红与假红混在一起，几次之后所有人学会无视这个红 —— 那比不做更糟。
 # 它挡的是另一件事：某个界面今天画崩了（布局溢出、字被静默裁掉），
 # 第二天早上能在 artifact 里看见，不必等用户截图来投诉。
-# 和上一版比像素是下一步的事，这一版只回答「今天画得出来、画出来几张」。
+# 像素比对归 `golden` job（只有 Linux 基准，金样已入库，失败即阻断）。
 
 on:
   schedule:
@@ -150,18 +152,15 @@ jobs:
   # 像素金样：**Linux CI 是唯一基准平台**（Windows / macOS 本机不比对、不提交
   # 跨平台像素；本机只跑 `golden_screens_test.dart` 里的确定性自检）。
   #
+  # 基准已入库：app/tool/visual/goldens/*.png（9 张，Linux runner 生成、逐字节入库）。
+  # 日常比对（update_goldens = false，默认）失败即阻断：**不设 continue-on-error**。
   # 生成 / 更新基准（不自动提交，artifact 下载后人工核对再入库）：
   #   Actions → visual → Run workflow → update_goldens = true
-  #   产物：artifact `visual-goldens-<run>`（app/tool/visual/goldens/*.png）
-  # 日常比对：update_goldens = false（默认）。⚠️ 基准文件尚未入库时该 job 会红 ——
-  # 这是如实信号，不是假红；把 artifact 里的金样提交进仓库后即转绿。
-  # 在基准入库前 `continue-on-error: true` 保持与主视觉 job 一致的「只报告、不染红
-  # 仓库」策略；基准入库后应删掉这一行让它成为硬门禁（见 docs/decisions/ui-rules.md）。
+  #   产物：artifact `visual-goldens-<run>`（仅生成成功时上传；比对模式不上传）
   golden:
-    name: Linux 像素金样（仅 Linux；金样未入库前红属预期）
+    name: Linux 像素金样（仅 Linux；基准已入库，比对失败即阻断）
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -216,8 +215,9 @@ jobs:
               tool/visual/golden_screens_test.dart 2>&1 | tee "$RUNNER_TEMP/golden.log"
           fi
 
-      - name: 上传金样 artifact（仅生成模式）
-        if: always() && inputs.update_goldens == true
+      # 仅生成成功时上传：失败 / 比对模式下不传（不要 if: always()）。
+      - name: 上传金样 artifact（仅生成模式且生成成功）
+        if: success() && inputs.update_goldens == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: visual-goldens-${{ github.run_number }}
@@ -231,12 +231,13 @@ jobs:
   # 2.6、桶集合形态不同、边界键一侧整体通过）。本 job 在 Linux 上跑更新模式，
   # 只替换 linux tap/contrast 切片（windows 切片原样保留），产物上传 artifact
   # （不自动提交）；人审 diff 后提交。
+  # 手动 job 是硬门禁：不设 continue-on-error；测试本身带完整性守卫（未跑满预期
+  # 矩阵 / 有失败时拒绝覆盖基线并失败），失败时不上传任何 JSON（见上传步骤 if）。
   baseline:
     name: Linux 不变量基线（仅手动刷新）
     if: inputs.update_baseline == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -284,8 +285,10 @@ jobs:
           flutter test --reporter expanded tool/visual/visual_invariant_test.dart \
             2>&1 | tee "$RUNNER_TEMP/invariant-baseline.log"
 
-      - name: 上传基线 artifact（不自动提交）
-        if: always()
+      # 只在生成成功（测试通过 = 完整跑满矩阵且已写入）时上传；
+      # 不要 if: always() —— 失败时会把握手/残缺或未改动的旧 JSON 传上去。
+      - name: 上传基线 artifact（不自动提交；仅生成成功时）
+        if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: visual-baseline-${{ github.run_number }}

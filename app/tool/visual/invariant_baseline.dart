@@ -20,9 +20,13 @@
 //   同一份基线文件、同一套比较规则，两平台各自与本平台切片比。
 //
 // 计数口径：单配置内同一签名/量级的出现次数，跨配置取**最大值**（与旧版
-// schema 1 一致）。同一签名若开始出现在另一个配置、而单配置次数不增，不会
-// 触发红 —— 这是控制 JSON 体积的已知局限（见 ui-rules）；新身份、新量级、
-// 次数激增与消失都会红。
+// schema 1 一致）。同一签名跨配置不合并：若开始出现在另一个配置、而单配置次数
+// 不增，不会触发红 —— 这是控制 JSON 体积的已知局限（见 ui-rules 与基线 note）；
+// 新身份、新量级、次数激增与消失都会红。
+//
+// 更新完整性守卫：`VISUAL_BASELINE_UPDATE=1` 只有在**本轮成功跑满预期矩阵**
+// 时才允许覆盖基线（`baselineUpdateIncompleteReason`）；残缺运行（过滤 / 失败 /
+// 异常中断）会拒绝写入，避免把没跑到的既有缺陷当「已修复」删掉。
 
 import 'dart:io' show Platform;
 
@@ -454,6 +458,25 @@ Map<String, dynamic> _encodeMeasuredSlices(
   return out;
 }
 
+/// 更新模式完整性守卫：`VISUAL_BASELINE_UPDATE=1` 只有在本轮**成功跑满预期
+/// 矩阵**时才允许覆盖基线。`completedConfigs` 只统计正常跑完的配置（用例中途
+/// 失败 / 抛错 / 被 `--plain-name` 过滤掉一部分都不会计入）。
+/// 返回 null 表示完整；否则返回拒绝原因（调用方在写文件前 `fail`）。
+String? baselineUpdateIncompleteReason({
+  required int completedConfigs,
+  required int expectedConfigs,
+}) {
+  if (expectedConfigs <= 0) {
+    return '预期配置数 $expectedConfigs 非法（矩阵为空？）—— 拒绝覆盖基线。';
+  }
+  if (completedConfigs != expectedConfigs) {
+    return '本轮只成功跑完 $completedConfigs / $expectedConfigs 个配置，'
+        '拒绝覆盖基线（残缺运行会把没跑到的既有缺陷当「已修复」删掉）；'
+        '请完整重跑 tool/visual/visual_invariant_test.dart（不要加 --plain-name / 过滤路径）后再更新。';
+  }
+  return null;
+}
+
 /// 编码 schema 2 基线。`platform` 是本次实跑平台：
 ///   - overflow / text：平台无关，整体以本次实测替换；
 ///   - tap / contrast：量级按平台切片，只替换 `platform` 切片；`previous` 里
@@ -519,9 +542,12 @@ Map<String, dynamic> encodeInvariantBaseline(
         'tap/contrast 的身份跨平台稳定，量级按平台切片分别校准：实证 Windows/Linux '
         'tap 尺寸差 0.1~1dp 且个别量级一侧缺失，contrast 同键比值差最大 2.6、桶集合形态不同、'
         '边界键一侧整体通过 —— 统一容差无法同时压住，按平台校准才能在共用一份基线时'
-        '如实反映每个平台的新增/恶化/修复。计数为单配置最大出现次数。'
+        '如实反映每个平台的新增/恶化/修复。计数为单配置内同一签名/量级的最大出现次数'
+        '（已知局限：跨配置同签名不合并 —— 同一签名/量级若开始出现在另一配置、而单配置'
+        '次数不增，不触发红；新身份、新量级、次数激增与消失仍会红）。'
         '由 visual_invariant_test.dart 的 VISUAL_BASELINE_UPDATE=1 完整运行生成'
-        '（只替换当前平台 tap/contrast 切片）；新增/恶化/修复都会让护栏红，修复后按提示更新基线。',
+        '（只替换当前平台 tap/contrast 切片；残缺 / 有失败的本轮运行拒绝覆盖基线）；'
+        '新增/恶化/修复都会让护栏红，修复后按提示更新基线。',
     'screens': screens,
   };
 }

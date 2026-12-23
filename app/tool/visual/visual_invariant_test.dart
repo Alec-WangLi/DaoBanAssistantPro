@@ -40,6 +40,8 @@
 //
 // 生成 / 更新基线（只允许在「对当前代码的完整运行」后做，并人审 diff）：
 //   VISUAL_BASELINE_UPDATE=1 bash tools/flutter-test.sh --no-pub tool/visual/visual_invariant_test.dart
+// 更新模式带完整性守卫：本轮未成功跑满预期矩阵（用例失败 / 过滤 / 中途退出）时
+// **拒绝覆盖基线**并直接失败（`baselineUpdateIncompleteReason`）。
 // 更新只替换**当前平台**的 tap / contrast 切片（保留另一平台切片）；Linux CI 刷新走
 // `.github/workflows/visual.yml` 的 `update_baseline=true`（上传 artifact，不自动提交）。
 // 诊断：`VISUAL_PLATFORM_OVERRIDE=linux` 可拿本机实际结果去比另一个平台的切片
@@ -88,6 +90,15 @@ const List<String> kInvariantDarkSlugs = <String>[
   '05_todos',
   '06_alarm',
   '07_profile',
+];
+
+/// 受测语言（浅色 / 深色共用）。
+const List<String> kInvariantLanguages = <String>['zh', 'en'];
+
+/// 深色只跑标准 / 特大两档（理由见文件头）。
+const List<AppFontSize> kInvariantDarkFontSizes = <AppFontSize>[
+  AppFontSize.standard,
+  AppFontSize.extraLarge,
 ];
 
 /// 基线文件路径（相对 `app/`，与 flutter test 的工作目录一致）。
@@ -378,6 +389,12 @@ void main() {
         <String, int>{'<=2.0': 1});
     expect(decoded.contrast['01_calendar']![others]!['linux'],
         <String, int>{'<=1.1': 1});
+    // note 写明计数口径的已知局限（单配置最大出现次数、跨配置同签名不合并）。
+    final note = '${encoded['note']}';
+    expect(note, contains('已知局限'));
+    expect(note, contains('跨配置同签名不合并'));
+    expect(note, contains('单配置内同一签名/量级的最大出现次数'));
+    expect(note, contains('残缺'));
     expect(decoded.tap['01_calendar']![tapId]!['windows'],
         <String, int>{'40x40': 1});
     expect(decoded.tap['01_calendar']![tapId]!['linux'],
@@ -413,6 +430,28 @@ void main() {
     );
   });
 
+  test('自证：更新模式必须跑满预期矩阵才允许覆盖基线', () {
+    // 完整跑完 → 放行（正常更新流程不被误伤）。
+    expect(
+        baselineUpdateIncompleteReason(completedConfigs: 1312, expectedConfigs: 1312),
+        isNull);
+    // 少跑（--plain-name 过滤 / 中途失败 / 提前退出）→ 拒绝，并写清计数与原因。
+    final missing = baselineUpdateIncompleteReason(
+        completedConfigs: 1311, expectedConfigs: 1312);
+    expect(missing, isNotNull);
+    expect(missing, contains('1311 / 1312'));
+    expect(missing, contains('拒绝覆盖基线'));
+    // 多出来（预期数算错 / 矩阵重复）同样不算完整 —— 必须精确相等。
+    expect(
+        baselineUpdateIncompleteReason(completedConfigs: 1313, expectedConfigs: 1312),
+        isNotNull);
+    // 空矩阵 / 非法预期数不能把 0 == 0 当完整。
+    expect(baselineUpdateIncompleteReason(completedConfigs: 0, expectedConfigs: 0),
+        isNotNull);
+    expect(baselineUpdateIncompleteReason(completedConfigs: 0, expectedConfigs: -1),
+        isNotNull);
+  });
+
   test('视觉工装时钟固定在 kAnchor（禁止墙钟漂移）', () {
     // useFixedNow() 必须在 main() 里注册；否则「还有 N 小时」一类倒计时会在
     // 整点前后变字，基线 / 金样 / 截图随之漂移（2026-12-23 实测踩到 18:30 翻字）。
@@ -438,6 +477,18 @@ void main() {
   final MeasuredActualTally actualTap = <String, Map<String, Map<String, int>>>{};
   // slug → 稳定身份 → 对比度桶 → 单配置最大出现次数
   final MeasuredActualTally actualContrast = <String, Map<String, Map<String, int>>>{};
+  // 更新模式完整性守卫用：正常跑完（runConfig 未抛错）的配置数。
+  int completedConfigs = 0;
+  // 本轮预期配置总数：与下方循环用同一组常量推导（改循环必须同步改这里）。
+  final int expectedConfigs =
+      kInvariantCoreSlugs.length *
+              kDeviceMatrix.length *
+              AppFontSize.values.length *
+              kInvariantLanguages.length +
+          kInvariantDarkSlugs.length *
+              kDeviceMatrix.length *
+              kInvariantDarkFontSizes.length *
+              kInvariantLanguages.length;
 
   Future<void> runConfig(
     WidgetTester tester, {
@@ -510,6 +561,8 @@ void main() {
       await teardownVisual(tester);
       await db.close();
     }
+    // 只有整个 runConfig 正常走完才计数（try / finally 任一处抛错都不会到这一行）。
+    completedConfigs++;
   }
 
   // 浅色：核心屏 × 全矩阵 × 四档 App 字号 × 中 / 英。
@@ -517,7 +570,7 @@ void main() {
     final screen = visualScreens.firstWhere((s) => s.slug == slug);
     for (final device in kDeviceMatrix) {
       for (final fontSize in AppFontSize.values) {
-        for (final language in const <String>['zh', 'en']) {
+        for (final language in kInvariantLanguages) {
           testWidgets(
               '${screen.title} · ${device.id} · ${fontSize.name} · $language · light',
               (tester) async {
@@ -540,11 +593,8 @@ void main() {
   for (final slug in kInvariantDarkSlugs) {
     final screen = visualScreens.firstWhere((s) => s.slug == slug);
     for (final device in kDeviceMatrix) {
-      for (final fontSize in const <AppFontSize>[
-        AppFontSize.standard,
-        AppFontSize.extraLarge,
-      ]) {
-        for (final language in const <String>['zh', 'en']) {
+      for (final fontSize in kInvariantDarkFontSizes) {
+        for (final language in kInvariantLanguages) {
           testWidgets(
               '${screen.title} · ${device.id} · ${fontSize.name} · $language · dark',
               (tester) async {
@@ -573,6 +623,12 @@ void main() {
     );
     final platform = Platform.operatingSystem;
     if (update) {
+      // 完整性守卫：本轮未成功跑满预期矩阵时拒绝覆盖基线（文件保持原样）。
+      final incomplete = baselineUpdateIncompleteReason(
+        completedConfigs: completedConfigs,
+        expectedConfigs: expectedConfigs,
+      );
+      if (incomplete != null) fail('[visual-invariant] $incomplete');
       InvariantBaseline? previous;
       if (file.existsSync()) {
         try {
@@ -604,7 +660,8 @@ void main() {
           .expand((m) => m.keys)
           .length;
       stdout.writeln('[visual-invariant] 基线已写入 ${file.path}'
-          '（平台 $platform：overflow/text $neutralCount 签名，tap $tapCount 量级，'
+          '（平台 $platform，跑满 $completedConfigs / $expectedConfigs 配置：'
+          'overflow/text $neutralCount 签名，tap $tapCount 量级，'
           'contrast $contrastCount 量级；其它平台 tap/contrast 切片原样保留）');
       return;
     }

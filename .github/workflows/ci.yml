@@ -235,7 +235,9 @@ jobs:
   # 量级一侧缺失；对比度同键比值差最大 2.6、桶集合形态不同、边界键一侧整体
   # 通过）。现在 schema 2 基线把身份与量级拆开：overflow/text 精确签名；
   # tap/contrast 身份跨平台稳定、量级按平台（windows / linux）分片分别校准；
-  # 两平台共用同一份 known_defects.json，各与本平台切片比、各自全绿。
+  # 两平台共用同一份 known_defects.json，各与本平台切片比 —— Windows 本机
+  # 已实跑通过，Linux CI 亦已实跑通过（2026-12-23 run 51325384520 +4367；
+  # 本轮加 1 条更新完整性自证后本地 +4368）。
   visual-invariants:
     name: 视觉矩阵不变量（设备矩阵 / 文字 / 触控 / 对比度）
     runs-on: ubuntu-latest
