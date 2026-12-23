@@ -345,6 +345,19 @@ void main() {
       'WidgetVariant.WORK',
       'wg_wc_',
     ];
+    // 「按扩展名剥注释 + 扫死词」与真实扫描共用同一函数；自证直接调它，
+    // 不再拿 `dead` 里的词去拼样本字符串（那样恒真、与扫描逻辑无关）。
+    List<String> hitsIn(String path, String text) {
+      final code = path.endsWith('.xml')
+          ? _stripXmlComments(text)
+          : path.endsWith('.kt')
+              ? _stripKotlinComments(text)
+              : text
+                  .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), ' ')
+                  .replaceAll(RegExp(r'//[^\n]*'), ' ');
+      return [for (final d in dead) if (code.contains(d)) '$path: $d'];
+    }
+
     final offenders = <String>[];
     for (final root in roots) {
       final dir = Directory(root);
@@ -356,22 +369,31 @@ void main() {
             path.endsWith('.dart'))) {
           continue;
         }
-        final text = f.readAsStringSync();
-        // 剥注释后扫描（本文件已删的死符号出现在注释里也算残留线索；这里只看代码）。
-        final code = path.endsWith('.xml')
-            ? _stripXmlComments(text)
-            : path.endsWith('.kt')
-                ? _stripKotlinComments(text)
-                : text.replaceAll(RegExp(r'//[^\n]*'), '');
-        for (final d in dead) {
-          if (code.contains(d)) offenders.add('$path: $d');
-        }
+        offenders.addAll(hitsIn(path, f.readAsStringSync()));
       }
     }
     expect(offenders, isEmpty,
         reason: '现役源码仍引用已删除的 4×2 符号/资源：${offenders.join('、')}');
-    // 自证：判据对真实死串有鉴别力。
-    expect(dead.any((d) => 'WidgetRenderer.workCard(WidgetVariant.WORK)'.contains(d)),
-        true);
+
+    // 自证（同一 hitsIn 函数）：
+    // ① 含死符号的代码样本 → 报 offender（非空且点名该死词）。
+    final ktHit = hitsIn('Sample.kt', 'val v = WidgetVariant.WORK');
+    expect(ktHit.length, 1);
+    expect(ktHit.single, contains('WidgetVariant.WORK'));
+    expect(hitsIn('Values.xml', '<string name="widget_work_name">x</string>').length, 1);
+    expect(hitsIn('Renderer.dart', 'final x = widget_work_card;').length, 1);
+    // ② 只在注释里的死词 → 剥注释后不报（Kotlin 行/块注释、XML 注释、Dart 注释）。
+    expect(
+        hitsIn('Sample.kt', '// WidgetVariant.WORK\n/* WORK_CARD_DESIGN_H */'),
+        isEmpty);
+    expect(hitsIn('Sample.xml', '<!-- widget_work_card WorkWidgetProvider -->'),
+        isEmpty);
+    expect(hitsIn('Sample.dart', '// widget_preview_block\n/* wg_wc_root */'),
+        isEmpty);
+    // ③ 干净样本 → 空。
+    expect(hitsIn('Clean.kt', 'val v = WidgetRenderer.render(ctx, snap, TODAY, id)'),
+        isEmpty);
+    expect(hitsIn('Clean.xml', '<TextView android:id="@+id/wg_tc_work_hours" />'),
+        isEmpty);
   });
 }
