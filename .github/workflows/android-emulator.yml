@@ -1,0 +1,152 @@
+name: android-emulator
+
+# 夜间模拟器矩阵（批次 3，无真机时的第三层）—— 在 GitHub-hosted 的 **ubuntu-latest** 上
+# 用 KVM 启动真实 Android 模拟器（x86_64，AOSP default 镜像），跑 app/integration_test 的
+# 冷启动 + 底栏四页切换冒烟。它兜的是 `flutter test`（不碰 Android 运行时）与 Robolectric
+# JVM 探针（不碰真实 Android 框架/进程）都照不到的那一层：装得上、起得来、首屏画得出、
+# 导航没断。业务正确性仍靠 `flutter test` 与 `tool/visual`。
+#
+# 平台选择来自探针（.github/workflows/emulator-probe.yml；run 51342584543，数据见
+# docs/decisions/emulator-testing.md）：
+#   · ubuntu-latest + udev 放开 /dev/kvm：API 30 x86_64 启动成功（外层 78s / job 86s）→ 本矩阵用它。
+#   · windows-latest：WHPX 可用、API 30 x86_64 成功（180s）→ 可行，但未纳入 nightly。
+#   · macos-latest：上次探针 15m01s 被 cancelled（steps 为空，原因未明）→ 不用。
+#   · ubuntu-latest-4-cores：本仓无 larger runner 配额（排队无 runner 接单）→ 不用。
+#
+# 前提（少这一步模拟器必起不来）：ubuntu-latest 的 /dev/kvm 默认 crw-rw---- root:kvm、
+# runner 不在 kvm 组，必须先加 udev 规则放开到 0666（android-emulator-runner README 的标准前置）。
+#
+# 只走 schedule + workflow_dispatch：不挂 push / PR（每次要下系统镜像 + Gradle 构建 + 起模拟器）。
+#
+# 手动触发（REST API 按文件名 + ref；`gh workflow run` 按默认分支解析 → 404）：
+#   gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta
+#   只跑某些档： -F 'inputs[api_levels]=30'  或  -F 'inputs[api_levels]=26,36'
+# 本地等价（先起好模拟器并 adb devices 可见）：API_LEVEL=30 bash scripts/run-emulator-smoke.sh
+
+on:
+  schedule:
+    # 03:00 北京时间 = 19:00 UTC（前一天）；与 visual.yml 的 18:00 UTC 错开。
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+    inputs:
+      api_levels:
+        description: '逗号分隔的 API 档（默认 26,30,36；每档一个 job）'
+        required: false
+        default: '26,30,36'
+        type: string
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+# 最小权限：只读仓库内容（artifact 走 actions 自己的 token，不需要写权限）。
+permissions:
+  contents: read
+
+env:
+  # 与 ci.yml / visual.yml / android-lint.yml 同一版；改一处要同时改其它处。
+  FLUTTER_VERSION: '3.47.2'
+  TZ: Asia/Shanghai
+
+jobs:
+  emulator-smoke:
+    name: 模拟器冒烟（API ${{ matrix.api-level }}）
+    runs-on: ubuntu-latest
+    # 拆开算：环境 + 镜像下载 + 启动约 3–5 分钟，首次 Gradle 构建 + 装包 + 测试约 5–10 分钟。
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # 26 = minSdk；30 = 探针验证档；36 = 较新 API（与 targetSdk 同代）。
+        # system-images;android-{26,30,36};default;x86_64 在 Google sys-img 仓库里都存在。
+        api-level: ${{ fromJSON(format('[{0}]', inputs.api_levels || '26,30,36')) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          # 与 android-lint.yml 同一版（Gradle / AGP 9 构建；Robolectric 那套 JDK 21 只给 JVM 测试）。
+          java-version: '17'
+
+      # 同 android-lint.yml：不用 android-actions/setup-android（它的 v3 会装已下架的 `tools` 包）。
+      # 只补 compileSdk / build-tools；模拟器所需的 emulator / system image 由下面 action 自己装。
+      - name: Android SDK 组件
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platforms;android-37.0" "build-tools;36.0.0"
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub 缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: gradle 缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      # 模拟器是 x86_64，而仓库默认只打 arm64-v8a（app/android/app/build.gradle.kts 的
+      # emulatorAbi 开关）。只改本次 CI 工作区的 gradle.properties（不提交），
+      # 正式构建不设它，release 仍单 ABI arm64-v8a。
+      - name: 放开 x86_64 原生库（仅本次 CI 工作区）
+        working-directory: app
+        run: echo "emulatorAbi=x86_64" >> android/gradle.properties
+
+      # 探针验证过的标准前置：把 /dev/kvm 放开到 0666（不加这条，模拟器报
+      # "This user doesn't have permissions to use KVM (/dev/kvm)"）。
+      - name: 放开 /dev/kvm 权限（udev 规则）
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: API ${{ matrix.api-level }} 模拟器上跑 integration_test 冒烟
+        id: emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          # action 的 script 逐行 sh -c 执行且继承 step env —— 脚本靠这个命名输出目录。
+          API_LEVEL: ${{ matrix.api-level }}
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: default
+          arch: x86_64
+          emulator-boot-timeout: 420
+          # 禁止回退纯软件模拟：KVM 不可用时立刻失败（信号明确），不软模拟耗到超时。
+          disable-linux-hw-accel: 'false'
+          # 单行；日志 / logcat / 截图与断言细节在仓库脚本里（scripts/run-emulator-smoke.sh）。
+          script: bash scripts/run-emulator-smoke.sh
+
+      # 失败也要把测试日志 / logcat / 截图带出来 —— 恰恰是失败那天最需要它们。
+      - name: 上传测试日志 / logcat / 截图
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: emulator-smoke-api${{ matrix.api-level }}-run${{ github.run_number }}
+          path: ${{ runner.temp }}/emulator-smoke-${{ matrix.api-level }}/
+          retention-days: 7
+          if-no-files-found: warn

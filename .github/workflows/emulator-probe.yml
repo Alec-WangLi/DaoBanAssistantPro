@@ -4,26 +4,31 @@ name: emulator-probe
 # Android 模拟器硬件加速地跑起来、起一次多久。结果决定 android-emulator.yml 的 runner 标签、
 # API 档位与超时。探针只读、不产出 artifact。
 #
-# 已知实测（2026-12-23，run 51337718755 / 51339394221）：
-#   · ubuntu-latest：/dev/kvm 存在但是 crw-rw---- root:kvm、runner 不在 kvm 组
-#     （KVM_DEV=present-not-rw、VIRT_FLAG_LINES=8、nproc=4）→ 模拟器报
+# 实测结论（2026-12-23，run 51337718755 / 51339394221 / 51342584543；详表见 docs/decisions/emulator-testing.md）：
+#   · ubuntu-latest：/dev/kvm 存在但 crw-rw---- root:kvm、runner 不在 kvm 组
+#     （KVM_DEV=present-not-rw、VIRT_FLAG_LINES=8、nproc=4）。首批漏了 udev 规则 → 模拟器报
 #     `x86_64 emulation currently requires hardware acceleration!` 与
-#     `CPU acceleration status: This user doesn't have permissions to use KVM (/dev/kvm)`。
-#     那是**权限**不是「没有嵌套虚拟化」：action README 的标准前置步骤就是加 udev 规则把
-#     /dev/kvm 放开到 0666（首批探针漏了这一步）。probe-linux 现在补上该规则后复测。
-#   · ubuntu-latest-4-cores：job 排队 ≥6 分钟无 runner 接单（本仓账号无 larger runner 配额）
-#     → 已从本探针移除。
-#   · reactivecircus/android-emulator-runner v2.38.0 不支持 Windows：src/main.ts:39-41 对
-#     win32 直接 throw `Unsupported virtual machine: please use either macos or ubuntu VM.`
+#     `This user doesn't have permissions to use KVM (/dev/kvm)`；补上 README 的标准前置 udev 规则
+#     （放开到 0666）后 KVM_DEV_AFTER_RULE=kvm-rw，API 30 x86_64 启动成功：
+#     PROBE_SDK=30 / PROBE_ABI=x86_64 / PROBE_RELEASE=11 / PROBE_GUEST_UPTIME_S=24.59 /
+#     PROBE_OUTER_ELAPSED_S=78（job 86s）。→ 夜间模拟器矩阵 android-emulator.yml 就用它。
+#   · windows-latest：WIN_WHXP_FEATURE=Enabled、`emulator -accel-check` = WHPX(10.0.26100) usable；
+#     API 30 x86_64 成功：PROBE_GUEST_UPTIME_S=95.13 / PROBE_OUTER_ELAPSED_S=180（job 3m18s）。
+#     → 可行但未纳入 nightly（只进文档结论）。
+#   · macos-latest：run 51342584543 中该 job 13:21:41→13:36:42 恰好 15m01s 被 cancelled，
+#     steps 为空、日志 BlobNotFound，原因未定位（疑似 arm64 模拟器卡死 / runner 失联）。
+#     → probe_macos 默认关，nightly 不用。
+#   · ubuntu-latest-4-cores：job 排队 ≥6 分钟无 runner 接单（本仓无 larger runner 配额）→ 已移除。
+#   · reactivecircus/android-emulator-runner v2.38.0 不支持 Windows：src/main.ts:39-41 对 win32 直接
+#     throw `Unsupported virtual machine: please use either macos or ubuntu VM.`
 #     → probe-windows 不经过该 action，直接用 runner 预装 SDK 的 sdkmanager/avdmanager/emulator/adb。
 #   · 该 action 的 script 按行拆开、每行单独 `sh -c` 执行（src/script-parser.ts）：script 里
 #     每行必须自包含（变量不跨行，不能写跨行 if/for/{...} 块）。
 #
 # 触发（REST API 按文件名 + ref；`gh workflow run` 按默认分支解析，本 workflow 只在 beta → 404）：
 #   gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/emulator-probe.yml/dispatches -f ref=beta
-# 默认三个 job 全跑；单独跳过某一个（例如只探 macOS）：
-#   -F 'inputs[probe_linux]=false' -F 'inputs[probe_windows]=false'
-# 注意 macOS runner 分钟数对公开仓库免费但单价高；三个 job 都只起一次 API 30 探针。
+# 默认只跑 Linux + Windows（已验证两档）；macOS 需显式打开（单价高且上次取消原因未明）：
+#   -F 'inputs[probe_macos]=true'
 
 on:
   workflow_dispatch:
@@ -34,9 +39,9 @@ on:
         default: true
         type: boolean
       probe_macos:
-        description: 'macOS arm64（HVF）：android-emulator-runner + API 30 arm64-v8a'
+        description: 'macOS arm64（HVF）：上次 cancelled 原因未明，默认关；要复测显式置 true'
         required: false
-        default: true
+        default: false
         type: boolean
       probe_windows:
         description: 'Windows x86_64（WHPX）：不经 action，sdkmanager/emulator/adb 直起 API 30 x86_64'

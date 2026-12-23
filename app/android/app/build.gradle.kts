@@ -13,6 +13,12 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// 夜间模拟器集成测试（.github/workflows/android-emulator.yml，x86_64 AVD）需要在 debug 包里
+// 保留 x86_64 原生库：CI 在 app/android/gradle.properties 追加 `emulatorAbi=x86_64`
+// （或命令行 -PemulatorAbi=x86_64）。不设时与历史完全一致 —— 只 arm64-v8a；正式构建脚本
+// 从不设它，release 产物仍是单 ABI arm64-v8a。详见 docs/decisions/emulator-testing.md。
+val emulatorAbi = (project.findProperty("emulatorAbi") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "com.daoban.shiftassistantpro"
     // 37 = flutter_local_notifications 23 要求的最低 compileSdk（flutter.compileSdkVersion
@@ -41,8 +47,9 @@ android {
         versionName = flutter.versionName
 
         // 只打包 arm64-v8a 原生库（含第三方插件的 .so），真正实现单 ABI 瘦身。
+        // emulatorAbi 打开时把该 ABI 加进过滤（模拟器集成测试用 x86_64）。
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += (emulatorAbi ?: "arm64-v8a")
         }
     }
 
@@ -77,9 +84,14 @@ android {
 
     // 只保留 arm64-v8a 的第三方原生库（Flutter 自身已由 --target-platform 控制），
     // 避免 32 位设备「能安装但运行时找不到 libflutter.so 而崩溃」。
+    // emulatorAbi 打开时不再剔除 x86_64（模拟器集成测试要它）。
     packaging {
         jniLibs {
-            excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**")
+            excludes += if (emulatorAbi != null) {
+                listOf("lib/armeabi-v7a/**")
+            } else {
+                listOf("lib/armeabi-v7a/**", "lib/x86_64/**")
+            }
         }
     }
 

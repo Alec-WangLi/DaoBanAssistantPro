@@ -117,7 +117,30 @@ artifact（留 7 天），job summary 里写出图张数、体积、耗时和日
 
 见下一节。要分发的那一份**只能在主 checkout 里构建**，理由见末尾第 ② 条。
 
-### 5. 七条最贵的坑
+### 5. 模拟器集成测试（夜间矩阵，可选）
+
+`.github/workflows/android-emulator.yml` 每天 03:00（北京时间）在 GitHub-hosted `ubuntu-latest` 上用 KVM 起真实
+Android 模拟器（x86_64，`default` 镜像，API 26 / 30 / 36 三档并发），跑 `app/integration_test/app_smoke_test.dart`：
+冷启动进主壳 + 底栏四页切换冒烟。也可手动触发（REST API，按文件名 + `ref=beta`）：
+
+```bash
+gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta
+gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta -F 'inputs[api_levels]=30'
+```
+
+本地等价（自己起好 x86_64 模拟器、`adb devices` 可见，并在 `app/android/gradle.properties` 临时追加
+`emulatorAbi=x86_64` 放开 x86_64 原生库 —— 不提交；正式构建不设它，release 仍单 ABI arm64-v8a）：
+
+```bash
+API_LEVEL=30 bash scripts/run-emulator-smoke.sh
+```
+
+每档 job 失败时也会上传 artifact（`device.txt` / `integration-test.log` / `logcat.txt` / `screen.png`，留 7 天）。
+平台取舍与探针数据（ubuntu-latest 需 udev 放开 `/dev/kvm`；Windows 的 WHPX 可行但未 nightly 化；macOS 探针 cancelled）、
+要看的信号与**模拟器 ≠ 真机**的边界见 `docs/decisions/emulator-testing.md`。这条不进默认 `flutter test` 也不动
+`EXPECTED_TESTS`。
+
+### 6. 七条最贵的坑
 
 | 现象 | 真正的原因 | 怎么办 |
 |---|---|---|
@@ -221,6 +244,7 @@ app/android/app/src/main/kotlin/com/daoban/shiftassistantpro/
   ShiftWidgetBase.kt · ShiftWidgets.kt + WeekStripWidgetProvider / TodayCardWidgetProvider / MonthWidgetProvider
   WidgetRenderer.kt · WidgetChip.kt · WidgetStore.kt · WidgetVariant.kt · WidgetRefreshScheduler.kt · WidgetRefreshReceiver.kt
 app/test/                 单测（只增不减）；app/tool/visual/ 是视觉工装（屏单 + 字号护栏）
+app/integration_test/     模拟器冒烟（夜间 android-emulator.yml 跑；不进默认 flutter test）
 ```
 
 完整版图（按模块说明与守卫用例）见 `AGENTS.md` 的「目录架构地图」。

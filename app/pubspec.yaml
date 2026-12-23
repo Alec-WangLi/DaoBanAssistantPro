@@ -39,6 +39,10 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # 夜间模拟器矩阵（.github/workflows/android-emulator.yml）的端到端冒烟入口：
+  # `flutter test integration_test -d <emulator>` 在真实 Android 模拟器上跑。
+  integration_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.17.2
