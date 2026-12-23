@@ -25,11 +25,15 @@ import '../../data/app_repository.dart';
 import '../../domain/piece_work.dart';
 import '../../domain/salary_calc.dart';
 import '../../domain/salary_config.dart';
+import '../../domain/salary_items.dart';
 import '../../state/app_settings.dart';
 import 'salary_ai_screen.dart';
 import 'salary_piece_reverse_sheets.dart';
+import 'salary_template_wizard.dart';
 
 part 'salary_settings_sections.dart';
+part 'salary_settings_template.dart';
+part 'salary_settings_template_items.dart';
 
 /// 工资设置页的表单件集合：持有所有文本控制器与各开关的当前值，保存时经
 /// `parseYuanToCents` 校验并写回 `salaryConfig` prefs JSON。
@@ -59,6 +63,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
   late TextEditingController _nameCtrl;
   bool _saving = false;
   bool _showExample = false;
+
+  /// 模板布局的「高级设置」折叠（默认收起）。
+  bool _showAdvanced = false;
 
   /// part 里的 extension 不能直接调 `setState`（protected），经此转发。
   void _setState(VoidCallback fn) => setState(fn);
@@ -98,6 +105,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       'daily': _yuan(c.dailyRateCents),
       'otCustom': _yuan(c.overtimeBaseCustomCents),
       'socialManual': _yuan(c.socialBaseManualCents),
+      'housingManual': _yuan(c.housingBaseManualCents),
+      'housingMin': _yuan(c.housingBaseMinCents),
+      'housingMax': _yuan(c.housingBaseMaxCents),
       'socialMin': _yuan(c.socialBaseMinCents),
       'socialMax': _yuan(c.socialBaseMaxCents),
       'taxSpecial': _yuan(c.taxSpecialMonthlyCents),
@@ -230,6 +240,10 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       overtimeBaseCustomCents:
           cents('otCustom', b.overtimeBaseCustomCents),
       socialBaseManualCents: cents('socialManual', b.socialBaseManualCents),
+      housingBaseManualCents:
+          cents('housingManual', b.housingBaseManualCents),
+      housingBaseMinCents: cents('housingMin', b.housingBaseMinCents),
+      housingBaseMaxCents: cents('housingMax', b.housingBaseMaxCents),
       socialBaseMinCents: cents('socialMin', b.socialBaseMinCents),
       socialBaseMaxCents: cents('socialMax', b.socialBaseMaxCents),
       taxSpecialMonthlyCents:
@@ -284,6 +298,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     final daily = _parseCents('daily');
     final otCustom = _parseCents('otCustom');
     final socialManual = _parseCents('socialManual');
+    final housingManual = _parseCents('housingManual');
+    final housingMin = _parseCents('housingMin');
+    final housingMax = _parseCents('housingMax');
     final socialMin = _parseCents('socialMin');
     final socialMax = _parseCents('socialMax');
     final taxSpecial = _parseCents('taxSpecial');
@@ -318,6 +335,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       (daily, L10n.salaryDailyRateLabel),
       (otCustom, L10n.salaryOvertimeBaseCustomLabel),
       (socialManual, L10n.salarySocialBaseManualLabel),
+      (housingManual, L10n.salaryHousingBaseManualLabel),
+      (housingMin, L10n.salaryHousingBaseMinLabel),
+      (housingMax, L10n.salaryHousingBaseMaxLabel),
       (socialMin, L10n.salarySocialMinLabel),
       (socialMax, L10n.salarySocialMaxLabel),
       (taxSpecial, L10n.salaryTaxSpecialLabel),
@@ -381,6 +401,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       leaveSickPercent: leaveSick,
       leaveOtherPercent: leaveOther,
       socialBaseManualCents: socialManual,
+      housingBaseManualCents: housingManual,
+      housingBaseMinCents: housingMin,
+      housingBaseMaxCents: housingMax,
       socialBaseMinCents: socialMin,
       socialBaseMaxCents: socialMax,
       pensionBp: (pension! * 100).round().clamp(0, 10000),
@@ -422,6 +445,8 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_cfg.templateId.isNotEmpty) ..._templateBody(context) else ...[
+        _templateEntryCard(context),
         _section(L10n.salaryAiTitle),
         _aiHelperGroup(),
         _section(L10n.salaryExampleTitle),
@@ -576,6 +601,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
                 .setShowSalaryOnWidget(v),
           ),
         ]),
+        ],
         const SizedBox(height: AppTokens.spaceLg),
         GlassActionButton(
           key: const Key('salary-save-button'),

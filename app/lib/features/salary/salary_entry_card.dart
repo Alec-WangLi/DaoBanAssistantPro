@@ -70,6 +70,13 @@ class SalaryEntryCard extends ConsumerWidget {
                   configured ? L10n.salaryEntryHint : L10n.salaryNoConfigBody,
                   style: AppTokens.microText.copyWith(color: muted),
                 ),
+                if (!configured) ...[
+                  const SizedBox(height: AppTokens.gapHair),
+                  Text(
+                    L10n.salaryTemplateEntryHint,
+                    style: AppTokens.microText.copyWith(color: muted),
+                  ),
+                ],
               ],
             ),
           ),

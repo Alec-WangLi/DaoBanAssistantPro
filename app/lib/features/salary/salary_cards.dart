@@ -13,6 +13,7 @@ import '../../domain/salary_calc.dart';
 import '../../domain/salary_config.dart';
 import '../stats/stats_section_header.dart';
 import 'salary_settings_screen.dart';
+import 'salary_template_wizard.dart';
 
 /// 空状态：还没填过任何东西时引导去设置。
 class SalaryNoConfigCard extends StatelessWidget {
@@ -36,8 +37,18 @@ class SalaryNoConfigCard extends StatelessWidget {
               style: AppTokens.rowSecondary.copyWith(color: muted)),
           const SizedBox(height: AppTokens.spaceLg),
           GlassActionButton(
-            key: const Key('salary-open-settings'),
+            key: const Key('salary-template-start'),
             variant: GlassActionVariant.primary,
+            label: L10n.salaryTemplateEntryAction,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                  builder: (_) => const SalaryTemplateWizardScreen()),
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          GlassActionButton(
+            key: const Key('salary-open-settings'),
             label: L10n.salaryNoConfigAction,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(

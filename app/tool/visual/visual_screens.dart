@@ -58,6 +58,8 @@ import 'package:shiftassistantpro/features/salary/salary_ai_preview.dart';
 import 'package:shiftassistantpro/features/salary/salary_ai_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
+import 'package:shiftassistantpro/features/salary/salary_template_wizard.dart';
+import 'package:shiftassistantpro/domain/salary_items.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
 import 'package:shiftassistantpro/features/stats/export_sheet.dart';
 import 'package:shiftassistantpro/features/stats/stats_screen.dart';
@@ -193,8 +195,53 @@ Map<String, Object> screenExtraPrefs(String slug) => switch (slug) {
           'salaryEnabled': true,
           'salaryConfig': _salaryVisualBriefAutoConfigJson(),
         },
+      // v0.15.17 批次 2：模板向导（选模板步，预选标准月薪）与模板化设置页
+      // （勾项 / 自定义加减项 / 高级折叠）。样本全部虚构。
+      '123_salary_template_wizard' || '124_salary_settings_template' =>
+        <String, Object>{
+          'supporterUnlocked': true,
+          'salaryEnabled': true,
+          'salaryConfig': _salaryVisualTemplateConfigJson,
+        },
       _ => const <String, Object>{},
     };
+
+/// 工资模板化设置样本（v0.15.17 批次 2，123 / 124）：标准月薪模板 +
+/// 已勾项 + 自定义加减项 + 公积金基数（全部虚构）。
+final String _salaryVisualTemplateConfigJson = jsonEncode(const SalaryConfig(
+  mode: SalaryPayMode.monthly,
+  name: '张三',
+  basicCents: 435000,
+  fixedCents: 30000,
+  bonusCents: 50000,
+  nightAllowanceCents: 3000,
+  breakMinutesPerShift: 60,
+  overtimeBaseMode: OvertimeBaseMode.basic,
+  socialEnabled: true,
+  socialBaseMode: SocialBaseMode.manual,
+  socialBaseManualCents: 435000,
+  taxEnabled: true,
+  taxSpecialMonthlyCents: 100000,
+  templateId: 'standard',
+  shownItems: [
+    'fixed',
+    'bonus',
+    'allowance',
+    'night',
+    'overtime',
+    'leave',
+    'social',
+    'tax',
+    'customAdd',
+    'customDeduct',
+  ],
+  customAddItems: [
+    SalaryCustomItem(id: 'c1', label: '岗位工资', amountCents: 60000),
+  ],
+  customDeductItems: [
+    SalaryCustomItem(id: 'c1', label: '住宿费', amountCents: 15000),
+  ],
+).toJson());
 
 /// 月薪配置样本：基本工资 4350、固定补贴 300、夜班按班 30、社保个税都开。
 final String _salaryVisualConfigJson = jsonEncode(const SalaryConfig(
@@ -1363,6 +1410,21 @@ final List<VisualScreen> visualScreens = [
     needsOnboardingPrefs: false,
   ),
   (
+    // 工资 · 模板向导（v0.15.17 批次 2）：选模板第一步（标准月薪预选）。
+    slug: '123_salary_template_wizard',
+    title: '工资 · 模板向导',
+    build: (db) async => const SalaryTemplateWizardScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
+    // 工资 · 设置（模板布局）：模板卡 / 核心字段 / 勾项卡 / 自定义加减项 /
+    // 高级折叠。
+    slug: '124_salary_settings_template',
+    title: '工资 · 设置（模板）',
+    build: (db) async => const SalarySettingsScreen(),
+    needsOnboardingPrefs: false,
+  ),
+  (
     // 有备注的那天（v0.14.14）：格卡左上角 4dp 深蓝点 + 信息卡备注行。
     // 单开一屏的理由与 `10_calendar_adjusted` 同一套 —— 新标记必须进屏单，
     // 令牌守门看不出「一颗点画在哪儿、和另一颗点打不打架」。
@@ -2060,6 +2122,9 @@ const Map<String, double> visualScrollDown = {
   '119_salary_ai_brief': 2000,
   // v0.15.11 自动带入屏：第三组的提示行 / 重新带入按钮 / 选中芯片在首屏之下。
   '122_salary_ai_brief_auto': 1250,
+  // 模板向导（选模板）与模板化设置页（勾项 / 快加 / 自定义列表在首屏之下）。
+  '123_salary_template_wizard': 420,
+  '124_salary_settings_template': 760,
 };
 
 /// 打赏弹层的宿主 —— **只为工装存在，不进 `lib/`**。

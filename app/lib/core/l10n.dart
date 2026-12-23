@@ -2388,10 +2388,11 @@ class L10n {
   static String get salaryMonthAdjustAmountLabel =>
       t('补发 / 补扣金额', 'Back pay / deduction amount');
 
-  // 设置页每个分组下方的「对照工资条」说明
+  // 设置页每个分组下方的「对照工资条」说明（2026-12-24 工资通用模板：改成通用口径，
+  // 不再假设某一家公司的工资条结构）。
   static String get salaryHintIncome => t(
-      '对照工资条：基本工资 = 岗位 / 岗技工资；固定补贴 = 工龄 + 上岗 + 保留津贴等每月固定的项；其他月度补贴 = 通讯 + 交通等按月发的补贴；奖金 = 当月奖金 / 绩效。',
-      'Match your payslip: Basic = position / grade salary; Fixed allowance = seniority + post + retention allowances; Other allowance = monthly allowances such as phone and transport; Bonus = monthly bonus / performance pay.');
+      '对照工资条：基本工资 = 底薪；固定补贴（岗位/技能/工龄等）每月固定；月度补贴（交通/餐补/通讯等）按月发；月度奖金 / 绩效按当月实际。',
+      'Match your payslip: Basic = base salary; Fixed allowance (post / skill / seniority, etc.) repeats monthly; Monthly allowance (transport / meals / phone, etc.) is paid monthly; Monthly bonus / performance follows the actual month.');
   static String get salaryHintNight => t(
       '工资条上的「夜班津贴」通常是当月合计：按班填时要用「合计 ÷ 当月夜班数」换成每班金额，按小时填则填每小时金额。',
       'The "night allowance" on a payslip is usually the monthly total: for per-shift mode divide it by the number of night shifts that month (per shift = total ÷ night shifts); for per-hour mode enter the hourly amount.');
@@ -2402,17 +2403,17 @@ class L10n {
       '日标准工时常见 8 小时，月计薪天数国标 21.75 天；「每班扣休息」填 12 小时班里吃饭休息不计薪的分钟数（如 60）；综合工时制按公司口径选月标准工时的算法。',
       'A standard day is usually 8 h; statutory paid days per month is 21.75; "Break per shift" is unpaid meal or rest minutes in a shift (e.g. 60); under comprehensive working hours pick how the monthly standard is set.');
   static String get salaryHintSocial => t(
-      '比例照工资条上个人扣款金额 ÷ 缴费基数反推（如养老 8%）；公积金基数常与社保不同，可把缴费基数改成手动填写。',
-      'Derive each rate from the employee deduction on your payslip ÷ contribution base (e.g. pension 8%); the housing fund base often differs, so switch the base to manual if needed.');
+      '比例照工资条上个人扣款金额 ÷ 缴费基数反推（如养老 8%）；社保与公积金基数常不同：公积金基数可单独填，留空 = 同社保基数；上下限在高级设置里改。',
+      'Derive each rate from the employee deduction on your payslip ÷ contribution base (e.g. pension 8%); social and housing fund bases often differ: you can enter the housing fund base separately, or leave it empty to match the social base; min/max live under Advanced.');
   static String get salaryHintTax => t(
-      '专项附加扣除 = 个税 App 里的专项附加扣除；其他税前扣除 = 个税 App「本期其他扣除」里不扣现金的项目（公务交通、通讯补贴等）；企业年金既扣现金也减税，填在社保公积金里的「企业年金」。',
-      'Special deductions = the figure in the tax app; Other pre-tax deduction = items in "other deductions" not deducted in cash (e.g. transport or phone allowance); enterprise annuity is deducted in cash and pre-tax — enter it under "Enterprise annuity" in Social insurance.');
+      '专项附加扣除 = 个税 App 里的专项附加扣除；其他税前扣除 = 个税 App「本期其他扣除」里不扣现金的项目；企业年金既扣现金也减税。个税口径可选工资薪金累计预扣或劳务报酬预扣；年终奖可选并入综合所得或单独计税。',
+      'Special deductions = the figure in the tax app; Other pre-tax deduction = items in "other deductions" not deducted in cash; enterprise annuity is deducted in cash and pre-tax. Tax mode can be wage-and-salary cumulative withholding or labor remuneration withholding; year-end bonus tax can be combined or separate.');
   static String get salaryHintLeave => t(
       '请假只在工作日扣款；调休不扣工资，用来抵扣加班。',
       'Leave is deducted on workdays only; time off in lieu offsets overtime instead of pay.');
   static String get salaryHintOther => t(
-      '其他加项 / 扣项每月固定（奖金填上面的「奖金」；一次性的补发 / 补扣填「按月补发 / 补扣」）。',
-      'Other additions / deductions repeat every month (put bonus in "Bonus" above; one-off back pay / deduction goes under "Monthly back pay / deduction").');
+      '其他加项（每月固定）/ 其他扣款（食宿/水电等）每月固定；一次性的补发 / 补扣填「按月补发 / 补扣」，更多项目用模板里的自定义加减项。',
+      'Other additions (fixed monthly) / other deductions (food, utilities, etc.) repeat every month; one-off back pay or deduction goes under "Monthly back pay / deduction"; use custom add / deduct items for more.');
   static String get salaryHintMonthAdjust => t(
       '一次性的补发 / 补扣按月份生效：正数加到应发，负数从应发里扣；只影响对应月份。',
       'One-off back pay or deduction applies to its own month: positive adds to gross, negative subtracts; other months are unaffected.');
@@ -2476,6 +2477,210 @@ class L10n {
       t('添加按月补发 / 补扣', 'Add monthly back pay / deduction');
   static String get salaryExampleExpand => t('展开查看', 'Show');
   static String get salaryExampleCollapse => t('收起', 'Hide');
+
+  // ── 工资通用模板（2026-12-24）：模板名 / 用工性质 / 向导 / 勾项 / 高级 / 自定义项 ──
+  static String salaryTemplateName(String id) => switch (id) {
+        'standard' => t('标准月薪', 'Standard monthly'),
+        'timed' => t('工厂计时', 'Factory hourly'),
+        'comprehensive' => t('综合工时', 'Comprehensive hours'),
+        'performance' => t('绩效+津贴', 'Performance + allowances'),
+        _ => '',
+      };
+  static String salaryTemplateDesc(String id) => switch (id) {
+        'standard' => t('工厂正式工、办公室、事业单位月薪岗',
+            'Permanent factory staff, office and public-sector monthly roles'),
+        'timed' => t('电子厂小时工、日结、派遣工',
+            'Factory hourly workers, daily pay, dispatch workers'),
+        'comprehensive' => t('已获批综合计算工时的岗位（铁路乘务、电厂值班等）',
+            'Roles approved for comprehensive working hours (train crew, plant operators, etc.)'),
+        'performance' => t('护士、铁路、国企、消防、民航、事业单位',
+            'Nurses, rail, state-owned firms, fire service, aviation, public institutions'),
+        _ => '',
+      };
+  static String get salaryTemplateEntryTitle =>
+      t('用模板快速设置（约 30 秒）', 'Quick setup with a template (~30 s)');
+  static String get salaryTemplateEntryHint => t(
+      '选一个最像您工资条的模板，最少填 1 项就能开始算',
+      'Pick the template closest to your payslip; filling just one field gets you started');
+  static String get salaryTemplateEntryAction =>
+      t('用模板快速设置（约 30 秒）', 'Quick setup with a template (~30 s)');
+  static String get salaryTemplateChange => t('更换模板', 'Change template');
+  static String get salaryTemplateCurrent =>
+      t('当前模板', 'Current template');
+
+  static String get salaryEmploymentLabel => t('用工性质', 'Employment type');
+  static String salaryEmploymentName(String name) => switch (name) {
+        'partTime' => t('非全日制', 'Part-time'),
+        'dispatch' => t('劳务派遣', 'Dispatch'),
+        'gig' => t('平台零工 / 日结', 'Gig / daily'),
+        _ => t('未指定', 'Not set'),
+      };
+  static String salaryEmploymentHint(String name) => switch (name) {
+        'partTime' => t(
+            '每天 ≤4 小时、每周 ≤24 小时，结算 ≤15 日；多不缴社保（仅强制工伤险）',
+            'Up to 4 h/day and 24 h/week, paid at least every 15 days; usually no social insurance (work injury only)'),
+        'dispatch' => t(
+            '派遣单位缴五险一金、同工同酬',
+            'The dispatch agency pays social insurance and housing fund; equal pay for equal work'),
+        'gig' => t(
+            '平台零工 / 劳务关系：个税按劳务报酬预扣',
+            'Gig / service relationship: income tax is withheld as labor remuneration'),
+        _ => '',
+      };
+
+  static String salaryWizardStep(int n) => t('第 $n / 3 步', 'Step $n of 3');
+  static String get salaryWizardTitle =>
+      t('用模板设置工资', 'Set up pay with a template');
+  static String get salaryWizardStep1Title => t('选择模板', 'Choose a template');
+  static String get salaryWizardStep1Hint =>
+      t('选最像您工资条的一种；之后都能改', 'Pick the one closest to your payslip; everything stays editable');
+  static String get salaryWizardStep2Title =>
+      t('填核心金额', 'Fill in the key amounts');
+  static String get salaryWizardStep2Hint =>
+      t('最少填 1 项（基本工资）即可开始算', 'Just one field (basic salary) is enough to start');
+  static String get salaryWizardStep3Title => t('本月预览', 'This month preview');
+  static String get salaryWizardStep3Hint =>
+      t('按当前排班估算，之后可在工资页对照对账', 'Estimated from your current schedule; reconcile on the pay page later');
+  static String get salaryWizardNext => t('下一步', 'Next');
+  static String get salaryWizardBack => t('上一步', 'Back');
+  static String get salaryWizardSave => t('保存并开始', 'Save and start');
+  static String get salaryWizardCancel => t('取消', 'Cancel');
+  static String get salaryWizardApproved =>
+      t('单位已获批综合计算工时', 'My employer is approved for comprehensive working hours');
+  static String get salaryWizardApprovedHint => t(
+      '综合工时须经人社部门审批；未获批请改选「标准月薪」。',
+      'Comprehensive hours require official approval; pick "Standard monthly" otherwise.');
+  static String get salaryWizardNeedApproved =>
+      t('请先确认单位已获批综合工时', 'Confirm your employer is approved for comprehensive hours first');
+  static String get salaryWizardNeedTemplate =>
+      t('请先选择一种模板', 'Choose a template first');
+  static String get salaryWizardComprehensiveHint =>
+      t('综合工时：须经单位获批（月标准按当月法定工作日自动算）', 'Comprehensive hours: employer approval required (monthly standard follows statutory workdays)');
+  static String get salaryWizardSocialBaseLabel =>
+      t('缴费基数（可选，留空按应发）', 'Contribution base (optional; blank = gross)');
+  static String get salaryWizardSocialTax =>
+      t('同时估算社保与个税', 'Also estimate social insurance & tax');
+  static String get salaryWizardSocialTaxHint =>
+      t('按常见比例预填（养老 8% / 医疗 2% / 失业 0.5% / 公积金 12%），可在设置里改',
+          'Prefilled with common rates (pension 8% / medical 2% / unemployment 0.5% / housing 12%); editable in settings');
+  static String get salaryWizardHourlyLabel =>
+      t('时薪（元/小时）', 'Hourly rate (CNY/hour)');
+  static String get salaryWizardBonusLabel =>
+      t('绩效（元/月，可留空）', 'Performance pay (CNY/month, optional)');
+  static String get salaryWizardNoSchedule => t(
+      '这个月还没有排班数据，先保存配置；排好班或补记工时后会自动估算。',
+      'No schedule data for this month yet — save the setup; estimates appear once you add shifts or hours.');
+  static String get salaryWizardPreviewGross =>
+      t('本月预计应发', 'Estimated gross this month');
+  static String get salaryWizardPreviewNet =>
+      t('本月预计到手', 'Estimated net this month');
+  static String get salaryWizardSaved =>
+      t('已按模板保存，可继续细调', 'Saved from the template — fine-tune anytime');
+  static String get salaryWizardFillOne =>
+      t('请至少填 1 项金额（基本工资 / 时薪）', 'Enter at least one amount (basic salary / hourly rate)');
+  static String get salaryWizardInvalid =>
+      t('请填不小于 0 的数字', 'Enter a number ≥ 0');
+
+  static String salaryItemLabel(String id) => switch (id) {
+        'fixed' => t('固定补贴', 'Fixed add'),
+        'bonus' => t('月度奖金 / 绩效', 'Bonus'),
+        'allowance' => t('月度补贴', 'Allowance'),
+        'night' => t('夜班津贴', 'Night pay'),
+        'overtime' => t('加班费', 'Overtime'),
+        'hours' => t('工时 / 综合工时', 'Hours'),
+        'leave' => t('请假扣款', 'Leave'),
+        'social' => t('社保公积金', 'Social & fund'),
+        'tax' => t('个税', 'Tax'),
+        'customAdd' => t('自定义加项', 'Add item'),
+        'customDeduct' => t('自定义减项', 'Deduct item'),
+        'monthAdjust' => t('按月补发 / 补扣', 'Back pay'),
+        _ => id,
+      };
+  static String get salaryItemsTitle =>
+      t('我的工资条有这些项目', 'My payslip includes');
+  static String get salaryItemsHint => t(
+      '勾选的才会显示；取消勾选不删已填金额',
+      'Only ticked items are shown; unticking keeps the amounts you entered');
+  static String get salaryItemsKeepOne =>
+      t('至少保留一项', 'Keep at least one item');
+
+  static String get salaryAdvancedTitle => t('高级设置', 'Advanced');
+  static String get salaryAdvancedExpand => t('展开高级设置', 'Show advanced');
+  static String get salaryAdvancedCollapse => t('收起高级设置', 'Hide advanced');
+  static String get salaryGroupFixedPay => t('固定与浮动项', 'Fixed and variable items');
+
+  static String get salaryCustomAddTitle => t('自定义加项', 'Custom additions');
+  static String get salaryCustomAddHint => t(
+      '每月固定加项（岗位工资、全勤奖、餐补等）：进应发，也参与计税与社保基数',
+      'Fixed monthly additions (post pay, attendance, meal allowance…): count toward gross, tax and social base');
+  static String get salaryCustomDeductTitle => t('自定义减项', 'Custom deductions');
+  static String get salaryCustomDeductHint => t(
+      '税后扣款（食宿、水电、工装、商业保险等）：从到手扣，不减税',
+      'After-tax deductions (lodging, utilities, uniforms, insurance…): come off net pay, not taxable income');
+  static String get salaryCustomEmpty =>
+      t('还没有自定义项', 'No custom items yet');
+  static String get salaryCustomEdit => t('编辑', 'Edit');
+  static String get salaryCustomNameLabel => t('名称', 'Name');
+  static String get salaryCustomAmountLabel =>
+      t('金额（元/月）', 'Amount (CNY/month)');
+  static String get salaryCustomAddButton =>
+      t('添加自定义加项', 'Add custom addition');
+  static String get salaryCustomDeductButton =>
+      t('添加自定义减项', 'Add custom deduction');
+  static String get salaryCustomAddNewTitle =>
+      t('添加自定义加项', 'Add custom addition');
+  static String get salaryCustomDeductNewTitle =>
+      t('添加自定义减项', 'Add custom deduction');
+  static String get salaryCustomAddEditTitle =>
+      t('编辑自定义加项', 'Edit custom addition');
+  static String get salaryCustomDeductEditTitle =>
+      t('编辑自定义减项', 'Edit custom deduction');
+  static String get salaryCustomNameRequired => t('请填名称', 'Enter a name');
+  static String get salaryCustomAmountInvalid =>
+      t('请填大于 0 的金额', 'Enter an amount greater than 0');
+  static String get salaryQuickAddTitle => t('常见项快加', 'Quick add');
+  static String get salaryQuickAddHint =>
+      t('点一下，填入名称后再填金额', 'Tap one, then enter the amount');
+  static String get salaryQuickPosition => t('岗位工资', 'Post pay');
+  static String get salaryQuickSeniority => t('工龄工资', 'Seniority pay');
+  static String get salaryQuickAttendance => t('全勤奖', 'Attendance bonus');
+  static String get salaryQuickMeal => t('餐补', 'Meal allowance');
+  static String get salaryQuickTransport => t('交通补贴', 'Transport');
+  static String get salaryQuickHeat => t('高温津贴', 'Heat allowance');
+  static String get salaryQuickMiddle => t('中班津贴', 'Mid shift pay');
+  static String get salaryQuickNurse => t('护龄津贴', 'Nurse seniority');
+  static List<String> get salaryQuickAddLabels => <String>[
+        salaryQuickPosition,
+        salaryQuickSeniority,
+        salaryQuickAttendance,
+        salaryQuickMeal,
+        salaryQuickTransport,
+        salaryQuickHeat,
+        salaryQuickMiddle,
+        salaryQuickNurse,
+      ];
+
+  static String get salaryHousingBaseManualLabel =>
+      t('公积金基数（留空=同社保基数）', 'Housing fund base (blank = social base)');
+  static String get salaryHousingBaseMinLabel =>
+      t('公积金基数下限（0 不限）', 'Housing fund floor (0=off)');
+  static String get salaryHousingBaseMaxLabel =>
+      t('公积金基数上限（0 不限）', 'Housing fund cap (0=off)');
+  static String get salaryTaxModeLabel => t('个税口径', 'Income tax method');
+  static String get salaryTaxModeWage =>
+      t('工资薪金（累计预扣）', 'Salary (cumulative)');
+  static String get salaryTaxModeLabor =>
+      t('劳务报酬（预扣）', 'Labor remuneration');
+  static String get salaryTaxModeLaborHint => t(
+      '单次 ≤800 元不扣；超过部分按 20%–40% 预扣（年度并入综合所得）',
+      'No withholding up to CNY 800; above that 20%–40% withholding (combined annually)');
+  static String get salaryYearEndTaxLabel => t('年终奖计税', 'Year-end bonus tax');
+  static String get salaryYearEndTaxCombined =>
+      t('并入综合所得', 'Combined income');
+  static String get salaryYearEndTaxSeparate => t('单独计税', 'Separate');
+  static String get salaryYearEndTaxHint => t(
+      '单独计税：年终奖 ÷ 12 定档、单独算税，不并入累计预扣',
+      'Separate: bonus ÷ 12 picks the bracket and is taxed on its own, outside cumulative withholding');
 
   // ── 工资资料模板（v0.15.9）：填表后生成固定格式文本给 AI ──────────────────
   static String get salaryBriefSep => t('；', '; ');
