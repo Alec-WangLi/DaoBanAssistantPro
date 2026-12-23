@@ -365,10 +365,35 @@ void main() {
     expect(double.parse(m!.group(1)!), padTop,
         reason: 'Kotlin 的 TODAY_CARD_PAD_V 与 XML 的 paddingTop/Bottom 分岔了');
     expect(
-        RegExp(r'todayScalePlan\(context\.resources\.configuration\.fontScale, cardW, cardH\)')
+        RegExp(r'todayScalePlan\(\s*context\.resources\.configuration\.fontScale,\s*'
+                r'cardW,\s*cardH,\s*todoVisible,?\s*\)')
             .hasMatch(kt),
         true,
-        reason: '今日卡必须走统一 todayScalePlan（宽高 + 受控系统字号），不再单独 fitScale',
+        reason: '今日卡必须走统一 todayScalePlan（宽高 + 受控系统字号 + todoVisible），不再单独 fitScale',
+    );
+    final today = kt.substring(
+        kt.indexOf('private fun renderTodayCard('),
+        kt.indexOf('private fun todayStandalone('));
+    // 审查阻塞：宽度模型的 todoVisible 必须与 wg_tc_todo_wrap 的 GONE/VISIBLE 同源
+    expect(today.contains('val todoText = if (stale) null else tc.todoBadge'), true,
+        reason: '待办徽章文案/可见性必须由 todoText 一处算出');
+    expect(today.contains('val todoVisible = todoText != null'), true,
+        reason: 'todoVisible 必须由 todoText 同源派生');
+    expect(
+        today.indexOf('val todoVisible = todoText != null') <
+            today.indexOf('todayScalePlan('),
+        true,
+        reason: 'todoVisible 必须在调用 todayScalePlan 之前算好',
+    );
+    expect(today.contains('if (!todoVisible) {'), true,
+        reason: 'wg_tc_todo_wrap 的 GONE/VISIBLE 必须用同一个 todoVisible');
+    // 日期 TextView 在布局里是 wrap_content：必须运行时设 setMaxWidth 才有界，
+    // 否则超宽会把待办徽章顶出卡外（ellipsize 不生效）。
+    expect(
+        RegExp(r'v\.setInt\(R\.id\.wg_tc_date, "setMaxWidth", dateMaxPx\)')
+            .hasMatch(today),
+        true,
+        reason: '缺 wg_tc_date 的 setMaxWidth —— 日期超宽会挤掉徽章',
     );
     expect(kt.contains('cardH - 44f'), false,
         reason: '还留着旧的 cardH - 44f —— 改了 padding 没同步缩放可用高');

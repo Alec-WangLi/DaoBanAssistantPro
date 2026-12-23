@@ -152,14 +152,21 @@ object WidgetRenderer {
     // 统一模型（三张现役卡同一份）：
     //   1) 基础字号仍是 dp（COMPLEX_UNIT_DIP，乘 density 不乘 fontScale）；
     //   2) 系统 fontScale 只**受控跟随**：夹在 [WIDGET_FONT_SCALE_MIN, WIDGET_FONT_SCALE_MAX]；
-    //   3) 空间 fit 同时受宽 / 高约束，高度按「固定 + 可缩放」两段建模：
-    //        actual(s) = fixed + scalable × s ≤ availH  ⇒  s ≤ (availH − fixed) / scalable
-    //      fixed 是行距/外边距/固定高盒子（徽章 24、班组 22、周条胶囊盒 18）这类
-    //      不随字号变的量；scalable 是文字行盒之和。这样不会出现「按总高缩放、
-    //      字缩了但空隙不缩 → 仍溢出」的错算；
-    //   4) 最终 s = min(系统字号系数, wScale, hScale)，**不设向上钳位**（只有 fontScale
-    //      可以把它放大到 1.2；空间只缩不放）；也不设会把内容顶出卡外的下限——
-    //      空间不够时先进入紧凑档隐藏次要内容（见 TodayPlan），绝不让缩放下限导致裁字。
+    //   3) 空间约束分两路：**宽度只约束 s，降档只看高度**。
+    //      · 高度按「固定 + 可缩放」两段建模：
+    //          actual(s) = fixed + scalable × s ≤ availH  ⇒  hFit = (availH − fixed) / scalable
+    //        fixed 是行距/外边距/固定高盒子（徽章 24、班组 22、周条胶囊盒 18）这类
+    //        不随字号变的量；scalable 是文字行盒之和。这样不会出现「按总高缩放、
+    //        字缩了但空隙不缩 → 仍溢出」的错算；
+    //      · 宽度按「固定宽徽章 + 文字宽 × s」建模：
+    //          fixedW + textW × s ≤ availW  ⇒  wFit = (availW − fixedW) / textW
+    //        今日卡日期行的固定宽徽章（今天 / 待办）不缩放，日期文字按预算宽缩放；
+    //      · 今日卡是否降档（NORMAL / COMPACT / MINIMAL）**只看高度 hFit**，
+    //        宽度再窄也只缩 s、绝不触发降档（窄卡 260–275dp 仍 NORMAL）。
+    //   4) 最终 s = min(系统字号系数, 所选档位的高度 fit, 宽度 fit)，**不设向上钳位**
+    //      （只有 fontScale 可以把它放大到 1.2；空间只缩不放）；也不设会把内容顶出
+    //      卡外的下限——空间不够时先进入紧凑档隐藏次要内容（见 TodayPlan），
+    //      绝不让缩放下限导致裁字。
     //   5) 设计基准按 Redmi K90 Pro Max（1200×2608 @480dpi = 3×）实测：4 列卡宽约
     //      341.7dp（今日卡内容列 299.7dp），4×1 卡高 87.0dp、4×4 卡高约 393.5dp。
     //      基准数与 App `design_tokens.dart` 同源：cellDateSm 13 / cellShift 12 /
@@ -188,15 +195,21 @@ object WidgetRenderer {
     private const val TODAY_CARD_PAD_H = 42f
     /**
      * 横向两段模型（批次 3 审查修正）：日期行里**不随字号缩放**的固定宽 = 今天徽章 52 +
-     * marginStart 8 + 待办徽章 84 + marginStart 6 = **150dp**（与 widget_today_card.xml 同源，
-     * 由 `widget_font_scale_guard_test` 解析布局对账）；日期文字（22dp 粗体，最坏中文
-     * 「12月23日」4 数字 + 2 汉字 ≈ **96dp**，英文「Dec 23」更窄）随 s 缩放。
-     * 宽度 fit：`150 + 96 × s ≤ availW` ⇒ `wFit = (availW − 150) / 96`。
+     * marginStart 8（= 60，无待办时只有这一枚）+ 待办徽章 84 + marginStart 6（= 150，
+     * 有待办时）。与 widget_today_card.xml 同源，由 `widget_font_scale_guard_test`
+     * 解析布局对账；`todayScalePlan(..., todoVisible)` 按 `wg_tc_todo_wrap` 的实际
+     * GONE/VISIBLE 同源布尔选 60 或 150 —— 无待办时不白占 90dp（260dp 窄卡无待办
+     * wFit=(218−60)/102≈1.55，不再被误缩到 0.67）。
+     * 日期文字预算 **102dp**：仓库内 NotoSansSC Regular 22dp 实测全 12×31 组合最宽
+     * 「10月10日」= **92.84dp**（Roboto「May 10」= 71.58dp），合成粗体约 +6% + 2dp
+     * 安全余量 ⇒ 需 ≥ 100.41dp（`widget_badge_width_test.dart` 盯着）。
+     * 宽度 fit：`fixedW + 102 × s ≤ availW` ⇒ `wFit = (availW − fixedW) / 102`。
      * 之前用单一 `DESIGN_W=260` 缩放整卡，窄卡（4 列 260–275dp）会把日期和固定宽徽章
      * 一起算小、仍挤掉日期，而且误触发紧凑降档 —— 现在宽度只约束 s、**降档只由高度决定**。
      */
     internal const val TODAY_ROW_FIXED_W = 150f
-    internal const val TODAY_DATE_TEXT_W = 96f
+    internal const val TODAY_ROW_FIXED_NO_TODO_W = 60f
+    internal const val TODAY_DATE_TEXT_W = 102f
     /**
      * 竖向两段模型（dp）。基准字号下最坏组合（2 行农历 + 2 行备注 + 4 班组 + 已调班 +
      * 今天有班 + 工作块含本月工时/发薪/预计工资）实测自然高约 **321dp**：
@@ -272,15 +285,22 @@ object WidgetRenderer {
     /**
      * 今日卡统一 plan。
      * **降档只看高度**（NORMAL 高度 fit ≥ 0.85 → COMPACT ≥ 0.85 → MINIMAL），宽度绝不触发降档；
-     * 最终 `s = min(系统字号系数, 所选档位的高度 fit, 宽度 fit)`，宽度 fit 按日期行的
-     * `TODAY_ROW_FIXED_W + TODAY_DATE_TEXT_W × s ≤ availW` 解出。返回的 s 同时保证
-     * 竖向 `fixed + scalable×s ≤ availH` 与日期行 `150 + 96×s ≤ availW`（日期不省略）。
+     * 最终 `s = min(系统字号系数, 所选档位的高度 fit, 宽度 fit)`。宽度 fit 按日期行
+     * `fixedW + TODAY_DATE_TEXT_W × s ≤ availW` 解出，`fixedW` 取决于待办徽章是否显示
+     * （`todoVisible=false` → 60，`true` → 150，与 `wg_tc_todo_wrap` 的 GONE/VISIBLE 同源）。
+     * 返回的 s 同时保证竖向 `fixed + scalable×s ≤ availH` 与日期行不溢出（日期不省略）。
      */
-    internal fun todayScalePlan(fontScaleRaw: Float, cardW: Float, cardH: Float): TodayPlan {
+    internal fun todayScalePlan(
+        fontScaleRaw: Float,
+        cardW: Float,
+        cardH: Float,
+        todoVisible: Boolean,
+    ): TodayPlan {
         val f = systemFontFactor(fontScaleRaw)
         val availW = cardW - TODAY_CARD_PAD_H
         val availH = cardH - 2f * TODAY_CARD_PAD_V
-        val wFit = ((availW - TODAY_ROW_FIXED_W) / TODAY_DATE_TEXT_W).coerceAtLeast(0.01f)
+        val fixedW = if (todoVisible) TODAY_ROW_FIXED_W else TODAY_ROW_FIXED_NO_TODO_W
+        val wFit = ((availW - fixedW) / TODAY_DATE_TEXT_W).coerceAtLeast(0.01f)
         val normalH = heightFit(availH, TODAY_NORMAL_FIXED_H, TODAY_NORMAL_SCALABLE_H)
         if (normalH >= WIDGET_COMPACT_BELOW) {
             return TodayPlan(minOf(f, normalH, wFit), TODAY_MODE_NORMAL)
@@ -1369,23 +1389,30 @@ object WidgetRenderer {
         val mutedLight = context.getColor(R.color.wg_muted_light)
         val mutedNight = context.getColor(R.color.wg_muted_dark)
 
+        // 日期/班次/时间/色点一律取 `days[todayIndex]` 而**不是** `todayCard` ——
+        // `days[]` 会被原生对表右移、永远是对的；`todayCard` 不会。
+        val d = snap.days[todayIndex]
+        val tc = snap.todayCard
+        val stale = tc == null || tc.day != LocalDate.now().toEpochDay()
+        // 「N 项待办」徽章的文字：为空（没有待办）或快照跨天 → 整块隐藏。
+        // 必须先于 todayScalePlan 算出来：宽度模型按这枚徽章实际 GONE/VISIBLE 扣固定宽
+        // （`todayScalePlan` 的 todoVisible 与此处同源），无待办时不白占 90dp。
+        val todoText = if (stale) null else tc.todoBadge
+        val todoVisible = todoText != null
+
         // 统一缩放 plan（批次 3）：可用宽高来自启动器 options（缺省按 4 列实测校准），
         // 系统 fontScale 受控夹限后并入同一个 s；空间不够时依次降档隐藏次要内容
         // （COMPACT：隐藏其他班组 + 用户备注；MINIMAL：再隐藏农历），保证
         // 「本月统计 + 工作块（含发薪/预计工资）」不裁、不溢出。所有文字（含徽章、
         // 班组胶囊嵌套文字）共用同一个 s。
         val (cardW, cardH) = cardSizeDp(context, widgetId, DEFAULT_TODAY_H_DP)
-        val todayPlan = todayScalePlan(context.resources.configuration.fontScale, cardW, cardH)
+        val todayPlan = todayScalePlan(
+            context.resources.configuration.fontScale, cardW, cardH, todoVisible,
+        )
         val s = todayPlan.scale
         val availW = cardW - TODAY_CARD_PAD_H
         val density = context.resources.displayMetrics.density
         AlarmLog.info(context, "WidgetRenderer today card=${cardW.toInt()}x${cardH.toInt()} font=${context.resources.configuration.fontScale} s=$s mode=${todayPlan.mode}")
-
-        // 日期/班次/时间/色点一律取 `days[todayIndex]` 而**不是** `todayCard` ——
-        // `days[]` 会被原生对表右移、永远是对的；`todayCard` 不会。
-        val d = snap.days[todayIndex]
-        val tc = snap.todayCard
-        val stale = tc == null || tc.day != LocalDate.now().toEpochDay()
 
         // ── 0. 左边那条通高的主色竖条 ──
         // 与 App 的信息卡对齐（`Positioned(left: 0, top/bottom: spaceLg, width: 6)`）：
@@ -1408,6 +1435,13 @@ object WidgetRenderer {
         )
         v.setTextViewText(R.id.wg_tc_date, d.dateShort)
         themedColor(v, R.id.wg_tc_date, system, dark, inkLight, inkNight)
+        // 日期 TextView 在布局里是 wrap_content：不设上界时 ellipsize 不生效，超宽会把
+        // 待办徽章顶出卡外。按「可用宽 − 固定宽徽章（与 todayScalePlan 同源）」设
+        // setMaxWidth，超宽时在日期内截断，徽章完整保留在卡内。
+        val rowFixedW =
+            if (todoVisible) TODAY_ROW_FIXED_W else TODAY_ROW_FIXED_NO_TODO_W
+        val dateMaxPx = ((availW - rowFixedW) * density).toInt().coerceAtLeast(1)
+        v.setInt(R.id.wg_tc_date, "setMaxWidth", dateMaxPx)
 
         // 「今天」徽章。宽度写死在布局里 —— RemoteViews 量不到文字宽度。
         // 高同样要与布局的 `wg_tc_today_wrap`（24dp）一致：`block` 的 radius 也按
@@ -1426,9 +1460,8 @@ object WidgetRenderer {
         v.setTextViewText(R.id.wg_tc_today_text, snap.today)
         v.setTextColor(R.id.wg_tc_today_text, onSolidInk(context, snap.accent))
 
-        // 「N 项待办」徽章。`todoBadge` 为空（没有待办）或快照跨天 → 整块隐藏。
-        val todoText = if (stale) null else tc.todoBadge
-        if (todoText == null) {
+        // 「N 项待办」徽章（文字与可见性已在上方和 todayScalePlan 同源算好）。
+        if (!todoVisible) {
             v.setViewVisibility(R.id.wg_tc_todo_wrap, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_todo_wrap, android.view.View.VISIBLE)
