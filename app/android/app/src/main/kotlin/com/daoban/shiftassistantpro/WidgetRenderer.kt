@@ -272,15 +272,29 @@ object WidgetRenderer {
     internal const val MONTH_CELL_FIXED_H = 10f
     internal const val MONTH_CELL_SCALABLE_H = 50f
     /**
-     * 月历标题行高（dp，批次 5 由 28 提到 44）：‹ / 月份 / 今 / › 都是可点控件，
+     * 月历标题行高（dp，批次 5 由 28 提到 44）：‹ / 月份 / 今天 / › 都是可点控件，
      * 命中区要求 ≥44×44dp；`monthCellPx` 用它反推格高、`widget_month_card.xml` 同源。
      */
     internal const val MONTH_HEADER_DP = 44f
+    /** 标题行 ‹ › 命中宽（与 `widget_month_card.xml` 的 44dp 同源）。 */
+    internal const val MONTH_ARROW_DP = 44f
+    /** 月历标题基准字号与缩放下限（英文窄卡 shrink-only，底线 11dp 保证可读）。 */
+    internal const val MONTH_TITLE_DP = 16f
+    internal const val MONTH_TITLE_MIN_DP = 11f
 
     // ── 批次 5：tinted 文字对比度（复刻 AppTokens.inkFor：按对比度把前景色朝黑/白调深或调浅） ──
-    /** 卡片近似底色（亮白 97% / surfaceDark 94~97%）：算 tinted 文字的对比底。 */
-    internal const val CARD_SURFACE_LIGHT = 0xFFFFFFFF.toInt()
-    internal const val CARD_SURFACE_DARK = 0xFF16161E.toInt()
+    /**
+     * 算 tinted 文字对比底的**最坏实际卡底**（批次 5 收尾复核）：卡片底是半透明的
+     * 渐变（浅卡白 97%→96% `#F7FFFFFF`→`#F5FFFFFF`；深卡 `#16161E` 97%→94%
+     * `#F716161E`→`#F016161E`），实际颜色 = 卡底叠在壁纸上。不改卡片不透明度，
+     * 按最极端的壁纸合成取两端最差值：
+     *   · 浅卡叠纯黑壁纸（最小 alpha 245/255）：`#F5F5F5`（对深色字最不利）；
+     *   · 深卡叠纯白壁纸（最小 alpha 240/255）：`#16161E` 叠白 → `#23232B`（对浅色字最不利）。
+     * tintInkFor 用这两支选字色，于是在中间任意壁纸（[#F5F5F5,#FFFFFF] /
+     * [#16161E,#23232B]）上都 ≥ AA 4.5；矩阵由 `widget_beauty_a11y_guard_test` 守。
+     */
+    internal const val CARD_SURFACE_LIGHT = 0xFFF5F5F5.toInt()
+    internal const val CARD_SURFACE_DARK = 0xFF23232B.toInt()
     /** WCAG AA 普通文字阈值（与 `AppTokens.inkFor` 默认 target 一致）。 */
     internal const val TINT_INK_TARGET = 4.5
     /** 淡染胶囊填充 alpha（与 `WidgetChip.tintedChip` 的 36 同源）。 */
@@ -357,6 +371,20 @@ object WidgetRenderer {
         val wScale = cellW / MONTH_CELL_DESIGN_W
         val hScale = (cellH - MONTH_CELL_FIXED_H) / MONTH_CELL_SCALABLE_H
         return minOf(f, wScale, hScale).coerceAtLeast(0.01f)
+    }
+
+    /**
+     * 月历标题的 shrink-only 字号（dp，基准 16 → 下限 11；批次 5 收尾）：
+     * 可用宽 = 卡宽 − 2×根 padding(8) − 2×箭头命中宽(44) −「今天」胶囊宽（已含其文字缩放），
+     * 标题在该可用宽里放不下就按实测宽度等比缩小，绝不放大（空串 / 无空间退回下限）。
+     * `titleWidthAt16` 是标题在 16dp 粗体下的实测 dp 宽；`monthScale` 在调用处再乘，
+     * 因比例与字号无关。与 Dart 护栏镜像同一算式。
+     */
+    internal fun monthTitleTextDp(cardW: Float, todayW: Float, titleWidthAt16: Float): Float {
+        val availW = cardW - 2f * MONTH_PAD_DP - 2f * MONTH_ARROW_DP - todayW
+        if (availW <= 0f || titleWidthAt16 <= 0f) return MONTH_TITLE_MIN_DP
+        return (MONTH_TITLE_DP * (availW / titleWidthAt16))
+            .coerceIn(MONTH_TITLE_MIN_DP, MONTH_TITLE_DP)
     }
 
     /**
@@ -442,7 +470,7 @@ object WidgetRenderer {
      * `tintAlpha = 0` 用于直接压在卡片底上的主色字（如今日卡用户备注）。
      *
      * 只用于今日卡的 accent / 班次色文字三处（待办徽章、已调班徽章、用户备注）与
-     * 月历「今」胶囊；其他班组胶囊仍走中性 muted（批次 5 明确边界）。
+     * 月历「今天」胶囊；其他班组胶囊仍走中性 muted（批次 5 明确边界）。
      */
     internal fun tintInkFor(color: Int, surface: Int, tintAlpha: Int = TINT_FILL_ALPHA): Int {
         val bg = compositeOver(color, surface, tintAlpha)
@@ -1086,21 +1114,38 @@ object WidgetRenderer {
             v.setTextViewText(R.id.wg_m_title, title.title)
             themedColor(v, R.id.wg_m_title, system, dark, mutedLight, mutedNight)
         }
-        // 月历标题行 / 周几行也接入同一缩放（批次 3）：标题 16 粗体、箭头 16、周几 12。
-        applyScale(v, R.id.wg_m_title, 16f, monthScale)
-        applyScale(v, R.id.wg_m_prev, 16f, monthScale)
-        applyScale(v, R.id.wg_m_next, 16f, monthScale)
-        applyScale(v, R.id.wg_m_today_text, 12f, monthScale)
-
-        // 批次 5：标题行紧凑「今 / Today」胶囊（主色淡染 + tintInkFor 字色），
+        // 批次 5：标题行紧凑「今天 / Today」胶囊（主色淡染 + tintInkFor 字色），
         // 点它 = `monthStepIntent(delta 0)` 回本月；外层 44×44dp 命中区（见布局）。
         val todayLabel = snap.today
-        if (todayLabel.isNotEmpty()) {
-            val todayPxW = maxOf(
+        // Today 胶囊的实际像素宽 = max(44dp 命中宽, 12dp×monthScale 文字宽 + 左右 20dp)，
+        // 与布局 / tintedChip 位图同源；旧快照没有 today 时不占宽。
+        val todayPxW = if (todayLabel.isNotEmpty()) {
+            maxOf(
                 dpToPx(context, 44),
                 textWidthPx(context, todayLabel, 12f * monthScale, true).toInt() +
                     dpToPx(context, 20),
             )
+        } else {
+            0
+        }
+        // 标题 shrink-only（批次 5 收尾）：英文 / 窄卡标题在 16dp 放不下时按实测宽缩，
+        // 底线 11dp；再乘月历统一缩放 monthScale。标题为空（查不到月）保持基准 16。
+        val titleBaseDp = if (title != null) {
+            monthTitleTextDp(
+                mCardW,
+                todayPxW / cellDensity,
+                textWidthPx(context, title.title, MONTH_TITLE_DP, true) / cellDensity,
+            )
+        } else {
+            MONTH_TITLE_DP
+        }
+        // 月历标题行 / 周几行也接入同一缩放（批次 3）：标题 16 粗体（可缩）、箭头 16、周几 12。
+        applyScale(v, R.id.wg_m_title, titleBaseDp, monthScale)
+        applyScale(v, R.id.wg_m_prev, 16f, monthScale)
+        applyScale(v, R.id.wg_m_next, 16f, monthScale)
+        applyScale(v, R.id.wg_m_today_text, 12f, monthScale)
+
+        if (todayLabel.isNotEmpty()) {
             v.setViewVisibility(R.id.wg_m_today, android.view.View.VISIBLE)
             v.setTextViewText(R.id.wg_m_today_text, todayLabel)
             v.setImageViewBitmap(

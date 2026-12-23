@@ -28,9 +28,10 @@
     android:background="@drawable/widget_card_light"
     android:padding="8dp">
 
-    <!-- 标题行：‹ 2026年9月 今 ›（批次 5：行高 28→44dp，四枚可点控件命中区均 ≥44×44dp，
-         互不重叠；「今」胶囊复用快照 labels.today 文案，点它 = 回本月）。
-         ‹ › 仍是符号不是文案；「今」的文字由渲染侧从快照 `today` 填入（Kotlin 不写文案）。
+    <!-- 标题行：‹ 2026年9月 今天 ›（批次 5：行高 28→44dp，四枚可点控件命中区均 ≥44×44dp，
+         互不重叠；「今天」胶囊复用快照 labels.today 文案，点它 = 回本月）。
+         ‹ › 仍是符号不是文案；「今天」的文字由渲染侧从快照 `today` 填入（Kotlin 不写文案）。
+         标题 TextView 在 16dp 基准放不下时由渲染侧 monthTitleTextDp 只缩不放（下限 11dp）。
          行高与 `WidgetRenderer.MONTH_HEADER_DP`、`monthCellPx` 的扣减是一组数，改一个要
          一起改（由 widget_font_scale_guard_test / 批次 5 护栏盯着）。 -->
     <LinearLayout
@@ -59,7 +60,7 @@
             android:maxLines="1"
             android:ellipsize="end" />
 
-        <!-- 「今 / Today」胶囊：外层 44dp 宽 × 44dp 高命中区；内层是淡染胶囊位图 + 字。 -->
+        <!-- 「今天 / Today」胶囊：外层 44dp 宽 × 44dp 高命中区；内层是淡染胶囊位图 + 字。 -->
         <FrameLayout
             android:id="@+id/wg_m_today"
             android:layout_width="wrap_content"

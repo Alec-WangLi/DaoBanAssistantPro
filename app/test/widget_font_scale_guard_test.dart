@@ -229,8 +229,13 @@ void main() {
       final lit = dp == dp.roundToDouble() ? '${dp.toInt()}f' : '${dp}f';
       final ok = id.startsWith('wg_m_wd')
           ? kt.contains('applyScale(v, wdIds[i], 12f, monthScale)')
-          : RegExp('applyScale\\([^,]+, R\\.id\\.$id, $lit, (?:s|monthScale)\\)')
-              .hasMatch(kt);
+          : id == 'wg_m_title'
+              // 批次 5 收尾：标题基准 16dp 经 monthTitleTextDp shrink-only（上限 16、
+              // 下限 11），由 widget_beauty_a11y_guard_test 守上限与算式；这里守接入。
+              ? RegExp(r'applyScale\(v, R\.id\.wg_m_title, titleBaseDp, monthScale\)')
+                  .hasMatch(kt)
+              : RegExp('applyScale\\([^,]+, R\\.id\\.$id, $lit, (?:s|monthScale)\\)')
+                  .hasMatch(kt);
       expect(ok, true,
           reason: '$id 的 applyScale 基准不是 $lit（或没接入统一缩放 s）');
     }

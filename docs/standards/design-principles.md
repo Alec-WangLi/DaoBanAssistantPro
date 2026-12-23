@@ -193,7 +193,7 @@
   **不许**为了命中区把视觉放大，也不许让命中区重叠。
 - **落到哪**：`core/widgets/glass_choice_chip.dart:44`（`_hitPad` 补到 44dp）、
   `core/widgets/glass_step_button.dart:41-47`（20+12×2=44，`glass_pickers.dart` 复用）、`core/widgets/glass_segment.dart:38`；
-  桌面整月标题行 ‹ › 与「今」各 ≥44×44dp（`widget_month_card.xml`）。
+  桌面整月标题 ‹ › 与「今天」各 ≥44×44dp（`widget_month_card.xml`）。
 - **谁守门**：`press_feedback_guard_test` 等；月历命中区 `widget_beauty_a11y_guard_test`——**半机器**。
 - **例外与豁免**：整行可点的列表行（命中区=行高）不需要额外撑；跨全宽的拖拽区同理。
 - **反模式**：直接给 28dp 的圆点挂 `GestureDetector`（点不中，用户以为是坏的）。

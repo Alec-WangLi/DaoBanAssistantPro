@@ -4,9 +4,9 @@
 //
 // Kotlin 侧没有可跑的单元测试目标，所以这一族扫源码 + 镜像同一套算式：
 //   · 三卡间距 / 圆角基线常量与 XML、drawable 逐项对账；
-//   · 月历标题行 44dp 命中区、紧凑「今」按钮、6 行月安全余量 ≥4dp；
-//   · tintInkFor（复刻 AppTokens.inkFor）在 16 颗班次色 + 主色 × 深浅底 ×
-//     淡染 / 无淡染上的 WCAG AA 矩阵；
+//   · 月历标题行 44dp 命中区、紧凑「今天」按钮、6 行月安全余量 ≥4dp；
+//   · tintInkFor（复刻 AppTokens.inkFor）在 16 颗班次色 + 主色 × 深浅卡底
+//     （含半透明卡叠最坏壁纸的合成端点）× 淡染 / 无淡染上的 WCAG AA 矩阵；
 //   · 空态 / 占位态的高度账与按 variant 隐藏 label；
 //   · 无障碍 contentDescription 的来源（Dart 快照 `a11y`）、旧快照回退、API 可用性；
 //   · 「本月班次」与工作块「本月工时」的命名区分。
@@ -16,9 +16,12 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/shift_palette.dart';
+import 'package:shiftassistantpro/core/theme/app_colors.dart';
 
 String _read(String rel) => File(rel).readAsStringSync();
 
@@ -171,7 +174,45 @@ double _monthCellScale(double raw, double cellW, double cellH) {
   return math.min(_systemFontFactor(raw), math.min(w, h)).clamp(0.01, 9.0).toDouble();
 }
 
+/// 与 Kotlin `monthTitleTextDp` 同一算式：shrink-only（16 → 下限 11）。
+double _monthTitleTextDp(double cardW, double todayW, double titleWidthAt16) {
+  final availW = cardW - 2 * 8.0 - 2 * 44.0 - todayW;
+  if (availW <= 0 || titleWidthAt16 <= 0) return 11.0;
+  return (16.0 * (availW / titleWidthAt16)).clamp(11.0, 16.0).toDouble();
+}
+
+double _paintWidth(String text, String family, double size) {
+  final p = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontFamily: family,
+        fontSize: size,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+  )..layout();
+  return p.width;
+}
+
+/// 粗体比 w400 略宽：量宽按 1.06 系数留余量（Roboto Bold / Noto 粗体）。
+double _boldWidth(String text, String family, double size) =>
+    _paintWidth(text, family, size) * 1.06;
+
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final roboto = await File('test/fonts/roboto-regular.ttf').readAsBytes();
+    final noto = await File('test/fonts/NotoSansSC-Regular.otf').readAsBytes();
+    await (FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(roboto))))
+        .load();
+    await (FontLoader('NotoSansSC')..addFont(Future.value(ByteData.sublistView(noto))))
+        .load();
+  });
+
   group('批次 5 · 间距 / 圆角基线', () {
     test('三卡圆角 22dp、内嵌块 12dp 与 drawable / 渲染常量同源', () {
       for (final d in ['widget_card_light', 'widget_card_dark', 'widget_page_light', 'widget_page_dark']) {
@@ -261,8 +302,8 @@ void main() {
     });
   });
 
-  group('批次 5 · 月历命中区 / 今按钮 / 6 行月余量', () {
-    test('标题行 44dp、‹ › 44dp 宽、今按钮 ≥44dp 高命中且互不重叠', () {
+  group('批次 5 · 月历命中区 / 今天按钮 / 6 行月余量', () {
+    test('标题行 44dp、‹ › 44dp 宽、今天按钮 ≥44dp 高命中且互不重叠', () {
       final month = _layout('month_card');
       final kt = _kt();
       expect(_ktConst(kt, 'MONTH_HEADER_DP'), 44);
@@ -279,13 +320,13 @@ void main() {
             reason: '$id 命中宽要 ≥44dp');
         expect(_tagOf(month, id).contains('android:layout_height="match_parent"'), true,
             reason: '$id 高应撑满 44dp 标题行');
-        // 顺带确认它是标题行的直接子节点、与另外三块平级：不叠在标题 / 今按钮上。
+        // 顺带确认它是标题行的直接子节点、与另外三块平级：不叠在标题 / 今天按钮上。
       }
       final todayTag = _tagOf(month, 'wg_m_today');
       expect(todayTag.contains('android:minWidth="44dp"'), true,
-          reason: '今按钮命中宽 ≥44dp');
+          reason: '今天按钮命中宽 ≥44dp');
       expect(todayTag.contains('android:layout_height="match_parent"'), true,
-          reason: '今按钮命中高 = 标题行 44dp');
+          reason: '今天按钮命中高 = 标题行 44dp');
       expect(month.contains('@+id/wg_m_today_bg'), true);
       expect(month.contains('@+id/wg_m_today_text'), true);
       // 平级顺序：prev → title → today → next，互不覆盖。
@@ -299,7 +340,7 @@ void main() {
         expect(order[i], greaterThan(order[i - 1]), reason: '标题行控件顺序异常');
       }
 
-      // 渲染侧：点「今」= monthStepIntent(delta 0)；文案取快照 today（Kotlin 无中文）；
+      // 渲染侧：点「今天」= monthStepIntent(delta 0)；文案取快照 today（Kotlin 无中文）；
       // 字色走 tintInkFor；字号纳入统一缩放；旧快照无 today 时隐藏。
       final card = kt.substring(
           kt.indexOf('private fun monthCard('), kt.indexOf('private fun stripCellPx('));
@@ -307,14 +348,14 @@ void main() {
         card.contains('v.setOnClickPendingIntent(R.id.wg_m_today, '
             'monthStepIntent(context, widgetId, 0))'),
         true,
-        reason: '今按钮必须复用 monthStepIntent delta 0（回本月）',
+        reason: '今天按钮必须复用 monthStepIntent delta 0（回本月）',
       );
       expect(card.contains('val todayLabel = snap.today'), true,
-          reason: '今按钮文案应来自快照 labels.today（Dart 本地化）');
+          reason: '今天按钮文案应来自快照 labels.today（Dart 本地化）');
       expect(card.contains('applyScale(v, R.id.wg_m_today_text, 12f, monthScale)'), true,
-          reason: '今按钮文字纳入月历统一缩放（基准 12）');
+          reason: '今天按钮文字纳入月历统一缩放（基准 12）');
       expect(card.contains('tintInkFor(snap.accent, cardSurface)'), true,
-          reason: '今按钮字色走 tintInkFor');
+          reason: '今天按钮字色走 tintInkFor');
       expect(
         RegExp(r'if \(todayLabel\.isNotEmpty\(\)\)[\s\S]{0,400}?'
                 r'setViewVisibility\(R\.id\.wg_m_today, android\.view\.View\.VISIBLE\)')
@@ -326,11 +367,76 @@ void main() {
                 r'setViewVisibility\(R\.id\.wg_m_today, android\.view\.View\.GONE\)')
             .hasMatch(card),
         true,
-        reason: '旧快照没有 today 文案时必须隐藏今按钮（两方向设满）',
+        reason: '旧快照没有 today 文案时必须隐藏今天按钮（两方向设满）',
       );
       final todayTextTag = _tagOf(month, 'wg_m_today_text');
       expect(todayTextTag.contains('android:textSize="12dp"'), true);
       expect(todayTextTag.contains('android:textStyle="bold"'), true);
+    });
+
+    testWidgets('英文 / 窄卡标题 shrink-only：250–260dp 完整显示且保底 11dp、中文标题不裁', (tester) async {
+      final kt = _kt();
+      final month = _layout('month_card');
+      expect(_ktConst(kt, 'MONTH_TITLE_DP'), 16);
+      expect(_ktConst(kt, 'MONTH_ARROW_DP'), 44);
+      expect(_ktConst(kt, 'MONTH_TITLE_MIN_DP'), 11);
+      expect(_tagOf(month, 'wg_m_title').contains('android:textSize="16dp"'), true,
+          reason: '布局标题基准字号 16dp 要与 MONTH_TITLE_DP 同源');
+      for (final id in ['wg_m_prev', 'wg_m_next']) {
+        expect(_numAttr(month, id, 'layout_width'), _ktConst(kt, 'MONTH_ARROW_DP'));
+      }
+      final card = kt.substring(
+          kt.indexOf('private fun monthCard('), kt.indexOf('private fun stripCellPx('));
+      expect(card.contains('monthTitleTextDp('), true,
+          reason: '月历标题要按可用宽走 monthTitleTextDp（shrink-only）');
+      expect(card.contains('applyScale(v, R.id.wg_m_title, titleBaseDp, monthScale)'), true);
+      expect(
+        kt.contains('return (MONTH_TITLE_DP * (availW / titleWidthAt16))'),
+        true,
+        reason: 'Kotlin 纯函数算式与 Dart 镜像要同式',
+      );
+      expect(
+        kt.contains('.coerceIn(MONTH_TITLE_MIN_DP, MONTH_TITLE_DP)'),
+        true,
+        reason: 'shrink-only：只缩不放，下限 MONTH_TITLE_MIN_DP',
+      );
+      // 镜像：足够宽不放（16）、极窄退回 11 下限。
+      expect(_monthTitleTextDp(351, 44, 50), 16);
+      expect(_monthTitleTextDp(120, 44, 120), 11);
+
+      for (final cardW in [250.0, 260.0]) {
+        final cellW = ((cardW - 16) / 7) - 4;
+        final monthScale = math.min(1.2, cellW / 33.0);
+        // 实际快照英文标题是 MMM yyyy（Dec 2026）：250/260 下 16dp 已放得下。
+        final enTodayW = math.max(44.0, _boldWidth('Today', 'Roboto', 12 * monthScale) + 20);
+        final enAvail = cardW - 16 - 88 - enTodayW;
+        final enW = _boldWidth('Dec 2026', 'Roboto', 16);
+        final enBase = _monthTitleTextDp(cardW, enTodayW, enW);
+        expect(enBase, inInclusiveRange(11.0, 16.0));
+        expect(enW * enBase / 16, lessThanOrEqualTo(enAvail + 0.01),
+            reason: 'en 标题在 ${cardW}dp 卡宽下仍溢出（avail=$enAvail, w=$enW, base=$enBase）');
+        expect(enBase, 16, reason: 'Dec 2026 在 ${cardW}dp 下不该被缩小');
+
+        // 压力：更长的月份全称（假设将来换格式 / 其他语言更长）在 250–260 下必须只缩不放、
+        // 底线 ≥11 且仍完整放得下（不能截成省略号）。16dp 原宽 > 可用宽 → 有鉴别力。
+        final longW = _boldWidth('December 2026', 'Roboto', 16);
+        expect(longW, greaterThan(enAvail),
+            reason: '压力串 December 2026 在 16dp 下应比可用宽更长，否则测不出 shrink');
+        final longBase = _monthTitleTextDp(cardW, enTodayW, longW);
+        expect(longBase, inInclusiveRange(11.0, 16.0));
+        expect(longBase, lessThan(16));
+        expect(longW * longBase / 16, lessThanOrEqualTo(enAvail + 0.01),
+            reason: '压力标题在 ${cardW}dp 下缩到下限仍放不下');
+
+        // 中文标题「2026年12月」保持完整（允许必要时轻缩，时间下限同上）。
+        final zhTodayW = math.max(44.0, _boldWidth('今天', 'NotoSansSC', 12 * monthScale) + 20);
+        final zhAvail = cardW - 16 - 88 - zhTodayW;
+        final zhW = _boldWidth('2026年12月', 'NotoSansSC', 16);
+        final zhBase = _monthTitleTextDp(cardW, zhTodayW, zhW);
+        expect(zhBase, inInclusiveRange(11.0, 16.0));
+        expect(zhW * zhBase / 16, lessThanOrEqualTo(zhAvail + 0.01),
+            reason: '中文标题在 ${cardW}dp 下被裁（avail=$zhAvail, w=$zhW, base=$zhBase）');
+      }
     });
 
     test('标题行加高后 6 行月格高与缩放重算，安全余量 ≥4dp（含窄卡 / 短卡）', () {
@@ -444,52 +550,73 @@ void main() {
   });
 
   group('批次 5 · tinted 文字对比度（P1-3）', () {
-    const accents = <String, int>{
-      'primary': 0xFF4F5BE8,
-      'sky': 0xFF0B6FE6,
-      'teal': 0xFF00B3A6,
-      'orange': 0xFFF08800,
-      'rose': 0xFFE83567,
+    // 主色直接取 AppColors（改主色后护栏自动跟着变，不会假绿）。
+    final accents = <String, int>{
+      'primary': AppColors.primary.toARGB32(),
+      'sky': AppColors.sky.toARGB32(),
+      'teal': AppColors.teal.toARGB32(),
+      'orange': AppColors.orange.toARGB32(),
+      'rose': AppColors.rose.toARGB32(),
     };
-    const surfaces = <String, int>{
-      'light': 0xFFFFFFFF,
-      'dark': 0xFF16161E,
+    // 卡片是半透明底：Kotlin tintInkFor 按最坏合成端点选字色 —— 浅卡叠纯黑壁纸
+    // #F5F5F5、深卡叠纯白壁纸 #23232B；实际卡底落在 [最浅, 最深] 两端之间：
+    //   浅卡实际在 [#F5F5F5, #FFFFFF]，深卡实际在 [#16161E, #23232B]。
+    const codeSurface = <String, int>{
+      'light': 0xFFF5F5F5,
+      'dark': 0xFF23232B,
+    };
+    const actualSurfaces = <String, List<int>>{
+      'light': [0xFFF5F5F5, 0xFFFFFFFF],
+      'dark': [0xFF16161E, 0xFF23232B],
     };
 
-    test('16 颗班次色 + 主色 × 深浅底 × 淡染/无淡染：AA ≥4.5（正常文字阈值）', () {
+    test('16 颗班次色 + 主色 × 半透明卡底最坏合成端点 × 淡染/无淡染：AA ≥4.5（正常文字阈值）', () {
       final colors = <String, int>{
         for (var i = 0; i < kShiftPalette.length; i++)
           'palette[$i] #${kShiftPalette[i].toRadixString(16)}': kShiftPalette[i],
         for (final e in accents.entries)
           'accent:${e.key} #${e.value.toRadixString(16)}': e.value,
       };
+      expect(kShiftPalette.length, 16);
+      expect(accents.length, AppColors.accentPalette.length,
+          reason: '主色清单要与 AppColors.accentPalette 同步，改一处要回来补');
       for (final c in colors.entries) {
-        for (final s in surfaces.entries) {
+        for (final mode in ['light', 'dark']) {
           for (final alpha in [36, 0]) {
-            final bg = _compositeOver(c.value, s.value, alpha);
-            final ink = _inkFor(c.value, s.value, alpha);
-            final cr = _contrast(ink, bg);
-            expect(cr, greaterThanOrEqualTo(4.5),
-                reason: '${c.key} on ${s.key}(alpha=$alpha) 对比度 ${cr.toStringAsFixed(2)} < 4.5');
+            // tintInkFor 只拿到一个近似底（最坏端点）；真实卡底随壁纸在两端之间。
+            final ink = _inkFor(c.value, codeSurface[mode]!, alpha);
+            for (final surface in actualSurfaces[mode]!) {
+              final bg = _compositeOver(c.value, surface, alpha);
+              final cr = _contrast(ink, bg);
+              expect(cr, greaterThanOrEqualTo(4.5 - 1e-9),
+                  reason: '${c.key} on $mode #${surface.toRadixString(16)}'
+                      '(alpha=$alpha) 对比度 ${cr.toStringAsFixed(3)} < 4.5');
+            }
           }
         }
       }
-      // 反例自证：原始浅色直接当字（未调）确实不够 AA，矩阵不是恒真。
+      // 反例自证：原始色直接当字（未调）确实不够 AA，矩阵不是恒真；
+      // 特别是深卡叠浅色壁纸（#23232B）上 36/255 淡染的品红 / 橙。
       expect(_contrast(0xFFFF9F0A, 0xFFFFFFFF), lessThan(4.5));
       expect(_contrast(0xFF9AA0B4, 0xFFFFFFFF), lessThan(4.5));
       expect(_contrast(0xFF00B3A6, 0xFFFFFFFF), lessThan(4.5));
+      expect(
+          _contrast(
+              0xFFD81B60, _compositeOver(0xFFD81B60, 0xFF23232B, 36)),
+          lessThan(4.5),
+          reason: '原始品红压在浅壁纸的深色卡上必须低于 AA —— 否则矩阵没鉴别力');
       // 色相保留：调整后的橙仍偏暖（R > B），不是被换成纯黑/纯白。
-      final orangeInk = _inkFor(0xFFF08800, 0xFFFFFFFF, 0);
+      final orangeInk = _inkFor(0xFFF08800, codeSurface['light']!, 0);
       expect((orangeInk >> 16) & 0xFF, greaterThan(orangeInk & 0xFF));
     });
 
-    test('Kotlin tintInkFor 与 AppTokens.inkFor 同式；今日卡三处 + 今按钮接入，班组胶囊保持 muted', () {
+    test('Kotlin tintInkFor 与 AppTokens.inkFor 同式；今日卡三处 + 今天按钮接入，班组胶囊保持 muted', () {
       final kt = _kt();
       // 常量与算式。
       expect(kt.contains('internal const val TINT_INK_TARGET = 4.5'), true);
       expect(kt.contains('internal const val TINT_FILL_ALPHA = 36'), true);
-      expect(kt.contains('internal const val CARD_SURFACE_LIGHT = 0xFFFFFFFF.toInt()'), true);
-      expect(kt.contains('internal const val CARD_SURFACE_DARK = 0xFF16161E.toInt()'), true);
+      expect(kt.contains('internal const val CARD_SURFACE_LIGHT = 0xFFF5F5F5.toInt()'), true);
+      expect(kt.contains('internal const val CARD_SURFACE_DARK = 0xFF23232B.toInt()'), true);
       expect(kt.contains('return (f * alpha + b * (255 - alpha)) / 255'), true,
           reason: 'compositeOver 与 Dart 镜像 / App alphaBlend 同式');
       expect(kt.contains('var t = 0.08'), true);
@@ -499,7 +626,7 @@ void main() {
           reason: 'lerpArgb 用显式 floor(+0.5)，与 Dart 镜像逐位一致');
       expect(kt.contains('contrastRatio(color, bg) >= TINT_INK_TARGET'), true);
 
-      // 三处今日卡 accent/班次色文字 + 月历今按钮。
+      // 三处今日卡 accent/班次色文字 + 月历今天按钮。
       final today = kt.substring(
           kt.indexOf('private fun renderTodayCard('), kt.indexOf('private fun todayStandalone('));
       expect(today.contains('R.id.wg_tc_todo_text, tintInkFor(snap.accent, cardSurface)'), true);
@@ -517,7 +644,7 @@ void main() {
       final crewTheme = crewBlock.substring(0, crewBlock.indexOf('v.addView'));
       expect(crewTheme.contains('themedColor(') && crewTheme.contains('mutedLight'),
           true,
-          reason: '其他班组胶囊保持 muted（批次 5 只改今日卡三处 + 今按钮）');
+          reason: '其他班组胶囊保持 muted（批次 5 只改今日卡三处 + 今天按钮）');
       expect(crewTheme.contains('tintInkFor'), false);
     });
   });
@@ -711,7 +838,7 @@ void main() {
       );
     });
 
-    test('渲染侧：三卡根、周条七列、月历日格、翻月箭头与今按钮都设 contentDescription；API 26 可用', () {
+    test('渲染侧：三卡根、周条七列、月历日格、翻月箭头与今天按钮都设 contentDescription；API 26 可用', () {
       final kt = _kt();
       // 根节点。
       expect(kt.contains('setContentDescription(R.id.wg_ws_root, weekRootDesc)'), true);

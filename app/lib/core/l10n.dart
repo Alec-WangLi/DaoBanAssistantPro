@@ -1811,7 +1811,7 @@ class L10n {
       ];
   static String get guideWidgetTitle => t('桌面小组件', 'Home-screen widgets');
   static List<String> get guideWidgetDesc => [
-        t('三张固定尺寸的卡：本周（4×1，一周七天班次速览）、今日（4×4，底栏信息卡的完整版，底部并入本月工时 / 发薪 / 预计工资）、整月（4×5，42 格月历，标题行两边的箭头能翻前后各三个月，中间还有「今」按钮与点月份回本月）',
+        t('三张固定尺寸的卡：本周（4×1，一周七天班次速览）、今日（4×4，底栏信息卡的完整版，底部并入本月工时 / 发薪 / 预计工资）、整月（4×5，42 格月历，标题行两边的箭头能翻前后各三个月，中间还有「今天」按钮与点月份回本月）',
             'Three fixed-size cards: This week (4×1, a week of shifts at a glance), Today (4×4 — the full version of the info card at the bottom of the app, with hours this month / payday / estimated pay merged into its bottom block) and Month (4×5, a 42-cell calendar whose title arrows step three months either way, with a Today button and tap-the-title-to-return in the header)'),
         t('附加排班只显示主班次，其余用「另 N 班」提示（周条还有一枚小圆点）；字号随卡片尺寸与系统字号在受控范围内自适应',
             'Additional schedules: only the main shift is shown, with a "+N shifts" hint for the rest (and a small dot on the week strip). Type scales with the card size and system font size within controlled limits'),
