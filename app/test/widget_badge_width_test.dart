@@ -135,7 +135,7 @@ void main() {
     // 自证量到真字体：中文日期明显宽于 22dp 单字（22dp 汉字约 22dp，4 数字+2 汉字 > 60dp）。
     expect(maxZh, greaterThan(60), reason: '中文字体没加载成功');
     expect(maxEn, greaterThan(40), reason: '英文字体没加载成功');
-    // 预算必须覆盖常规字重最宽值 + 合成粗体余量（粗体约 +5% + 2dp）；料不到粗体就留保守比例。
+    // 预算必须覆盖常规字重最宽值 + 合成粗体余量（×1.06 约 +6%，再 +2dp）；料不到粗体就留保守比例。
     final need = [maxZh, maxEn].reduce((a, b) => a > b ? a : b) * 1.06 + 2;
     expect(budget, greaterThanOrEqualTo(need),
         reason: 'TODAY_DATE_TEXT_W=$budget 小于最坏字宽×1.06+2=$need —— 日期会溢出/被省略');

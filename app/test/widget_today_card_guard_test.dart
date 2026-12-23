@@ -395,6 +395,22 @@ void main() {
         true,
         reason: '缺 wg_tc_date 的 setMaxWidth —— 日期超宽会挤掉徽章',
     );
+    // dateMaxPx 必须由 (availW − rowFixedW) × density 同源算出，且 rowFixedW 按 todoVisible
+    // 在 150/60 两档间选（与 todayScalePlan 同一对常量），不能另写一份魔术数。
+    expect(
+        RegExp(r'val rowFixedW\s*=\s*if \(todoVisible\) TODAY_ROW_FIXED_W '
+                r'else TODAY_ROW_FIXED_NO_TODO_W')
+            .hasMatch(today),
+        true,
+        reason: 'dateMaxPx 的固定宽来源与 todoVisible 分岔了',
+    );
+    expect(
+        RegExp(r'val dateMaxPx\s*=\s*\(\(availW - rowFixedW\) \* density\)'
+                r'\.toInt\(\)\.coerceAtLeast\(1\)')
+            .hasMatch(today),
+        true,
+        reason: 'dateMaxPx 必须 = (availW − rowFixedW) × density（与宽度模型同源）',
+    );
     expect(kt.contains('cardH - 44f'), false,
         reason: '还留着旧的 cardH - 44f —— 改了 padding 没同步缩放可用高');
     expect(kt.contains('fitScale(cardH - 2f * TODAY_CARD_PAD_V'), false,
