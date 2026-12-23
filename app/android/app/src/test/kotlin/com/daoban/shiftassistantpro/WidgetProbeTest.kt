@@ -7,9 +7,9 @@ import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
-import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,11 +26,21 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [37], fontScale = 1.0f, qualifiers = "w360dp-h640dp-xhdpi")
+@Config(
+    sdk = [37],
+    fontScale = 1.0f,
+    qualifiers = "w360dp-h640dp-xhdpi",
+    instrumentedPackages = ["com.daoban.shiftassistantpro"],
+)
 class WidgetProbeTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private var widgetId = 15000
+
+    @Before
+    fun lockClock() {
+        WidgetJvmTestSupport.lockClock()
+    }
 
     @After
     fun tearDown() {
@@ -49,7 +59,7 @@ class WidgetProbeTest {
     ) {
         WidgetJvmTestSupport.setEnv(fontScale, zh, densityQualifier)
         val snap = WidgetTestFixtures.snapshot(
-            context = context, today = LocalDate.now(), zh = zh, themeMode = themeMode,
+            context = context, zh = zh, themeMode = themeMode,
         )
         val root = WidgetJvmTestSupport.renderAndLayout(
             context, snap, variant, widgetId++, wDp, hDp,

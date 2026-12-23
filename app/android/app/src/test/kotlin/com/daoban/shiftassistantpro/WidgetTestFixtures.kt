@@ -2,6 +2,7 @@ package com.daoban.shiftassistantpro
 
 import android.content.Context
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -10,10 +11,20 @@ import java.util.Locale
  * 文案贴近真实 App（中/英由 [zh] 切换），默认「最坏组合」：
  * 2 行农历 + 备注 + 4 个班组 + 已调班 + 工作/工资块三行。
  *
- * 所有时间都相对调用时刻现算（`LocalDate.now()`），与 `WidgetRenderer` 读时钟的方式一致；
+ * 时间**必须确定性**：固定锚点 [ANCHOR_TODAY]（2026-12-23，周三；`WidgetRenderer`
+ * 读的 `LocalDate.now()` / `System.currentTimeMillis()` 由测试 `@Before` 用
+ * [WidgetJvmTestSupport.lockClock] 锁到同一时刻 —— 锚点日按网格 `idx=23` 恰好是
+ * 白班；别再按 `LocalDate.now()` 现算，否则不同日期跑出来班次不同、基线漂移）。
  * 月历窗口覆盖「今天所在月的 42 格 + 前后各 10 天」。
  */
 internal object WidgetTestFixtures {
+
+    /** 固定锚点日（周三，12:00 本地时）：网格中今天恰好为白班。 */
+    val ANCHOR_TODAY: LocalDate = LocalDate.of(2026, 12, 23)
+
+    /** 锚点日正午本地毫秒（与 [WidgetJvmTestSupport.lockClock] 同源，避开时区跨日）。 */
+    val ANCHOR_MILLIS: Long =
+        ANCHOR_TODAY.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private const val SHIFT_WHITE = 0xFF4C8DFF.toInt()
     private const val SHIFT_NIGHT = 0xFF7A5CFF.toInt()
@@ -21,18 +32,20 @@ internal object WidgetTestFixtures {
 
     fun snapshot(
         context: Context,
-        today: LocalDate = LocalDate.now(),
+        today: LocalDate = ANCHOR_TODAY,
         zh: Boolean = true,
         themeMode: String = "system",
         withTodo: Boolean = true,
         counting: Boolean = false,
+        /** 强制今天为「上夜班」（长中英文时间串）的确定性用例；默认走网格班次。 */
+        todayNight: Boolean = false,
     ): WidgetStore.Snapshot {
         val locale = if (zh) Locale.CHINA else Locale.US
         val firstOfMonth = today.withDayOfMonth(1)
         val gridStart = firstOfMonth.minusDays((firstOfMonth.dayOfWeek.value - 1).toLong())
         val end = maxOf(today.plusDays(10), gridStart.plusDays(41))
         val start = minOf(today.minusDays(10), gridStart)
-        val nowMs = System.currentTimeMillis()
+        val nowMs = ANCHOR_MILLIS
         val weekdayNames = if (zh) listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
         else listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         val dayFmt = DateTimeFormatter.ofPattern(if (zh) "M月d日" else "MMM d", locale)
@@ -42,8 +55,8 @@ internal object WidgetTestFixtures {
         while (!d.isAfter(end)) {
             val idx = (d.toEpochDay() - start.toEpochDay()).toInt()
             val isToday = d == today
-            val isRest = idx % 5 == 0
-            val isNight = idx % 5 == 1
+            val isRest = idx % 5 == 0 && !(isToday && todayNight)
+            val isNight = (isToday && todayNight) || idx % 5 == 1
             val name = when {
                 isRest -> if (zh) "休班" else "Off"
                 isNight -> if (zh) "上夜班" else "Night"

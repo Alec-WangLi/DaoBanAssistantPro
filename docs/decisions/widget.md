@@ -153,17 +153,18 @@ cd app/android && ./gradlew :app:testDebugUnitTest --console=plain
 ```
 
 - 测试源码：`app/android/app/src/test/kotlin/com/daoban/shiftassistantpro/`
-  - `WidgetTestFixtures.kt`：协议 v2 快照夹具（中/英、有无待办、计时/休息、显式主题；文案与 Dart `L10n` 实际输出对齐；`lunarFull`/`lunarShort` 与生产一致**中英都用中文农历串**，因为 `LunarInfo` 与语言无关）。
-  - `WidgetJvmTestSupport.kt`：真实 `RemoteViews.apply` + 精确尺寸 measure/layout + 结构检测器（文本省略/行宽/墨迹纵向裁切/子树与卡片越界/关键控件可见性）。
-  - `WidgetJvmGuardTest.kt`：SDK 37 主矩阵（今日卡 / 周条 / 月历 × 宽度 × 系统字号 × 中英 × 高度档）+ 检测器自证 + 环境覆盖自证 + 3× 密度 smoke。
+  - `WidgetTestFixtures.kt`：协议 v2 快照夹具（中/英、有无待办、计时/休息、显式主题；文案与 Dart `L10n` 实际输出对齐；`lunarFull`/`lunarShort` 与生产一致**中英都用中文农历串**，因为 `LunarInfo` 与语言无关）。**确定性**：固定锚点 `ANCHOR_TODAY = 2026-12-23`（周三，网格 `idx=23` 恰好白班）/ `ANCHOR_MILLIS`（锚点日正午本地时，避开时区跨日），夹具不再调 `LocalDate.now()` / `System.currentTimeMillis()`；`todayNight = true` 提供确定性夜班长中英时间串用例；`WidgetJvmGuardTest.testSourcesDoNotCallWallClock` 扫测试源码禁墙钟调用。
+  - `WidgetJvmTestSupport.kt`：真实 `RemoteViews.apply` + 精确尺寸 measure/layout + 结构检测器（文本省略/行宽/墨迹纵向裁切/子树与卡片越界/关键控件可见性）；`lockClock()` 在 `@Before` 把 Robolectric 时钟锁到锚点日（`ShadowPausedSystemClock.reset()` 后 `SystemClock.setCurrentTimeMillis(ANCHOR_MILLIS)`），`clockReadout()` 供自证锁生效。
+  - `WidgetJvmGuardTest.kt`：SDK 37 主矩阵（今日卡 / 周条 / 月历 × 宽度 × 系统字号 × 中英 × 高度档）+ 确定性夜班长时间串矩阵（70 例）+ 时钟/夹具/源码墙钟自证 + 检测器自证（含缺陷签名量级区分）+ 环境覆盖自证 + 3× 密度 smoke。
   - `WidgetJvmSdkCompatTest.kt`：`WidgetSdk26/31/37CompatTest` 三档 API 兼容矩阵。
   - `WidgetProbeTest.kt`：Roborazzi 截图探针（非 golden；落盘 `app/build/app/widget-jvm-shots/*.png`）。
 - 测试结果：`app/build/app/test-results/testDebugUnitTest/`、HTML `app/build/app/reports/tests/testDebugUnitTest/`；截图 `app/build/app/widget-jvm-shots/`。
 - 构建配置（`app/android/app/build.gradle.kts`）：`testImplementation` 加 `junit 4.13.2` / `androidx.test:core 1.7.0` / `org.robolectric:robolectric:4.18.1` / `io.github.takahirom.roborazzi:roborazzi:1.82.0`；`testOptions.unitTests { isIncludeAndroidResources = true }`；测试 JVM 系统属性 `maven.repo.local=<build>/robolectric-m2`（android-all 落库内 build）、`widget.shot.dir`、`roborazzi.test.record=true`。
 - **本地环境坑（Windows）**：`app/android/local.properties`（gitignored，flutter 生成）若 `sdk.dir` 指向缺 `android-37.0` 的 SDK 会报 `Failed to install ... platforms;android-37.0`；临时改指向仓库 `toolchain/android-sdk` 可跑，收尾已还原。Gradle 9 对 Flutter 资产报隐式依赖错（`packageDebugUnitTestForUnitTest` 读 `mergeDebugAssets` 但未依赖 `copyFlutterAssetsDebug`）→ 在 `app/build.gradle.kts` 补 `dependsOn(tasks.matching { it.name.startsWith("copyFlutterAssets") })`。Gradle 并发下载在本机沙箱偶发 `Premature end of Content-Length`，`--max-workers=1` 稳定。测试 JVM 临时目录要落库内（`TMP/TEMP` 指向 `work/tmp`，与 `tools/flutter-test.sh` 同理）。
-- **测试脚手架本身的两个坑（会制造假红/假绿）**：
+- **测试脚手架本身的三个坑（会制造假红/假绿）**：
   1. Robolectric `ShadowAppWidgetManager.updateAppWidgetOptions(id, bundle)` 只更新**已绑定**实例；未绑定时静默忽略，渲染器读到缺省 `351×396`，而我们按 260dp 强制量布局 → 整片「溢出」假红。必须先 `Shadows.shadowOf(AppWidgetManager).putWidgetInfo(id, AppWidgetProviderInfo(provider=...))` 再写 options。已由夹具统一封装。
   2. `RuntimeEnvironment.setFontScale` / `setQualifiers` 会真改 `Configuration`，但 `@Config` 的 night 限定符必须按资源顺序写（`...-h640dp-night-xhdpi`，`night` 在 density 前）；`WidgetJvmGuardTest.environmentOverridesReallyApply` 专门断言字号/语言覆盖真的生效，防「矩阵静默空转」。`View.captureRoboImage` 要求 View 挂在 Activity 上，未挂载时改走 `Bitmap.captureRoboImage`。
+  3. **锁时钟必须加 `@Config(instrumentedPackages = ["com.daoban.shiftassistantpro"])`**（各 Robolectric 测试类已加）：没有它，`SystemClock.setCurrentTimeMillis` 能把 Android `SystemClock.uptimeMillis()` 拨到锚点，但 `System.currentTimeMillis()` / `LocalDate.now()`（`WidgetRenderer` 现算 today/倒计时/工资月份）仍返回真实时间，计数中 Chronometer 用例会随运行时刻红或绿；且 Robolectric 暂停时钟只允许向前拨，锚点日正午常早于真实当前时间，故 `lockClock()` 先 `ShadowPausedSystemClock.reset()` 再设锚点。`clockAndFixturesAreDeterministicAndAnchoredToDayShift` 断言 `LocalDate.now()` 与 `System.currentTimeMillis()` 都等于锚点。
 
 ### 覆盖范围与不变量
 
@@ -178,5 +179,5 @@ cd app/android && ./gradlew :app:testDebugUnitTest --console=plain
      - 260–320dp 窄卡、s≥1.15 时农历/用户备注折成两行后自然高超出 396dp（`wg_tc_work_salary` 墨迹裁切 / `wg_tc_work_payday`、`wg_tc_work_salary` 高度 0；260/275dp 且无待办时连 `wg_tc_work_hours` 也被裁）；
      - 250dp 短卡（Android<12 `minHeight`）MINIMAL 档 s≥1.15 时底行 `wg_tc_work_salary`/`wg_tc_work_payday` 被裁；
      - 260dp 无待办时 `wg_tc_tally`（本月统计单行）在 s≥1.15（英文）/ s≥1.3（中文）被省略（未进宽度预算）。
-     根因：批次 3 的竖向两段模型估计行盒高度偏乐观（模型约 1.2em，AOSP/NotoSans 实测约 1.45em），且 `todayScalePlan` 的宽度模型只约束日期行。`WidgetJvmGuardTest.knownTodayDefects` 用「caseKey → (问题类型:控件) 签名集合」登记这 29 例：**新增失败 / 签名变糟 / 已修复未删基线** 三种情况都会红。修它需要动 `WidgetRenderer` 的 `TODAY_*_H` 或宽度预算（批次 3 按 Redmi K90 Pro Max 真机校准），**超出批次 1 范围，待主会话/用户决定**。
+     根因：批次 3 的竖向两段模型估计行盒高度偏乐观（模型约 1.2em，AOSP/NotoSans 实测约 1.45em），且 `todayScalePlan` 的宽度模型只约束日期行。`WidgetJvmGuardTest.knownTodayDefects` 用「caseKey → **带量级签名**集合」登记这 29 例（签名 = 问题类型 + 控件 id + 量级：`ELLIPSIZED:控件:chars=N`（省略字数）/ `VERTICAL_CLIP_INK:控件:px=N`（墨迹越界 px）/ `LINE_OVERFLOW:控件:px=N` / `MAX_LINES_EXCEEDED:控件:over=N` / `ZERO_SIZE:控件:WxH` / `OUT_OF_CARD|OUT_OF_PARENT:控件:px=N`）：**新增失败 / 同一控件溢出恶化（省略字更多、裁切更深）导致签名变化 / 已修复未删基线 / 基线条目未命中** 都会红。确定性夜班矩阵（70 例）另有 `knownTodayNightDefects` 3 条（`zh-night f=1.15|1.3|2.0 w=320 h=396`，底行裁切），同样带量级签名与 stale 检查。修它需要动 `WidgetRenderer` 的 `TODAY_*_H` 或宽度预算（批次 3 按 Redmi K90 Pro Max 真机校准），**超出批次 1 范围，待主会话/用户决定**。
 - **仍需真机验证的项（JVM 工装替代不了）**：真实启动器给 `AppWidgetOptions` 的数值与 `resizeMode=none` 旧实例尺寸；`RemoteViews` 宿主进程行为（外层布局只 inflate 一次、`reapply`/`removeAllViews` 回收、宿主进程崩溃/回收、MIUI「按资源 id 缓存 drawable」）；`PendingIntent` 点击/翻月/跳日期在桌面实际生效；系统真实字体（MiSans 等）与系统字号切换时桌面自动重渲染的时序；HyperOS/ColorOS/AOSP 选择器短名/描述/彩色示意图；Android 8–11 真机（尤其上面 P0）；阴影/圆角/抗锯齿观感与 AA 实测；横屏/小窗/折叠屏启动器行为。CI 实跑（Linux runner 上 Robolectric NATIVE、缓存与 35 分钟超时）也待推送后在 Actions 验证。

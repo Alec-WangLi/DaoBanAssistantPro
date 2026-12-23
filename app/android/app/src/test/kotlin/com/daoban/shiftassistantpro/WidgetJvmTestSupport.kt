@@ -3,10 +3,12 @@ package com.daoban.shiftassistantpro
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 import org.robolectric.RuntimeEnvironment
@@ -24,6 +26,26 @@ internal object WidgetJvmTestSupport {
     const val TOLERANCE_PX = 2f
 
     private const val BASE_QUALIFIERS = "w360dp-h640dp-xhdpi"
+
+    /**
+     * 把 Robolectric 时钟锁到 [WidgetTestFixtures.ANCHOR_MILLIS]：`WidgetRenderer`
+     * 现算 `LocalDate.now()` / `System.currentTimeMillis()`，不锁的话测试结果会随
+     * 运行日期漂移（锚点日可能变成休班 → 时间串隐藏、29 条基线签名变化）。
+     * 每个测试 `@Before` 调一次（Robolectric 每个用例重置时钟）。
+     * 注意：`System.currentTimeMillis()` 的拦截要求 `@Config(instrumentedPackages =
+     * ["com.daoban.shiftassistantpro"])`（已加在各 Robolectric 测试类上；缺了它
+     * `SystemClock` 锁得住但 `System.currentTimeMillis()` 仍返回真实时间）。
+     * Robolectric 暂停时钟只允许向前拨（初始值=真实时间，锚点日正午可能更早），
+     * 所以先 `ShadowPausedSystemClock.reset()` 回到 100ms 再拨到锚点。
+     */
+    fun lockClock() {
+        org.robolectric.shadows.ShadowPausedSystemClock.reset()
+        val ok = SystemClock.setCurrentTimeMillis(WidgetTestFixtures.ANCHOR_MILLIS)
+        check(ok) { "SystemClock.setCurrentTimeMillis failed (target=${WidgetTestFixtures.ANCHOR_MILLIS})" }
+    }
+
+    /** 时钟锁定的实际读数（供测试自证不是空转）。 */
+    fun clockReadout(): Pair<LocalDate, Long> = LocalDate.now() to System.currentTimeMillis()
 
     fun resetEnv() {
         RuntimeEnvironment.setFontScale(1.0f)

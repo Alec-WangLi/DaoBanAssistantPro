@@ -7,11 +7,13 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
-import java.time.LocalDate
 import kotlin.math.abs
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,7 +36,12 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [37], fontScale = 1.0f, qualifiers = "w360dp-h640dp-xhdpi")
+@Config(
+    sdk = [37],
+    fontScale = 1.0f,
+    qualifiers = "w360dp-h640dp-xhdpi",
+    instrumentedPackages = ["com.daoban.shiftassistantpro"],
+)
 class WidgetJvmGuardTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
@@ -43,6 +50,11 @@ class WidgetJvmGuardTest {
     private val fontScales = listOf(0.85f, 1.0f, 1.15f, 1.3f, 2.0f)
     private val allWidths = listOf(260, 275, 320, 351, 360, 393, 412)
     private val edgeWidths = listOf(260, 351, 412)
+
+    @Before
+    fun lockClock() {
+        WidgetJvmTestSupport.lockClock()
+    }
 
     @After
     fun tearDown() {
@@ -64,42 +76,198 @@ class WidgetJvmGuardTest {
      * 键 = checkToday 的 caseKey；值 = 期望的 (问题类型:控件 id) 集合。
      */
     private val knownTodayDefects: Map<String, Set<String>> = mapOf(
-        "zh f=1.15 w=260 h=396 todo=false" to setOf("ZERO_SIZE:wg_tc_work_payday", "ZERO_SIZE:wg_tc_work_salary"),
-        "zh f=1.15 w=275 h=396 todo=false" to setOf("ZERO_SIZE:wg_tc_work_payday", "ZERO_SIZE:wg_tc_work_salary"),
-        "zh f=1.15 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.15 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.3 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally", "VERTICAL_CLIP_INK:wg_tc_work_hours", "ZERO_SIZE:wg_tc_work_payday", "ZERO_SIZE:wg_tc_work_salary"),
-        "zh f=1.3 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_hours", "ZERO_SIZE:wg_tc_work_payday", "ZERO_SIZE:wg_tc_work_salary"),
-        "zh f=1.3 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.3 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=2.0 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally", "VERTICAL_CLIP_INK:wg_tc_work_hours", "ZERO_SIZE:wg_tc_work_payday", "ZERO_SIZE:wg_tc_work_salary"),
-        "zh f=2.0 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_hours", "ZERO_SIZE:wg_tc_work_payday", "ZERO_SIZE:wg_tc_work_salary"),
-        "zh f=2.0 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=2.0 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.15 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.15 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.3 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=1.3 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=2.0 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "zh f=2.0 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.15 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.3 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.3 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=2.0 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally", "VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=2.0 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.15 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.15 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.3 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=1.3 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=2.0 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
-        "en f=2.0 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary"),
+        "zh f=1.15 w=260 h=396 todo=false" to setOf("ZERO_SIZE:wg_tc_work_payday:137x0", "ZERO_SIZE:wg_tc_work_salary:275x0"),
+        "zh f=1.15 w=275 h=396 todo=false" to setOf("ZERO_SIZE:wg_tc_work_payday:137x0", "ZERO_SIZE:wg_tc_work_salary:305x0"),
+        "zh f=1.15 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=5"),
+        "zh f=1.15 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=5"),
+        "zh f=1.3 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=3", "VERTICAL_CLIP_INK:wg_tc_work_hours:px=13", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:270x0"),
+        "zh f=1.3 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_hours:px=14", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:300x0"),
+        "zh f=1.3 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
+        "zh f=1.3 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
+        "zh f=2.0 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=3", "VERTICAL_CLIP_INK:wg_tc_work_hours:px=13", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:270x0"),
+        "zh f=2.0 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_hours:px=14", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:300x0"),
+        "zh f=2.0 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
+        "zh f=2.0 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
+        "zh f=1.15 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
+        "zh f=1.15 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
+        "zh f=1.3 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
+        "zh f=1.3 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
+        "zh f=2.0 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
+        "zh f=2.0 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
+        "en f=1.15 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=3", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=14"),
+        "en f=1.3 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=4", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
+        "en f=1.3 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
+        "en f=2.0 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=4", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
+        "en f=2.0 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
+        "en f=1.15 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
+        "en f=1.15 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
+        "en f=1.3 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
+        "en f=1.3 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
+        "en f=2.0 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
+        "en f=2.0 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
     )
 
+    /**
+     * 确定性夜班（长中英时间串）已知缺陷基线：与主矩阵同源、带量级签名，独立键名
+     * （`zh-night`/`en-night`）。新失败 / 签名变糟 / 修复未删基线都红。
+     */
+    private val knownTodayNightDefects: Map<String, Set<String>> = mapOf(
+        "zh-night f=1.15 w=320 h=396" to setOf(
+            "VERTICAL_CLIP_INK:wg_tc_work_payday:px=4",
+            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=8",
+        ),
+        "zh-night f=1.3 w=320 h=396" to setOf(
+            "VERTICAL_CLIP_INK:wg_tc_work_payday:px=25",
+            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=30",
+        ),
+        "zh-night f=2.0 w=320 h=396" to setOf(
+            "VERTICAL_CLIP_INK:wg_tc_work_payday:px=25",
+            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=30",
+        ),
+    )
+
+    /**
+     * 缺陷签名 = 问题类型 + 控件 id + **量级**（省略字数 / 墨迹越界 px / 超行宽 px /
+     * 超行数 / 零尺寸值 / 几何越界 px）。只记「类型:控件」会放行同一控件溢出恶化；
+     * 这里带量级，恶化（如省略 2 字→5 字、裁切 4px→12px）签名变化 → 红。
+     * 检测器/测试夹具改格式时同步这里。
+     */
     private fun issueSignature(issue: String): String? {
-        val kind = Regex("\\b(ELLIPSIZED|LINE_OVERFLOW|VERTICAL_CLIP_INK|ZERO_SIZE|OUT_OF_CARD|OUT_OF_PARENT)\\b")
-            .find(issue)?.groupValues?.get(1) ?: return null
         val view = Regex("#(wg_\\w+)").find(issue)?.groupValues?.get(1) ?: return null
-        return "$kind:$view"
+        Regex("\\bELLIPSIZED\\((\\d+)\\)").find(issue)?.let {
+            return "ELLIPSIZED:$view:chars=${it.groupValues[1]}"
+        }
+        if (issue.startsWith("VERTICAL_CLIP_INK ")) {
+            val top = Regex("inkTop=(-?\\d+)").find(issue)?.groupValues?.get(1)?.toInt() ?: return null
+            val bottom = Regex("inkBottom=(-?\\d+)").find(issue)?.groupValues?.get(1)?.toInt() ?: return null
+            val boxH = Regex("boxH=(\\d+)").find(issue)?.groupValues?.get(1)?.toInt() ?: return null
+            val overflow = maxOf(0, -top, bottom - boxH)
+            return "VERTICAL_CLIP_INK:$view:px=$overflow"
+        }
+        if (issue.startsWith("LINE_OVERFLOW ")) {
+            val lineW = Regex("lineW=(-?[0-9.]+)").find(issue)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+            val availW = Regex("availW=(-?\\d+)").find(issue)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+            val px = kotlin.math.ceil(lineW - availW).toInt().coerceAtLeast(0)
+            return "LINE_OVERFLOW:$view:px=$px"
+        }
+        if (issue.startsWith("MAX_LINES_EXCEEDED ")) {
+            val lines = Regex("lines=(\\d+)").find(issue)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+            val maxLines = Regex("maxLines=(\\d+)").find(issue)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+            return "MAX_LINES_EXCEEDED:$view:over=${lines - maxLines}"
+        }
+        if (issue.startsWith("ZERO_SIZE ")) {
+            val dims = Regex("ZERO_SIZE \\S+ (-?\\d+)x(-?\\d+)").find(issue) ?: return null
+            return "ZERO_SIZE:$view:${dims.groupValues[1]}x${dims.groupValues[2]}"
+        }
+        if (issue.startsWith("OUT_OF_CARD ")) {
+            // OUT_OF_CARD $name rect=(x1,y1,x2,y2) card=WxH
+            val nums = Regex("-?[0-9]+(?:\\.[0-9]+)?").findAll(issue.substringAfter("rect="))
+                .map { it.value.toDouble() }.take(6).toList()
+            if (nums.size < 6) return null
+            val overflow = maxOf(-nums[0], -nums[1], nums[2] - nums[4], nums[3] - nums[5], 0.0)
+            return "OUT_OF_CARD:$view:px=${kotlin.math.ceil(overflow).toInt()}"
+        }
+        if (issue.startsWith("OUT_OF_PARENT ")) {
+            // OUT_OF_PARENT $name rect=(x1,y1,x2,y2) parent=Name#res (px1,py1,px2,py2)
+            val groups = Regex("\\(([^)]*)\\)").findAll(issue).map { g ->
+                g.groupValues[1].split(",").mapNotNull { it.trim().toDoubleOrNull() }
+            }.toList()
+            if (groups.size < 2 || groups[0].size < 4 || groups[1].size < 4) return null
+            val r = groups[0]; val pr = groups[1]
+            val overflow = maxOf(pr[0] - r[0], pr[1] - r[1], r[2] - pr[2], r[3] - pr[3], 0.0)
+            return "OUT_OF_PARENT:$view:px=${kotlin.math.ceil(overflow).toInt()}"
+        }
+        return null
+    }
+
+    // ── 确定性：时钟/日期锚点与源码禁墙钟 ─────────────────────────────
+
+    @Test
+    fun clockAndFixturesAreDeterministicAndAnchoredToDayShift() {
+        val (date, ms) = WidgetJvmTestSupport.clockReadout()
+        assertEquals("Robolectric 时钟未锁到锚点日", WidgetTestFixtures.ANCHOR_TODAY, date)
+        assertEquals("Robolectric 时钟未锁到锚点毫秒", WidgetTestFixtures.ANCHOR_MILLIS, ms)
+        val epoch = WidgetTestFixtures.ANCHOR_TODAY.toEpochDay()
+        val zhDay = WidgetTestFixtures.snapshot(context, zh = true).days.first { it.day == epoch }
+        assertFalse("锚点日必须是白班（不能是休班）", zhDay.isRest)
+        assertEquals("08:30–20:30", zhDay.timeRange)
+        val enDay = WidgetTestFixtures.snapshot(context, zh = false).days.first { it.day == epoch }
+        assertFalse("锚点日（英文）必须是白班", enDay.isRest)
+        assertEquals("08:30–20:30", enDay.timeRange)
+        // 确定性夜班固定用例：不依赖运行日期，覆盖长中/英时间串
+        val zhNight = WidgetTestFixtures.snapshot(context, zh = true, todayNight = true).days.first { it.day == epoch }
+        assertFalse(zhNight.isRest)
+        assertTrue("中文夜班时间串异常：${zhNight.timeRange}", zhNight.timeRange?.contains("次日") == true)
+        val enNight = WidgetTestFixtures.snapshot(context, zh = false, todayNight = true).days.first { it.day == epoch }
+        assertFalse(enNight.isRest)
+        assertTrue("英文夜班时间串异常：${enNight.timeRange}", enNight.timeRange?.contains("next day") == true)
+    }
+
+    @Test
+    fun testSourcesDoNotCallWallClock() {
+        // 夹具/断言不许摸系统墙钟（LocalDate.now/System.currentTimeMillis 等），否则矩阵随日期漂移。
+        // 唯一例外：WidgetJvmTestSupport.kt 的锁时钟管线（lockClock/clockReadout）。
+        val dir = sequenceOf(
+            java.io.File("src/test/kotlin/com/daoban/shiftassistantpro"),
+            java.io.File("app/src/test/kotlin/com/daoban/shiftassistantpro"),
+        ).firstOrNull { it.isDirectory }
+            ?: fail("找不到测试源码目录（工作目录 ${java.io.File(".").absolutePath}）").let { error("unreachable") }
+        val forbidden = listOf(
+            // 拆开拼接，免得扫描器命中本行自己
+            "LocalDate" + ".now(", "System" + ".currentTimeMillis(", "TimeOfDay" + ".now(",
+            "Instant" + ".now(", "ZonedDateTime" + ".now(", "LocalDateTime" + ".now(",
+        )
+        val hits = ArrayList<String>()
+        var scanned = 0
+        for (f in dir.listFiles { x -> x.name.endsWith(".kt") }.orEmpty().sortedBy { it.name }) {
+            if (f.name == "WidgetJvmTestSupport.kt") continue
+            scanned++
+            val code = stripKotlinComments(f.readText())
+            code.lines().forEachIndexed { i, line ->
+                for (bad in forbidden) {
+                    if (line.contains(bad)) hits.add("${f.name}:${i + 1} $bad")
+                }
+            }
+        }
+        assertTrue("没扫到测试源码", scanned >= 4)
+        assertTrue("测试源码出现墙钟调用（应改用 WidgetTestFixtures 锚点）：$hits", hits.isEmpty())
+    }
+
+    private fun stripKotlinComments(src: String): String =
+        src.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), " ")
+            .replace(Regex("(?m)//.*$"), " ")
+
+    // ── 确定性夜班（长中英时间串）─ 7 宽 × 5 字号 × 中英 ────────────────
+
+    @Test
+    fun todayNightShiftLongTimeStringClean() {
+        val failures = ArrayList<String>()
+        val seenKnown = HashSet<String>()
+        var cases = 0
+        val widgetId = nextWidgetId++
+        for (zh in listOf(true, false)) {
+            val lang = if (zh) "zh" else "en"
+            val snap = WidgetTestFixtures.snapshot(context, zh = zh, todayNight = true)
+            for (f in fontScales) {
+                WidgetJvmTestSupport.setEnv(f, zh)
+                for (w in allWidths) {
+                    cases++
+                    val key = "$lang-night f=$f w=$w h=396"
+                    checkToday(
+                        widgetId, snap, label = "today-night $key", caseKey = key,
+                        widthDp = w, heightDp = 396, fontScale = f, todo = true,
+                        failures = failures, seenKnown = seenKnown,
+                        baseline = knownTodayNightDefects,
+                    )
+                }
+            }
+        }
+        val stale = knownTodayNightDefects.keys - seenKnown
+        if (stale.isNotEmpty()) failures.add("[baseline] 夜班基线条目未命中：$stale")
+        if (failures.isEmpty() && seenKnown.isNotEmpty()) {
+            println("today night-shift matrix: ${seenKnown.size} known-defect case(s) tracked by baseline")
+        }
+        assertNoFailures("today night-shift matrix ($cases cases)", failures)
     }
 
     // ── 检测器自证：防止护栏空转（假绿） ──────────────────────────────────
@@ -165,6 +333,28 @@ class WidgetJvmGuardTest {
         assertTrue(
             "detector must flag OUT_OF_CARD / OUT_OF_PARENT, got: $bounds",
             bounds.any { it.contains("OUT_OF_CARD") },
+        )
+
+        // 4) 已知缺陷签名必须带量级：同控件同类型、更严重（省略更多字 / 裁切更多 px）要不同签名
+        val mildEllipsis = issueSignature("ELLIPSIZED(2) TextView#wg_tc_tally text=\"x\" width=10 availW=5")
+        val worseEllipsis = issueSignature("ELLIPSIZED(5) TextView#wg_tc_tally text=\"x\" width=10 availW=5")
+        assertTrue("mild=$mildEllipsis worse=$worseEllipsis", mildEllipsis != null && worseEllipsis != null)
+        assertTrue("同控件更严重的省略必须换签名: $mildEllipsis vs $worseEllipsis", mildEllipsis != worseEllipsis)
+        val mildClip = issueSignature(
+            "VERTICAL_CLIP_INK TextView#wg_tc_work_salary inkTop=0 inkBottom=40 boxH=36 text=\"x\" layoutH=41 availH=36 lines=1",
+        )
+        val worseClip = issueSignature(
+            "VERTICAL_CLIP_INK TextView#wg_tc_work_salary inkTop=0 inkBottom=52 boxH=36 text=\"x\" layoutH=41 availH=36 lines=1",
+        )
+        assertTrue("mild=$mildClip worse=$worseClip", mildClip != null && worseClip != null)
+        assertTrue("同控件更严重的裁切必须换签名: $mildClip vs $worseClip", mildClip != worseClip)
+        assertEquals(
+            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=4",
+            mildClip,
+        )
+        assertEquals(
+            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=16",
+            worseClip,
         )
     }
 
@@ -297,6 +487,7 @@ class WidgetJvmGuardTest {
         todo: Boolean,
         failures: MutableList<String>,
         seenKnown: MutableSet<String>,
+        baseline: Map<String, Set<String>> = knownTodayDefects,
     ) {
         val root = WidgetJvmTestSupport.renderAndLayout(
             context, snap, WidgetVariant.TODAY, widgetId, widthDp, heightDp,
@@ -343,7 +534,7 @@ class WidgetJvmGuardTest {
         }
         val issues = WidgetJvmTestSupport.textIssues(root, setOf(R.id.wg_tc_note)) +
             WidgetJvmTestSupport.boundsIssues(root) + extra
-        val expected = knownTodayDefects[caseKey]
+        val expected = baseline[caseKey]
         if (expected == null) {
             if (issues.isNotEmpty()) {
                 failures.add("[$label] plan=${plan.scale}/${plan.mode} " + issues.joinToString("; "))

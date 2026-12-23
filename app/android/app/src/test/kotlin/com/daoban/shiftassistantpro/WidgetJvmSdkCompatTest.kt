@@ -6,6 +6,7 @@ import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -35,6 +36,11 @@ abstract class WidgetJvmSdkCompatBase {
      */
     private fun isKnownApi26MonthCrash(e: android.widget.RemoteViews.ActionException): Boolean =
         expectedSdk < 31 && e.message?.contains("setAlpha(float)") == true
+
+    @Before
+    fun lockClock() {
+        WidgetJvmTestSupport.lockClock()
+    }
 
     @After
     fun tearDown() {
@@ -266,21 +272,36 @@ abstract class WidgetJvmSdkCompatBase {
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@org.robolectric.annotation.Config(sdk = [26], fontScale = 1.0f, qualifiers = "w360dp-h640dp-xhdpi")
+@org.robolectric.annotation.Config(
+    sdk = [26],
+    fontScale = 1.0f,
+    qualifiers = "w360dp-h640dp-xhdpi",
+    instrumentedPackages = ["com.daoban.shiftassistantpro"],
+)
 class WidgetSdk26CompatTest : WidgetJvmSdkCompatBase() {
     override val expectedSdk: Int = 26
 }
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@org.robolectric.annotation.Config(sdk = [31], fontScale = 1.0f, qualifiers = "w360dp-h640dp-xhdpi")
+@org.robolectric.annotation.Config(
+    sdk = [31],
+    fontScale = 1.0f,
+    qualifiers = "w360dp-h640dp-xhdpi",
+    instrumentedPackages = ["com.daoban.shiftassistantpro"],
+)
 class WidgetSdk31CompatTest : WidgetJvmSdkCompatBase() {
     override val expectedSdk: Int = 31
 }
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@org.robolectric.annotation.Config(sdk = [37], fontScale = 1.0f, qualifiers = "w360dp-h640dp-xhdpi")
+@org.robolectric.annotation.Config(
+    sdk = [37],
+    fontScale = 1.0f,
+    qualifiers = "w360dp-h640dp-xhdpi",
+    instrumentedPackages = ["com.daoban.shiftassistantpro"],
+)
 class WidgetSdk37CompatTest : WidgetJvmSdkCompatBase() {
     override val expectedSdk: Int = 37
 }

@@ -1,11 +1,11 @@
 # AGENTS.md — 倒班助手Pro 项目记忆（AI 开工必读）
 
-> 本文件是给 AI 编码助手看的「项目大脑」。**只放每次开工都要知道的东西**，目标体积 ≤35KB。
+> 本文件是给 AI 编码助手看的「项目大脑」。**只放每次开工都要知道的东西**，目标体积 ≤35 KiB。
 > （旧版 405KB，实测被 harness 截断到 64KB、只注入了 15.9% —— 等于 SOP 从来没被完整执行过。）
 > 历史细节不在这里：**版本流水** `docs/changelog/`、**逐条决策与坑** `docs/decisions/`。**不要通读那两处。**
 
 ## 开工 SOP（每次新对话必须先执行，不要跳过；每步都有成本上限）
-1. **读本文件**（一屏，≤35KB）。
+1. **读本文件**（一屏，≤35 KiB）。
 2. **一条命令拿现场**：`git log --oneline -8 && git tag | tail -5 && git status --short`，再读 `app/pubspec.yaml` 顶部的 `version:`（唯一版本号来源，与 `app/lib/core/app_info.dart` 同步）。
 3. **报技能**（§技能纪律），一句话说清这次用哪几个、为什么。
 4. **读规范层**：先读 `docs/standards/README.md`（三层分工、守门矩阵、哪条是自守、裁决顺序），写任何代码读 `docs/standards/dev-standards.md`（E1–E19）；动 UI / 视觉 / 玻璃 / 触觉再读 `docs/standards/design-principles.md`（D1–D17）。**再按任务挑一个 topic 文件**（下表），只读那一个；需要判重时才 `grep` 版本号进 `docs/changelog/`。
