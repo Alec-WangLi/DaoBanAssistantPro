@@ -69,15 +69,26 @@ flutter test tool/visual/     # 数千条（认尾行 +N；约数分钟）
 它把每个界面按屏单渲成 PNG 到 `app/build/visual/`，并带三类断言：出图期间**没有布局溢出 /
 没有静默截断**（全 104 屏文字护栏 `text_fit_guard_test.dart`）；**视觉矩阵不变量**（设备矩阵
 13 档 × App 自管字号四档 × 中英，核心屏浅色全量 + 关键页深色：溢出 / 截断 / 触控 ≥48dp /
-对比度，`visual_invariant_test.dart`，存量缺陷登记在 `known_defects.json`）；**Linux 像素金样**
-（`golden_screens_test.dart`，仅 Linux + `VISUAL_GOLDEN=1` 比对，Windows/macOS 只跑确定性自检）。
+对比度，`visual_invariant_test.dart`，存量缺陷登记在 `known_defects.json` schema 2：overflow /
+text 精确签名，tap / contrast 身份跨平台稳定 + 量级按平台（windows / linux）分片校准，规则在
+`invariant_baseline.dart`）；**Linux 像素金样**（`golden_screens_test.dart`，仅
+Linux + `VISUAL_GOLDEN=1` 比对，Windows/macOS 只跑确定性自检；本机可用 `VISUAL_GOLDEN_DIAG=1`
+走同一采集 / 比对路径，产物落 gitignored 的 `app/build/visual/goldens_diag/`）。
 设备尺寸 / DPR / 系统栏 / insets 的唯一来源是 `app/tool/visual/device_matrix.dart`，往矩阵加档位
 只改那一处（`device_matrix_test.dart` 守门）。
 
 CI：`.github/workflows/ci.yml` 的 `visual-invariants` job 是 **PR 必过门禁**（矩阵守卫 + 文字护栏 +
-不变量，约 3 分钟）；`.github/workflows/visual.yml` 仍是每日巡场（出图，只报告）并新增 Linux
-`golden` job（`workflow_dispatch` 的 `update_goldens=true` 生成金样 artifact，不自动提交）。
+不变量，约 3 分钟；Windows 本机与 Linux CI 用同一份 schema 2 基线各自全绿）；`.github/workflows/visual.yml`
+仍是每日巡场（出图，只报告）并含两个手动项：`update_goldens=true`（Linux 生成金样 artifact）与
+`update_baseline=true`（Linux 刷新 `known_defects.json` 的 linux tap/contrast 切片 artifact），都不自动提交。
 Windows 本机不生成 / 不比对跨平台像素金样；本地逐条命令见 `docs/decisions/ui-rules.md`「视觉工装矩阵」条。
+
+金样采集 / 比对本机诊断（任意平台，路径仍按逻辑 dp × 2）：
+
+```bash
+VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub --update-goldens tool/visual/golden_screens_test.dart
+VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub tool/visual/golden_screens_test.dart
+```
 
 **字体是入库资产，不再靠系统找**：`app/test/fonts/` 里放着三份
 （`NotoSansSC-Regular.otf` 2.86MB、`materialicons-regular.otf` 1.6MB、`roboto-regular.ttf` 172KB），

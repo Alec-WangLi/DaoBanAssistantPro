@@ -9,12 +9,26 @@
 //   ③ 触控目标 ≥ 48dp（`androidTapTargetGuideline`，Flutter 官方 Android 口径）；
 //   ④ 文字对比度（`textContrastGuideline`，口径同 `contrast_audit_test.dart`）。
 //
-// ②③④ 的**既有存量问题**登记在 `known_defects.json`（按屏 × 类别 × 签名 +
-// 单配置最大出现次数；签名带量级：截断方式 / 框高差、点击目标实测尺寸、
-// 对比度 0.1 粒度桶）。判据：
-//   - 新签名（新增缺陷 / 尺寸或对比度恶化到新量级）→ 红；
-//   - 同一签名在某配置里出现次数超过基线 → 红；
-//   - 基线里的签名在整套矩阵里一次都没再出现 → 红（提示已修复，去更新基线）。
+// ②③④ 的**既有存量问题**登记在 `known_defects.json`（schema 2，规则实现在
+// `invariant_baseline.dart`）。两类发现分开记账：
+//   - 平台无关（overflow / text）：精确签名（截断方式 / 框高差等量级）+ 单配置
+//     最大出现次数；Windows 与 Linux 实测签名集合一致。
+//   - 平台敏感（tap / contrast）：**稳定身份**（屏 × 类别 × 主体 × 阈值/字号，
+//     不含随字体光栅化、布局亚像素、玻璃模糊漂移的实测值）+ 按平台
+//     （`Platform.operatingSystem`）分片存储 / 比较的量级：
+//       · tap：实测尺寸 token（WxH）。实证 Windows/Linux 差 0.1~1dp（123.1 vs
+//         123、行高 41 vs 42），且个别身份一侧少一个量级（07_profile `Enable`
+//         的 66.3x36 只在一侧出现）。
+//       · contrast：0.1 对比度桶（<=x.x）。实证同键跨平台比值差最大 2.6（工具
+//         提示行 3.7 vs 1.1），桶集合形态不同（1 个 vs 4 个），边界键会在一侧
+//         整体通过（如 en "Today"）——任何统一容差都压不住，只能按平台校准。
+// 判据（同一份基线、同一套比较规则；两个平台各自与本平台切片比）：
+//   - 新身份 / 新量级（新增缺陷，或尺寸、对比度恶化到新量级）→ 红；
+//   - 同一量级在某配置里出现次数超过基线 → 红；
+//   - 本平台切片里的量级在整套矩阵里一次都没再出现 → 红（提示已修复，去更新基线）。
+// 已知局限（如实）：计数是「单配置最大出现次数」——同一签名/量级若开始出现在
+// 另一个配置，只要单配置内次数不增、量级不变，不会触发红（JSON 体积控制）；
+// 新身份 / 新量级 / 次数激增 / 消失仍会红。见 `docs/decisions/ui-rules.md`。
 //
 // 覆盖范围（不悄悄砍覆盖）：
 //   - `text_fit_guard_test.dart` 继续覆盖**全部 104 屏**（既有档位 + 393/411
@@ -26,6 +40,10 @@
 //
 // 生成 / 更新基线（只允许在「对当前代码的完整运行」后做，并人审 diff）：
 //   VISUAL_BASELINE_UPDATE=1 bash tools/flutter-test.sh --no-pub tool/visual/visual_invariant_test.dart
+// 更新只替换**当前平台**的 tap / contrast 切片（保留另一平台切片）；Linux CI 刷新走
+// `.github/workflows/visual.yml` 的 `update_baseline=true`（上传 artifact，不自动提交）。
+// 诊断：`VISUAL_PLATFORM_OVERRIDE=linux` 可拿本机实际结果去比另一个平台的切片
+// （只影响比较，不影响更新写入；用来核对 Linux 切片是否与本机结果等价）。
 //
 // ⚠️ 口径限制：
 //   - 这是 **App 自管字号**（AppFontSize → TextScaler.linear），**不是 Android
@@ -45,6 +63,7 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
 
 import '../../test/support/fixed_clock.dart';
+import 'invariant_baseline.dart';
 import 'visual_harness.dart';
 import 'visual_screens.dart';
 
@@ -74,241 +93,6 @@ const List<String> kInvariantDarkSlugs = <String>[
 /// 基线文件路径（相对 `app/`，与 flutter test 的工作目录一致）。
 const String kKnownDefectsPath = 'tool/visual/known_defects.json';
 
-/// 单条不变量发现（规范化签名 + 人读明细）。
-class InvariantIssue {
-  const InvariantIssue(this.signature, this.detail);
-  final String signature;
-  final String detail;
-}
-
-/// slug → kind（tap/contrast/text）→ 签名 → 单配置最大出现次数。
-typedef DefectTally = Map<String, Map<String, Map<String, int>>>;
-
-String _normNum(double v) {
-  if (v == v.roundToDouble()) return v.toStringAsFixed(0);
-  return v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
-}
-
-String _normSpace(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-String _sizeToken(String raw) {
-  final parts = raw.split(',').map((e) => double.parse(e.trim())).toList();
-  return '${_normNum(parts[0])}x${_normNum(parts[1])}';
-}
-
-/// 从 guideline 的节点描述里取稳定主体（优先 tooltip / label，其次去噪描述）。
-String _nodeSubject(String descriptor) {
-  final m = RegExp(r'(?:tooltip|label): "([^"]*)"').firstMatch(descriptor);
-  if (m != null) return _normSpace(m.group(1)!);
-  var s = descriptor;
-  s = s.replaceAll(RegExp(r'Rect\.fromLTRB\([^)]*\)'), '');
-  s = s.replaceAll(RegExp(r'SemanticsNode#\d+'), '');
-  s = s.replaceAll(RegExp(r'traversalParentIdentifier: [^,)]+'), '');
-  return _normSpace(s);
-}
-
-/// 解析 `androidTapTargetGuideline` 的失败原因 → 稳定签名（含实测尺寸量级）。
-List<InvariantIssue> parseTapFailures(String? reason) {
-  if (reason == null || reason.isEmpty) return const <InvariantIssue>[];
-  final issues = <InvariantIssue>[];
-  final re = RegExp(
-    r'^SemanticsNode#\d+\(([^\n]*)\): expected tap target size of at least '
-    r'Size\(([^)]*)\), but found Size\(([^)]*)\)\s*$',
-    multiLine: true,
-  );
-  for (final m in re.allMatches(reason)) {
-    final subject = _nodeSubject(m.group(1)!);
-    final min = _sizeToken(m.group(2)!);
-    final found = _sizeToken(m.group(3)!);
-    issues.add(InvariantIssue(
-      'tap|$subject|min=$min|found=$found',
-      '点击目标 $found（应 ≥$min）「$subject」',
-    ));
-  }
-  return issues;
-}
-
-/// 解析 `textContrastGuideline` 的失败原因 → 稳定签名（对比度按 0.1 下取整桶）。
-List<InvariantIssue> parseContrastFailures(String? reason) {
-  if (reason == null || reason.isEmpty) return const <InvariantIssue>[];
-  final issues = <InvariantIssue>[];
-  final re = RegExp(
-    r'^SemanticsNode#\d+\(([^\n]*)\):\s*\n'
-    r'Expected contrast ratio of at least ([0-9.]+) but found ([0-9.]+) '
-    r'for a font size of ([0-9.]+)\.',
-    multiLine: true,
-  );
-  for (final m in re.allMatches(reason)) {
-    final subject = _nodeSubject(m.group(1)!);
-    final min = _normNum(double.parse(m.group(2)!));
-    final found = double.parse(m.group(3)!);
-    final bucket = ((found * 10 + 1e-9).floorToDouble()) / 10;
-    final font = _normNum(double.parse(m.group(4)!));
-    issues.add(InvariantIssue(
-      'contrast|$subject|min=$min|font=$font|found<=${bucket.toStringAsFixed(1)}',
-      '对比度 ${found.toStringAsFixed(2)}（应 ≥$min，字号 $font）「$subject」',
-    ));
-  }
-  return issues;
-}
-
-/// 把 Flutter 的 `A RenderFlex overflowed by 6.0 pixels on the bottom.` 规范化成
-/// 带量级签名（溢出像素 + 方向）；恶化（像素变大）或换方向都会变成新签名。
-InvariantIssue normalizeOverflow(String rawLine) {
-  final norm = _normSpace(rawLine);
-  final m = RegExp(r'overflowed by ([0-9.]+) pixels on the (\w+)').firstMatch(norm);
-  if (m != null) {
-    return InvariantIssue(
-      'overflow|RenderFlex|${_normNum(double.parse(m.group(1)!))}px|${m.group(2)}',
-      norm,
-    );
-  }
-  return InvariantIssue('overflow|raw|$norm', norm);
-}
-
-/// 把 `truncatedParagraphs` / `overlongLines` 的命中行规范化成带量级签名。
-List<InvariantIssue> normalizeTextHits(Iterable<String> hits) {
-  final issues = <InvariantIssue>[];
-  for (final raw in hits) {
-    final hit = raw.trim();
-    if (hit.isEmpty) continue;
-    if (hit.startsWith('方式 1')) {
-      final text = RegExp(r'「(.*)」').firstMatch(hit)?.group(1) ?? hit;
-      issues.add(InvariantIssue('text|maxlines|$text', '段落按 maxLines 截断「$text」'));
-      continue;
-    }
-    if (hit.startsWith('方式 2')) {
-      final text = RegExp(r'「(.*)」').firstMatch(hit)?.group(1) ?? hit;
-      final nums = RegExp(r'需要 ([0-9.]+)，只拿到 ([0-9.]+)').firstMatch(hit);
-      if (nums != null) {
-        final need = double.parse(nums.group(1)!);
-        final have = double.parse(nums.group(2)!);
-        final over = (need - have).ceil();
-        issues.add(InvariantIssue(
-          'text|container|$text|over>=${over}dp',
-          '容器裁短「$text」：需要 ${need.toStringAsFixed(1)}，只拿到 ${have.toStringAsFixed(1)}（差 $over dp）',
-        ));
-      } else {
-        issues.add(InvariantIssue('text|container|$text', hit));
-      }
-      continue;
-    }
-    if (hit.startsWith('最宽一行')) {
-      final text = RegExp(r'「(.*)」').firstMatch(hit)?.group(1) ?? hit;
-      final w = double.tryParse(
-              RegExp(r'最宽一行 ([0-9.]+)').firstMatch(hit)?.group(1) ?? '') ??
-          0;
-      final over = (w - kMaxReadableLineWidth).ceil();
-      issues.add(InvariantIssue(
-        'text|overlong|$text|over>=${over}dp',
-        '一行铺得超过可读行宽：${w.toStringAsFixed(1)}（上限 ${kMaxReadableLineWidth.toStringAsFixed(0)}，超 $over dp）「$text」',
-      ));
-      continue;
-    }
-    // 未知命中格式：原样作签名（宁可红，不吞）。
-    issues.add(InvariantIssue('text|raw|$hit', hit));
-  }
-  return issues;
-}
-
-void _recordTally(DefectTally tally, String slug, String kind,
-    List<InvariantIssue> issues) {
-  if (issues.isEmpty) return;
-  final perSig = <String, int>{};
-  for (final i in issues) {
-    perSig[i.signature] = (perSig[i.signature] ?? 0) + 1;
-  }
-  final byKind = tally.putIfAbsent(slug, () => <String, Map<String, int>>{});
-  final existing = byKind.putIfAbsent(kind, () => <String, int>{});
-  for (final e in perSig.entries) {
-    if ((existing[e.key] ?? 0) < e.value) existing[e.key] = e.value;
-  }
-}
-
-/// 比较实际与基线：返回新增/恶化 + 已消失（已修复）的键。
-({List<String> newOrWorse, List<String> fixed}) diffKnownDefects(
-  DefectTally actual,
-  DefectTally baseline,
-) {
-  final newOrWorse = <String>[];
-  final fixed = <String>[];
-  final allSlugs = <String>{...actual.keys, ...baseline.keys}.toList()..sort();
-  for (final slug in allSlugs) {
-    final kinds = <String>{
-      ...?actual[slug]?.keys,
-      ...?baseline[slug]?.keys,
-    }.toList()..sort();
-    for (final kind in kinds) {
-      final a = actual[slug]?[kind] ?? const <String, int>{};
-      final b = baseline[slug]?[kind] ?? const <String, int>{};
-      for (final e in a.entries) {
-        final base = b[e.key] ?? 0;
-        if (base == 0) {
-          newOrWorse.add('$slug/$kind/新增▸ ${e.key}（出现 ${e.value} 次）');
-        } else if (e.value > base) {
-          newOrWorse.add('$slug/$kind/加剧▸ ${e.key}（现 ${e.value} 次 > 基线 $base）');
-        }
-      }
-      for (final e in b.entries) {
-        if (!a.containsKey(e.key)) {
-          fixed.add('$slug/$kind/已消失▸ ${e.key}');
-        }
-      }
-    }
-  }
-  return (newOrWorse: newOrWorse, fixed: fixed);
-}
-
-DefectTally _decodeTally(Map<String, dynamic> json) {
-  final out = <String, Map<String, Map<String, int>>>{};
-  final screens = json['screens'];
-  if (screens is! Map) return out;
-  screens.forEach((slug, byKind) {
-    if (byKind is! Map) return;
-    final kinds = <String, Map<String, int>>{};
-    byKind.forEach((kind, sigs) {
-      if (sigs is! Map) return;
-      final m = <String, int>{};
-      sigs.forEach((sig, count) {
-        m['$sig'] = (count as num).toInt();
-      });
-      if (m.isNotEmpty) kinds['$kind'] = m;
-    });
-    if (kinds.isNotEmpty) out['$slug'] = kinds;
-  });
-  return out;
-}
-
-Map<String, dynamic> _encodeTally(DefectTally tally) {
-  final screens = <String, dynamic>{};
-  final slugs = tally.keys.toList()..sort();
-  for (final slug in slugs) {
-    final kinds = tally[slug]!;
-    final byKind = <String, dynamic>{};
-    final kindKeys = kinds.keys.toList()..sort();
-    for (final kind in kindKeys) {
-      final sigs = kinds[kind]!;
-      final sorted = <String, dynamic>{};
-      final keys = sigs.keys.toList()..sort();
-      for (final k in keys) {
-        sorted[k] = sigs[k];
-      }
-      if (sorted.isNotEmpty) byKind[kind] = sorted;
-    }
-    if (byKind.isNotEmpty) screens[slug] = byKind;
-  }
-  return <String, dynamic>{
-    'schema': 1,
-    'kind': 'visual_invariant_known_defects',
-    'matrixReviewedOn': kDeviceMatrixReviewedOn,
-    'note':
-        'App 自管字号矩阵的存量不变量缺陷（布局溢出 / 点击目标 <48dp / 对比度启发式命中 / '
-            '文字截断）。由 visual_invariant_test.dart 的 VISUAL_BASELINE_UPDATE=1 '
-            '完整运行生成；新增/恶化/修复都会让护栏红，修复后按提示删对应键。',
-    'screens': screens,
-  };
-}
-
 void main() {
   // 固定时钟：2026-10-15（kAnchor，5 行月）—— 视觉截图 / 基线 / 金样不随墙钟漂移。
   useFixedNow();
@@ -320,7 +104,7 @@ void main() {
   setUp(setUpVisualPrefs);
 
   // ── 纯函数自证：解析 / 基线比较必须能抓住新缺陷、恶化与修复 ──
-  test('自证：点击目标签名解析（含实测尺寸量级）', () {
+  test('自证：点击目标解析为「稳定身份 + 实测尺寸」', () {
     const reason = 'SemanticsNode#6(Rect.fromLTRB(12.0, 24.0, 52.0, 64.0), '
         'actions: [tap], traversalParentIdentifier: _OverlayPortalState#f6675, '
         'tooltip: "上个月", textDirection: ltr): expected tap target size of at '
@@ -332,15 +116,18 @@ void main() {
         'See also: x\n';
     final issues = parseTapFailures(reason);
     expect(issues, hasLength(2));
-    expect(issues[0].signature, 'tap|上个月|min=48x48|found=40x40');
-    expect(issues[1].signature, 'tap|确定|min=48x48|found=36x32');
-    // 尺寸恶化 → 签名变化（新签名会被当新增）。
+    expect(issues[0].identity, 'tap|上个月|min=48x48');
+    expect(issues[0].measure, '40x40');
+    expect(issues[1].identity, 'tap|确定|min=48x48');
+    expect(issues[1].measure, '36x32');
+    // 尺寸恶化只改量级，不换身份（身份跨平台稳定）。
     final worse = parseTapFailures(reason.replaceFirst(
         'found Size(40.0, 40.0)', 'found Size(38.0, 38.0)'));
-    expect(worse.first.signature, isNot(issues.first.signature));
+    expect(worse.first.identity, issues.first.identity);
+    expect(worse.first.measure, isNot(issues.first.measure));
   });
 
-  test('自证：对比度签名解析（含 0.1 量级桶）', () {
+  test('自证：对比度解析为「稳定身份 + 0.1 桶量级」', () {
     const reason = 'SemanticsNode#18(Rect.fromLTRB(224.9, 6.0, 271.8, 21.0), '
         'label: "2 项待办", textDirection: ltr):\n'
         'Expected contrast ratio of at least 4.5 but found 4.37 for a font size of 12.0.\n'
@@ -350,13 +137,14 @@ void main() {
         'See also: https://www.w3.org/TR/UNDERSTANDING-WCAG20/\n';
     final issues = parseContrastFailures(reason);
     expect(issues, hasLength(1));
-    expect(issues.single.signature,
-        'contrast|2 项待办|min=4.5|font=12|found<=4.3');
-    // 4.37 → 4.29 跨桶 → 新签名；4.38 同桶（仍红靠其它判据，不因噪声假红）。
+    expect(issues.single.identity, 'contrast|2 项待办|min=4.5|font=12');
+    expect(issues.single.measure, '<=4.3');
+    // 4.37 → 4.29 跨桶 → 量级变差；4.38 同桶（不因噪声假红）。
     final worse = parseContrastFailures(reason.replaceFirst('found 4.37', 'found 4.29'));
-    expect(worse.single.signature, isNot(issues.single.signature));
+    expect(worse.single.identity, issues.single.identity);
+    expect(worse.single.measure, '<=4.2');
     final same = parseContrastFailures(reason.replaceFirst('found 4.37', 'found 4.38'));
-    expect(same.single.signature, issues.single.signature);
+    expect(same.single.measure, issues.single.measure);
   });
 
   test('自证：布局溢出签名带像素量级', () {
@@ -367,7 +155,7 @@ void main() {
     expect(worse.signature, isNot(six.signature));
   });
 
-  test('自证：文字截断签名带量级，新缺陷 / 加剧 / 修复都能判', () {
+  test('自证：平台无关类（text）新缺陷 / 加剧 / 修复都能判', () {
     final hits = normalizeTextHits(const <String>[
       '方式 1（段落自己截）▸ 「保存并重排闹钟」',
       '方式 2（容器裁短）▸ 「很长的副标题」（本来需要 30.0，只拿到 20.0）',
@@ -377,35 +165,252 @@ void main() {
     expect(hits[1].signature, 'text|container|很长的副标题|over>=10dp');
     expect(hits[2].signature, 'text|overlong|一行太长的说明|over>=40dp');
 
-    final baseline = <String, Map<String, Map<String, int>>>{
-      '01_calendar': <String, Map<String, int>>{
-        'text': <String, int>{hits[0].signature: 1},
+    final baseline = InvariantBaseline(
+      neutral: <String, Map<String, Map<String, int>>>{
+        '01_calendar': <String, Map<String, int>>{
+          'text': <String, int>{hits[0].signature: 1},
+        },
       },
-    };
-    final actual = <String, Map<String, Map<String, int>>>{
-      '01_calendar': <String, Map<String, int>>{
-        'text': <String, int>{hits[0].signature: 1},
+    );
+    final textMap = <String, int>{hits[0].signature: 1};
+    final actual = InvariantActual(
+      neutral: <String, Map<String, Map<String, int>>>{
+        '01_calendar': <String, Map<String, int>>{'text': textMap},
       },
-    };
-    var diff = diffKnownDefects(actual, baseline);
+    );
+    var diff = diffKnownDefects(actual, baseline, platform: 'linux');
     expect(diff.newOrWorse, isEmpty);
     expect(diff.fixed, isEmpty);
 
     // 出现新缺陷。
-    actual['01_calendar']!['text']![hits[1].signature] = 1;
-    diff = diffKnownDefects(actual, baseline);
+    textMap[hits[1].signature] = 1;
+    diff = diffKnownDefects(actual, baseline, platform: 'linux');
     expect(diff.newOrWorse.single, contains('新增'));
     expect(diff.newOrWorse.single, contains('over>=10dp'));
 
     // 同签名次数加剧。
-    actual['01_calendar']!['text']![hits[0].signature] = 2;
-    diff = diffKnownDefects(actual, baseline);
+    textMap[hits[0].signature] = 2;
+    diff = diffKnownDefects(actual, baseline, platform: 'linux');
     expect(diff.newOrWorse.any((e) => e.contains('加剧')), isTrue);
 
     // 基线签名消失（修复）→ 提示更新基线。
-    actual['01_calendar']!['text']!.remove(hits[0].signature);
-    diff = diffKnownDefects(actual, baseline);
+    textMap.remove(hits[0].signature);
+    diff = diffKnownDefects(actual, baseline, platform: 'linux');
     expect(diff.fixed.single, contains('已消失'));
+  });
+
+  test('自证：点击目标按平台分片校准；0.1dp 漂移不假红，超差 / 新增 / 消失仍红', () {
+    const id = 'tap|2026年10月|min=48x48';
+    final baseline = InvariantBaseline(
+      tap: <String, Map<String, Map<String, Map<String, int>>>>{
+        '01_calendar': <String, Map<String, Map<String, int>>>{
+          id: <String, Map<String, int>>{
+            'windows': <String, int>{'123.1x40': 1, '66.3x36': 1},
+            'linux': <String, int>{'123x40': 1},
+          },
+        },
+      },
+    );
+    InvariantActual actualWith(String platform, Map<String, int> sizes) =>
+        InvariantActual(
+          tap: <String, Map<String, Map<String, int>>>{
+            '01_calendar': <String, Map<String, int>>{id: sizes},
+          },
+        );
+
+    // 同一份基线、两个平台各用本平台切片：0.1dp 漂移 / 一侧缺少量级都不假红。
+    var diff = diffKnownDefects(actualWith('linux', {'123x40': 1}), baseline, platform: 'linux');
+    expect(diff.newOrWorse, isEmpty);
+    expect(diff.fixed, isEmpty);
+    diff = diffKnownDefects(actualWith('windows', {'123.1x40': 1, '66.3x36': 1}), baseline,
+        platform: 'windows');
+    expect(diff.newOrWorse, isEmpty);
+    expect(diff.fixed, isEmpty);
+
+    // 缩小到新尺寸 → 新增 / 恶化。
+    diff = diffKnownDefects(actualWith('linux', {'119x40': 1}), baseline, platform: 'linux');
+    expect(diff.newOrWorse.single, contains('新增'));
+    expect(diff.newOrWorse.single, contains('found=119x40'));
+    expect(diff.fixed.single, contains('已消失'));
+
+    // 同尺寸单配置次数变多 → 加剧。
+    diff = diffKnownDefects(actualWith('windows', {'123.1x40': 2, '66.3x36': 1}), baseline,
+        platform: 'windows');
+    expect(diff.newOrWorse.single, contains('加剧'));
+
+    // 整键消失（修复）→ 已消失。
+    diff = diffKnownDefects(const InvariantActual(), baseline, platform: 'linux');
+    expect(diff.fixed.single, contains('已消失'));
+  });
+
+  test('自证：对比度按平台分片校准；两平台共用一份基线各自全绿', () {
+    const others = 'contrast|其他班组|min=4.5|font=12';
+    const today = 'contrast|Today|min=4.5|font=12';
+    final baseline = InvariantBaseline(
+      contrast: <String, Map<String, Map<String, Map<String, int>>>>{
+        '01_calendar': <String, Map<String, Map<String, int>>>{
+          others: <String, Map<String, int>>{
+            'windows': <String, int>{'<=1.5': 1, '<=2.1': 1},
+            'linux': <String, int>{'<=1.1': 1, '<=1.8': 1},
+          },
+          today: <String, Map<String, int>>{
+            // 边界键只在 Windows 观测到失败；Linux 上它整体通过。
+            'windows': <String, int>{'<=2.3': 1},
+          },
+        },
+      },
+    );
+    InvariantActual actualWith(String platform,
+            Map<String, Map<String, int>> byIdentity) =>
+        InvariantActual(
+          contrast: <String, Map<String, Map<String, int>>>{
+            '01_calendar': byIdentity,
+          },
+        );
+
+    // Windows：用自己的切片，全绿。
+    var diff = diffKnownDefects(
+      actualWith('windows', <String, Map<String, int>>{
+        others: <String, int>{'<=1.5': 1, '<=2.1': 1},
+        today: <String, int>{'<=2.3': 1},
+      }),
+      baseline,
+      platform: 'windows',
+    );
+    expect(diff.newOrWorse, isEmpty);
+    expect(diff.fixed, isEmpty);
+
+    // Linux：同一份基线、不同切片（Today 在 Linux 不出现，不算修复）。
+    diff = diffKnownDefects(
+      actualWith('linux', <String, Map<String, int>>{
+        others: <String, int>{'<=1.1': 1, '<=1.8': 1},
+      }),
+      baseline,
+      platform: 'linux',
+    );
+    expect(diff.newOrWorse, isEmpty);
+    expect(diff.fixed, isEmpty);
+
+    // Linux 上出现更差的新桶 → 新增。
+    diff = diffKnownDefects(
+      actualWith('linux', <String, Map<String, int>>{
+        others: <String, int>{'<=1.1': 1, '<=1.0': 1},
+      }),
+      baseline,
+      platform: 'linux',
+    );
+    expect(diff.newOrWorse.single, contains('<=1.0'));
+    expect(diff.fixed.single, contains('<=1.8'));
+
+    // 新身份 → 新增；同桶次数变多 → 加剧。
+    diff = diffKnownDefects(
+      actualWith('windows', <String, Map<String, int>>{
+        others: <String, int>{'<=1.5': 2, '<=2.1': 1},
+        'contrast|新文案|min=4.5|font=13': <String, int>{'<=1.0': 1},
+      }),
+      baseline,
+      platform: 'windows',
+    );
+    expect(diff.newOrWorse.any((e) => e.contains('加剧')), isTrue);
+    expect(diff.newOrWorse.any((e) => e.contains('新文案')), isTrue);
+
+    // 本平台切片整键消失（修复）→ 已消失。
+    diff = diffKnownDefects(
+      actualWith('windows', <String, Map<String, int>>{}),
+      baseline,
+      platform: 'windows',
+    );
+    expect(diff.fixed.where((e) => e.contains('其他班组')), hasLength(2));
+    expect(diff.fixed.where((e) => e.contains('Today')), hasLength(1));
+  });
+
+  test('自证：基线更新只替换当前平台切片，保留另一平台（tap 与 contrast）', () {
+    const others = 'contrast|其他班组|min=4.5|font=12';
+    const tapId = 'tap|上个月|min=48x48';
+    final previous = InvariantBaseline(
+      neutral: <String, Map<String, Map<String, int>>>{
+        '01_calendar': <String, Map<String, int>>{
+          'text': <String, int>{'text|maxlines|旧': 1},
+        },
+      },
+      tap: <String, Map<String, Map<String, Map<String, int>>>>{
+        '01_calendar': <String, Map<String, Map<String, int>>>{
+          tapId: <String, Map<String, int>>{
+            'windows': <String, int>{'41x40': 1},
+            'linux': <String, int>{'42x40': 1},
+          },
+        },
+      },
+      contrast: <String, Map<String, Map<String, Map<String, int>>>>{
+        '01_calendar': <String, Map<String, Map<String, int>>>{
+          others: <String, Map<String, int>>{
+            'windows': <String, int>{'<=1.5': 1},
+            'linux': <String, int>{'<=1.1': 1},
+          },
+        },
+      },
+    );
+    final updatedActual = InvariantActual(
+      neutral: <String, Map<String, Map<String, int>>>{
+        '01_calendar': <String, Map<String, int>>{
+          'text': <String, int>{'text|maxlines|新': 1},
+        },
+      },
+      tap: <String, Map<String, Map<String, int>>>{
+        '01_calendar': <String, Map<String, int>>{
+          tapId: <String, int>{'40x40': 1},
+        },
+      },
+      contrast: <String, Map<String, Map<String, int>>>{
+        '01_calendar': <String, Map<String, int>>{
+          others: <String, int>{'<=2.0': 1},
+        },
+      },
+    );
+    final encoded = encodeInvariantBaseline(
+      updatedActual,
+      platform: 'windows',
+      previous: previous,
+    );
+    final decoded = decodeInvariantBaseline(encoded);
+    // 当前平台切片被替换；另一平台切片保留。
+    expect(decoded.contrast['01_calendar']![others]!['windows'],
+        <String, int>{'<=2.0': 1});
+    expect(decoded.contrast['01_calendar']![others]!['linux'],
+        <String, int>{'<=1.1': 1});
+    expect(decoded.tap['01_calendar']![tapId]!['windows'],
+        <String, int>{'40x40': 1});
+    expect(decoded.tap['01_calendar']![tapId]!['linux'],
+        <String, int>{'42x40': 1});
+    // 平台无关类随本次跑更新。
+    expect(decoded.neutral['01_calendar']!['text'],
+        <String, int>{'text|maxlines|新': 1});
+    // 当前平台整键消失时，另一平台的观测仍然保留。
+    final cleared = encodeInvariantBaseline(
+      const InvariantActual(),
+      platform: 'windows',
+      previous: previous,
+    );
+    final clearedDecoded = decodeInvariantBaseline(cleared);
+    expect(clearedDecoded.contrast['01_calendar']![others]!.containsKey('windows'),
+        isFalse);
+    expect(clearedDecoded.contrast['01_calendar']![others]!['linux'],
+        <String, int>{'<=1.1': 1});
+    expect(clearedDecoded.tap['01_calendar']![tapId]!.containsKey('windows'),
+        isFalse);
+    expect(clearedDecoded.tap['01_calendar']![tapId]!['linux'],
+        <String, int>{'42x40': 1});
+  });
+
+  test('自证：旧版 schema 1 基线拒收并提示重新生成', () {
+    expect(
+      () => decodeInvariantBaseline(<String, dynamic>{
+        'schema': 1,
+        'kind': 'visual_invariant_known_defects',
+        'screens': <String, dynamic>{},
+      }),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('视觉工装时钟固定在 kAnchor（禁止墙钟漂移）', () {
@@ -427,7 +432,12 @@ void main() {
     }
   });
 
-  final DefectTally actual = <String, Map<String, Map<String, int>>>{};
+  // 本次运行的实测累计：平台无关类（overflow/text）、tap（稳定身份 + 尺寸）、
+  // contrast（稳定身份 + 对比度桶，当前平台）。
+  final NeutralTally actualNeutral = <String, Map<String, Map<String, int>>>{};
+  final MeasuredActualTally actualTap = <String, Map<String, Map<String, int>>>{};
+  // slug → 稳定身份 → 对比度桶 → 单配置最大出现次数
+  final MeasuredActualTally actualContrast = <String, Map<String, Map<String, int>>>{};
 
   Future<void> runConfig(
     WidgetTester tester, {
@@ -477,22 +487,23 @@ void main() {
       );
 
       // ① 无布局溢出（存量缺陷按签名进基线）。
-      _recordTally(
-          actual, slug, 'overflow', overflows.map(normalizeOverflow).toList());
+      recordNeutralIssues(
+          actualNeutral, slug, 'overflow', overflows.map(normalizeOverflow).toList());
 
       // ② 文字：截断 + 过宽行（沿用 text_fit_guard 口径）。
-      _recordTally(actual, slug, 'text', normalizeTextHits(<String>[
+      recordNeutralIssues(actualNeutral, slug, 'text', normalizeTextHits(<String>[
         ...truncatedParagraphs(tester),
         ...overlongLines(tester),
       ]));
 
       // ③ 点击区 ≥48dp（Android 官方口径）。
       final tap = await androidTapTargetGuideline.evaluate(tester);
-      _recordTally(actual, slug, 'tap', parseTapFailures(tap.reason));
+      recordTapFindings(actualTap, slug, parseTapFailures(tap.reason));
 
       // ④ 对比度（沿用 contrast_audit_test 的 textContrastGuideline 口径）。
       final contrast = await textContrastGuideline.evaluate(tester);
-      _recordTally(actual, slug, 'contrast', parseContrastFailures(contrast.reason));
+      recordContrastFindings(
+          actualContrast, slug, parseContrastFailures(contrast.reason));
     } finally {
       FlutterError.onError = previousOnError;
       semantics.dispose();
@@ -555,17 +566,46 @@ void main() {
   test('汇总：不变量已知缺陷基线', () {
     final update = Platform.environment['VISUAL_BASELINE_UPDATE'] == '1';
     final file = File(kKnownDefectsPath);
+    final actual = InvariantActual(
+      neutral: actualNeutral,
+      tap: actualTap,
+      contrast: actualContrast,
+    );
+    final platform = Platform.operatingSystem;
     if (update) {
+      InvariantBaseline? previous;
+      if (file.existsSync()) {
+        try {
+          previous = decodeInvariantBaseline(
+              jsonDecode(file.readAsStringSync()) as Map<String, dynamic>);
+        } on FormatException catch (e) {
+          stdout.writeln('[visual-invariant] 旧基线无法用于合并、忽略：$e');
+        }
+      }
+      final encoded = encodeInvariantBaseline(
+        actual,
+        platform: platform,
+        previous: previous,
+      );
       file.parent.createSync(recursive: true);
-      final encoded = _encodeTally(actual);
       file.writeAsStringSync(
           '${const JsonEncoder.withIndent('  ').convert(encoded)}\n',
           flush: true);
-      final total = actual.values
+      final neutralCount = actualNeutral.values
           .expand((k) => k.values)
           .expand((m) => m.keys)
           .length;
-      stdout.writeln('[visual-invariant] 基线已写入 ${file.path}（$total 个签名）');
+      final tapCount = actualTap.values
+          .expand((k) => k.values)
+          .expand((m) => m.keys)
+          .length;
+      final contrastCount = actualContrast.values
+          .expand((k) => k.values)
+          .expand((m) => m.keys)
+          .length;
+      stdout.writeln('[visual-invariant] 基线已写入 ${file.path}'
+          '（平台 $platform：overflow/text $neutralCount 签名，tap $tapCount 量级，'
+          'contrast $contrastCount 量级；其它平台 tap/contrast 切片原样保留）');
       return;
     }
     if (!file.existsSync()) {
@@ -574,17 +614,20 @@ void main() {
           'tool/visual/visual_invariant_test.dart');
     }
     final decoded = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-    final baseline = _decodeTally(decoded);
-    final diff = diffKnownDefects(actual, baseline);
+    final baseline = decodeInvariantBaseline(decoded);
+    final comparePlatform = currentVisualPlatform();
+    final diff = diffKnownDefects(actual, baseline, platform: comparePlatform);
     if (diff.newOrWorse.isEmpty && diff.fixed.isEmpty) return;
     final buf = StringBuffer();
+    buf.writeln('比较平台：$comparePlatform'
+        '${comparePlatform != platform ? '（仅比较；更新仍写 $platform 切片）' : ''}');
     if (diff.newOrWorse.isNotEmpty) {
       buf.writeln('新增 / 恶化的不变量缺陷（${diff.newOrWorse.length} 条）：');
       for (final l in diff.newOrWorse) {
         buf.writeln('  $l');
       }
       buf.writeln('→ 不允许放宽断言或改生产 UI 来绕过：先区分测试错误 vs 真实缺陷；'
-          '真实既有缺陷按量级签名登记进 $kKnownDefectsPath，并在 '
+          '真实既有缺陷登记进 $kKnownDefectsPath，并在 '
           'work/notes/visual-matrix/report.md 留明细。');
     }
     if (diff.fixed.isNotEmpty) {
@@ -592,7 +635,8 @@ void main() {
       for (final l in diff.fixed) {
         buf.writeln('  $l');
       }
-      buf.writeln('→ 复跑 VISUAL_BASELINE_UPDATE=1 重新生成并人审 diff。');
+      buf.writeln('→ 在对应平台复跑 VISUAL_BASELINE_UPDATE=1 重新生成并人审 diff'
+          '（Linux 用 visual.yml 的 update_baseline=true 取 artifact）。');
     }
     fail(buf.toString());
   });

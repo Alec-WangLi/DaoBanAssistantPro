@@ -229,8 +229,13 @@ jobs:
   # 视觉矩阵不变量（必过门禁）：设备矩阵 × App 自管字号四档 × 中英（核心屏浅色
   # 全量 + 关键页深色）+ 全部 104 屏文字截断护栏 + 已知缺陷基线。
   # 与 `flutter test` 默认套件分开计（这些文件在 app/tool/visual/，不进
-  # EXPECTED_TESTS 口径）；跑的是结构 / 语义不变量，不是像素金样 ——
-  # Windows/Linux 字体像素差异不会在这条门禁上造成假红。
+  # EXPECTED_TESTS 口径）；跑的是结构 / 语义不变量，不是像素金样。
+  # ⚠️ 不是「完全不受字体像素差异影响」：2026-12-23 首跑实证，Windows 生成的
+  # 旧签名基线在 Linux 上差 174 新增 / 67 消失（tap 尺寸 0.1~1dp 漂移且个别
+  # 量级一侧缺失；对比度同键比值差最大 2.6、桶集合形态不同、边界键一侧整体
+  # 通过）。现在 schema 2 基线把身份与量级拆开：overflow/text 精确签名；
+  # tap/contrast 身份跨平台稳定、量级按平台（windows / linux）分片分别校准；
+  # 两平台共用同一份 known_defects.json，各与本平台切片比、各自全绿。
   visual-invariants:
     name: 视觉矩阵不变量（设备矩阵 / 文字 / 触控 / 对比度）
     runs-on: ubuntu-latest

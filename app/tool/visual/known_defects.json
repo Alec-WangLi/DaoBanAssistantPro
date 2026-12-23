@@ -1,64 +1,14 @@
 {
-  "schema": 1,
+  "schema": 2,
   "kind": "visual_invariant_known_defects",
   "matrixReviewedOn": "2026-12-23",
-  "note": "App 自管字号矩阵的存量不变量缺陷（布局溢出 / 点击目标 <48dp / 对比度启发式命中 / 文字截断）。由 visual_invariant_test.dart 的 VISUAL_BASELINE_UPDATE=1 完整运行生成；新增/恶化/修复都会让护栏红，修复后按提示删对应键。",
+  "platforms": [
+    "linux",
+    "windows"
+  ],
+  "note": "App 自管字号矩阵的存量不变量缺陷（schema 2：稳定身份 + 平台校准量级）。overflow/text 为精确签名；tap 为身份→平台→实测尺寸（WxH）；contrast 为身份→平台（linux / windows）→对比度桶（<=x.x）。tap/contrast 的身份跨平台稳定，量级按平台切片分别校准：实证 Windows/Linux tap 尺寸差 0.1~1dp 且个别量级一侧缺失，contrast 同键比值差最大 2.6、桶集合形态不同、边界键一侧整体通过 —— 统一容差无法同时压住，按平台校准才能在共用一份基线时如实反映每个平台的新增/恶化/修复。计数为单配置最大出现次数。由 visual_invariant_test.dart 的 VISUAL_BASELINE_UPDATE=1 完整运行生成（只替换当前平台 tap/contrast 切片）；新增/恶化/修复都会让护栏红，修复后按提示更新基线。",
   "screens": {
     "00_home_shell": {
-      "contrast": {
-        "contrast|2 todos|min=4.5|font=12|found<=4.2": 1,
-        "contrast|2 todos|min=4.5|font=12|found<=4.3": 1,
-        "contrast|2 todos|min=4.5|font=12|found<=4.4": 1,
-        "contrast|2 项待办|min=4.5|font=12|found<=4.2": 1,
-        "contrast|2 项待办|min=4.5|font=12|found<=4.3": 1,
-        "contrast|2 项待办|min=4.5|font=12|found<=4.4": 1,
-        "contrast|Other crews|min=4.5|font=12|found<=1.5": 1,
-        "contrast|Other crews|min=4.5|font=12|found<=2.1": 1,
-        "contrast|Other crews|min=4.5|font=12|found<=3.9": 1,
-        "contrast|Today|min=4.5|font=12|found<=2.3": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.4": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.5": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.8": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.9": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=2.0": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=3.8": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=3.9": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=4.2": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=4.3": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=1.6": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=3.8": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=3.9": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=4.0": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=4.1": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=4.2": 1,
-        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14|found<=4.0": 1,
-        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14|found<=4.1": 1,
-        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14|found<=4.2": 1,
-        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14|found<=4.0": 1,
-        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14|found<=4.1": 1,
-        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14|found<=4.2": 1,
-        "contrast|今天|min=4.5|font=12|found<=1.8": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.0": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.1": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.2": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.3": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=1.5": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=2.1": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.1": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.2": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.6": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.7": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=1.2": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=1.5": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=2.1": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=4.4": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=1.1": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=1.2": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=2.6": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=4.0": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=4.1": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=4.2": 1
-      },
       "overflow": {
         "overflow|RenderFlex|10px|bottom": 1,
         "overflow|RenderFlex|12px|bottom": 1,
@@ -66,455 +16,1448 @@
         "overflow|RenderFlex|6px|bottom": 1
       },
       "tap": {
-        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48|found=38x32": 1,
-        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48|found=38x40": 1,
-        "tap|2026年10月|min=48x48|found=104x32": 1,
-        "tap|2026年10月|min=48x48|found=105.9x40": 1,
-        "tap|2026年10月|min=48x48|found=114.5x40": 1,
-        "tap|2026年10月|min=48x48|found=118.7x40": 1,
-        "tap|2026年10月|min=48x48|found=121.5x40": 1,
-        "tap|2026年10月|min=48x48|found=123.1x40": 1,
-        "tap|2026年10月|min=48x48|found=124.3x40": 1,
-        "tap|2026年10月|min=48x48|found=148.9x40": 1,
-        "tap|2026年10月|min=48x48|found=151.7x40": 1,
-        "tap|2026年10月|min=48x48|found=154.5x40": 1,
-        "tap|2026年10月|min=48x48|found=157.3x40": 1,
-        "tap|2026年10月|min=48x48|found=166.9x40": 1,
-        "tap|2026年10月|min=48x48|found=169.7x40": 1,
-        "tap|2026年10月|min=48x48|found=172.5x40": 1,
-        "tap|2026年10月|min=48x48|found=175.3x40": 1,
-        "tap|2026年10月|min=48x48|found=175.9x40": 1,
-        "tap|2026年10月|min=48x48|found=178.7x40": 1,
-        "tap|2026年10月|min=48x48|found=179.9x40": 1,
-        "tap|2026年10月|min=48x48|found=181.5x40": 1,
-        "tap|2026年10月|min=48x48|found=182.7x40": 1,
-        "tap|2026年10月|min=48x48|found=184.3x40": 1,
-        "tap|2026年10月|min=48x48|found=185.5x40": 1,
-        "tap|2026年10月|min=48x48|found=188.3x40": 1,
-        "tap|2026年10月|min=48x48|found=224x32": 1,
-        "tap|2026年10月|min=48x48|found=264x32": 1,
-        "tap|2026年10月|min=48x48|found=456.9x40": 1,
-        "tap|2026年10月|min=48x48|found=459.7x40": 1,
-        "tap|2026年10月|min=48x48|found=462.5x40": 1,
-        "tap|2026年10月|min=48x48|found=465.3x40": 1,
-        "tap|2026年10月|min=48x48|found=535.9x40": 1,
-        "tap|2026年10月|min=48x48|found=538.7x40": 1,
-        "tap|2026年10月|min=48x48|found=541.5x40": 1,
-        "tap|2026年10月|min=48x48|found=544.3x40": 1,
-        "tap|2026年10月|min=48x48|found=555.9x40": 1,
-        "tap|2026年10月|min=48x48|found=558.7x40": 1,
-        "tap|2026年10月|min=48x48|found=561.5x40": 1,
-        "tap|2026年10月|min=48x48|found=564.3x40": 1,
-        "tap|2026年10月|min=48x48|found=655.9x40": 1,
-        "tap|2026年10月|min=48x48|found=658.7x40": 1,
-        "tap|2026年10月|min=48x48|found=661.5x40": 1,
-        "tap|2026年10月|min=48x48|found=664.3x40": 1,
-        "tap|2026年10月|min=48x48|found=97.3x40": 1,
-        "tap|Calendar\\nAlarm\\nTodo\\nMe|min=48x48|found=154x38": 1,
-        "tap|Calendar\\nAlarm\\nTodo\\nMe|min=48x48|found=426x38": 1,
-        "tap|Next month|min=48x48|found=32x32": 1,
-        "tap|Next month|min=48x48|found=40x40": 1,
-        "tap|Oct 2026|min=48x48|found=103.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=104x32": 1,
-        "tap|Oct 2026|min=48x48|found=107.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=111.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=114.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=114x40": 1,
-        "tap|Oct 2026|min=48x48|found=136.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=140.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=144.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=147.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=154.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=158.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=162.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=163.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=165.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=167.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=167.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=171.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=171.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=174.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=175.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=178.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=224x32": 1,
-        "tap|Oct 2026|min=48x48|found=444.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=448.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=452.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=455.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=523.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=527.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=531.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=534.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=543.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=547.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=551.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=554.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=643.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=647.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=651.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=654.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=78.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=84.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=90.9x40": 1,
-        "tap|Oct 2026|min=48x48|found=97.4x40": 1,
-        "tap|Previous month|min=48x48|found=32x32": 1,
-        "tap|Previous month|min=48x48|found=40x40": 1,
-        "tap|Statistics|min=48x48|found=32x32": 1,
-        "tap|Statistics|min=48x48|found=40x40": 1,
-        "tap|Today|min=48x48|found=77.2x40": 1,
-        "tap|Today|min=48x48|found=80.9x40": 1,
-        "tap|Today|min=48x48|found=84.7x40": 1,
-        "tap|Today|min=48x48|found=88.5x40": 1,
-        "tap|上个月|min=48x48|found=32x32": 1,
-        "tap|上个月|min=48x48|found=40x40": 1,
-        "tap|下个月|min=48x48|found=32x32": 1,
-        "tap|下个月|min=48x48|found=40x40": 1,
-        "tap|今天|min=48x48|found=67.7x40": 1,
-        "tap|今天|min=48x48|found=70.5x40": 1,
-        "tap|今天|min=48x48|found=73.3x40": 1,
-        "tap|今天|min=48x48|found=76.1x40": 1,
-        "tap|日历\\n闹钟\\n待办\\n我的|min=48x48|found=154x38": 1,
-        "tap|日历\\n闹钟\\n待办\\n我的|min=48x48|found=426x38": 1,
-        "tap|统计|min=48x48|found=32x32": 1,
-        "tap|统计|min=48x48|found=40x40": 1
+        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48": {
+          "windows": {
+            "38x32": 1,
+            "38x40": 1
+          },
+          "linux": {
+            "38x32": 1,
+            "38x40": 1
+          }
+        },
+        "tap|2026年10月|min=48x48": {
+          "windows": {
+            "104x32": 1,
+            "105.9x40": 1,
+            "114.5x40": 1,
+            "118.7x40": 1,
+            "121.5x40": 1,
+            "123.1x40": 1,
+            "124.3x40": 1,
+            "148.9x40": 1,
+            "151.7x40": 1,
+            "154.5x40": 1,
+            "157.3x40": 1,
+            "166.9x40": 1,
+            "169.7x40": 1,
+            "172.5x40": 1,
+            "175.3x40": 1,
+            "175.9x40": 1,
+            "178.7x40": 1,
+            "179.9x40": 1,
+            "181.5x40": 1,
+            "182.7x40": 1,
+            "184.3x40": 1,
+            "185.5x40": 1,
+            "188.3x40": 1,
+            "224x32": 1,
+            "264x32": 1,
+            "456.9x40": 1,
+            "459.7x40": 1,
+            "462.5x40": 1,
+            "465.3x40": 1,
+            "535.9x40": 1,
+            "538.7x40": 1,
+            "541.5x40": 1,
+            "544.3x40": 1,
+            "555.9x40": 1,
+            "558.7x40": 1,
+            "561.5x40": 1,
+            "564.3x40": 1,
+            "655.9x40": 1,
+            "658.7x40": 1,
+            "661.5x40": 1,
+            "664.3x40": 1,
+            "97.3x40": 1
+          },
+          "linux": {
+            "104x32": 1,
+            "105.9x40": 1,
+            "114.5x40": 1,
+            "118.7x40": 1,
+            "121.5x40": 1,
+            "123x40": 1,
+            "124.3x40": 1,
+            "148.9x40": 1,
+            "151.7x40": 1,
+            "154.5x40": 1,
+            "157.3x40": 1,
+            "166.9x40": 1,
+            "169.7x40": 1,
+            "172.5x40": 1,
+            "175.3x40": 1,
+            "175.9x40": 1,
+            "178.7x40": 1,
+            "179.9x40": 1,
+            "181.5x40": 1,
+            "182.7x40": 1,
+            "184.3x40": 1,
+            "185.5x40": 1,
+            "188.3x40": 1,
+            "224x32": 1,
+            "264x32": 1,
+            "456.9x40": 1,
+            "459.7x40": 1,
+            "462.5x40": 1,
+            "465.3x40": 1,
+            "535.9x40": 1,
+            "538.7x40": 1,
+            "541.5x40": 1,
+            "544.3x40": 1,
+            "555.9x40": 1,
+            "558.7x40": 1,
+            "561.5x40": 1,
+            "564.3x40": 1,
+            "655.9x40": 1,
+            "658.7x40": 1,
+            "661.5x40": 1,
+            "664.3x40": 1,
+            "97.3x40": 1
+          }
+        },
+        "tap|Calendar\\nAlarm\\nTodo\\nMe|min=48x48": {
+          "windows": {
+            "154x38": 1,
+            "426x38": 1
+          },
+          "linux": {
+            "154x38": 1,
+            "426x38": 1
+          }
+        },
+        "tap|Next month|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|Oct 2026|min=48x48": {
+          "windows": {
+            "103.5x40": 1,
+            "104x32": 1,
+            "107.3x40": 1,
+            "111.1x40": 1,
+            "114.8x40": 1,
+            "114x40": 1,
+            "136.5x40": 1,
+            "140.3x40": 1,
+            "144.1x40": 1,
+            "147.8x40": 1,
+            "154.5x40": 1,
+            "158.3x40": 1,
+            "162.1x40": 1,
+            "163.5x40": 1,
+            "165.8x40": 1,
+            "167.3x40": 1,
+            "167.5x40": 1,
+            "171.1x40": 1,
+            "171.3x40": 1,
+            "174.8x40": 1,
+            "175.1x40": 1,
+            "178.8x40": 1,
+            "224x32": 1,
+            "444.5x40": 1,
+            "448.3x40": 1,
+            "452.1x40": 1,
+            "455.8x40": 1,
+            "523.5x40": 1,
+            "527.3x40": 1,
+            "531.1x40": 1,
+            "534.8x40": 1,
+            "543.5x40": 1,
+            "547.3x40": 1,
+            "551.1x40": 1,
+            "554.8x40": 1,
+            "643.5x40": 1,
+            "647.3x40": 1,
+            "651.1x40": 1,
+            "654.8x40": 1,
+            "78.1x40": 1,
+            "84.5x40": 1,
+            "90.9x40": 1,
+            "97.4x40": 1
+          },
+          "linux": {
+            "103.5x40": 1,
+            "104x32": 1,
+            "107.3x40": 1,
+            "111.1x40": 1,
+            "114.8x40": 1,
+            "114x40": 1,
+            "136.5x40": 1,
+            "140.3x40": 1,
+            "144.1x40": 1,
+            "147.8x40": 1,
+            "154.5x40": 1,
+            "158.3x40": 1,
+            "162.1x40": 1,
+            "163.5x40": 1,
+            "165.8x40": 1,
+            "167.3x40": 1,
+            "167.5x40": 1,
+            "171.1x40": 1,
+            "171.3x40": 1,
+            "174.8x40": 1,
+            "175.1x40": 1,
+            "178.8x40": 1,
+            "224x32": 1,
+            "444.5x40": 1,
+            "448.3x40": 1,
+            "452.1x40": 1,
+            "455.8x40": 1,
+            "523.5x40": 1,
+            "527.3x40": 1,
+            "531.1x40": 1,
+            "534.8x40": 1,
+            "543.5x40": 1,
+            "547.3x40": 1,
+            "551.1x40": 1,
+            "554.8x40": 1,
+            "643.5x40": 1,
+            "647.3x40": 1,
+            "651.1x40": 1,
+            "654.8x40": 1,
+            "78x40": 1,
+            "84.5x40": 1,
+            "90.9x40": 1,
+            "97.3x40": 1
+          }
+        },
+        "tap|Previous month|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|Statistics|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|Today|min=48x48": {
+          "windows": {
+            "77.2x40": 1,
+            "80.9x40": 1,
+            "84.7x40": 1,
+            "88.5x40": 1
+          },
+          "linux": {
+            "77.2x40": 1,
+            "80.9x40": 1,
+            "84.7x40": 1,
+            "88.5x40": 1
+          }
+        },
+        "tap|上个月|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|下个月|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|今天|min=48x48": {
+          "windows": {
+            "67.7x40": 1,
+            "70.5x40": 1,
+            "73.3x40": 1,
+            "76.1x40": 1
+          },
+          "linux": {
+            "67.7x40": 1,
+            "70.5x40": 1,
+            "73.3x40": 1,
+            "76.1x40": 1
+          }
+        },
+        "tap|日历\\n闹钟\\n待办\\n我的|min=48x48": {
+          "windows": {
+            "154x38": 1,
+            "426x38": 1
+          },
+          "linux": {
+            "154x38": 1,
+            "426x38": 1
+          }
+        },
+        "tap|统计|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        }
+      },
+      "contrast": {
+        "contrast|2 todos|min=4.5|font=12": {
+          "windows": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|2 项待办|min=4.5|font=12": {
+          "windows": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|Other crews|min=4.5|font=12": {
+          "windows": {
+            "<=1.5": 1,
+            "<=2.1": 1,
+            "<=3.9": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.3": 1,
+            "<=1.4": 1,
+            "<=2.2": 1,
+            "<=2.3": 1,
+            "<=3.0": 1,
+            "<=3.3": 1
+          }
+        },
+        "contrast|Today|min=4.5|font=12": {
+          "windows": {
+            "<=2.3": 1
+          }
+        },
+        "contrast|一班 白|min=4.5|font=12": {
+          "windows": {
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.0": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.2": 1,
+            "<=4.3": 1
+          },
+          "linux": {
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.0": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.2": 1,
+            "<=4.3": 1
+          }
+        },
+        "contrast|三班 夜|min=4.5|font=12": {
+          "windows": {
+            "<=1.6": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=1.6": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          }
+        },
+        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14": {
+          "windows": {
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          }
+        },
+        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14": {
+          "windows": {
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=4.0": 1,
+            "<=4.1": 1
+          }
+        },
+        "contrast|今天|min=4.5|font=12": {
+          "windows": {
+            "<=1.8": 1,
+            "<=3.0": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.3": 1
+          },
+          "linux": {
+            "<=1.8": 1,
+            "<=3.0": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.3": 1
+          }
+        },
+        "contrast|其他班组|min=4.5|font=12": {
+          "windows": {
+            "<=1.5": 1,
+            "<=2.1": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.6": 1,
+            "<=3.7": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.3": 1,
+            "<=1.4": 1,
+            "<=1.6": 1,
+            "<=1.7": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.0": 1,
+            "<=2.2": 1,
+            "<=2.5": 1,
+            "<=2.7": 1,
+            "<=3.1": 1,
+            "<=3.3": 1,
+            "<=3.4": 1,
+            "<=3.5": 1,
+            "<=3.7": 1,
+            "<=3.8": 1
+          }
+        },
+        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13": {
+          "windows": {
+            "<=1.2": 1,
+            "<=1.5": 1,
+            "<=2.1": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=1.0": 1,
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.6": 1,
+            "<=1.7": 1,
+            "<=1.8": 1,
+            "<=2.5": 1,
+            "<=2.9": 1,
+            "<=4.1": 1,
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|四班 中|min=4.5|font=12": {
+          "windows": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=2.6": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=2.6": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          }
+        }
       }
     },
     "01_calendar": {
-      "contrast": {
-        "contrast|2 todos|min=4.5|font=12|found<=4.2": 1,
-        "contrast|2 todos|min=4.5|font=12|found<=4.3": 1,
-        "contrast|2 todos|min=4.5|font=12|found<=4.4": 1,
-        "contrast|2 项待办|min=4.5|font=12|found<=4.2": 1,
-        "contrast|2 项待办|min=4.5|font=12|found<=4.3": 1,
-        "contrast|2 项待办|min=4.5|font=12|found<=4.4": 1,
-        "contrast|Other crews|min=4.5|font=12|found<=1.5": 1,
-        "contrast|Other crews|min=4.5|font=12|found<=2.1": 1,
-        "contrast|Other crews|min=4.5|font=12|found<=3.9": 1,
-        "contrast|Today|min=4.5|font=12|found<=2.3": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.4": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.5": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.8": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=1.9": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=2.0": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=3.8": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=3.9": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=4.2": 1,
-        "contrast|一班 白|min=4.5|font=12|found<=4.3": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=1.6": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=3.8": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=3.9": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=4.0": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=4.1": 1,
-        "contrast|三班 夜|min=4.5|font=12|found<=4.2": 1,
-        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14|found<=4.0": 1,
-        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14|found<=4.1": 1,
-        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14|found<=4.2": 1,
-        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14|found<=4.0": 1,
-        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14|found<=4.1": 1,
-        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14|found<=4.2": 1,
-        "contrast|今天|min=4.5|font=12|found<=1.8": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.0": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.1": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.2": 1,
-        "contrast|今天|min=4.5|font=12|found<=3.3": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=1.5": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=2.1": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.1": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.2": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.6": 1,
-        "contrast|其他班组|min=4.5|font=12|found<=3.7": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=1.2": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=1.5": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=2.1": 1,
-        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13|found<=4.4": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=1.1": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=1.2": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=2.6": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=4.0": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=4.1": 1,
-        "contrast|四班 中|min=4.5|font=12|found<=4.2": 1
-      },
       "tap": {
-        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48|found=38x32": 1,
-        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48|found=38x40": 1,
-        "tap|2026年10月|min=48x48|found=104x32": 1,
-        "tap|2026年10月|min=48x48|found=105.9x40": 1,
-        "tap|2026年10月|min=48x48|found=114.5x40": 1,
-        "tap|2026年10月|min=48x48|found=118.7x40": 1,
-        "tap|2026年10月|min=48x48|found=121.5x40": 1,
-        "tap|2026年10月|min=48x48|found=123.1x40": 1,
-        "tap|2026年10月|min=48x48|found=124.3x40": 1,
-        "tap|2026年10月|min=48x48|found=148.9x40": 1,
-        "tap|2026年10月|min=48x48|found=151.7x40": 1,
-        "tap|2026年10月|min=48x48|found=154.5x40": 1,
-        "tap|2026年10月|min=48x48|found=157.3x40": 1,
-        "tap|2026年10月|min=48x48|found=166.9x40": 1,
-        "tap|2026年10月|min=48x48|found=169.7x40": 1,
-        "tap|2026年10月|min=48x48|found=172.5x40": 1,
-        "tap|2026年10月|min=48x48|found=175.3x40": 1,
-        "tap|2026年10月|min=48x48|found=175.9x40": 1,
-        "tap|2026年10月|min=48x48|found=178.7x40": 1,
-        "tap|2026年10月|min=48x48|found=179.9x40": 1,
-        "tap|2026年10月|min=48x48|found=181.5x40": 1,
-        "tap|2026年10月|min=48x48|found=182.7x40": 1,
-        "tap|2026年10月|min=48x48|found=184.3x40": 1,
-        "tap|2026年10月|min=48x48|found=185.5x40": 1,
-        "tap|2026年10月|min=48x48|found=188.3x40": 1,
-        "tap|2026年10月|min=48x48|found=224x32": 1,
-        "tap|2026年10月|min=48x48|found=264x32": 1,
-        "tap|2026年10月|min=48x48|found=456.9x40": 1,
-        "tap|2026年10月|min=48x48|found=459.7x40": 1,
-        "tap|2026年10月|min=48x48|found=462.5x40": 1,
-        "tap|2026年10月|min=48x48|found=465.3x40": 1,
-        "tap|2026年10月|min=48x48|found=535.9x40": 1,
-        "tap|2026年10月|min=48x48|found=538.7x40": 1,
-        "tap|2026年10月|min=48x48|found=541.5x40": 1,
-        "tap|2026年10月|min=48x48|found=544.3x40": 1,
-        "tap|2026年10月|min=48x48|found=555.9x40": 1,
-        "tap|2026年10月|min=48x48|found=558.7x40": 1,
-        "tap|2026年10月|min=48x48|found=561.5x40": 1,
-        "tap|2026年10月|min=48x48|found=564.3x40": 1,
-        "tap|2026年10月|min=48x48|found=655.9x40": 1,
-        "tap|2026年10月|min=48x48|found=658.7x40": 1,
-        "tap|2026年10月|min=48x48|found=661.5x40": 1,
-        "tap|2026年10月|min=48x48|found=664.3x40": 1,
-        "tap|2026年10月|min=48x48|found=97.3x40": 1,
-        "tap|Next month|min=48x48|found=32x32": 1,
-        "tap|Next month|min=48x48|found=40x40": 1,
-        "tap|Oct 2026|min=48x48|found=103.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=104x32": 1,
-        "tap|Oct 2026|min=48x48|found=107.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=111.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=114.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=114x40": 1,
-        "tap|Oct 2026|min=48x48|found=136.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=140.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=144.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=147.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=154.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=158.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=162.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=163.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=165.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=167.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=167.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=171.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=171.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=174.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=175.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=178.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=224x32": 1,
-        "tap|Oct 2026|min=48x48|found=444.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=448.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=452.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=455.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=523.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=527.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=531.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=534.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=543.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=547.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=551.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=554.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=643.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=647.3x40": 1,
-        "tap|Oct 2026|min=48x48|found=651.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=654.8x40": 1,
-        "tap|Oct 2026|min=48x48|found=78.1x40": 1,
-        "tap|Oct 2026|min=48x48|found=84.5x40": 1,
-        "tap|Oct 2026|min=48x48|found=90.9x40": 1,
-        "tap|Oct 2026|min=48x48|found=97.4x40": 1,
-        "tap|Previous month|min=48x48|found=32x32": 1,
-        "tap|Previous month|min=48x48|found=40x40": 1,
-        "tap|Statistics|min=48x48|found=32x32": 1,
-        "tap|Statistics|min=48x48|found=40x40": 1,
-        "tap|Today|min=48x48|found=77.2x40": 1,
-        "tap|Today|min=48x48|found=80.9x40": 1,
-        "tap|Today|min=48x48|found=84.7x40": 1,
-        "tap|Today|min=48x48|found=88.5x40": 1,
-        "tap|上个月|min=48x48|found=32x32": 1,
-        "tap|上个月|min=48x48|found=40x40": 1,
-        "tap|下个月|min=48x48|found=32x32": 1,
-        "tap|下个月|min=48x48|found=40x40": 1,
-        "tap|今天|min=48x48|found=67.7x40": 1,
-        "tap|今天|min=48x48|found=70.5x40": 1,
-        "tap|今天|min=48x48|found=73.3x40": 1,
-        "tap|今天|min=48x48|found=76.1x40": 1,
-        "tap|统计|min=48x48|found=32x32": 1,
-        "tap|统计|min=48x48|found=40x40": 1
+        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48": {
+          "windows": {
+            "38x32": 1,
+            "38x40": 1
+          },
+          "linux": {
+            "38x32": 1,
+            "38x40": 1
+          }
+        },
+        "tap|2026年10月|min=48x48": {
+          "windows": {
+            "104x32": 1,
+            "105.9x40": 1,
+            "114.5x40": 1,
+            "118.7x40": 1,
+            "121.5x40": 1,
+            "123.1x40": 1,
+            "124.3x40": 1,
+            "148.9x40": 1,
+            "151.7x40": 1,
+            "154.5x40": 1,
+            "157.3x40": 1,
+            "166.9x40": 1,
+            "169.7x40": 1,
+            "172.5x40": 1,
+            "175.3x40": 1,
+            "175.9x40": 1,
+            "178.7x40": 1,
+            "179.9x40": 1,
+            "181.5x40": 1,
+            "182.7x40": 1,
+            "184.3x40": 1,
+            "185.5x40": 1,
+            "188.3x40": 1,
+            "224x32": 1,
+            "264x32": 1,
+            "456.9x40": 1,
+            "459.7x40": 1,
+            "462.5x40": 1,
+            "465.3x40": 1,
+            "535.9x40": 1,
+            "538.7x40": 1,
+            "541.5x40": 1,
+            "544.3x40": 1,
+            "555.9x40": 1,
+            "558.7x40": 1,
+            "561.5x40": 1,
+            "564.3x40": 1,
+            "655.9x40": 1,
+            "658.7x40": 1,
+            "661.5x40": 1,
+            "664.3x40": 1,
+            "97.3x40": 1
+          },
+          "linux": {
+            "104x32": 1,
+            "105.9x40": 1,
+            "114.5x40": 1,
+            "118.7x40": 1,
+            "121.5x40": 1,
+            "123x40": 1,
+            "124.3x40": 1,
+            "148.9x40": 1,
+            "151.7x40": 1,
+            "154.5x40": 1,
+            "157.3x40": 1,
+            "166.9x40": 1,
+            "169.7x40": 1,
+            "172.5x40": 1,
+            "175.3x40": 1,
+            "175.9x40": 1,
+            "178.7x40": 1,
+            "179.9x40": 1,
+            "181.5x40": 1,
+            "182.7x40": 1,
+            "184.3x40": 1,
+            "185.5x40": 1,
+            "188.3x40": 1,
+            "224x32": 1,
+            "264x32": 1,
+            "456.9x40": 1,
+            "459.7x40": 1,
+            "462.5x40": 1,
+            "465.3x40": 1,
+            "535.9x40": 1,
+            "538.7x40": 1,
+            "541.5x40": 1,
+            "544.3x40": 1,
+            "555.9x40": 1,
+            "558.7x40": 1,
+            "561.5x40": 1,
+            "564.3x40": 1,
+            "655.9x40": 1,
+            "658.7x40": 1,
+            "661.5x40": 1,
+            "664.3x40": 1,
+            "97.3x40": 1
+          }
+        },
+        "tap|Next month|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|Oct 2026|min=48x48": {
+          "windows": {
+            "103.5x40": 1,
+            "104x32": 1,
+            "107.3x40": 1,
+            "111.1x40": 1,
+            "114.8x40": 1,
+            "114x40": 1,
+            "136.5x40": 1,
+            "140.3x40": 1,
+            "144.1x40": 1,
+            "147.8x40": 1,
+            "154.5x40": 1,
+            "158.3x40": 1,
+            "162.1x40": 1,
+            "163.5x40": 1,
+            "165.8x40": 1,
+            "167.3x40": 1,
+            "167.5x40": 1,
+            "171.1x40": 1,
+            "171.3x40": 1,
+            "174.8x40": 1,
+            "175.1x40": 1,
+            "178.8x40": 1,
+            "224x32": 1,
+            "444.5x40": 1,
+            "448.3x40": 1,
+            "452.1x40": 1,
+            "455.8x40": 1,
+            "523.5x40": 1,
+            "527.3x40": 1,
+            "531.1x40": 1,
+            "534.8x40": 1,
+            "543.5x40": 1,
+            "547.3x40": 1,
+            "551.1x40": 1,
+            "554.8x40": 1,
+            "643.5x40": 1,
+            "647.3x40": 1,
+            "651.1x40": 1,
+            "654.8x40": 1,
+            "78.1x40": 1,
+            "84.5x40": 1,
+            "90.9x40": 1,
+            "97.4x40": 1
+          },
+          "linux": {
+            "103.5x40": 1,
+            "104x32": 1,
+            "107.3x40": 1,
+            "111.1x40": 1,
+            "114.8x40": 1,
+            "114x40": 1,
+            "136.5x40": 1,
+            "140.3x40": 1,
+            "144.1x40": 1,
+            "147.8x40": 1,
+            "154.5x40": 1,
+            "158.3x40": 1,
+            "162.1x40": 1,
+            "163.5x40": 1,
+            "165.8x40": 1,
+            "167.3x40": 1,
+            "167.5x40": 1,
+            "171.1x40": 1,
+            "171.3x40": 1,
+            "174.8x40": 1,
+            "175.1x40": 1,
+            "178.8x40": 1,
+            "224x32": 1,
+            "444.5x40": 1,
+            "448.3x40": 1,
+            "452.1x40": 1,
+            "455.8x40": 1,
+            "523.5x40": 1,
+            "527.3x40": 1,
+            "531.1x40": 1,
+            "534.8x40": 1,
+            "543.5x40": 1,
+            "547.3x40": 1,
+            "551.1x40": 1,
+            "554.8x40": 1,
+            "643.5x40": 1,
+            "647.3x40": 1,
+            "651.1x40": 1,
+            "654.8x40": 1,
+            "78x40": 1,
+            "84.5x40": 1,
+            "90.9x40": 1,
+            "97.3x40": 1
+          }
+        },
+        "tap|Previous month|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|Statistics|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|Today|min=48x48": {
+          "windows": {
+            "77.2x40": 1,
+            "80.9x40": 1,
+            "84.7x40": 1,
+            "88.5x40": 1
+          },
+          "linux": {
+            "77.2x40": 1,
+            "80.9x40": 1,
+            "84.7x40": 1,
+            "88.5x40": 1
+          }
+        },
+        "tap|上个月|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|下个月|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        },
+        "tap|今天|min=48x48": {
+          "windows": {
+            "67.7x40": 1,
+            "70.5x40": 1,
+            "73.3x40": 1,
+            "76.1x40": 1
+          },
+          "linux": {
+            "67.7x40": 1,
+            "70.5x40": 1,
+            "73.3x40": 1,
+            "76.1x40": 1
+          }
+        },
+        "tap|统计|min=48x48": {
+          "windows": {
+            "32x32": 1,
+            "40x40": 1
+          },
+          "linux": {
+            "32x32": 1,
+            "40x40": 1
+          }
+        }
+      },
+      "contrast": {
+        "contrast|2 todos|min=4.5|font=12": {
+          "windows": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|2 项待办|min=4.5|font=12": {
+          "windows": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|Other crews|min=4.5|font=12": {
+          "windows": {
+            "<=1.5": 1,
+            "<=2.1": 1,
+            "<=3.9": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.3": 1,
+            "<=1.4": 1,
+            "<=2.2": 1,
+            "<=2.3": 1,
+            "<=3.0": 1,
+            "<=3.3": 1
+          }
+        },
+        "contrast|Today|min=4.5|font=12": {
+          "windows": {
+            "<=2.3": 1
+          }
+        },
+        "contrast|一班 白|min=4.5|font=12": {
+          "windows": {
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.0": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.2": 1,
+            "<=4.3": 1
+          },
+          "linux": {
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.0": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.2": 1,
+            "<=4.3": 1
+          }
+        },
+        "contrast|三班 夜|min=4.5|font=12": {
+          "windows": {
+            "<=1.6": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=1.6": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          }
+        },
+        "contrast|中班 18:00 – 22:00 Alarm: off|min=4.5|font=14": {
+          "windows": {
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          }
+        },
+        "contrast|中班 18:00 – 22:00 闹钟：未开启|min=4.5|font=14": {
+          "windows": {
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=4.0": 1,
+            "<=4.1": 1
+          }
+        },
+        "contrast|今天|min=4.5|font=12": {
+          "windows": {
+            "<=1.8": 1,
+            "<=3.0": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.3": 1
+          },
+          "linux": {
+            "<=1.8": 1,
+            "<=3.0": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.3": 1
+          }
+        },
+        "contrast|其他班组|min=4.5|font=12": {
+          "windows": {
+            "<=1.5": 1,
+            "<=2.1": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.6": 1,
+            "<=3.7": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.3": 1,
+            "<=1.4": 1,
+            "<=1.6": 1,
+            "<=1.7": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.0": 1,
+            "<=2.2": 1,
+            "<=2.5": 1,
+            "<=2.7": 1,
+            "<=3.1": 1,
+            "<=3.3": 1,
+            "<=3.4": 1,
+            "<=3.5": 1,
+            "<=3.7": 1,
+            "<=3.8": 1
+          }
+        },
+        "contrast|农历 丙午年 九初六 · 生肖马 · 日干支壬戌|min=4.5|font=13": {
+          "windows": {
+            "<=1.2": 1,
+            "<=1.5": 1,
+            "<=2.1": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=1.0": 1,
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.6": 1,
+            "<=1.7": 1,
+            "<=1.8": 1,
+            "<=2.5": 1,
+            "<=2.9": 1,
+            "<=4.1": 1,
+            "<=4.2": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|四班 中|min=4.5|font=12": {
+          "windows": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=2.6": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=2.6": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          }
+        }
       }
     },
     "02_editor": {
-      "tap": {
-        "tap|, actions: [tap]|min=48x48|found=24x24": 2,
-        "tap|, actions: [tap]|min=48x48|found=56x30": 4,
-        "tap|Abbr|min=48x48|found=68x46": 2,
-        "tap|Add alarm|min=48x48|found=119.9x46": 1,
-        "tap|Add alarm|min=48x48|found=126.3x46": 1,
-        "tap|Delete|min=48x48|found=36x36": 3,
-        "tap|Fixed\\nStart\\nEnd|min=48x48|found=319x34": 1,
-        "tap|Fixed\\nStart\\nEnd|min=48x48|found=328x34": 1,
-        "tap|Fixed\\nStart\\nEnd|min=48x48|found=628x34": 1,
-        "tap|Name\\ne.g.|min=48x48|found=120x46": 1,
-        "tap|Name|min=48x48|found=120x46": 1,
-        "tap|Name|min=48x48|found=153x46": 1,
-        "tap|Name|min=48x48|found=171x46": 1,
-        "tap|Name|min=48x48|found=180x46": 1,
-        "tap|Name|min=48x48|found=184x46": 1,
-        "tap|Name|min=48x48|found=461x46": 1,
-        "tap|Name|min=48x48|found=480x46": 2,
-        "tap|Name|min=48x48|found=88x46": 1,
-        "tap|Work\\nRest|min=48x48|found=236x38": 1,
-        "tap|Work\\nRest|min=48x48|found=268x38": 1,
-        "tap|Work\\nRest|min=48x48|found=301x38": 1,
-        "tap|Work\\nRest|min=48x48|found=319x38": 1,
-        "tap|Work\\nRest|min=48x48|found=328x38": 1,
-        "tap|Work\\nRest|min=48x48|found=332x38": 1,
-        "tap|Work\\nRest|min=48x48|found=609x38": 1,
-        "tap|Work\\nRest|min=48x48|found=628x38": 2,
-        "tap|删除|min=48x48|found=36x36": 3,
-        "tap|名称\\n如「午休」|min=48x48|found=120x46": 1,
-        "tap|名称|min=48x48|found=120x46": 1,
-        "tap|名称|min=48x48|found=153x46": 1,
-        "tap|名称|min=48x48|found=171x46": 1,
-        "tap|名称|min=48x48|found=180x46": 1,
-        "tap|名称|min=48x48|found=184x46": 1,
-        "tap|名称|min=48x48|found=461x46": 1,
-        "tap|名称|min=48x48|found=480x46": 2,
-        "tap|名称|min=48x48|found=88x46": 1,
-        "tap|固定\\n上班\\n下班|min=48x48|found=301x34": 1,
-        "tap|固定\\n上班\\n下班|min=48x48|found=319x34": 1,
-        "tap|固定\\n上班\\n下班|min=48x48|found=328x34": 1,
-        "tap|固定\\n上班\\n下班|min=48x48|found=628x34": 1,
-        "tap|工作\\n休息|min=48x48|found=236x38": 1,
-        "tap|工作\\n休息|min=48x48|found=268x38": 1,
-        "tap|工作\\n休息|min=48x48|found=301x38": 1,
-        "tap|工作\\n休息|min=48x48|found=319x38": 1,
-        "tap|工作\\n休息|min=48x48|found=328x38": 1,
-        "tap|工作\\n休息|min=48x48|found=332x38": 1,
-        "tap|工作\\n休息|min=48x48|found=609x38": 1,
-        "tap|工作\\n休息|min=48x48|found=628x38": 2,
-        "tap|添加闹钟|min=48x48|found=111.4x46": 1,
-        "tap|添加闹钟|min=48x48|found=117x46": 1,
-        "tap|简称|min=48x48|found=68x46": 2
-      },
       "text": {
         "text|maxlines|Save & reschedule alarms": 5,
         "text|maxlines|保存并重排闹钟": 5
+      },
+      "tap": {
+        "tap|, actions: [tap]|min=48x48": {
+          "windows": {
+            "24x24": 2,
+            "56x30": 4
+          },
+          "linux": {
+            "24x24": 2,
+            "56x30": 4
+          }
+        },
+        "tap|Abbr|min=48x48": {
+          "windows": {
+            "68x46": 2
+          },
+          "linux": {
+            "68x46": 2
+          }
+        },
+        "tap|Add alarm|min=48x48": {
+          "windows": {
+            "119.9x46": 1,
+            "126.3x46": 1
+          },
+          "linux": {
+            "119.8x46": 1,
+            "126.3x46": 1
+          }
+        },
+        "tap|Delete|min=48x48": {
+          "windows": {
+            "36x36": 3
+          },
+          "linux": {
+            "36x36": 3
+          }
+        },
+        "tap|Fixed\\nStart\\nEnd|min=48x48": {
+          "windows": {
+            "319x34": 1,
+            "328x34": 1,
+            "628x34": 1
+          },
+          "linux": {
+            "319x34": 1,
+            "328x34": 1,
+            "628x34": 1
+          }
+        },
+        "tap|Name\\ne.g.|min=48x48": {
+          "windows": {
+            "120x46": 1
+          },
+          "linux": {
+            "120x46": 1
+          }
+        },
+        "tap|Name|min=48x48": {
+          "windows": {
+            "120x46": 1,
+            "153x46": 1,
+            "171x46": 1,
+            "180x46": 1,
+            "184x46": 1,
+            "461x46": 1,
+            "480x46": 2,
+            "88x46": 1
+          },
+          "linux": {
+            "120x46": 1,
+            "153x46": 1,
+            "171x46": 1,
+            "180x46": 1,
+            "184x46": 1,
+            "461x46": 1,
+            "480x46": 2,
+            "88x46": 1
+          }
+        },
+        "tap|Work\\nRest|min=48x48": {
+          "windows": {
+            "236x38": 1,
+            "268x38": 1,
+            "301x38": 1,
+            "319x38": 1,
+            "328x38": 1,
+            "332x38": 1,
+            "609x38": 1,
+            "628x38": 2
+          },
+          "linux": {
+            "236x38": 1,
+            "268x38": 1,
+            "301x38": 1,
+            "319x38": 1,
+            "328x38": 1,
+            "332x38": 1,
+            "609x38": 1,
+            "628x38": 2
+          }
+        },
+        "tap|删除|min=48x48": {
+          "windows": {
+            "36x36": 3
+          },
+          "linux": {
+            "36x36": 3
+          }
+        },
+        "tap|名称\\n如「午休」|min=48x48": {
+          "windows": {
+            "120x46": 1
+          },
+          "linux": {
+            "120x46": 1
+          }
+        },
+        "tap|名称|min=48x48": {
+          "windows": {
+            "120x46": 1,
+            "153x46": 1,
+            "171x46": 1,
+            "180x46": 1,
+            "184x46": 1,
+            "461x46": 1,
+            "480x46": 2,
+            "88x46": 1
+          },
+          "linux": {
+            "120x46": 1,
+            "153x46": 1,
+            "171x46": 1,
+            "180x46": 1,
+            "184x46": 1,
+            "461x46": 1,
+            "480x46": 2,
+            "88x46": 1
+          }
+        },
+        "tap|固定\\n上班\\n下班|min=48x48": {
+          "windows": {
+            "301x34": 1,
+            "319x34": 1,
+            "328x34": 1,
+            "628x34": 1
+          },
+          "linux": {
+            "301x34": 1,
+            "319x34": 1,
+            "328x34": 1,
+            "628x34": 1
+          }
+        },
+        "tap|工作\\n休息|min=48x48": {
+          "windows": {
+            "236x38": 1,
+            "268x38": 1,
+            "301x38": 1,
+            "319x38": 1,
+            "328x38": 1,
+            "332x38": 1,
+            "609x38": 1,
+            "628x38": 2
+          },
+          "linux": {
+            "236x38": 1,
+            "268x38": 1,
+            "301x38": 1,
+            "319x38": 1,
+            "328x38": 1,
+            "332x38": 1,
+            "609x38": 1,
+            "628x38": 2
+          }
+        },
+        "tap|添加闹钟|min=48x48": {
+          "windows": {
+            "111.4x46": 1,
+            "117x46": 1
+          },
+          "linux": {
+            "111.4x46": 1,
+            "117x46": 1
+          }
+        },
+        "tap|简称|min=48x48": {
+          "windows": {
+            "68x46": 2
+          },
+          "linux": {
+            "68x46": 2
+          }
+        }
       }
     },
     "03_management": {
-      "contrast": {
-        "contrast|Add a period|min=4.5|font=16|found<=1.0": 1,
-        "contrast|排班时段|min=3|font=16|found<=1.0": 1,
-        "contrast|还没分段 —— 所有日子都用这套班表。要按日期换班表，就加一段。|min=4.5|font=13|found<=1.5": 1,
-        "contrast|还没分段 —— 所有日子都用这套班表。要按日期换班表，就加一段。|min=4.5|font=13|found<=2.1": 1
-      },
       "tap": {
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=254x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=254x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=254x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=254x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=294x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=294x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=294x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=294x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=327x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=327x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=327x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=327x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=345x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=345x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=345x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=345x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=354x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=354x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=354x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=354x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=358x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=358x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=358x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=358x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=635x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=635x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=635x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=635x41": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=654x35": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=654x37": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=654x39": 1,
-        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48|found=654x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=254x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=254x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=254x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=254x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=294x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=294x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=294x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=294x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=327x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=327x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=327x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=327x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=345x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=345x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=345x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=345x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=354x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=354x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=354x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=354x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=358x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=358x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=358x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=358x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=635x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=635x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=635x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=635x41": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=654x35": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=654x37": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=654x39": 1,
-        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48|found=654x41": 1
+        "tap|All dates\\n炼油三部 · 四班三倒|min=48x48": {
+          "windows": {
+            "254x35": 1,
+            "254x37": 1,
+            "254x39": 1,
+            "254x41": 1,
+            "294x35": 1,
+            "294x37": 1,
+            "294x39": 1,
+            "294x41": 1,
+            "327x35": 1,
+            "327x37": 1,
+            "327x39": 1,
+            "327x41": 1,
+            "345x35": 1,
+            "345x37": 1,
+            "345x39": 1,
+            "345x41": 1,
+            "354x35": 1,
+            "354x37": 1,
+            "354x39": 1,
+            "354x41": 1,
+            "358x35": 1,
+            "358x37": 1,
+            "358x39": 1,
+            "358x41": 1,
+            "635x35": 1,
+            "635x37": 1,
+            "635x39": 1,
+            "635x41": 1,
+            "654x35": 1,
+            "654x37": 1,
+            "654x39": 1,
+            "654x41": 1
+          },
+          "linux": {
+            "254x35": 1,
+            "254x37": 1,
+            "254x39": 1,
+            "254x42": 1,
+            "294x35": 1,
+            "294x37": 1,
+            "294x39": 1,
+            "294x42": 1,
+            "327x35": 1,
+            "327x37": 1,
+            "327x39": 1,
+            "327x42": 1,
+            "345x35": 1,
+            "345x37": 1,
+            "345x39": 1,
+            "345x42": 1,
+            "354x35": 1,
+            "354x37": 1,
+            "354x39": 1,
+            "354x42": 1,
+            "358x35": 1,
+            "358x37": 1,
+            "358x39": 1,
+            "358x42": 1,
+            "635x35": 1,
+            "635x37": 1,
+            "635x39": 1,
+            "635x42": 1,
+            "654x35": 1,
+            "654x37": 1,
+            "654x39": 1,
+            "654x42": 1
+          }
+        },
+        "tap|全部日子\\n炼油三部 · 四班三倒|min=48x48": {
+          "windows": {
+            "254x35": 1,
+            "254x37": 1,
+            "254x39": 1,
+            "254x41": 1,
+            "294x35": 1,
+            "294x37": 1,
+            "294x39": 1,
+            "294x41": 1,
+            "327x35": 1,
+            "327x37": 1,
+            "327x39": 1,
+            "327x41": 1,
+            "345x35": 1,
+            "345x37": 1,
+            "345x39": 1,
+            "345x41": 1,
+            "354x35": 1,
+            "354x37": 1,
+            "354x39": 1,
+            "354x41": 1,
+            "358x35": 1,
+            "358x37": 1,
+            "358x39": 1,
+            "358x41": 1,
+            "635x35": 1,
+            "635x37": 1,
+            "635x39": 1,
+            "635x41": 1,
+            "654x35": 1,
+            "654x37": 1,
+            "654x39": 1,
+            "654x41": 1
+          },
+          "linux": {
+            "254x35": 1,
+            "254x37": 1,
+            "254x39": 1,
+            "254x42": 1,
+            "294x35": 1,
+            "294x37": 1,
+            "294x39": 1,
+            "294x42": 1,
+            "327x35": 1,
+            "327x37": 1,
+            "327x39": 1,
+            "327x42": 1,
+            "345x35": 1,
+            "345x37": 1,
+            "345x39": 1,
+            "345x42": 1,
+            "354x35": 1,
+            "354x37": 1,
+            "354x39": 1,
+            "354x42": 1,
+            "358x35": 1,
+            "358x37": 1,
+            "358x39": 1,
+            "358x42": 1,
+            "635x35": 1,
+            "635x37": 1,
+            "635x39": 1,
+            "635x42": 1,
+            "654x35": 1,
+            "654x37": 1,
+            "654x39": 1,
+            "654x42": 1
+          }
+        }
+      },
+      "contrast": {
+        "contrast|Add a period|min=4.5|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|排班时段|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|还没分段 —— 所有日子都用这套班表。要按日期换班表，就加一段。|min=4.5|font=13": {
+          "windows": {
+            "<=1.5": 1,
+            "<=2.1": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.6": 1,
+            "<=2.4": 1,
+            "<=2.5": 1
+          }
+        },
+        "contrast|No periods yet — every date uses this one. Add a period to switch by date.|min=4.5|font=13": {
+          "linux": {
+            "<=1.1": 1,
+            "<=1.6": 1,
+            "<=2.6": 1,
+            "<=2.7": 1,
+            "<=3.4": 1
+          }
+        },
+        "contrast|添加时段|min=4.5|font=16": {
+          "linux": {
+            "<=1.0": 1
+          }
+        }
       }
     },
     "04_template_picker": {
       "contrast": {
-        "contrast|12 小时制|min=4.5|font=13|found<=1.0": 1,
-        "contrast|12-hour shifts|min=4.5|font=13|found<=1.0": 1,
-        "contrast|6 小时制|min=4.5|font=13|found<=1.0": 1,
-        "contrast|8 小时制|min=4.5|font=13|found<=1.0": 1,
-        "contrast|8-hour shifts|min=4.5|font=13|found<=1.0": 1,
-        "contrast|Pick the closest one — you can tweak it anytime|min=4.5|font=13|found<=2.1": 1,
-        "contrast|选一个和你班表最像的，建好之后还能随时改|min=4.5|font=13|found<=1.5": 1,
-        "contrast|选一个和你班表最像的，建好之后还能随时改|min=4.5|font=13|found<=2.1": 1
+        "contrast|12 小时制|min=4.5|font=13": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|12-hour shifts|min=4.5|font=13": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|6 小时制|min=4.5|font=13": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|8 小时制|min=4.5|font=13": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|8-hour shifts|min=4.5|font=13": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|Pick the closest one — you can tweak it anytime|min=4.5|font=13": {
+          "windows": {
+            "<=2.1": 1
+          },
+          "linux": {
+            "<=2.0": 1,
+            "<=3.4": 1
+          }
+        },
+        "contrast|选一个和你班表最像的，建好之后还能随时改|min=4.5|font=13": {
+          "windows": {
+            "<=1.5": 1,
+            "<=2.1": 1
+          },
+          "linux": {
+            "<=1.0": 1,
+            "<=1.2": 1,
+            "<=1.4": 1,
+            "<=1.7": 1
+          }
+        }
       }
     },
     "05_todos": {
-      "contrast": {
-        "contrast|3 completed|min=4.5|font=13|found<=1.1": 1,
-        "contrast|3 completed|min=4.5|font=13|found<=1.2": 1,
-        "contrast|3 completed|min=4.5|font=13|found<=1.7": 1,
-        "contrast|3 completed|min=4.5|font=13|found<=4.4": 1,
-        "contrast|已完成 3 条|min=4.5|font=13|found<=1.2": 1,
-        "contrast|已完成 3 条|min=4.5|font=13|found<=1.5": 1,
-        "contrast|已完成 3 条|min=4.5|font=13|found<=1.7": 1,
-        "contrast|已完成 3 条|min=4.5|font=13|found<=2.1": 1,
-        "contrast|已完成 3 条|min=4.5|font=13|found<=3.9": 1
-      },
-      "tap": {
-        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48|found=38x36": 1,
-        "tap|, actions: [tap]|min=48x48|found=28x28": 3,
-        "tap|Delete|min=48x48|found=36x36": 3,
-        "tap|Repeating|min=48x48|found=100.5x36": 1,
-        "tap|Repeating|min=48x48|found=106.7x36": 1,
-        "tap|Repeating|min=48x48|found=113x36": 1,
-        "tap|Repeating|min=48x48|found=119.2x36": 1,
-        "tap|删除|min=48x48|found=36x36": 3,
-        "tap|重复待办|min=48x48|found=104.6x36": 1,
-        "tap|重复待办|min=48x48|found=110.2x36": 1,
-        "tap|重复待办|min=48x48|found=93.4x36": 1,
-        "tap|重复待办|min=48x48|found=99x36": 1
-      },
       "text": {
         "text|maxlines|10月15日 星期四 · 14:30 · 提前15分钟": 3,
         "text|maxlines|10月18日 星期日 · 09:00 · 提前1天": 3,
@@ -522,38 +1465,105 @@
         "text|maxlines|Thu, Oct 15 · 14:30 · 15 min ahead": 3,
         "text|maxlines|Todo List": 3,
         "text|maxlines|待办事项": 3
+      },
+      "tap": {
+        "tap|, actions: [focus, tap], flags: [isFocusable]|min=48x48": {
+          "windows": {
+            "38x36": 1
+          },
+          "linux": {
+            "38x36": 1
+          }
+        },
+        "tap|, actions: [tap]|min=48x48": {
+          "windows": {
+            "28x28": 3
+          },
+          "linux": {
+            "28x28": 3
+          }
+        },
+        "tap|Delete|min=48x48": {
+          "windows": {
+            "36x36": 3
+          },
+          "linux": {
+            "36x36": 3
+          }
+        },
+        "tap|Repeating|min=48x48": {
+          "windows": {
+            "100.5x36": 1,
+            "106.7x36": 1,
+            "113x36": 1,
+            "119.2x36": 1
+          },
+          "linux": {
+            "100.4x36": 1,
+            "106.7x36": 1,
+            "112.9x36": 1,
+            "119.2x36": 1
+          }
+        },
+        "tap|删除|min=48x48": {
+          "windows": {
+            "36x36": 3
+          },
+          "linux": {
+            "36x36": 3
+          }
+        },
+        "tap|重复待办|min=48x48": {
+          "windows": {
+            "104.6x36": 1,
+            "110.2x36": 1,
+            "93.4x36": 1,
+            "99x36": 1
+          },
+          "linux": {
+            "104.6x36": 1,
+            "110.2x36": 1,
+            "93.4x36": 1,
+            "99x36": 1
+          }
+        }
+      },
+      "contrast": {
+        "contrast|3 completed|min=4.5|font=13": {
+          "windows": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.7": 1,
+            "<=4.4": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.6": 1,
+            "<=1.7": 1,
+            "<=4.3": 1,
+            "<=4.4": 1
+          }
+        },
+        "contrast|已完成 3 条|min=4.5|font=13": {
+          "windows": {
+            "<=1.2": 1,
+            "<=1.5": 1,
+            "<=1.7": 1,
+            "<=2.1": 1,
+            "<=3.9": 1
+          },
+          "linux": {
+            "<=1.3": 1,
+            "<=1.5": 1,
+            "<=1.7": 1,
+            "<=1.9": 1,
+            "<=3.7": 1,
+            "<=4.3": 1
+          }
+        }
       }
     },
     "06_alarm": {
-      "contrast": {
-        "contrast|Next alarm · Oct 17 19:30 · 夜班 alarm · in 2 d 19 h|min=4.5|font=13|found<=3.7": 1,
-        "contrast|下一次响铃 · 10月17日 19:30 · 夜班提醒 · 还有 2 天 19 小时|min=4.5|font=13|found<=1.5": 1,
-        "contrast|下一次响铃 · 10月17日 19:30 · 夜班提醒 · 还有 2 天 19 小时|min=4.5|font=13|found<=1.8": 1,
-        "contrast|下一次响铃 · 10月17日 19:30 · 夜班提醒 · 还有 2 天 19 小时|min=4.5|font=13|found<=2.3": 1,
-        "contrast|下一次响铃 · 10月17日 19:30 · 夜班提醒 · 还有 2 天 19 小时|min=4.5|font=13|found<=2.7": 1,
-        "contrast|下一次响铃 · 10月17日 19:30 · 夜班提醒 · 还有 2 天 19 小时|min=4.5|font=13|found<=3.7": 1,
-        "contrast|还没有自定义闹钟，点下方「新建闹钟」添加。|min=4.5|font=13|found<=1.2": 1,
-        "contrast|还没有自定义闹钟，点下方「新建闹钟」添加。|min=4.5|font=13|found<=2.1": 1,
-        "contrast|还没有自定义闹钟，点右上角「新建闹钟」添加。|min=4.5|font=13|found<=1.2": 1
-      },
-      "tap": {
-        "tap|New alarm|min=48x48|found=100.7x40": 1,
-        "tap|New alarm|min=48x48|found=80.6x40": 1,
-        "tap|New alarm|min=48x48|found=87.3x40": 1,
-        "tap|New alarm|min=48x48|found=94x40": 1,
-        "tap|Test alarm|min=48x48|found=79.9x40": 1,
-        "tap|Test alarm|min=48x48|found=86.5x40": 1,
-        "tap|Test alarm|min=48x48|found=93.1x40": 1,
-        "tap|Test alarm|min=48x48|found=99.7x40": 1,
-        "tap|新建闹钟|min=48x48|found=69.4x40": 1,
-        "tap|新建闹钟|min=48x48|found=75x40": 1,
-        "tap|新建闹钟|min=48x48|found=80.6x40": 1,
-        "tap|新建闹钟|min=48x48|found=86.2x40": 1,
-        "tap|测试闹钟|min=48x48|found=69.4x40": 1,
-        "tap|测试闹钟|min=48x48|found=75x40": 1,
-        "tap|测试闹钟|min=48x48|found=80.6x40": 1,
-        "tap|测试闹钟|min=48x48|found=86.2x40": 1
-      },
       "text": {
         "text|maxlines|07:00": 10,
         "text|maxlines|19:30": 6,
@@ -561,102 +1571,452 @@
         "text|maxlines|Test alarm": 5,
         "text|maxlines|新建闹钟": 5,
         "text|maxlines|测试闹钟": 5
+      },
+      "tap": {
+        "tap|New alarm|min=48x48": {
+          "windows": {
+            "100.7x40": 1,
+            "80.6x40": 1,
+            "87.3x40": 1,
+            "94x40": 1
+          },
+          "linux": {
+            "100.7x40": 1,
+            "80.5x40": 1,
+            "87.3x40": 1,
+            "93.9x40": 1
+          }
+        },
+        "tap|Test alarm|min=48x48": {
+          "windows": {
+            "79.9x40": 1,
+            "86.5x40": 1,
+            "93.1x40": 1,
+            "99.7x40": 1
+          },
+          "linux": {
+            "79.9x40": 1,
+            "86.5x40": 1,
+            "93x40": 1,
+            "99.7x40": 1
+          }
+        },
+        "tap|新建闹钟|min=48x48": {
+          "windows": {
+            "69.4x40": 1,
+            "75x40": 1,
+            "80.6x40": 1,
+            "86.2x40": 1
+          },
+          "linux": {
+            "69.4x40": 1,
+            "75x40": 1,
+            "80.6x40": 1,
+            "86.2x40": 1
+          }
+        },
+        "tap|测试闹钟|min=48x48": {
+          "windows": {
+            "69.4x40": 1,
+            "75x40": 1,
+            "80.6x40": 1,
+            "86.2x40": 1
+          },
+          "linux": {
+            "69.4x40": 1,
+            "75x40": 1,
+            "80.6x40": 1,
+            "86.2x40": 1
+          }
+        }
+      },
+      "contrast": {
+        "contrast|Next alarm · Oct 17 19:30 · 夜班 alarm · in 2 d 19 h|min=4.5|font=13": {
+          "windows": {
+            "<=3.7": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.7": 1,
+            "<=3.7": 1
+          }
+        },
+        "contrast|下一次响铃 · 10月17日 19:30 · 夜班提醒 · 还有 2 天 19 小时|min=4.5|font=13": {
+          "windows": {
+            "<=1.5": 1,
+            "<=1.8": 1,
+            "<=2.3": 1,
+            "<=2.7": 1,
+            "<=3.7": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.3": 1,
+            "<=1.4": 1,
+            "<=1.5": 1,
+            "<=1.6": 1,
+            "<=1.7": 1,
+            "<=1.8": 1,
+            "<=1.9": 1,
+            "<=2.1": 1,
+            "<=2.3": 1,
+            "<=2.4": 1,
+            "<=2.5": 1,
+            "<=2.7": 1,
+            "<=2.9": 1,
+            "<=3.2": 1,
+            "<=3.3": 1,
+            "<=3.7": 1
+          }
+        },
+        "contrast|还没有自定义闹钟，点下方「新建闹钟」添加。|min=4.5|font=13": {
+          "windows": {
+            "<=1.2": 1,
+            "<=2.1": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=1.4": 1,
+            "<=1.6": 1,
+            "<=3.4": 1,
+            "<=3.8": 1
+          }
+        },
+        "contrast|还没有自定义闹钟，点右上角「新建闹钟」添加。|min=4.5|font=13": {
+          "windows": {
+            "<=1.2": 1
+          },
+          "linux": {
+            "<=1.2": 1,
+            "<=1.5": 1,
+            "<=2.6": 1,
+            "<=3.8": 1
+          }
+        },
+        "contrast|No custom alarms yet, tap|min=4.5|font=13": {
+          "linux": {
+            "<=1.5": 1,
+            "<=1.9": 1,
+            "<=2.0": 1
+          }
+        }
       }
     },
     "07_profile": {
-      "contrast": {
-        "contrast|Alarm|min=3|font=16|found<=1.0": 1,
-        "contrast|Appearance|min=3|font=16|found<=1.0": 1,
-        "contrast|Data|min=3|font=16|found<=1.0": 1,
-        "contrast|Enable|min=4.5|font=13|found<=2.4": 1,
-        "contrast|Enable|min=4.5|font=13|found<=2.7": 2,
-        "contrast|Permissions|min=3|font=16|found<=1.0": 1,
-        "contrast|去开启|min=4.5|font=13|found<=2.4": 1,
-        "contrast|去开启|min=4.5|font=13|found<=2.7": 2,
-        "contrast|外观|min=3|font=16|found<=1.0": 1,
-        "contrast|排班与桌面|min=3|font=16|found<=1.0": 1,
-        "contrast|数据|min=3|font=16|found<=1.0": 1,
-        "contrast|权限|min=3|font=16|found<=1.0": 1,
-        "contrast|闹钟|min=3|font=16|found<=1.0": 1
-      },
       "tap": {
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=134x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=254x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=294x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=327x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=345x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=354x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=358x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=635x40": 1,
-        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48|found=654x40": 1,
-        "tap|, actions: [tap]|min=48x48|found=56x30": 1,
-        "tap|Enable|min=48x48|found=54.6x36": 2,
-        "tap|Enable|min=48x48|found=58.5x36": 1,
-        "tap|Enable|min=48x48|found=62.4x36": 1,
-        "tap|Enable|min=48x48|found=66.3x36": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=134x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=254x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=294x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=327x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=345x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=354x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=358x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=635x44": 1,
-        "tap|System\\nLight\\nDark|min=48x48|found=654x44": 1,
-        "tap|去开启|min=48x48|found=53.8x36": 2,
-        "tap|去开启|min=48x48|found=57.8x36": 2,
-        "tap|去开启|min=48x48|found=61.7x36": 1,
-        "tap|去开启|min=48x48|found=65.6x36": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=134x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=254x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=294x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=327x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=345x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=354x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=358x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=635x44": 1,
-        "tap|跟随系统\\n浅色\\n深色|min=48x48|found=654x44": 1
+        "tap|, actions: [scrollLeft, scrollRight, tap]|min=48x48": {
+          "windows": {
+            "134x40": 1,
+            "254x40": 1,
+            "294x40": 1,
+            "327x40": 1,
+            "345x40": 1,
+            "354x40": 1,
+            "358x40": 1,
+            "635x40": 1,
+            "654x40": 1
+          },
+          "linux": {
+            "134x40": 1,
+            "254x40": 1,
+            "294x40": 1,
+            "327x40": 1,
+            "345x40": 1,
+            "354x40": 1,
+            "358x40": 1,
+            "635x40": 1,
+            "654x40": 1
+          }
+        },
+        "tap|, actions: [tap]|min=48x48": {
+          "windows": {
+            "56x30": 1
+          },
+          "linux": {
+            "56x30": 1
+          }
+        },
+        "tap|Enable|min=48x48": {
+          "windows": {
+            "54.6x36": 2,
+            "58.5x36": 1,
+            "62.4x36": 1,
+            "66.3x36": 1
+          },
+          "linux": {
+            "54.5x36": 2,
+            "58.5x36": 1,
+            "62.4x36": 1
+          }
+        },
+        "tap|System\\nLight\\nDark|min=48x48": {
+          "windows": {
+            "134x44": 1,
+            "254x44": 1,
+            "294x44": 1,
+            "327x44": 1,
+            "345x44": 1,
+            "354x44": 1,
+            "358x44": 1,
+            "635x44": 1,
+            "654x44": 1
+          },
+          "linux": {
+            "134x44": 1,
+            "254x44": 1,
+            "294x44": 1,
+            "327x44": 1,
+            "345x44": 1,
+            "354x44": 1,
+            "358x44": 1,
+            "635x44": 1,
+            "654x44": 1
+          }
+        },
+        "tap|去开启|min=48x48": {
+          "windows": {
+            "53.8x36": 2,
+            "57.8x36": 2,
+            "61.7x36": 1,
+            "65.6x36": 1
+          },
+          "linux": {
+            "53.8x36": 2,
+            "57.8x36": 2,
+            "61.6x36": 1,
+            "65.5x36": 1
+          }
+        },
+        "tap|跟随系统\\n浅色\\n深色|min=48x48": {
+          "windows": {
+            "134x44": 1,
+            "254x44": 1,
+            "294x44": 1,
+            "327x44": 1,
+            "345x44": 1,
+            "354x44": 1,
+            "358x44": 1,
+            "635x44": 1,
+            "654x44": 1
+          },
+          "linux": {
+            "134x44": 1,
+            "254x44": 1,
+            "294x44": 1,
+            "327x44": 1,
+            "345x44": 1,
+            "354x44": 1,
+            "358x44": 1,
+            "635x44": 1,
+            "654x44": 1
+          }
+        }
+      },
+      "contrast": {
+        "contrast|Alarm|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|Appearance|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|Data|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|Enable|min=4.5|font=13": {
+          "windows": {
+            "<=2.4": 1,
+            "<=2.7": 2
+          },
+          "linux": {
+            "<=2.4": 1,
+            "<=2.7": 2
+          }
+        },
+        "contrast|Permissions|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|去开启|min=4.5|font=13": {
+          "windows": {
+            "<=2.4": 1,
+            "<=2.7": 2
+          },
+          "linux": {
+            "<=2.4": 1,
+            "<=2.7": 2
+          }
+        },
+        "contrast|外观|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|排班与桌面|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|数据|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|权限|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        },
+        "contrast|闹钟|min=3|font=16": {
+          "windows": {
+            "<=1.0": 1
+          },
+          "linux": {
+            "<=1.0": 1
+          }
+        }
       }
     },
     "08_ringing": {
-      "contrast": {
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=2.1": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=3.1": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=3.5": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=3.6": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=3.7": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=3.8": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=3.9": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=4.0": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=4.1": 1,
-        "contrast|Swipe up to dismiss|min=4.5|font=12|found<=4.2": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=2.3": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=2.4": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=2.5": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=2.8": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=2.9": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.1": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.2": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.3": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.5": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.6": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.8": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=3.9": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=4.0": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=4.1": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=4.2": 1,
-        "contrast|上滑关闭|min=4.5|font=12|found<=4.3": 1
-      },
       "overflow": {
         "overflow|RenderFlex|56px|bottom": 1,
         "overflow|RenderFlex|66px|bottom": 1,
         "overflow|RenderFlex|76px|bottom": 1,
         "overflow|RenderFlex|87px|bottom": 1
+      },
+      "contrast": {
+        "contrast|Swipe up to dismiss|min=4.5|font=12": {
+          "windows": {
+            "<=2.1": 1,
+            "<=3.1": 1,
+            "<=3.5": 1,
+            "<=3.6": 1,
+            "<=3.7": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1
+          },
+          "linux": {
+            "<=1.0": 1,
+            "<=1.1": 1,
+            "<=1.2": 1,
+            "<=2.0": 1,
+            "<=2.1": 1,
+            "<=2.3": 1,
+            "<=2.7": 1,
+            "<=2.8": 1,
+            "<=2.9": 1,
+            "<=3.0": 1,
+            "<=3.1": 1,
+            "<=3.5": 1,
+            "<=3.6": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1
+          }
+        },
+        "contrast|上滑关闭|min=4.5|font=12": {
+          "windows": {
+            "<=2.3": 1,
+            "<=2.4": 1,
+            "<=2.5": 1,
+            "<=2.8": 1,
+            "<=2.9": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.3": 1,
+            "<=3.5": 1,
+            "<=3.6": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1,
+            "<=4.3": 1
+          },
+          "linux": {
+            "<=1.7": 1,
+            "<=1.8": 1,
+            "<=2.0": 1,
+            "<=2.1": 1,
+            "<=2.2": 1,
+            "<=2.3": 1,
+            "<=2.6": 1,
+            "<=2.7": 1,
+            "<=2.9": 1,
+            "<=3.0": 1,
+            "<=3.1": 1,
+            "<=3.2": 1,
+            "<=3.3": 1,
+            "<=3.4": 1,
+            "<=3.5": 1,
+            "<=3.6": 1,
+            "<=3.7": 1,
+            "<=3.8": 1,
+            "<=3.9": 1,
+            "<=4.0": 1,
+            "<=4.1": 1,
+            "<=4.2": 1,
+            "<=4.3": 1
+          }
+        }
       }
     },
     "18_help_center": {
       "contrast": {
-        "contrast|倒班助手Pro 是一个纯离线的排班助手：班表设一次，它替你算好每天什么班、什么时候响闹钟，还能放到手机桌面上随时看。底部四个页面各管一件事——日历看班、闹钟管响铃、待办记事情、我的做设置。|min=4.5|font=13|found<=2.1": 1
+        "contrast|倒班助手Pro 是一个纯离线的排班助手：班表设一次，它替你算好每天什么班、什么时候响闹钟，还能放到手机桌面上随时看。底部四个页面各管一件事——日历看班、闹钟管响铃、待办记事情、我的做设置。|min=4.5|font=13": {
+          "windows": {
+            "<=2.1": 1
+          },
+          "linux": {
+            "<=1.1": 1,
+            "<=1.3": 1,
+            "<=1.7": 1,
+            "<=2.3": 1
+          }
+        },
+        "contrast|Shift Assistant Pro is an offline scheduling helper. Set your shift pattern once and it works out every day for you, rings when it should, and keeps a card on your home screen. The four tabs each do one job — Calendar for shifts, Alarm for ringing, Todo for notes, Me for settings.|min=4.5|font=13": {
+          "linux": {
+            "<=1.1": 1,
+            "<=3.4": 1
+          }
+        }
       }
     }
   }

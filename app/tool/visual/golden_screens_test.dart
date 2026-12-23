@@ -21,6 +21,12 @@
 //   bash tools/flutter-test.sh --no-pub tool/visual/golden_screens_test.dart
 //   → 确定性自检始终执行（同屏两次渲染 PNG 字节必须一致、尺寸 = 逻辑 dp × 2）；
 //     Linux 金样用例按上面两道闸跳过。
+// 本机诊断（任意平台跑同一采集 + 比对路径，产物落 gitignored 的
+// `app/build/visual/goldens_diag/`，不碰正式 `goldens/`）：
+//   VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub --update-goldens \
+//     tool/visual/golden_screens_test.dart   # 先写入诊断金样
+//   VISUAL_GOLDEN_DIAG=1 bash tools/flutter-test.sh --no-pub \
+//     tool/visual/golden_screens_test.dart   # 再逐像素比对
 // Linux CI：
 //   VISUAL_GOLDEN=1 flutter test tool/visual/golden_screens_test.dart
 //   VISUAL_GOLDEN=1 flutter test --update-goldens tool/visual/golden_screens_test.dart
@@ -209,6 +215,14 @@ void main() {
 
   final bool goldenEnabled =
       Platform.isLinux && Platform.environment['VISUAL_GOLDEN'] == '1';
+  // 本机诊断开关：任意平台走同一采集 + 比对路径，金样路径改到 gitignored 的
+  // build/visual/goldens_diag/，不污染正式 goldens/。仅用于复现 / 验证采集与
+  // matchesGoldenFile 路径；正式像素基准仍只认 Linux CI。
+  final bool goldenDiag = Platform.environment['VISUAL_GOLDEN_DIAG'] == '1';
+  final bool runGolden = goldenEnabled || goldenDiag;
+  // 相对 test 文件目录（app/tool/visual/）→ app/build/visual/goldens_diag（gitignored）。
+  final String goldenDir =
+      goldenDiag ? '../../build/visual/goldens_diag' : 'goldens';
 
   for (final c in kGoldenCases) {
     testWidgets(
@@ -223,13 +237,23 @@ void main() {
           language: c.language,
         );
         // 与 Linux 基准逐像素比对（字节级）；`--update-goldens` 时由框架写入
-        // `app/tool/visual/goldens/<name>.png`。
-        await expectLater(
-          bytes,
-          matchesGoldenFile('goldens/${c.name}.png'),
-        );
+        // `app/tool/visual/goldens/<name>.png`（诊断模式下写 build/visual/goldens_diag/）。
+        //
+        // ⚠️ 必须包在 `tester.runAsync` 里：`matchesGoldenFile` 收到 `List<int>`
+        // 字节时**不会**自己进 `binding.runAsync`（只有 Finder / ui.Image 分支才
+        // 进），而是直接在 widget 测试的 fake async 区里调 `LocalFileComparator`
+        // 的 `File.readAsBytes / writeAsBytes`——真实 I/O 的 future 在那里永不
+        // 完成，Linux CI 上第一张金样就挂满 10 分钟被 job 取消（2026-12-23 实证；
+        // `VISUAL_GOLDEN_DIAG=1` 本机同样复现）。包进来后读写与逐像素比对都在
+        // 真实异步区执行。
+        await tester.runAsync(() async {
+          await expectLater(
+            bytes,
+            matchesGoldenFile('$goldenDir/${c.name}.png'),
+          );
+        });
       },
-      skip: !goldenEnabled, // 像素金样只认 Linux CI（VISUAL_GOLDEN=1）
+      skip: !runGolden, // 像素金样只认 Linux CI（VISUAL_GOLDEN=1）；本机诊断用 VISUAL_GOLDEN_DIAG=1
     );
   }
 }
