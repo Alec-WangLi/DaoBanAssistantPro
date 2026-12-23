@@ -16,21 +16,32 @@ name: android-emulator
 # 前提（少这一步模拟器必起不来）：ubuntu-latest 的 /dev/kvm 默认 crw-rw---- root:kvm、
 # runner 不在 kvm 组，必须先加 udev 规则放开到 0666（android-emulator-runner README 的标准前置）。
 #
-# 只走 schedule + workflow_dispatch：不挂 push / PR（每次要下系统镜像 + Gradle 构建 + 起模拟器）。
-#
-# 手动触发（REST API 按文件名 + ref；`gh workflow run` 按默认分支解析 → 404）：
-#   gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta
-#   只跑某些档： -F 'inputs[api_levels]=30'  或  -F 'inputs[api_levels]=26,36'
+# 触发：
+#   · schedule —— **只在默认分支（main）生效**；beta 上不会按点跑。
+#   · push（branches: beta/main，paths 仅限本 workflow / 冒烟脚本 / integration_test/**）——
+#     GitHub 不会注册「在非默认分支上从未产生过 run」的 workflow（REST dispatch 会 404），
+#     这条路径让 workflow 一旦改动/推送就被注册并立刻跑一遍；之后才能按文件名 dispatch。
+#     业务代码提交不匹配 paths，不会触发。
+#   · workflow_dispatch —— 手动（REST API 按文件名 + ref；`gh workflow run` 按默认分支解析 → 404）：
+#       gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta
+#       只跑某些档： -F 'inputs[api_levels]=30'  或  -F 'inputs[api_levels]=26,36'
 # 本地等价（先起好模拟器并 adb devices 可见）：API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 
 on:
+  push:
+    branches: [beta, main]
+    paths:
+      - '.github/workflows/android-emulator.yml'
+      - 'scripts/run-emulator-smoke.sh'
+      - 'app/integration_test/**'
   schedule:
     # 03:00 北京时间 = 19:00 UTC（前一天）；与 visual.yml 的 18:00 UTC 错开。
+    # GitHub 的 schedule 只在默认分支生效 —— beta 上不按点跑，靠 push paths / 手动 dispatch。
     - cron: '0 19 * * *'
   workflow_dispatch:
     inputs:
       api_levels:
-        description: '逗号分隔的 API 档（默认 26,30,36；每档一个 job）'
+        description: '逗号分隔的 API 档（默认 26,30,36；每档一个 job；例：30 或 26,36）'
         required: false
         default: '26,30,36'
         type: string
@@ -113,6 +124,15 @@ jobs:
       - name: 放开 x86_64 原生库（仅本次 CI 工作区）
         working-directory: app
         run: echo "emulatorAbi=x86_64" >> android/gradle.properties
+
+      # 预授权用的 debug APK：run-emulator-smoke.sh 会先 adb install 它、按 SDK 档
+      # pm grant POST_NOTIFICATIONS / appops set SCHEDULE_EXACT_ALARM、USE_FULL_SCREEN_INTENT，
+      # 再让 `flutter test integration_test` 以同包名同签名重装（`-r` 保留已授权限），
+      # 避免 API 33+ 冷启动首帧后弹系统权限框 / 系统设置页把宿主压到后台。
+      # 放在起模拟器之前构建，免得在已启动的模拟器上空等 Gradle。
+      - name: 构建 x86_64 debug APK（预授权用）
+        working-directory: app
+        run: flutter build apk --debug --no-pub --target-platform android-x64
 
       # 探针验证过的标准前置：把 /dev/kvm 放开到 0666（不加这条，模拟器报
       # "This user doesn't have permissions to use KVM (/dev/kvm)"）。

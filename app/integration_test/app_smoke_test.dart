@@ -64,20 +64,46 @@ void main() {
 
     await app.main();
 
+    // app.main() 把 FlutterError.onError 换成了「presentError + 写日志」—— 框架错误
+    // 不会自己让用例失败。这里包一层收集起来，每个阶段断言为空（也不会漏掉渲染溢出
+    // 这类只走 FlutterError 的问题）。
+    final errors = <FlutterErrorDetails>[];
+    final previousOnError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      errors.add(details);
+      previousOnError?.call(details);
+    };
+    addTearDown(() {
+      FlutterError.onError = previousOnError;
+    });
+
+    void expectNoErrors(String stage) {
+      expect(
+        errors,
+        isEmpty,
+        reason: '$stage 出现 Flutter 错误：'
+            '${errors.map((e) => e.exceptionAsString()).join(' | ')}',
+      );
+      final exception = tester.takeException();
+      expect(exception, isNull, reason: '$stage 有未取走的异常：$exception');
+    }
+
     await _pumpUntil(
       tester,
       '主壳 HomeShell、日历首屏与底栏渲染出来',
       () =>
           find.byType(HomeShell).evaluate().isNotEmpty &&
           find.byType(CalendarScreen).evaluate().isNotEmpty &&
-          find.byKey(const Key('glass-nav-bar')).evaluate().isNotEmpty &&
+          find.byKey(const Key('nav-capsule')).evaluate().isNotEmpty &&
           find.byKey(const Key('nav-highlight')).evaluate().isNotEmpty,
     );
+    expectNoErrors('启动到主壳');
     expect(_currentPage(tester), 0, reason: '默认应停在日历页（第 0 页）');
 
-    // 底栏胶囊四等分的中心。**不用图标 finder 找 tab**：日历信息卡上的待办徽章
-    // 就用同一颗 `event_note_outlined` 图标（见 home_shell.dart 的注释），按坐标点。
-    final nav = tester.getRect(find.byKey(const Key('glass-nav-bar')));
+    // 底栏胶囊（`nav-capsule`）四等分的中心。**不用图标 finder 找 tab**：日历信息卡上
+    // 的待办徽章就用同一颗 `event_note_outlined` 图标（见 home_shell.dart 的注释），按坐标点；
+    // 量 `nav-capsule` 而不是整条 `glass-nav-bar`（后者含左右外边距），与手势区分母一致。
+    final capsule = tester.getRect(find.byKey(const Key('nav-capsule')));
     double highlightDx() =>
         tester.getTopLeft(find.byKey(const Key('nav-highlight'))).dx;
 
@@ -90,17 +116,19 @@ void main() {
     var lastDx = highlightDx();
     for (final stop in stops) {
       await tester.tapAt(Offset(
-        nav.left + nav.width * (stop.page + 0.5) / stops.length,
-        nav.center.dy,
+        capsule.left + capsule.width * (stop.page + 0.5) / stops.length,
+        capsule.center.dy,
       ));
       await _pumpUntil(
         tester,
         '切到「${stop.name}」页（PageView 第 ${stop.page} 页）',
-        () => _currentPage(tester) == stop.page &&
+        () =>
+            _currentPage(tester) == stop.page &&
             find.byType(stop.screen).evaluate().isNotEmpty,
       );
       // 页面到位后滑块还在 120ms 的吸附动画里，等它收完再量。
       await _pumpFrames(tester);
+      expectNoErrors('切到「${stop.name}」页');
       final dx = highlightDx();
       expect(dx, isNot(equals(lastDx)),
           reason: '「${stop.name}」的高亮滑块没跟着走（还停在上一格）');
@@ -109,5 +137,6 @@ void main() {
 
     // 最后一步回到日历页（默认首屏），确认重进后首屏仍在。
     expect(find.byType(CalendarScreen), findsOneWidget);
+    expectNoErrors('冒烟收尾');
   });
 }

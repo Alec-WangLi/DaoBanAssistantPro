@@ -119,9 +119,11 @@ artifact（留 7 天），job summary 里写出图张数、体积、耗时和日
 
 ### 5. 模拟器集成测试（夜间矩阵，可选）
 
-`.github/workflows/android-emulator.yml` 每天 03:00（北京时间）在 GitHub-hosted `ubuntu-latest` 上用 KVM 起真实
+`.github/workflows/android-emulator.yml` 每天 03:00（北京时间；`schedule` 只在默认分支 `main` 生效，beta 上不按点跑）在 GitHub-hosted `ubuntu-latest` 上用 KVM 起真实
 Android 模拟器（x86_64，`default` 镜像，API 26 / 30 / 36 三档并发），跑 `app/integration_test/app_smoke_test.dart`：
-冷启动进主壳 + 底栏四页切换冒烟。也可手动触发（REST API，按文件名 + `ref=beta`）：
+冷启动进主壳 + 底栏四页切换冒烟。`beta` / `main` 上碰到本 workflow、`scripts/run-emulator-smoke.sh` 或
+`app/integration_test/**` 的 push 也会跑一遍（GitHub 不会注册在非默认分支从未跑过的 workflow —— REST dispatch
+会 404，要先靠这条路径注册）。也可手动触发（REST API，按文件名 + `ref=beta`）：
 
 ```bash
 gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta
@@ -135,7 +137,10 @@ gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.y
 API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 ```
 
-每档 job 失败时也会上传 artifact（`device.txt` / `integration-test.log` / `logcat.txt` / `screen.png`，留 7 天）。
+每档 job 失败时也会上传 artifact（`device.txt` / `install-apk.txt` / `grants.txt` / `integration-test.log` /
+`logcat.txt` / `screen.png`，留 7 天）。脚本会先预装 debug APK 并按 API 档预授权
+（33+ `POST_NOTIFICATIONS`、31+ 精确闹钟、34+ 全屏通知），避免冷启动时弹系统权限框 / 系统设置页把测试挂到超时；
+APK 不存在时脚本会先 `flutter build apk --debug --no-pub --target-platform android-x64`。
 平台取舍与探针数据（ubuntu-latest 需 udev 放开 `/dev/kvm`；Windows 的 WHPX 可行但未 nightly 化；macOS 探针 cancelled）、
 要看的信号与**模拟器 ≠ 真机**的边界见 `docs/decisions/emulator-testing.md`。这条不进默认 `flutter test` 也不动
 `EXPECTED_TESTS`。
