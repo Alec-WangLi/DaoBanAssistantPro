@@ -89,7 +89,8 @@ env:
   # 2026-12-23：批次 5 美观二梯队/无障碍护栏 —— +15（widget_beauty_a11y_guard_test 新文件 13 条 + widget_snapshot_test 增 a11y/emptyTitle 与本月班次 2 条）→ 1973。
   # 2026-12-23：批次 5 主会话复核收尾 —— +1（widget_beauty_a11y_guard_test 增窄卡标题 shrink-only 护栏）→ 1974。
   # 2026-12-23：模拟器冒烟首跑回传修复 —— +1（recurring_advance_hooks_test 增「生成器 await 期间页面被销毁：重排照跑，不再碰已失效的 ref」）→ 1975。
-  EXPECTED_TESTS: '1975'
+  # 2026-12-24：响铃页工作机横屏带 detail 顶部块防御 —— +1（alarm_ringing_tight_layout_test 新文件）→ 1976。
+  EXPECTED_TESTS: '1976'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

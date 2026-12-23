@@ -250,38 +250,48 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
                           children: [
                             Expanded(
                               child: Center(
-                                child: ScaleTransition(
-                                  scale: _scale,
-                                  child: FadeTransition(
-                                    opacity: _enter,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // 窄屏（小窗 200dp）下 84px 的「06:30」会折成
-                                        // 两行；极矮横屏（可用高 288）下时钟 + 标签也
-                                        // 装不下。scaleDown 只在放不下时才缩，常规屏
-                                        // 不受影响（时间与标签仍完整，不裁不省略）。
-                                        Flexible(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: AppTokens.space2xl),
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                timeStr,
-                                                maxLines: 1,
-                                                // 84/w800/h1 都在 ringClock 里，不再写行内字重。
-                                                style: AppTokens.ringClock.copyWith(
-                                                  color: Colors.white,
-                                                  letterSpacing: 2,
+                                // 顶部块整体按可用高收缩：带 detail 的联动闹钟（标题
+                                // 最多 3 行 + 说明最多 4 行、特大字号）胶囊本身就可能
+                                // 超过顶部留白，只压时钟救不了它。放得下时缩放 = 1，
+                                // 几何与从前一致；SizedBox 锁可用宽，标签照常折行。
+                                child: LayoutBuilder(
+                                  builder: (context, top) => FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: SizedBox(
+                                      width: top.maxWidth,
+                                      child: ScaleTransition(
+                                        scale: _scale,
+                                        child: FadeTransition(
+                                          opacity: _enter,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              // 窄屏（小窗 200dp）下 84px 的「06:30」
+                                              // 会折成两行；scaleDown 只在放不下时才缩，
+                                              // 常规屏不受影响。
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: AppTokens.space2xl),
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                    timeStr,
+                                                    maxLines: 1,
+                                                    // 84/w800/h1 都在 ringClock 里，不再写行内字重。
+                                                    style: AppTokens.ringClock
+                                                        .copyWith(
+                                                      color: Colors.white,
+                                                      letterSpacing: 2,
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
-                                            ),
+                                              const SizedBox(height: 16),
+                                              _labelCapsule(),
+                                            ],
                                           ),
                                         ),
-                                        const SizedBox(height: 16),
-                                        _labelCapsule(),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
