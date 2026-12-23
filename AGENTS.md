@@ -23,6 +23,7 @@
 | 颜色 / 布局 / 弹窗 / 触觉 / 字号 / 视觉工装 | `docs/decisions/ui-rules.md` |
 | 性能测量 / 装测试包 / 动包名 | `docs/decisions/perf-testing.md` |
 | 模拟器矩阵 / integration_test（夜间，无真机） | `docs/decisions/emulator-testing.md` |
+| 真机 / 云真机 / 发布验收 | `docs/decisions/device-testing.md` |
 | 发版 / 分支 / 签名 / 官网部署 | `docs/decisions/release.md` |
 | 工资计算 / 计件 / 法定节假日核算 | `docs/decisions/salary.md` |
 

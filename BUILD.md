@@ -147,7 +147,13 @@ APK 不存在时脚本会先 `flutter build apk --debug --no-pub --target-platfo
 要看的信号与**模拟器 ≠ 真机**的边界见 `docs/decisions/emulator-testing.md`。这条不进默认 `flutter test` 也不动
 `EXPECTED_TESTS`。
 
-### 6. 七条最贵的坑
+### 6. 真机 / 云真机与发版前验收（可选）
+
+- 手机不在身边：按 `docs/decisions/device-testing.md` 配 Redmi 无线 ADB + Tailscale + scrcpy；无真机时的云真机梯队与 2026-12-23 核实价格也在这份文档。
+- 发版前逐项过 `docs/release/DEVICE-CHECKLIST.md`（安装/升级保数据、闹钟锁屏/后台/重启、桌面小组件、备份恢复、检查更新、还原用户数据）。
+- 辅助脚本：`bash scripts/device/device-tool.sh status|pull|verify-version` 或 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\device\device-tool.ps1 ...`；只读为主，不卸载/不清数据。脚本落地时（2026-12-23）无真机，仅静态检查与无设备分支验证。
+
+### 7. 七条最贵的坑
 
 | 现象 | 真正的原因 | 怎么办 |
 |---|---|---|

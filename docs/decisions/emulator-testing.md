@@ -11,7 +11,7 @@
 | `flutter test`（ci.yml，条数认 `EXPECTED_TESTS`） | flutter_tester 宿主 VM | 业务逻辑 / 界面组件 / 视觉工装 | 真实 Android 运行时、安装启动、插件注册 |
 | 原生小组件 JVM 探针（android-jvm-tests.yml） | JVM（Robolectric） | RemoteViews 渲染结构 / API 26–37 兼容 | 完整 App 进程、真模拟器 |
 | **本层：模拟器冒烟（android-emulator.yml）** | GitHub-hosted `ubuntu-latest` + KVM 模拟器 | 装得上、冷启动进主壳、底栏四页切得到 | OEM 桌面/字体/后台限制/GPU 性能、闹钟实响、通知样式、桌面小组件真机表现 |
-| 真机 / 云真机（批次 4，未做） | 实体设备 | 上述所有真机行为 | — |
+| 真机 / 云真机（批次 4，见 [device-testing.md](device-testing.md)） | 实体设备 / 云真机 | 上述所有真机行为 | — |
 
 **模拟器 ≠ 真机**：AOSP `default` 镜像没有 OEM 的省电/自启限制、字体缩放实现、桌面启动器行为，也没有 Google Play 服务；
 GPU 是 swiftshader 软渲染，帧率不代表真机。它只证明「APK 能装、进程能起、首屏能画、导航不断」。

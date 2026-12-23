@@ -215,3 +215,14 @@ Pages 单文件上限 25 MiB，当前 APK 约 23 MiB —— 再涨约 2 MiB 就�
 
 **顺带记一笔**：main 的 README 正文（功能描述）本来就停在最近一个正式版，这是分支纪律的正常结果，
 不要为了「首页看起来最新」把 beta 的正文合并过去。
+
+## 9. 发版前真机验收（2026-12-23 批次 4）
+
+- 候选包发版前按 [发版前真机验收清单](../release/DEVICE-CHECKLIST.md) 逐项勾选；**正式版必须完整过一遍**，
+  测试版触及闹钟 / 小组件 / 权限 / 原生 / 备份时同样要过。验收记录落 `work/notes/device-testing/run-*.md`，
+  正式版可把摘要放进 `docs/release/vX.Y.Z/`。
+- 手机不在身边或没有真机时的链路与云平台梯队见 [device-testing.md](device-testing.md)
+  （Redmi 无线 ADB + Tailscale + scrcpy；2026-12-23 核实的云真机推荐梯队）。
+- 装包安全边界仍以 [perf-testing.md](perf-testing.md) 为准：不要在主力机跑改包名测量包或 `flutter drive`；
+  覆盖安装只认正式签名，签名冲突时不要卸载旧包。
+- 发布后仍按本文件 §4 与 `AGENTS.md` curl 核对 `latest.json` 与 README 下载行。
