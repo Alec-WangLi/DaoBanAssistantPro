@@ -138,3 +138,45 @@
   - **注释同步**：`ShiftWidgets.kt`、`WidgetVariant.kt`、`AndroidManifest.xml`、`strings.xml` / `values-en/strings.xml`、`widget_today_card.xml` 的「保留待清理」现役表述改为已清理；PRODUCT_SPEC §22 同步已清理结论与守门列表；`docs/decisions/salary.md` 标注 v0.15.14 的 4×2 卡已并入今日卡（数据字段仍有效）。
   - **护栏同步（不删用例）**：`widget_work_card_guard_test` 原「旧文件保留」段改为「6 个死文件不存在 / 枚举与死函数不存在 / 字符串已删 / render() 无 WORK 分支 / 今日卡工作块仍在」，末条「预览布局无 sp」改为现役源码（Kotlin / XML / Dart widget）零死引用扫描 + 自证；`widget_font_scale_guard_test` 的 `work_card.xml` 断言改为不存在且从豁免清单去掉 `preview_work`；`widget_preview_guard_test` 改为 `widget_work_name` 中英均已删、三个旧预览/骨架文件不存在；`widget_fixed_cards_guard_test` 增 6 个死文件不存在断言；`widget_beauty_a11y_guard_test` 的 compact 断言改为仅 `WEEK_STRIP` 且无 `WidgetVariant.WORK`；`widget_theme_follow_test` 注释 `cardSurface → pageSurface` 对齐实现。全量用例保持 **1974**（ci 不变）。
   - **真机待复核**：本清理不改变现役三卡渲染逻辑，仅删未注册死代码；随批次 5 真机清单一起复核重装后选择器只有三张卡、三卡正常渲染。手机离线，本批为静态 / 单元 / 构建验证。
+
+## 无真机 JVM 渲染测试（2026-12-23，批次 1：Robolectric + Roborazzi 探针与结构护栏）
+
+> 目的：补上 `flutter test` / `app/tool/visual/` 都照不到的原生 `RemoteViews` 小组件；手机离线时也能在 JVM 上真实 inflate/apply/measure/layout 三张卡，用**结构不变量**拦裁切/省略/越界，而不是像素 golden（避免跨平台字体像素假红）。本批只加测试工装与最小护栏，**不改 `WidgetRenderer` 既有排版/缩放常量**；既有 `app/test/widget_*` Dart 护栏一条没放宽。
+
+### 怎么跑
+
+```bash
+# 需要 JDK 21（Robolectric 4.18.1 的 SDK 36/37 沙箱硬性要求 Java 21；JDK 17 直接
+# UnsupportedOperationException: Android SDK 36 requires Java 21）
+export JAVA_HOME=<JDK 21 路径>
+cd app/android && ./gradlew :app:testDebugUnitTest --console=plain
+```
+
+- 测试源码：`app/android/app/src/test/kotlin/com/daoban/shiftassistantpro/`
+  - `WidgetTestFixtures.kt`：协议 v2 快照夹具（中/英、有无待办、计时/休息、显式主题；文案与 Dart `L10n` 实际输出对齐；`lunarFull`/`lunarShort` 与生产一致**中英都用中文农历串**，因为 `LunarInfo` 与语言无关）。
+  - `WidgetJvmTestSupport.kt`：真实 `RemoteViews.apply` + 精确尺寸 measure/layout + 结构检测器（文本省略/行宽/墨迹纵向裁切/子树与卡片越界/关键控件可见性）。
+  - `WidgetJvmGuardTest.kt`：SDK 37 主矩阵（今日卡 / 周条 / 月历 × 宽度 × 系统字号 × 中英 × 高度档）+ 检测器自证 + 环境覆盖自证 + 3× 密度 smoke。
+  - `WidgetJvmSdkCompatTest.kt`：`WidgetSdk26/31/37CompatTest` 三档 API 兼容矩阵。
+  - `WidgetProbeTest.kt`：Roborazzi 截图探针（非 golden；落盘 `app/build/app/widget-jvm-shots/*.png`）。
+- 测试结果：`app/build/app/test-results/testDebugUnitTest/`、HTML `app/build/app/reports/tests/testDebugUnitTest/`；截图 `app/build/app/widget-jvm-shots/`。
+- 构建配置（`app/android/app/build.gradle.kts`）：`testImplementation` 加 `junit 4.13.2` / `androidx.test:core 1.7.0` / `org.robolectric:robolectric:4.18.1` / `io.github.takahirom.roborazzi:roborazzi:1.82.0`；`testOptions.unitTests { isIncludeAndroidResources = true }`；测试 JVM 系统属性 `maven.repo.local=<build>/robolectric-m2`（android-all 落库内 build）、`widget.shot.dir`、`roborazzi.test.record=true`。
+- **本地环境坑（Windows）**：`app/android/local.properties`（gitignored，flutter 生成）若 `sdk.dir` 指向缺 `android-37.0` 的 SDK 会报 `Failed to install ... platforms;android-37.0`；临时改指向仓库 `toolchain/android-sdk` 可跑，收尾已还原。Gradle 9 对 Flutter 资产报隐式依赖错（`packageDebugUnitTestForUnitTest` 读 `mergeDebugAssets` 但未依赖 `copyFlutterAssetsDebug`）→ 在 `app/build.gradle.kts` 补 `dependsOn(tasks.matching { it.name.startsWith("copyFlutterAssets") })`。Gradle 并发下载在本机沙箱偶发 `Premature end of Content-Length`，`--max-workers=1` 稳定。测试 JVM 临时目录要落库内（`TMP/TEMP` 指向 `work/tmp`，与 `tools/flutter-test.sh` 同理）。
+- **测试脚手架本身的两个坑（会制造假红/假绿）**：
+  1. Robolectric `ShadowAppWidgetManager.updateAppWidgetOptions(id, bundle)` 只更新**已绑定**实例；未绑定时静默忽略，渲染器读到缺省 `351×396`，而我们按 260dp 强制量布局 → 整片「溢出」假红。必须先 `Shadows.shadowOf(AppWidgetManager).putWidgetInfo(id, AppWidgetProviderInfo(provider=...))` 再写 options。已由夹具统一封装。
+  2. `RuntimeEnvironment.setFontScale` / `setQualifiers` 会真改 `Configuration`，但 `@Config` 的 night 限定符必须按资源顺序写（`...-h640dp-night-xhdpi`，`night` 在 density 前）；`WidgetJvmGuardTest.environmentOverridesReallyApply` 专门断言字号/语言覆盖真的生效，防「矩阵静默空转」。`View.captureRoboImage` 要求 View 挂在 Activity 上，未挂载时改走 `Bitmap.captureRoboImage`。
+
+### 覆盖范围与不变量
+
+- **版本**：验证于 JDK 21.0.12.1（Temurin）、Gradle 9.9.4、AGP 9.5.3、Kotlin 2.5.0、compileSdk 37、minSdk 26、Robolectric 4.18.1、Roborazzi 1.82.0。Robolectric 4.18.1 实测支持 API 26 / 31 / 37（`@Config(sdk=[...])` 三档均起沙箱成功；SDK 36/37 要求 Java 21）。`@GraphicsMode(NATIVE)` 在 Windows 11 本地能出真实笔画（Roborazzi PNG 非纯色、中文/胶囊/玻璃块/工作块可见）。
+- **今日卡（4×4）**：宽度 `260 / 275 / 320 / 351 / 360 / 393 / 412dp` × 系统字号 `0.85 / 1.0 / 1.15 / 1.3 / 2.0` × 有待办/无待办 × 中/英 × 高度 396dp（主矩阵 290 例）；短卡高度 `250（Android<12 minHeight）/ 291（旧 4×3）/ 320 / 360 / 420dp` × 边缘宽 `260 / 351 / 412dp` × 全字号（有待办）。另测计时中 Chronometer 路径（`setChronometerCountDown`）、显式 light/dark 主题、`xxhdpi` 3× 密度。断言：日期/班次/时间/本月统计/工作块三行（状态、工时、发薪+预计工资）在该档必须可见；待办徽章与 `todayScalePlan.todoVisible` 同源；NORMAL/COMPACT/MINIMAL 档位与 plan 同源（COMPACT 隐藏班组+用户备注，MINIMAL 再隐藏农历）；可见 TextView 不省略/不横向超行宽/墨迹不纵向裁切；可见子视图不越出直接父容器和卡片根。设计上允许 `wg_tc_note`（班次备注）按 `setMaxWidth` 省略（唯一豁免 id，与生产 `ellipsize=end` 预算同源）。
+- **周条（4×1）**：宽度全 7 档 × 高度 89dp（实测校准）× 全字号 × 中/英，加边缘宽 × 高度 `78 / 50 / 40dp（4×1 minHeight）`；断言 7 列/日数字/班次胶囊可见、`plan.hideWeekday` 与 `wg_sc_weekday` 可见性一致、无省略/越界（160 例全绿）。纵向裁切按**字形墨迹**（`Paint.getTextBounds` 相对基线）判定而不是整行盒：18dp 胶囊里 12dp×1.15 的行盒（41px）大于盒高（36px）但墨迹 7..35px 完整可见，是正常排版；按行盒会误报。
+- **月历（4×5）**：宽度全 7 档 × 高度 498dp × 全字号 × 中/英，加边缘宽 × 高度 `420 / 320dp`（130 例全绿）：标题/「今天」/7 个周几/42 格全部可见，格内日数字/胶囊/简称/农历都不省略不越界（API 31/37；API 26 见下面 P0）。
+- **API 26 / 31 / 37 兼容**：每档跑 `sdkIsActuallyApplied` + 今日卡 7 代表用例（中英 × 字号 × 宽高 × 有无待办）、周条/月历各 4 用例、light/dark/system × 日/夜限定符 × 三卡主题矩阵；覆盖 API<31 烤死色路径（`auto()` 恒 false）与 API 31+ `setColorInt` + `-night` 路径。API 26 的 12 个 `setAlpha` 崩溃用例与 API<31 主题月历用例按已知缺陷基线登记（见下）。
+- **已知缺陷基线（burndown，不是放宽断言）**：
+  1. **P0 · API 26–30 月历卡在宿主侧抛 `ActionException`**：`WidgetRenderer.monthCard` 对 `wg_mc_pill` 调 `c.setFloat(R.id.wg_mc_pill, "setAlpha", …)`；`View.setAlpha(float)` 直到 API 31（S）才标 `@RemotableViewMethod`（已核对 API 31/37 android-all 注解，API 26 无），安卓 8~11 上 `RemoteViews.apply` 直接抛 `android.widget.RemoteViews$ActionException: view: android.widget.ImageView can't use method with RemoteViews: setAlpha(float)`。实测 API 26 必崩、API 31/37 正常。`WidgetJvmSdkCompatTest` 精确断言「API<31 仍按这个异常崩、API≥31 不崩」，修好后会红并提示删基线。**本批次不改生产渲染逻辑，修复需主会话/用户授权**（候选：改用 `setInt("setImageAlpha", (alpha×255).toInt())`，API 26 与 37 的 `ImageView.setImageAlpha(int)` 均标 `@RemotableViewMethod`，或加 `SDK_INT >= S` 分支）。
+  2. **今日卡窄卡/短卡 × 大字号溢出（29/290 例）**：全部是真实结构违规（截图确认底部「距发薪 / 预计工资」整行被卡底切掉或高度被压成 0）：
+     - 260–320dp 窄卡、s≥1.15 时农历/用户备注折成两行后自然高超出 396dp（`wg_tc_work_salary` 墨迹裁切 / `wg_tc_work_payday`、`wg_tc_work_salary` 高度 0；260/275dp 且无待办时连 `wg_tc_work_hours` 也被裁）；
+     - 250dp 短卡（Android<12 `minHeight`）MINIMAL 档 s≥1.15 时底行 `wg_tc_work_salary`/`wg_tc_work_payday` 被裁；
+     - 260dp 无待办时 `wg_tc_tally`（本月统计单行）在 s≥1.15（英文）/ s≥1.3（中文）被省略（未进宽度预算）。
+     根因：批次 3 的竖向两段模型估计行盒高度偏乐观（模型约 1.2em，AOSP/NotoSans 实测约 1.45em），且 `todayScalePlan` 的宽度模型只约束日期行。`WidgetJvmGuardTest.knownTodayDefects` 用「caseKey → (问题类型:控件) 签名集合」登记这 29 例：**新增失败 / 签名变糟 / 已修复未删基线** 三种情况都会红。修它需要动 `WidgetRenderer` 的 `TODAY_*_H` 或宽度预算（批次 3 按 Redmi K90 Pro Max 真机校准），**超出批次 1 范围，待主会话/用户决定**。
+- **仍需真机验证的项（JVM 工装替代不了）**：真实启动器给 `AppWidgetOptions` 的数值与 `resizeMode=none` 旧实例尺寸；`RemoteViews` 宿主进程行为（外层布局只 inflate 一次、`reapply`/`removeAllViews` 回收、宿主进程崩溃/回收、MIUI「按资源 id 缓存 drawable」）；`PendingIntent` 点击/翻月/跳日期在桌面实际生效；系统真实字体（MiSans 等）与系统字号切换时桌面自动重渲染的时序；HyperOS/ColorOS/AOSP 选择器短名/描述/彩色示意图；Android 8–11 真机（尤其上面 P0）；阴影/圆角/抗锯齿观感与 AA 实测；横屏/小窗/折叠屏启动器行为。CI 实跑（Linux runner 上 Robolectric NATIVE、缓存与 35 分钟超时）也待推送后在 Actions 验证。

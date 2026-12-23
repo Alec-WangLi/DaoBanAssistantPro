@@ -82,6 +82,29 @@ android {
             excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**")
         }
     }
+
+    // 桌面小组件无真机 JVM 渲染测试（Robolectric + Roborazzi，见 docs/decisions/widget.md）。
+    // 说明：只在 `:app:testDebugUnitTest` 这类 JVM 单测生效，不动 APK 产物。
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Robolectric 下载的 android-all 落在仓库内 build 目录，避免写用户目录
+                // （Robolectric MavenDependencyResolver 认 `maven.repo.local`）。
+                it.systemProperty(
+                    "maven.repo.local",
+                    layout.buildDirectory.dir("robolectric-m2").get().asFile.absolutePath,
+                )
+                // Roborazzi：出图落到 build/widget-jvm-shots（CI 作为 artifact 上传）。
+                it.systemProperty(
+                    "widget.shot.dir",
+                    layout.buildDirectory.dir("widget-jvm-shots").get().asFile.absolutePath,
+                )
+                // 探针/回归出图（不参与断言；守卫断言走纯结构不变量）。
+                it.systemProperty("roborazzi.test.record", "true")
+            }
+        }
+    }
 }
 
 kotlin {
@@ -94,8 +117,24 @@ flutter {
     source = "../.."
 }
 
+// AGP 9 + Flutter：`package*UnitTestForUnitTest` 读 mergeAssets（含 Flutter 资产），
+// 但没声明对 Flutter 插件 `copyFlutterAssets*` 的依赖，Gradle 9 的隐式依赖校验会让
+// `:app:testDebugUnitTest` 在任务配置阶段直接失败。补显式 dependsOn（不改产物）。
+tasks.matching {
+    it.name.startsWith("package") && it.name.endsWith("UnitTestForUnitTest")
+}.configureEach {
+    dependsOn(tasks.matching { it.name.startsWith("copyFlutterAssets") })
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // FileProvider（更新 APK 应用内安装需要）
     implementation("androidx.core:core:1.20.0")
+
+    // 桌面小组件 JVM 渲染测试（仅单测 classpath，不进 APK）：
+    // Robolectric 4.18.1（当前最新稳定版；支持 API 24–37 由探针实测）+ Roborazzi 1.82.0。
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core:1.7.0")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
 }
