@@ -295,6 +295,14 @@ object WidgetRenderer {
      */
     internal const val CARD_SURFACE_LIGHT = 0xFFF5F5F5.toInt()
     internal const val CARD_SURFACE_DARK = 0xFF23232B.toInt()
+    /**
+     * 月历卡面板底的**最坏实际端点**（`widget_page_*` 是不透明页面底，不是 `widget_card_*`）：
+     *   · 浅色页底渐变 `#F5F6FA`→`#F2F4F9`，取最暗端 `#F2F4F9`（对深色字最不利）；
+     *   · 深色页底渐变 `#0B0B10`→`#15151B`，取最亮端 `#15151B`（对浅色字最不利）。
+     * 月历标题行「今天」淡染胶囊直接压在页底上，字色必须按这两支选，不能借卡片底。
+     */
+    internal const val PAGE_SURFACE_LIGHT = 0xFFF2F4F9.toInt()
+    internal const val PAGE_SURFACE_DARK = 0xFF15151B.toInt()
     /** WCAG AA 普通文字阈值（与 `AppTokens.inkFor` 默认 target 一致）。 */
     internal const val TINT_INK_TARGET = 4.5
     /** 淡染胶囊填充 alpha（与 `WidgetChip.tintedChip` 的 36 同源）。 */
@@ -376,14 +384,19 @@ object WidgetRenderer {
     /**
      * 月历标题的 shrink-only 字号（dp，基准 16 → 下限 11；批次 5 收尾）：
      * 可用宽 = 卡宽 − 2×根 padding(8) − 2×箭头命中宽(44) −「今天」胶囊宽（已含其文字缩放），
-     * 标题在该可用宽里放不下就按实测宽度等比缩小，绝不放大（空串 / 无空间退回下限）。
-     * `titleWidthAt16` 是标题在 16dp 粗体下的实测 dp 宽；`monthScale` 在调用处再乘，
-     * 因比例与字号无关。与 Dart 护栏镜像同一算式。
+     * 标题实际渲染宽 = `titleWidthAt16 × (返回值 × scale / 16)`，所以按
+     * `titleWidthAt16 × scale` 与可用宽求比例（scale>1 时也保证不超宽），只缩不放；
+     * 空串 / 无空间退回下限。与 Dart 护栏镜像同一算式。
      */
-    internal fun monthTitleTextDp(cardW: Float, todayW: Float, titleWidthAt16: Float): Float {
+    internal fun monthTitleTextDp(
+        cardW: Float,
+        todayW: Float,
+        titleWidthAt16: Float,
+        scale: Float,
+    ): Float {
         val availW = cardW - 2f * MONTH_PAD_DP - 2f * MONTH_ARROW_DP - todayW
-        if (availW <= 0f || titleWidthAt16 <= 0f) return MONTH_TITLE_MIN_DP
-        return (MONTH_TITLE_DP * (availW / titleWidthAt16))
+        if (availW <= 0f || titleWidthAt16 <= 0f || scale <= 0f) return MONTH_TITLE_MIN_DP
+        return (MONTH_TITLE_DP * (availW / (titleWidthAt16 * scale)))
             .coerceIn(MONTH_TITLE_MIN_DP, MONTH_TITLE_DP)
     }
 
@@ -1071,7 +1084,10 @@ object WidgetRenderer {
         v.setOnClickPendingIntent(R.id.wg_m_root, launchIntent(context, rootRequestCode(widgetId)))
         val monthRootDesc = snap.a11y.monthRoot.ifEmpty { snap.a11y.openApp }
         if (monthRootDesc.isNotEmpty()) v.setContentDescription(R.id.wg_m_root, monthRootDesc)
-        val cardSurface = if (dark) CARD_SURFACE_DARK else CARD_SURFACE_LIGHT
+        // 月历卡是页面底（不透明 widget_page_*），不是卡片底 —— 标题行「今天」淡染字
+        // 必须按页底最坏端点选 ink（复审阻塞：此前误用 CARD_SURFACE 在 #F2F4F9 上
+        // primary 4.487 / orange 4.495 跌破 4.5）。
+        val pageSurface = if (dark) PAGE_SURFACE_DARK else PAGE_SURFACE_LIGHT
 
         val inkLight = context.getColor(R.color.wg_ink_light)
         val inkNight = context.getColor(R.color.wg_ink_dark)
@@ -1135,6 +1151,7 @@ object WidgetRenderer {
                 mCardW,
                 todayPxW / cellDensity,
                 textWidthPx(context, title.title, MONTH_TITLE_DP, true) / cellDensity,
+                monthScale,
             )
         } else {
             MONTH_TITLE_DP
@@ -1152,7 +1169,7 @@ object WidgetRenderer {
                 R.id.wg_m_today_bg,
                 WidgetChip.tintedChip(snap.accent, todayPxW, dpToPx(context, 24)),
             )
-            v.setTextColor(R.id.wg_m_today_text, tintInkFor(snap.accent, cardSurface))
+            v.setTextColor(R.id.wg_m_today_text, tintInkFor(snap.accent, pageSurface))
         } else {
             // 旧快照 / 异常：没有今天文案时隐藏按钮（但仍设满可见性，reapply 纪律）。
             v.setViewVisibility(R.id.wg_m_today, android.view.View.GONE)
