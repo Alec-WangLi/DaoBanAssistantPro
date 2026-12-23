@@ -601,13 +601,20 @@ class _GlassNavBarState extends State<GlassNavBar>
               color: selected ? fg : inactiveColor,
             ),
             const SizedBox(height: AppTokens.gapHair),
-            Text(
-              items[i].$2,
-              // 迁移前的基线字号是 10（现为 tinyLabel 11/w400）；
-              // 未选中 w500、选中 w700，两个分支都由这里显式给字重，按规格走 copyWith。
-              style: AppTokens.tinyLabel.copyWith(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? fg : inactiveColor,
+            // 小窗 200dp 下英文「Calendar」比一格（~38.5dp）宽，直接折行会把
+            // 图标 + 两行字顶出胶囊 6–14px（v0.15.15 视觉工装记录）。整词用
+            // FittedBox 归一：不省略、不折行（D12「宁缩不折」，同日期数字）。
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                items[i].$2,
+                maxLines: 1,
+                // 迁移前的基线字号是 10（现为 tinyLabel 11/w400）；
+                // 未选中 w500、选中 w700，两个分支都由这里显式给字重，按规格走 copyWith。
+                style: AppTokens.tinyLabel.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? fg : inactiveColor,
+                ),
               ),
             ),
             ],

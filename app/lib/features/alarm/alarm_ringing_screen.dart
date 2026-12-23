@@ -69,6 +69,11 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
   // 底部留白至少要盖住「再睡一会」按钮（高 52、离底 24），否则滑块压在按钮上。
   static const double _gapBelow = 96;
   static const double _gapBelowShort = 84;
+  // 可用高再矮一档（工作机横屏 780×360 − 系统栏 72 = 288）：上面那块（时钟 +
+  // 间距 + 标签胶囊）至少得留下这么多，轨道才能真在 288 里站住。原先矮屏只有
+  // 132 轨道一档，288 下仍溢出 56–87px（v0.15.15 工装记录）。
+  static const double _minTopBlockTight = 120;
+  static const double _trackHeightTight = 84;
 
   late final AnimationController _enter;
   late final Animation<double> _scale;
@@ -194,7 +199,6 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
   @override
   Widget build(BuildContext context) {
     final layout = AppLayout.of(context);
-    final trackHeight = layout.isShort ? _trackHeightShort : _trackHeight;
     final thumbW = layout.isShort ? _thumbWShort : _thumbW;
     final thumbH = layout.isShort ? _thumbHShort : _thumbH;
     final gapBelow = layout.isShort ? _gapBelowShort : _gapBelow;
@@ -238,43 +242,56 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Column(
-                      children: [
-                        const Spacer(),
-                        ScaleTransition(
-                          scale: _scale,
-                          child: FadeTransition(
-                            opacity: _enter,
-                            child: Column(
-                              children: [
-                                // 窄屏（小窗 200dp）下 84px 的「06:30」会折成两行、
-                                // 把整列顶爆。scaleDown 只在放不下时才缩，常规屏不受影响。
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: AppTokens.space2xl),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      timeStr,
-                                      maxLines: 1,
-                                      // 84/w800/h1 都在 ringClock 里，不再写行内字重。
-                                      style: AppTokens.ringClock.copyWith(
-                                        color: Colors.white,
-                                        letterSpacing: 2,
-                                      ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final double trackHeight = _trackHeightFor(
+                            constraints.maxHeight, layout.isShort);
+                        return Column(
+                          children: [
+                            Expanded(
+                              child: Center(
+                                child: ScaleTransition(
+                                  scale: _scale,
+                                  child: FadeTransition(
+                                    opacity: _enter,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        // 窄屏（小窗 200dp）下 84px 的「06:30」会折成
+                                        // 两行；极矮横屏（可用高 288）下时钟 + 标签也
+                                        // 装不下。scaleDown 只在放不下时才缩，常规屏
+                                        // 不受影响（时间与标签仍完整，不裁不省略）。
+                                        Flexible(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: AppTokens.space2xl),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                timeStr,
+                                                maxLines: 1,
+                                                // 84/w800/h1 都在 ringClock 里，不再写行内字重。
+                                                style: AppTokens.ringClock.copyWith(
+                                                  color: Colors.white,
+                                                  letterSpacing: 2,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        _labelCapsule(),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 16),
-                                _labelCapsule(),
-                              ],
+                              ),
                             ),
-                          ),
-                        ),
-                        const Spacer(),
-                        _dismissSlider(trackHeight, thumbW, thumbH),
-                        SizedBox(height: gapBelow),
-                      ],
+                            _dismissSlider(trackHeight, thumbW, thumbH),
+                            SizedBox(height: gapBelow),
+                          ],
+                        );
+                      },
                     ),
                     Positioned(
                       left: 24,
@@ -295,6 +312,15 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
         ),
       ),
     )));
+  }
+
+  /// 轨道高度随可用高收一档：矮屏本用 [_trackHeightShort]，保留顶部
+  /// [_minTopBlockTight] 给时钟 + 间距 + 标签后还有余量就照旧；没有才往
+  /// [_trackHeightTight] 收。900×420（420）与 200×400 仍取 132，位置不动。
+  double _trackHeightFor(double availableHeight, bool isShort) {
+    if (!isShort) return _trackHeight;
+    final double fit = availableHeight - _gapBelowShort - _minTopBlockTight;
+    return fit.clamp(_trackHeightTight, _trackHeightShort);
   }
 
   /// 闹钟标签的玻璃胶囊：标题一行，待办的联动闹钟再加一行说明。
