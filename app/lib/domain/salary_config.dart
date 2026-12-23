@@ -619,6 +619,8 @@ class SalaryConfig {
         return n;
       }
       if (v is num) {
+        // 非有限数（JSON `1e999` → Infinity）退回 fallback，别让 round() 抛异常。
+        if (!v.isFinite) return fallback;
         var n = v.round();
         if (n < min) n = min;
         if (max != null && n > max) n = max;

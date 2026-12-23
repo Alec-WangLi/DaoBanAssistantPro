@@ -45,10 +45,13 @@ Map<int, int> monthAdjustmentsFromJson(Object? raw) {
     final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
     if (y < 2000 || y > 2100 || mo < 1 || mo > 12) continue;
     final v = e.value;
-    int? cents;
-    if (v is int) cents = v;
-    if (v is num) cents = v.round();
-    if (cents == null || cents == 0) continue;
+    var cents = 0;
+    var valid = false;
+    if (v is num && v.isFinite) {
+      cents = v.round();
+      valid = true;
+    }
+    if (!valid || cents == 0) continue;
     if (cents.abs() > 9999999999) continue;
     out[y * 100 + mo] = cents;
   }
@@ -100,10 +103,13 @@ Map<int, int> _monthCentMapFromJson(Object? raw, {required bool keepZero}) {
     final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
     if (y < 2000 || y > 2100 || mo < 1 || mo > 12) continue;
     final v = e.value;
-    int? cents;
-    if (v is int) cents = v;
-    if (v is num) cents = v.round();
-    if (cents == null || cents < 0) continue;
+    var cents = 0;
+    var valid = false;
+    if (v is num && v.isFinite) {
+      cents = v.round();
+      valid = true;
+    }
+    if (!valid || cents < 0) continue;
     if (cents == 0 && !keepZero) continue;
     if (cents > 9999999999) continue;
     out[y * 100 + mo] = cents;

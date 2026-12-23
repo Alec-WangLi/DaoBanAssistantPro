@@ -203,17 +203,28 @@ int laborRemunerationTaxCents(int incomeCents) {
 /// 累计应纳税所得额（分）：累计收入 − 5000 × 月数 − 累计专项扣除（社保公积金
 /// 个人部分）−（专项附加扣除 + 其他税前扣除 + 企业年金）× 月数。
 /// 结果可能为负（不用交税）。
+///
+/// [currentSocialCents] / [priorSocial] 是「社保口径」的实扣金额（社保 + 公积金
+/// 个人部分，不含年金）：年终奖单独计税时，当月收入按 `comprehensiveIncome`
+/// （应发 − 年终奖）计，但社保 / 公积金是按含年终奖的实际应发扣的；此前各月也
+/// 同理（`priorGross` 存的是综合所得口径收入，不能拿它反推社保）。缺省时回退
+/// 旧算法（按传入收入重算社保），保证不传新参数的调用口径不变。
 int cumulativeTaxableCentsFor({
   required SalaryConfig config,
   required int grossBeforeTaxCents,
   required List<int> priorGross,
+  int? currentSocialCents,
+  List<int>? priorSocial,
 }) {
   var prevGross = 0, prevSocial = 0;
-  for (final g in priorGross) {
+  for (var i = 0; i < priorGross.length; i++) {
+    final g = priorGross[i];
     prevGross += g;
-    prevSocial += socialDeductionFor(config, g).totalCents;
+    prevSocial += (priorSocial != null && i < priorSocial.length)
+        ? priorSocial[i]
+        : socialDeductionFor(config, g).totalCents;
   }
-  final curSocial =
+  final curSocial = currentSocialCents ??
       socialDeductionFor(config, grossBeforeTaxCents).totalCents;
   final monthIndex = priorGross.length + 1;
   // 「其他扣除」与企业年金也是按月固定额，按累计月数一起减（年金在工资条里
@@ -245,11 +256,15 @@ int monthAdjustmentInRange(SalaryConfig config, int fromDay, int toDay) {
 /// 当月应预扣个税（分）：累计应纳税额 − 已预扣合计，小于 0 按 0。
 ///
 /// `taxMode == labor` 时按劳务报酬按次预扣（忽略此前月份与已预扣，不串累计预扣）。
+/// [currentSocialCents] / [priorSocial] 透传给 [cumulativeTaxableCentsFor]：
+/// 单独计税年终奖时社保按实际应发（含年终奖）扣，不能按综合所得收入反推。
 int monthlyTaxCents({
   required SalaryConfig config,
   required int grossBeforeTaxCents,
   required List<int> priorGross,
   required int withheldSoFarCents,
+  int? currentSocialCents,
+  List<int>? priorSocial,
 }) {
   if (!config.taxEnabled) return 0;
   if (config.taxMode == SalaryIncomeTaxMode.labor) {
@@ -258,7 +273,9 @@ int monthlyTaxCents({
   final taxable = cumulativeTaxableCentsFor(
       config: config,
       grossBeforeTaxCents: grossBeforeTaxCents,
-      priorGross: priorGross);
+      priorGross: priorGross,
+      currentSocialCents: currentSocialCents,
+      priorSocial: priorSocial);
   final tax = cumulativeTaxCents(taxable) - withheldSoFarCents;
   return tax < 0 ? 0 : tax;
 }
@@ -272,6 +289,7 @@ SalaryResult finishSalary({
   required SalaryDraft draft,
   List<int> priorGross = const <int>[],
   int? withheldSoFarCents,
+  List<int>? priorSocial,
 }) {
   final lines = List<SalaryLine>.of(draft.lines);
   // 自定义加项：在补发 / 补扣行之前逐条追加，进应发、计税与社保基数。
@@ -308,7 +326,9 @@ SalaryResult finishSalary({
       yearEnd +
       adjust -
       draft.leaveDeductCents;
-  final separate = config.yearEndTaxMode == YearEndBonusTaxMode.separate &&
+  // 年终奖单独计税只在开了个税时生效；没开个税时综合所得口径收入就是应发。
+  final separate = config.taxEnabled &&
+      config.yearEndTaxMode == YearEndBonusTaxMode.separate &&
       yearEnd > 0;
   // 综合所得口径的收入：单独计税时剔除年终奖（不进累计预扣基数）。
   final comprehensiveIncome = gross - (separate ? yearEnd : 0);
@@ -349,11 +369,15 @@ SalaryResult finishSalary({
   var yearEndTax = 0;
   if (config.taxEnabled) {
     final withheld = withheldSoFarCents ?? config.taxPriorWithheldCents;
+    // 社保口径：实际扣的社保 + 公积金（按含年终奖的应发算），不是按综合所得重算。
+    final socialDeducted = social + housing;
     final wageTax = monthlyTaxCents(
       config: config,
       grossBeforeTaxCents: comprehensiveIncome,
       priorGross: priorGross,
       withheldSoFarCents: withheld,
+      currentSocialCents: socialDeducted,
+      priorSocial: priorSocial,
     );
     if (wageTax > 0) {
       final String detail;
@@ -364,7 +388,9 @@ SalaryResult finishSalary({
         final taxable = cumulativeTaxableCentsFor(
             config: config,
             grossBeforeTaxCents: comprehensiveIncome,
-            priorGross: priorGross);
+            priorGross: priorGross,
+            currentSocialCents: socialDeducted,
+            priorSocial: priorSocial);
         detail = L10n.salaryTaxDetail(taxable < 0 ? 0 : taxable);
       }
       lines.add(SalaryLine(

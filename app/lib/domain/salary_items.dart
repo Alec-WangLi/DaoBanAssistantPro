@@ -81,11 +81,13 @@ List<SalaryCustomItem> _normalizeCustomItems(Iterable<Object?> raw) {
       label = label.substring(0, kMaxSalaryCustomItemLabelChars);
     }
     final rawAmount = e['amountCents'];
-    int? cents;
-    if (rawAmount is int) cents = rawAmount;
-    if (rawAmount is num) cents = rawAmount.round();
-    if (cents == null || cents <= 0) continue;
-    if (cents > kMaxSalaryCustomItemCents) cents = kMaxSalaryCustomItemCents;
+    // 非有限数（JSON `1e999` → Infinity）与 NaN 直接丢弃，别让 round() 抛异常
+    // 把整份配置拖回默认值。
+    if (rawAmount is! num || !rawAmount.isFinite || rawAmount <= 0) continue;
+    final cents = rawAmount >= kMaxSalaryCustomItemCents
+        ? kMaxSalaryCustomItemCents
+        : rawAmount.round();
+    if (cents <= 0) continue;
     final rawId = e['id'];
     var id = rawId is String ? rawId.trim() : '';
     if (id.isEmpty) id = 'item${i + 1}';

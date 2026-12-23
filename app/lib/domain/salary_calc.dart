@@ -329,6 +329,7 @@ SalaryResult salaryFor({
   List<PieceEntry> pieceEntries = const <PieceEntry>[],
   List<int> priorGross = const <int>[],
   int? withheldSoFarCents,
+  List<int>? priorSocial,
 }) {
   final start = dayNumber(from);
   final end = dayNumber(to);
@@ -343,6 +344,7 @@ SalaryResult salaryFor({
       pieceEntries: pieceEntries,
       priorGross: priorGross,
       withheldSoFarCents: withheldSoFarCents,
+      priorSocial: priorSocial,
     );
   }
 
@@ -425,6 +427,7 @@ SalaryResult salaryFor({
     draft: draft,
     priorGross: priorGross,
     withheldSoFarCents: withheldSoFarCents,
+    priorSocial: priorSocial,
   );
 }
 
@@ -435,6 +438,7 @@ SalaryResult _salaryPiece({
   required List<PieceEntry> pieceEntries,
   required List<int> priorGross,
   required int? withheldSoFarCents,
+  List<int>? priorSocial,
 }) {
   final draft = SalaryDraft(fromDay: start, toDay: end);
   final pieceOut = <PieceEntry>[
@@ -480,18 +484,16 @@ SalaryResult _salaryPiece({
     draft: draft,
     priorGross: priorGross,
     withheldSoFarCents: withheldSoFarCents,
+    priorSocial: priorSocial,
   );
 }
 
-/// 个税累计上下文：本年 1 月到 [monthOf] 的上一个月，各月综合所得口径的收入
-/// （`comprehensiveIncomeCents`，即应发减去单独计税的年终奖）与已预扣合计
-/// （剔除单独计税的年终奖税额，它不参与综合所得累计预扣）。只对「工资薪金 +
-/// 开启个税」有意义；没开或劳务报酬（按次预扣、不累计）返回空。
-///
-/// 四种计薪方式都按同一套累计预扣：此前各月用同一份配置与记录现算（计件要把
-/// [pieceEntries] 传进来）。用户若在 `taxPriorWithheldCents` 填了实际值，视为
-/// 「此前各月已按实际工资预扣过」，`withheld` 以它为准（年中开始用本 App 的修正项）。
-({List<int> priorGross, int withheld}) taxContextForMonth({
+/// 个税累计上下文：本年 1 月到 [monthOf] 上一个月各月的综合所得收入
+/// （`comprehensiveIncomeCents`）、社保实扣（`social+housing`，按含年终奖的应发）
+/// 与已预扣（剔除单独计税年终奖税额）；没开个税或劳务报酬返回空。四种计薪方式
+/// 同一套累计预扣；`taxPriorWithheldCents` 填了实际值时以它为准（年中启用修正）。
+({List<int> priorGross, List<int> priorSocial, int withheld})
+    taxContextForMonth({
   required SalaryConfig config,
   required DateTime monthOf,
   ScheduleChain? chain,
@@ -504,9 +506,10 @@ SalaryResult _salaryPiece({
   bool Function(DateTime)? isHolidaySpan,
 }) {
   if (!config.taxEnabled || config.taxMode == SalaryIncomeTaxMode.labor) {
-    return (priorGross: const <int>[], withheld: 0);
+    return (priorGross: const <int>[], priorSocial: const <int>[], withheld: 0);
   }
   final prior = <int>[];
+  final priorSocial = <int>[];
   var withheld = 0;
   final cfg = config.copyWith(taxPriorWithheldCents: 0);
   for (var m = 1; m < monthOf.month; m++) {
@@ -523,15 +526,17 @@ SalaryResult _salaryPiece({
       dayOverrides: dayOverrides,
       pieceEntries: pieceEntries,
       priorGross: List<int>.of(prior),
+      priorSocial: List<int>.of(priorSocial),
       withheldSoFarCents: withheld,
     );
     withheld += r.taxCents - r.yearEndTaxCents;
     prior.add(r.comprehensiveIncomeCents);
+    priorSocial.add(r.socialCents + r.housingFundCents);
   }
   if (config.taxPriorWithheldCents > 0) {
     withheld = config.taxPriorWithheldCents;
   }
-  return (priorGross: prior, withheld: withheld);
+  return (priorGross: prior, priorSocial: priorSocial, withheld: withheld);
 }
 
 /// 某个月（[month] 取该月任意一天，内部收敛到 1 日）的工资：[salaryFor] 的
@@ -576,6 +581,7 @@ SalaryResult salaryForCalendarMonth({
     dayOverrides: dayOverrides,
     pieceEntries: pieceEntries,
     priorGross: ctx.priorGross,
+    priorSocial: ctx.priorSocial,
     withheldSoFarCents: ctx.withheld,
   );
 }

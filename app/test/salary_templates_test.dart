@@ -198,14 +198,18 @@ void main() {
       expect(applySalaryTemplate(rich, ''), rich);
     });
 
-    test('shownItems 随模板与用工性质复位', () {
+    test('shownItems 随模板与用工性质复位，且是可增长副本', () {
       final standard = applySalaryTemplate(
           rich.copyWith(shownItems: const ['hours']), 'standard');
       expect(standard.shownItems, defaultShownItemsFor('standard'));
+      standard.shownItems.add('hours');
+      expect(standard.shownItems, contains('hours'));
       final timed = applySalaryTemplate(rich, 'timed',
           employment: SalaryEmploymentType.gig);
       expect(timed.shownItems,
           defaultShownItemsFor('timed', employment: SalaryEmploymentType.gig));
+      timed.shownItems.remove('night');
+      expect(timed.shownItems, isNot(contains('night')));
     });
   });
 
@@ -245,6 +249,13 @@ void main() {
           }
         }
       }
+      // 返回值是可增长副本，UI 就地 add / remove 不应抛 UnsupportedError。
+      final growable = defaultShownItemsFor('timed');
+      growable.add('hours');
+      expect(growable, contains('hours'));
+      final unknown = defaultShownItemsFor('nope');
+      unknown.add('fixed');
+      expect(unknown, ['fixed']);
     });
 
     test('未知模板 → 空表', () {

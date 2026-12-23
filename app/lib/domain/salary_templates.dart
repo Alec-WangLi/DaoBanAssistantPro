@@ -102,32 +102,33 @@ List<String> defaultShownItemsFor(
   SalaryEmploymentType employment = SalaryEmploymentType.none,
 }) {
   switch (templateId) {
+    // 返回可增长副本：批次 2 UI 可能就地 add / remove，不能给 const 列表。
     case 'standard':
-      return const [
+      return List<String>.of(const [
         'fixed', 'bonus', 'allowance', 'night', 'overtime', 'leave', 'social',
         'tax',
-      ];
+      ]);
     case 'timed':
       // 非全日制 / 平台零工多不缴社保；劳务派遣由派遣单位缴五险一金。
       return employment == SalaryEmploymentType.dispatch
-          ? const [
+          ? List<String>.of(const [
               'night', 'tax', 'customAdd', 'customDeduct', 'monthAdjust',
               'social',
-            ]
-          : const [
+            ])
+          : List<String>.of(const [
               'night', 'tax', 'customAdd', 'customDeduct', 'monthAdjust',
-            ];
+            ]);
     case 'comprehensive':
-      return const [
+      return List<String>.of(const [
         'fixed', 'bonus', 'night', 'overtime', 'hours', 'leave', 'social',
         'tax',
-      ];
+      ]);
     case 'performance':
-      return const [
+      return List<String>.of(const [
         'fixed', 'bonus', 'night', 'overtime', 'leave', 'social', 'tax',
         'customAdd',
-      ];
+      ]);
     default:
-      return const [];
+      return <String>[];
   }
 }

@@ -716,6 +716,47 @@ void main() {
           ])));
     });
 
+    test('非有限数容错：JSON 1e999 → Infinity / NaN 不让整份配置回落或抛异常', () {
+      final cfg = SalaryConfig.fromJson(<String, Object?>{
+        'basicCents': double.infinity,
+        'payday': double.negativeInfinity,
+        'housingBaseManualCents': double.nan,
+      });
+      expect(cfg.basicCents, 0);
+      expect(cfg.payday, 0);
+      expect(cfg.housingBaseManualCents, 0);
+
+      // JSON 里的 1e999 解析为 Infinity：同份配置其余字段照常读出。
+      final parsed =
+          parseSalaryConfig('{"basicCents": 500000, "fixedCents": 1e999}');
+      expect(parsed.basicCents, 500000);
+      expect(parsed.fixedCents, 0);
+
+      final items = salaryCustomItemsFromJson(
+          '[{"label":"正常项","amountCents":1000},'
+          '{"label":"无穷","amountCents":1e999},'
+          '{"label":"负无穷","amountCents":-1e999}]');
+      expect(items.map((e) => e.label), ['正常项']);
+      expect(items.single.amountCents, 1000);
+      expect(
+        salaryCustomItemsFromJson([
+          {'label': 'NaN', 'amountCents': double.nan},
+          {'label': 'Inf', 'amountCents': double.infinity},
+        ]),
+        isEmpty,
+      );
+
+      // 三张按月表里的同类写法也容错（坏值逐条丢弃）。
+      expect(monthAdjustmentsFromJson('{"2026-01": 1e999, "2026-02": 5000}'),
+          {202602: 5000});
+      expect(
+          monthlyBonusOverridesFromJson(
+              '{"2026-01": 1e999, "2026-02": 5000}'),
+          {202602: 5000});
+      expect(yearEndBonusesFromJson('{"2026-01": 1e999, "2026-02": 5000}'),
+          {202602: 5000});
+    });
+
     test('parseSalaryConfig：空串 / 脏 JSON 仍是默认配置；新字段可解析', () {
       expect(parseSalaryConfig(''), const SalaryConfig());
       expect(parseSalaryConfig(null), const SalaryConfig());

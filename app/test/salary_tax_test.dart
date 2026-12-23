@@ -19,6 +19,7 @@ SalaryResult _calc({
   required DateTime from,
   required DateTime to,
   List<int> priorGross = const [],
+  List<int>? priorSocial,
   int? withheldSoFarCents,
 }) {
   return salaryFor(
@@ -29,11 +30,12 @@ SalaryResult _calc({
     isMakeup: _notMake,
     isHolidaySpan: _noSpan,
     priorGross: priorGross,
+    priorSocial: priorSocial,
     withheldSoFarCents: withheldSoFarCents,
   );
 }
 
-({List<int> priorGross, int withheld}) _ctx(
+({List<int> priorGross, List<int> priorSocial, int withheld}) _ctx(
         SalaryConfig config, DateTime monthOf) =>
     taxContextForMonth(
       config: config,
@@ -301,6 +303,79 @@ void main() {
       expect(sepNoTax.taxCents, 0);
       expect(sepNoTax.lines.any((l) => l.label == L10n.salaryLineYearEndTax),
           isFalse);
+      // 没开个税时「单独计税」不生效：综合所得口径收入就是应发。
+      expect(sepNoTax.grossBeforeTaxCents, 1300000);
+      expect(sepNoTax.comprehensiveIncomeCents, sepNoTax.grossBeforeTaxCents);
+    });
+
+    test('单独计税 + 社保随应发：当月与跨月累计的社保都按实际实扣（含年终奖）', () {
+      const cfg = SalaryConfig(
+        basicCents: 1000000,
+        socialEnabled: true,
+        taxEnabled: true,
+        yearEndTaxMode: YearEndBonusTaxMode.separate,
+        yearEndBonuses: {202601: 6000000},
+      );
+      final jan = _calc(
+        config: cfg,
+        from: _d(2026, 1, 1),
+        to: _d(2026, 1, 31),
+      );
+      // 应发 = 10000 + 60000 = 70000 元；社保 / 公积金按含年终奖的应发扣 22.5%。
+      expect(jan.grossBeforeTaxCents, 7000000);
+      expect(jan.socialCents, 735000, reason: '70000 × 10.5%');
+      expect(jan.housingFundCents, 840000, reason: '70000 × 12%');
+      expect(jan.comprehensiveIncomeCents, 1000000);
+      // 综合所得 10000 − 5000 − 实际社保公积金 15750 < 0 → 工资个税 0；
+      // 只有年终奖单独计税：60000 × 10% − 210 = 5790 元。
+      expect(jan.taxCents, 579000);
+      expect(jan.yearEndTaxCents, 579000);
+      expect(jan.lines.any((l) => l.label == L10n.salaryLineTax), isFalse);
+      expect(jan.lines.any((l) => l.label == L10n.salaryLineYearEndTax), isTrue);
+
+      final ctx = _ctx(cfg, _d(2026, 2, 1));
+      expect(ctx.priorGross, [1000000]);
+      expect(ctx.priorSocial, [1575000],
+          reason: '此前月份实际实扣的社保 + 公积金（按含年终奖应发）');
+      expect(ctx.withheld, 0);
+
+      final feb = _calc(
+        config: cfg,
+        from: _d(2026, 2, 1),
+        to: _d(2026, 2, 28),
+        priorGross: ctx.priorGross,
+        priorSocial: ctx.priorSocial,
+        withheldSoFarCents: ctx.withheld,
+      );
+      expect(feb.socialCents, 105000);
+      expect(feb.housingFundCents, 120000);
+      expect(feb.comprehensiveIncomeCents, 1000000);
+      // 累计 20000 − 10000 − 15750 − 2250 < 0 → 0（不因少扣社保被误算成 82.5 元）。
+      expect(feb.taxCents, 0);
+
+      // manual 基数留空（0）回落应发，口径一致。
+      final manual = cfg.copyWith(
+        socialBaseMode: SocialBaseMode.manual,
+        socialBaseManualCents: 0,
+      );
+      final janManual = _calc(
+        config: manual,
+        from: _d(2026, 1, 1),
+        to: _d(2026, 1, 31),
+      );
+      expect(janManual.socialCents, 735000);
+      expect(janManual.housingFundCents, 840000);
+      expect(janManual.taxCents, 579000);
+
+      // salaryForCalendarMonth 走完整上下文：2 月同样为 0。
+      final febViaMonth = salaryForCalendarMonth(
+        config: cfg,
+        month: _d(2026, 2, 15),
+        isStatutory: _notStat,
+        isMakeup: _notMake,
+        isHolidaySpan: _noSpan,
+      );
+      expect(febViaMonth.taxCents, 0);
     });
 
     test('单独计税跨月累计：此前月份按 comprehensiveIncomeCents 累计，不重复计税', () {
