@@ -28,6 +28,13 @@ String _read(String path) {
 /// Android 12 以下的折算公式：n 个格子对应 `70n - 30` dp。
 int _cellsToDp(int n) => 70 * n - 30;
 
+/// XML 注释剥成等长空格（行号不变）。仓库坑 #7：`contains` 断言必须先剥注释，
+/// 否则注释里提一句 `WorkWidgetProvider` 就能把「已下线」断言喂红/喂绿。
+String _stripXmlComments(String s) => s.replaceAllMapped(
+      RegExp(r'<!--.*?-->', dotAll: true),
+      (m) => m.group(0)!.replaceAll(RegExp(r'[^\n]'), ' '),
+    );
+
 void main() {
   test('月历 42 个槽位 id 齐全、连续、唯一，且与 Kotlin 拼名规则逐字一致', () {
     final xml = _read('android/app/src/main/res/layout/widget_month_card.xml');
@@ -55,7 +62,15 @@ void main() {
   });
 
   test('三张卡的 provider 与刷新广播都在 manifest 里显式声明，4×2 已移除', () {
-    final manifest = _read('android/app/src/main/AndroidManifest.xml');
+    // 先剥 XML 注释再断言（仓库坑 #7）；自证：注释里出现 WorkWidgetProvider 不算。
+    expect(
+        _stripXmlComments('<!-- .WorkWidgetProvider @xml/widget_work_info -->')
+            .contains('WorkWidgetProvider'),
+        false,
+        reason: '_stripXmlComments 没把注释剥掉 —— 后面的 manifest 断言就是假的');
+    final rawManifest = _read('android/app/src/main/AndroidManifest.xml');
+    expect(rawManifest.contains('<!--'), true, reason: 'manifest 没有注释？护栏自证失效');
+    final manifest = _stripXmlComments(rawManifest);
     for (final cls in [
       '.WeekStripWidgetProvider',
       '.TodayCardWidgetProvider',
@@ -88,7 +103,8 @@ void main() {
       ('widget_month_info.xml', 4, 5),
     ];
     for (final (file, w, h) in cards) {
-      final xml = _read('android/app/src/main/res/xml/$file');
+      // 剥注释后再断言（同上，仓库坑 #7）：注释里解释尺寸公式不算声明。
+      final xml = _stripXmlComments(_read('android/app/src/main/res/xml/$file'));
       expect(xml.contains('android:resizeMode="none"'), true,
           reason: '$file 必须是固定尺寸 —— 这是本轮重做的核心');
       expect(xml.contains('android:targetCellWidth="$w"'), true,

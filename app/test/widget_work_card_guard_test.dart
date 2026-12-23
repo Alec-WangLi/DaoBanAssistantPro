@@ -160,13 +160,15 @@ void main() {
         reason: '应读取快照顶层 workCard 的 labels / salaryText / salaryMonth');
 
     // 字号：每个文字 id 都 applyScale，基准 dp 与布局初值一致。
+    // 批次 3 统一字阶：状态 13 / 倒计时 18 粗 / 工时标签 12 / 工时值 16 粗 /
+    // 发薪 12 / 预计工资 13（见 docs/decisions/widget.md 字阶表）。
     for (final (id, baseLit, base) in [
-      ('wg_tc_work_status', '12f', 12.0),
-      ('wg_tc_work_chrono', '16f', 16.0),
+      ('wg_tc_work_status', '13f', 13.0),
+      ('wg_tc_work_chrono', '18f', 18.0),
       ('wg_tc_work_hours_label', '12f', 12.0),
-      ('wg_tc_work_hours', '14f', 14.0),
+      ('wg_tc_work_hours', '16f', 16.0),
       ('wg_tc_work_payday', '12f', 12.0),
-      ('wg_tc_work_salary', '12f', 12.0),
+      ('wg_tc_work_salary', '13f', 13.0),
     ]) {
       expect(
           RegExp('applyScale\\(v, R\\.id\\.$id, $baseLit, s\\)').hasMatch(body),
@@ -250,8 +252,12 @@ void main() {
         reason: '旧快照缺 mainShiftNote 时回退 shiftNote；新快照的 null 是「故意没有」不许回退');
     expect(store.contains('if (hasMainFields) mainTimeRange else timeRange'), true,
         reason: '旧快照缺 mainTimeRange 时回退 timeRange');
-    expect(store.contains('mainIsRest ?: isRest'), true,
-        reason: '旧快照缺 mainIsRest 时回退 isRest');
+    // 批次 3 审查遗留：resolvedIsRest 无调用方，已删除（渲染按 hasShift + 主班次名判
+    // 休班/空白表）；mainIsRest 字段本身仍解析保留为协议对齐。
+    expect(store.contains('resolvedIsRest'), false,
+        reason: 'resolvedIsRest 是无调用方的死 getter，已删除 —— 别再加回来');
+    expect(store.contains('mainIsRest = if (d.isNull("mainIsRest"))'), true,
+        reason: 'mainIsRest 字段仍要解析保留（协议对齐）');
   });
 
   test('4×2 已下线：三张卡注册 / manifest / 渲染落实；旧文件与枚举保留待清理', () {

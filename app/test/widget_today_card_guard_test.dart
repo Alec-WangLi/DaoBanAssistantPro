@@ -129,8 +129,10 @@ void main() {
     expect(block.contains('ellipsize="end"'), true, reason: '超出要省略号，不许硬裁');
     expect(block.contains('layout_width="match_parent"'), true,
         reason: '备注要独占一行（整宽），挤在班次行里会被截没');
-    expect(_textSizeDp(xml, 'wg_tc_user_note'), AppTokens.microText.fontSize,
-        reason: '备注字号与 App 信息卡备注行同档（microText）');
+    // 批次 3 统一字阶：用户备注归「备注」角色 13dp（与班次备注 / 时间同档），不再跟
+    // App 的 microText(12) 同档 —— 字阶表在 docs/decisions/widget.md。
+    expect(_textSizeDp(xml, 'wg_tc_user_note'), 13.0,
+        reason: '用户备注字号应为统一字阶的「备注」13dp');
 
     final kt = _stripComments(_read(
         'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
@@ -144,9 +146,9 @@ void main() {
     expect(today.contains('R.id.wg_tc_user_note, android.view.View.VISIBLE'), true,
         reason: '少了「显示」那一支 —— 备注写了也看不见');
     expect(
-        RegExp(r'applyScale\(v, R\.id\.wg_tc_user_note, 12f, s\)').hasMatch(today),
+        RegExp(r'applyScale\(v, R\.id\.wg_tc_user_note, 13f, s\)').hasMatch(today),
         true,
-        reason: '用户备注没跟今日卡其它字一样按可用高缩放');
+        reason: '用户备注没跟今日卡其它字一样按统一缩放 s（基准 13）');
     expect(today.contains('R.id.wg_tc_user_note, snap.accent'), true,
         reason: '备注文字色跟 App 信息卡一致走主色（accent）');
 
@@ -245,21 +247,33 @@ void main() {
     expect(today.length, greaterThan(500), reason: '没截出 renderTodayCard');
     expect(today.contains('crewChipWidthPx(context,'), true,
         reason: '胶囊宽度没按「组名+简称」现量 —— 写死的宽要么比文字窄被裁、要么空出一大块');
+    // 批次 3：现量宽先存进 chipW（要拿它做横向预算、放不下的胶囊隐藏而不是被挤扁），
+    // 再交给 tintedChip；字号是 12 × s（与 wg_cc_text 的 applyScale 同一个 s）。
+    expect(
+        RegExp(r'val chipW = crewChipWidthPx\(context, crewText, 12f \* s\)')
+            .hasMatch(today),
+        true,
+        reason: '胶囊宽度应按「组名+简称」以 12×s 粗体现量');
     // 判据里带上 `crewChipWidthPx` —— 只写 `tintedChip(crew.color` 的话，**旧实现
     // 也是这么写的**（定值 14×14），改回去照样绿：它证明不了这一版做了什么。
     expect(
-        RegExp(r'WidgetChip\.tintedChip\(\s*crew\.color,\s*crewChipWidthPx\(')
+        RegExp(r'WidgetChip\.tintedChip\(\s*crew\.color,\s*chipW,')
             .hasMatch(today),
         true,
         reason: '胶囊没走 tintedChip + 现量宽（14% 淡染 + 45% 描边，与 App 同一配方）');
+    expect(today.contains('applyScale(chip, R.id.wg_cc_text, 12f, s)'), true,
+        reason: '班组胶囊嵌套文字也要接入同一个 s（批次 3 不裁字）');
     expect(today.contains('dpToPx(context, 22)'), true,
         reason: '胶囊高度不是 22dp（与「其他班组」那行同高）');
     // 现量必须是真量：函数体里有 measureText（只「调了 crewChipWidthPx」还不够，
     // 里面写死一个数也能过前一条）。
     final fn = ktCode.substring(ktCode.indexOf('fun crewChipWidthPx('));
     expect(fn.length, greaterThan(100), reason: '没截出 crewChipWidthPx');
-    expect(fn.substring(0, fn.indexOf('\n    }')).contains('measureText'), true,
+    final fnBody = fn.substring(0, fn.indexOf('\n    }'));
+    expect(fnBody.contains('measureText'), true,
         reason: 'crewChipWidthPx 函数体里没有 measureText —— 宽度不是真按文字量的');
+    expect(fnBody.contains('Typeface.DEFAULT_BOLD'), true,
+        reason: '胶囊文字是静态粗体，量宽 Paint 必须同为 DEFAULT_BOLD（否则位图窄于文字裁字）');
   });
 
   test('主班次接入：今日卡 / 周条 / 月历只读主班次字段，旧快照回退，空白表与休班分开判', () {
@@ -328,7 +342,7 @@ void main() {
     }
   });
 
-  test('今日卡上下内边距与 fitScale 的扣减常量同源（只缩不放）', () {
+  test('今日卡上下内边距与统一缩放 plan 的扣减常量同源（只缩不放）', () {
     final xml = _stripXmlComments(
         _read('android/app/src/main/res/layout/widget_today_card.xml'));
     final root = xml.substring(xml.indexOf('<LinearLayout'), xml.indexOf('>', xml.indexOf('<LinearLayout')));
@@ -351,13 +365,17 @@ void main() {
     expect(double.parse(m!.group(1)!), padTop,
         reason: 'Kotlin 的 TODAY_CARD_PAD_V 与 XML 的 paddingTop/Bottom 分岔了');
     expect(
-        RegExp(r'fitScale\(cardH - 2(?:f)? \* TODAY_CARD_PAD_V, TODAY_CARD_DESIGN_H\)')
+        RegExp(r'todayScalePlan\(context\.resources\.configuration\.fontScale, cardW, cardH\)')
             .hasMatch(kt),
         true,
-        reason: 'fitScale 仍扣旧 44 常量？必须 cardH - 2 * 新 padding（只缩不放，不传 maxScale）',
+        reason: '今日卡必须走统一 todayScalePlan（宽高 + 受控系统字号），不再单独 fitScale',
     );
     expect(kt.contains('cardH - 44f'), false,
         reason: '还留着旧的 cardH - 44f —— 改了 padding 没同步缩放可用高');
+    expect(kt.contains('fitScale(cardH - 2f * TODAY_CARD_PAD_V'), false,
+        reason: 'renderTodayCard 还在用旧的只按高度 fitScale');
+    expect(RegExp(r'TODAY_CARD_PAD_V\s*=\s*16f').hasMatch(kt), true,
+        reason: 'TODAY_CARD_PAD_V 应为 16（与 XML 同源）');
   });
 
   test('其他班组：槽位自然宽左排，不再四个等宽', () {

@@ -83,7 +83,8 @@ env:
   # 2026-12-22：v0.15.14 第 4 张桌面小组件「工资 / 工时」—— +18（salary_config +3 / snapshot +6 / push dedup +1 / salary_settings +2 / home_shell +1 / work-card guard +5）→ 1931。
   # 2026-12-23：桌面小组件整改批次 1 快照主班次化 + 桌面本月统计只计主班次 —— +9（widget_snapshot 主班次化组）→ 1940。
   # 2026-12-23：桌面小组件整改批次 2 今日卡并入工作/工资块 + 主班次渲染 + 下线 4×2 —— +4（work-card/今日卡/cell 护栏扩张）→ 1944。
-  EXPECTED_TESTS: '1944'
+  # 2026-12-23：桌面小组件整改批次 3 统一字阶 + 自适应缩放/受控系统字号 + 紧凑降级 —— +7（widget_font_scale_guard）→ 1951。
+  EXPECTED_TESTS: '1951'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

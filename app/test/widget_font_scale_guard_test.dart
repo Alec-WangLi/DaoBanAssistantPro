@@ -128,7 +128,7 @@ void main() {
         .readAsStringSync();
     final kt = _stripKotlinComments(raw);
     // 自证：剥注释之后代码还在
-    expect(kt.contains('cardScale'), true, reason: '剥注释剥过头了');
+    expect(kt.contains('todayScalePlan'), true, reason: '剥注释剥过头了');
     expect(kt.contains('COMPLEX_UNIT_DIP'), true,
         reason: 'setTextViewTextSize 必须用 COMPLEX_UNIT_DIP —— 用 SP 就等于没脱开');
     expect(kt.contains('COMPLEX_UNIT_SP'), false);
@@ -137,5 +137,404 @@ void main() {
       expect(raw.contains(token), true,
           reason: '基准字号没点名 $token 这个出处');
     }
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 批次 3（2026-12-23）：统一字阶 + 统一自适应缩放 + 受控跟随系统字号
+  // ══════════════════════════════════════════════════════════════════════
+
+  const ktPath =
+      'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt';
+
+  /// 统一字阶表（唯一出处：docs/decisions/widget.md「小组件字阶表」）。
+  /// id → (dp, bold)。所有现役卡布局与 applyScale 基准必须逐项一致。
+  const table = <String, (double, bool)>{
+    // 今日卡
+    'wg_tc_date': (22, true),
+    'wg_tc_today_text': (11, false),
+    'wg_tc_todo_text': (11, false),
+    'wg_tc_adj_text': (11, false),
+    'wg_tc_lunar': (14, false),
+    'wg_tc_shift': (18, true),
+    'wg_tc_note': (13, false),
+    'wg_tc_time': (13, false),
+    'wg_tc_user_note': (13, false),
+    'wg_tc_crew_label': (12, false),
+    'wg_tc_tally': (12, false),
+    'wg_tc_work_status': (13, false),
+    'wg_tc_work_chrono': (18, true),
+    'wg_tc_work_hours_label': (12, false),
+    'wg_tc_work_hours': (16, true),
+    'wg_tc_work_payday': (12, false),
+    'wg_tc_work_salary': (13, false),
+    // 班组胶囊
+    'wg_cc_text': (12, true),
+    // 周条
+    'wg_sc_weekday': (12, false),
+    'wg_sc_day': (13, true),
+    'wg_sc_abbr': (12, true),
+    // 月历格 + 月历表头
+    'wg_mc_day': (13, true),
+    'wg_mc_abbr': (12, true),
+    'wg_mc_lunar': (11, false),
+    'wg_m_title': (16, true),
+    'wg_m_prev': (16, false),
+    'wg_m_next': (16, false),
+    'wg_m_wd1': (12, false),
+    'wg_m_wd2': (12, false),
+    'wg_m_wd3': (12, false),
+    'wg_m_wd4': (12, false),
+    'wg_m_wd5': (12, false),
+    'wg_m_wd6': (12, false),
+    'wg_m_wd7': (12, false),
+  };
+
+  const layoutFiles = [
+    'today_card',
+    'crew_chip',
+    'strip_cell',
+    'month_cell',
+    'month_card',
+  ];
+
+  test('统一字阶表：布局 dp / 静态 textStyle 与 applyScale 基准三处逐项一致', () {
+    final kt = _stripKotlinComments(File(ktPath).readAsStringSync());
+    final xmlOf = <String, String>{};
+    for (final n in layoutFiles) {
+      xmlOf[n] = _stripXmlComments(_read(n));
+    }
+    for (final e in table.entries) {
+      final id = e.key;
+      final (dp, bold) = e.value;
+      // ① 布局里找到这个 id（带引号结尾，避免 wg_tc_work_hours 命中 _label）
+      String? block;
+      for (final n in layoutFiles) {
+        final i = xmlOf[n]!.indexOf('@+id/$id"');
+        if (i >= 0) {
+          block = xmlOf[n]!.substring(i, xmlOf[n]!.indexOf('/>', i));
+          break;
+        }
+      }
+      expect(block, isNotNull, reason: '$id 不在任何现役布局里');
+      final ts = RegExp(r'android:textSize="([0-9.]+)dp"').firstMatch(block!);
+      expect(ts, isNotNull, reason: '$id 没有 dp 字号（sp 已被上一条守住）');
+      expect(double.parse(ts!.group(1)!), dp,
+          reason: '$id 的布局 textSize 与统一字阶表（$dp）不一致');
+      final isBold = block.contains('android:textStyle="bold"');
+      expect(isBold, bold,
+          reason: '$id 的静态 textStyle 与字阶表（bold=$bold）不一致 —— '
+              '字重只能写布局静态属性（禁反射 setTypeface）');
+      // ② 渲染侧 applyScale 基准与布局同档（同一张表、同一个 s）
+      final lit = dp == dp.roundToDouble() ? '${dp.toInt()}f' : '${dp}f';
+      final ok = id.startsWith('wg_m_wd')
+          ? kt.contains('applyScale(v, wdIds[i], 12f, monthScale)')
+          : RegExp('applyScale\\([^,]+, R\\.id\\.$id, $lit, (?:s|monthScale)\\)')
+              .hasMatch(kt);
+      expect(ok, true,
+          reason: '$id 的 applyScale 基准不是 $lit（或没接入统一缩放 s）');
+    }
+    // 自证：表被清空就什么都扫不到；代表性角色必须覆盖到。
+    expect(table.length, greaterThanOrEqualTo(30));
+    for (final id in ['wg_tc_work_chrono', 'wg_sc_abbr', 'wg_mc_abbr', 'wg_cc_text']) {
+      expect(table.containsKey(id), true);
+    }
+  });
+
+  test('字重纪律：静态 textStyle，Kotlin 不反射 setTypeface；量宽 Paint 同为粗体', () {
+    final raw = File(ktPath).readAsStringSync();
+    final kt = _stripKotlinComments(raw);
+    // 自证：注释里出现 setTypeface 不算（剥注释真的生效）
+    expect(_stripKotlinComments('// 不许 setTypeface\nval x = 1').contains('setTypeface'),
+        false);
+    expect(kt.contains('renderTodayCard'), true, reason: '剥注释剥过头了');
+    expect(kt.contains('setTypeface'), false,
+        reason: '不许反射 setTypeface —— 宿主进程会抛 ActionException；字重只写静态 textStyle');
+    // 两个量宽函数的 Paint 必须是 DEFAULT_BOLD（与粗体胶囊文字同源）
+    for (final fn in ['private fun chipWidthPx(', 'private fun crewChipWidthPx(']) {
+      final i = kt.indexOf(fn);
+      expect(i, greaterThanOrEqualTo(0), reason: '找不到 $fn');
+      final body = kt.substring(i, kt.indexOf('\n    }', i));
+      expect(body.contains('Typeface.DEFAULT_BOLD'), true,
+          reason: '$fn 的量宽 Paint 不是粗体 —— 量出来比渲染窄会裁字');
+      expect(body.contains('measureText'), true, reason: '$fn 没真量');
+    }
+    // chipWidthPx 的 8dp 与布局 paddingHorizontal=4dp×2 对齐
+    final chip = _read('month_cell');
+    expect(chip.contains('paddingHorizontal="4dp"'), true);
+    expect(kt.contains('8f * density'), true);
+  });
+
+  test('月历上限 1.25 已删：三张卡都走同一受控缩放 plan，不设会把内容顶出卡的下限', () {
+    final kt = _stripKotlinComments(File(ktPath).readAsStringSync());
+    expect(kt.contains('MAX_CARD_SCALE'), false,
+        reason: '旧的 1.25 上限随 cardScale 一并删除；放大只由受控 fontScale(≤1.2) 决定');
+    expect(kt.contains('private fun cardScale('), false,
+        reason: '月历独立 cardScale 已并入 monthCellScale');
+    expect(kt.contains('MIN_CARD_SCALE'), false,
+        reason: '旧的 0.85 下限钳位会顶出内容（250dp 短卡裁底），已删除');
+    expect(kt.contains('todayScalePlan('), true);
+    expect(kt.contains('weekScalePlan('), true);
+    expect(kt.contains('monthCellScale('), true);
+    expect(kt.contains('systemFontFactor('), true);
+    // 周条与月历/今日卡都读系统 fontScale
+    for (final tag in ['week', 'month', 'today']) {
+      expect(
+          RegExp('$tag\\w*Plan\\(|monthCellScale\\(', caseSensitive: false)
+              .hasMatch(kt),
+          true);
+    }
+    // 周条必须真的接入缩放（applyScale 三处）
+    final ws = kt.substring(kt.indexOf('private fun weekStrip('),
+        kt.indexOf('internal fun monthCovered('));
+    for (final id in ['wg_sc_weekday', 'wg_sc_day', 'wg_sc_abbr']) {
+      expect(ws.contains('applyScale(c, R.id.$id,'), true,
+          reason: '周条 $id 没接入统一缩放 s');
+    }
+    // 徽章、表头、班组嵌套文字也接入
+    final today = kt.substring(kt.indexOf('private fun renderTodayCard('),
+        kt.indexOf('private fun todayStandalone('));
+    for (final id in [
+      'wg_tc_today_text',
+      'wg_tc_todo_text',
+      'wg_tc_adj_text',
+      'wg_tc_work_status',
+      'wg_tc_work_chrono',
+      'wg_tc_work_hours',
+      'wg_tc_work_salary',
+    ]) {
+      expect(today.contains('applyScale(v, R.id.$id,'), true,
+          reason: '今日卡 $id 没接入统一缩放 s');
+    }
+    expect(today.contains('applyScale(chip, R.id.wg_cc_text, 12f, s)'), true);
+    final month = kt.substring(kt.indexOf('private fun monthCard('),
+        kt.indexOf('private fun stripCellPx('));
+    for (final id in ['wg_m_title', 'wg_m_prev', 'wg_m_next']) {
+      expect(month.contains('applyScale(v, R.id.$id,'), true,
+          reason: '月历 $id 没接入统一缩放 monthScale');
+    }
+    expect(month.contains('applyScale(v, wdIds[i], 12f, monthScale)'), true);
+    expect(month.contains('applyScale(c, R.id.wg_mc_day,'), true);
+    expect(month.contains('applyScale(c, R.id.wg_mc_abbr,'), true);
+    expect(month.contains('applyScale(c, R.id.wg_mc_lunar,'), true);
+  });
+
+  test('纯函数不变量：由源码常量重算，任意尺寸/字号组合都不溢出、不裁字', () {
+    final raw = File(ktPath).readAsStringSync();
+    final kt = _stripKotlinComments(raw);
+    double c(String name) {
+      final m = RegExp('const val $name = ([0-9.]+)f').firstMatch(kt);
+      expect(m, isNotNull, reason: 'WidgetRenderer.kt 里找不到常量 $name');
+      return double.parse(m!.group(1)!);
+    }
+
+    final fMin = c('WIDGET_FONT_SCALE_MIN');
+    final fMax = c('WIDGET_FONT_SCALE_MAX');
+    final compactBelow = c('WIDGET_COMPACT_BELOW');
+    final padV = c('TODAY_CARD_PAD_V');
+    final padH = c('TODAY_CARD_PAD_H');
+    final todayW = c('TODAY_CARD_DESIGN_W');
+    final nFix = c('TODAY_NORMAL_FIXED_H'), nSca = c('TODAY_NORMAL_SCALABLE_H');
+    final cFix = c('TODAY_COMPACT_FIXED_H'), cSca = c('TODAY_COMPACT_SCALABLE_H');
+    final mFix = c('TODAY_MINIMAL_FIXED_H'), mSca = c('TODAY_MINIMAL_SCALABLE_H');
+    final wPadH = c('WEEK_STRIP_PAD_H'), wPadV = c('WEEK_STRIP_PAD_V');
+    final wCol = c('WEEK_COL_DESIGN_W'), wFix = c('WEEK_STRIP_FIXED_H');
+    final wTxt = c('WEEK_STRIP_TEXT_H'), wTight = c('WEEK_STRIP_TEXT_H_TIGHT');
+    final wBelow = c('WEEK_STRIP_COMPACT_BELOW');
+    final mcW = c('MONTH_CELL_DESIGN_W'), mcFix = c('MONTH_CELL_FIXED_H');
+    final mcSca = c('MONTH_CELL_SCALABLE_H');
+
+    // 与 Kotlin 逐字同一套算式
+    double fontFactor(double raw) => raw.clamp(fMin, fMax);
+    double fitTogether(double f, double w, double availH, double fix, double sca) {
+      final v = [f, w, (availH - fix) / sca].reduce((a, b) => a < b ? a : b);
+      return v < 0.01 ? 0.01 : v;
+    }
+
+    (double, int, double) todayPlan(double raw, double cw, double ch) {
+      final f = fontFactor(raw);
+      final availW = cw - padH, availH = ch - 2 * padV;
+      final w = availW / todayW;
+      final n = fitTogether(f, w, availH, nFix, nSca);
+      if (n >= compactBelow) return (n, 0, nFix + nSca * n);
+      final cp = fitTogether(f, w, availH, cFix, cSca);
+      if (cp >= compactBelow) return (cp, 1, cFix + cSca * cp);
+      final mn = fitTogether(f, w, availH, mFix, mSca);
+      return (mn, 2, mFix + mSca * mn);
+    }
+
+    (double, bool, double) weekPlan(double raw, double cw, double ch) {
+      final f = fontFactor(raw);
+      final w = (((cw - wPadH) / 7) - 4) / wCol;
+      final availH = ch - wPadV;
+      final n = fitTogether(f, w, availH, wFix, wTxt);
+      if (n >= wBelow) return (n, false, wFix + wTxt * n);
+      final t = fitTogether(f, w, availH, wFix, wTight);
+      return (t, true, wFix + wTight * t);
+    }
+
+    double monthScale(double raw, double cw, double ch) {
+      final f = fontFactor(raw);
+      final w = cw / mcW;
+      final h = (ch - mcFix) / mcSca;
+      final v = [f, w, h].reduce((a, b) => a < b ? a : b);
+      return v < 0.01 ? 0.01 : v;
+    }
+
+    // 受控跟随：夹在 [0.9, 1.2]
+    expect(fMin, 0.9);
+    expect(fMax, 1.2);
+    expect(fontFactor(0.85), 0.9);
+    expect(fontFactor(1.0), 1.0);
+    expect(fontFactor(1.15), 1.15);
+    expect(fontFactor(1.3), 1.2);
+    expect(fontFactor(2.0), 1.2);
+
+    // 今日卡：K90 4×4 实卡（342×394）font 1.0 → NORMAL、s=1（只缩不放）
+    final k90 = todayPlan(1.0, 342, 394);
+    expect(k90.$2, 0, reason: '4×4 默认字号不应降档');
+    expect(k90.$1, 1.0, reason: '默认字号下空间 fit 不应放大（s 应恰为 1.0）');
+    expect(k90.$3, lessThanOrEqualTo(394 - 2 * padV + 0.01));
+    // 2.0 字号 → 收到 1.2，且仍装得下（宽高任一先卡住都行）
+    final big = todayPlan(2.0, 342, 394);
+    expect(big.$1, lessThanOrEqualTo(1.2));
+    expect(big.$1, greaterThan(1.0), reason: '有空间时系统大字号应能放大到 >1.0');
+    expect(big.$3, lessThanOrEqualTo(394 - 2 * padV + 0.01));
+    // 0.85 字号 → 受控下限 0.9
+    expect(todayPlan(0.85, 342, 394).$1, closeTo(0.9, 1e-6));
+
+    // 批次 2 审查遗留：Android <12 / 小格设备按 4×4 minHeight=250dp → 可用高 218
+    for (final cw in [250.0, 342.0]) {
+      for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
+        final p = todayPlan(raw, cw, 250);
+        final availH = 250 - 2 * padV;
+        expect(p.$2, 2,
+            reason: '卡高 250dp 必须进 MINIMAL（宽 $cw / font $raw）—— 否则内容裁底');
+        expect(p.$3, lessThanOrEqualTo(availH + 0.01),
+            reason: '250dp 卡高下渲染高 ${p.$3} > 可用 $availH（宽 $cw / font $raw）');
+        expect(p.$1, greaterThanOrEqualTo(0.5),
+            reason: '进了 MINIMAL 仍应维持可读字号（宽 $cw / font $raw 得 ${p.$1}）');
+      }
+    }
+    // 旧 4×3 实例实高 291.3dp → COMPACT（隐藏班组行+用户备注，字保持原大）
+    final legacy = todayPlan(1.0, 342, 291.3);
+    expect(legacy.$2, 1);
+    expect(legacy.$1, closeTo(1.0, 1e-6));
+    expect(legacy.$3, lessThanOrEqualTo(291.3 - 2 * padV + 0.01));
+
+    // 周条：K90 4×1（342×87），font 1.0 → s=1 不隐藏；font 2.0 → ≤1.2 且装得下
+    final w1 = weekPlan(1.0, 342, 87);
+    expect(w1.$2, false);
+    expect(w1.$1, 1.0);
+    final wBig = weekPlan(2.0, 342, 87);
+    expect(wBig.$1, lessThanOrEqualTo(1.2));
+    expect(wBig.$1, greaterThan(1.0));
+    expect(wBig.$3, lessThanOrEqualTo(87 - wPadV + 0.01));
+    expect(weekPlan(0.85, 342, 87).$1, closeTo(0.9, 1e-6));
+    // 周条 4×1 minHeight=40dp（Android <12 极端）→ 隐藏周几，且高不溢出
+    final wTiny = weekPlan(1.0, 342, 40);
+    expect(wTiny.$2, true, reason: '40dp 卡高应隐藏周几单字');
+    expect(wTiny.$3, lessThanOrEqualTo(40 - wPadV + 0.01));
+
+    // 月历格：K90 4×5 六行月（格 42.5×67），font 1.0 → 1.0；font 2.0 → ≤1.2 且装得下
+    expect(monthScale(1.0, 42.5, 67), closeTo(1.0, 1e-6));
+    final mBig = monthScale(2.0, 42.5, 67);
+    expect(mBig, lessThanOrEqualTo(1.2));
+    expect(mBig, greaterThan(1.0));
+    expect(mcFix + mcSca * mBig, lessThanOrEqualTo(67 + 0.01));
+    expect(monthScale(0.85, 42.5, 67), closeTo(0.9, 1e-6));
+
+    // 全区间不变量：渲染高 ≤ 可用高（不过裁）
+    for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
+      for (var ch = 250.0; ch <= 520.0; ch += 10) {
+        final p = todayPlan(raw, 342, ch);
+        final availH = ch - 2 * padV;
+        expect(p.$3, lessThanOrEqualTo(availH + 0.01),
+            reason: 'today 不变量破了：ch=$ch font=$raw → ${p.$3} > $availH');
+        expect(p.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
+        final w = weekPlan(raw, 342, ch);
+        expect(w.$3, lessThanOrEqualTo(ch - wPadV + 0.01),
+            reason: 'week 不变量破了：ch=$ch font=$raw');
+        final cellH = ((ch - 16 - 28 - 20) / 6) - 4;
+        if (cellH > mcFix + 2) {
+          final ms = monthScale(raw, 42.5, cellH);
+          expect(mcFix + mcSca * ms, lessThanOrEqualTo(cellH + 0.01),
+              reason: 'month 不变量破了：cellH=$cellH font=$raw');
+        }
+      }
+    }
+  });
+
+  test('紧凑降级：COMPACT/MINIMAL 只藏次要行，本月统计 + 工作块（含预计工资）不裁', () {
+    final raw = File(ktPath).readAsStringSync();
+    final kt = _stripKotlinComments(raw);
+    final today = kt.substring(kt.indexOf('private fun renderTodayCard('),
+        kt.indexOf('private fun todayStandalone('));
+    // 用户备注：仅 NORMAL 显示（空串 / 降档都 GONE，两个方向设满）
+    expect(today.contains('d.note.isNullOrEmpty() || todayPlan.mode != TODAY_MODE_NORMAL'),
+        true);
+    // 其他班组：仅 NORMAL 显示
+    expect(today.contains('crews.isEmpty() || todayPlan.mode != TODAY_MODE_NORMAL'), true);
+    // 农历：MINIMAL 隐藏
+    expect(today.contains('stale || todayPlan.mode == TODAY_MODE_MINIMAL'), true);
+    // 本月统计与工作块没有任何被 mode 隐藏的分支（始终按数据显隐）
+    expect(today.contains('todayPlan.mode') && RegExp(r'tally[^\n]*todayPlan\.mode').hasMatch(today), false,
+        reason: '本月统计不许被紧凑降级隐藏（关键信息）');
+    expect(RegExp(r'wg_tc_work_block[^\n]*todayPlan\.mode').hasMatch(today), false,
+        reason: '工作块（含发薪/预计工资）不许被紧凑降级隐藏');
+    // 保底：固定段 + 可缩放段的设计保证 MINIMAL 仍保留工作块三行（由源码固定常量注释约束：
+    // 若有人改常量把 MINIMAL 设计高调到比 COMPACT 还大就红）
+    final raw2 = raw;
+    double c(String name) {
+      final m = RegExp('const val $name = ([0-9.]+)f').firstMatch(raw2);
+      expect(m, isNotNull, reason: '缺常量 $name');
+      return double.parse(m!.group(1)!);
+    }
+    expect(c('TODAY_MINIMAL_FIXED_H') + c('TODAY_MINIMAL_SCALABLE_H'),
+        lessThan(c('TODAY_COMPACT_FIXED_H') + c('TODAY_COMPACT_SCALABLE_H')));
+    expect(c('TODAY_COMPACT_FIXED_H') + c('TODAY_COMPACT_SCALABLE_H'),
+        lessThan(c('TODAY_NORMAL_FIXED_H') + c('TODAY_NORMAL_SCALABLE_H')));
+    // 预计工资行：宽度不够时藏发薪日、保金额（不许先裁金额）
+    expect(today.contains('dropPayday') || today.contains('salaryFits'), true,
+        reason: '发薪+工资同行溢出时要有明确降级（隐藏发薪日保金额）');
+    expect(today.contains('textWidthPx(context, paydayText'), true);
+  });
+
+  test('真机 options 校准：缺省卡尺寸按 Redmi K90 Pro Max 实测（351 / 89 / 396 / 498）', () {
+    final raw = File(ktPath).readAsStringSync();
+    int c(String name) {
+      final m = RegExp('const val $name = (\\d+)').firstMatch(raw);
+      expect(m, isNotNull, reason: '只许写死这个浮点数');
+      return int.parse(m!.group(1)!);
+    }
+    // 2026-12-23 真机 OPTION_APPWIDGET_MIN_WIDTH=351（三张 4 列卡），MIN_HEIGHT：
+    // 周条 89 / 今日卡 396 / 月历 498 —— 与物理卡实测（宽 341.7 / 高 87 / 393.5）同量级。
+    expect(c('DEFAULT_CARD_W_DP'), 351);
+    expect(c('DEFAULT_WEEK_H_DP'), 89);
+    expect(c('DEFAULT_TODAY_H_DP'), 396);
+    expect(c('DEFAULT_MONTH_H_DP'), 498);
+    expect(raw.contains('OPTION_APPWIDGET_MIN_WIDTH'), true);
+    // 三个渲染入口都用 cardSizeDp（同一套 options 读取）
+    final kt = _stripKotlinComments(raw);
+    expect(RegExp(r'cardSizeDp\(context, widgetId,').allMatches(kt).length,
+        greaterThanOrEqualTo(3));
+  });
+
+  test('横向预算：班次备注 maxWidth 给徽章让位；放不下的班组胶囊隐藏而不是被挤扁', () {
+    final kt = _stripKotlinComments(File(ktPath).readAsStringSync());
+    final today = kt.substring(kt.indexOf('private fun renderTodayCard('),
+        kt.indexOf('private fun todayStandalone('));
+    // 备注：setMaxWidth 由实测宽算出（扣圆点/班次名实宽/徽章 96+6）
+    expect(today.contains('v.setInt(R.id.wg_tc_note, "setMaxWidth", noteMaxPx)'), true,
+        reason: '班次备注没设 maxWidth —— 长备注会把 96dp 的已调班徽章顶出卡外');
+    expect(today.contains('textWidthPx(context, shiftTitle, 18f * s, true)'), true,
+        reason: '预算必须按班次名粗体实宽算');
+    expect(today.contains('dpToPx(context, 96)'), true);
+    // 班组：用 availPx 做预算，超出的槽位 GONE
+    expect(today.contains('usedPx + needPx > availPx'), true,
+        reason: '班组胶囊没有横向预算 —— 超出的会被 LinearLayout 挤扁/裁字');
+    expect(today.contains('val availPx = availW * density'), true);
+    expect(today.contains('v.setViewVisibility(crewSlots[slot], android.view.View.GONE)'), true);
+    // 预计工资行：溢出时藏发薪日保金额
+    expect(today.contains('dropPayday'), true);
   });
 }

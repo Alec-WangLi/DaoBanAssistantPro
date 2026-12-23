@@ -9,7 +9,10 @@
   工作块含金额」在 4×3 卡高 291.3dp、上下内边距收到 16dp 后仍装不下（自然内容高约
   307.4dp）：底部「距下班」倒计时被卡底切掉，本月工时 / 发薪 / 预计工资三行完全不可见
   （见 `docs/decisions/widget.md` 批次 2 条目）。升到 4×4 后卡高约 393.5dp、可用内容约
-  361.5dp，最坏组合自然高实测见 `WidgetRenderer.TODAY_CARD_DESIGN_H` 的注释，余约 54dp。
+  361.5dp，最坏组合自然高实测见 `WidgetRenderer.TODAY_*_H` 的注释（批次 3 新字阶下
+  基准自然高约 321dp；旧字阶 307.4dp 为批次 2 历史值），4×4 下仍有约 40dp 富余。
+  批次 3 起可用高不足时按 COMPACT/MINIMAL 降级（见 docs/decisions/widget.md），
+  `minHeight=250dp` 的短卡场景不再因缩放下限裁底。
 
   `minHeight` 按 70n − 30 折算：4 行 × 70 − 30 = **250dp**（Android 12 以下只认它）；
   `targetCellWidth/Height = 4/4` 给 Android 12+ 的桌面直接按格子摆。

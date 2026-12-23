@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
 import android.os.SystemClock
 import android.util.TypedValue
@@ -91,10 +92,26 @@ object WidgetRenderer {
      */
     private fun chipWidthPx(context: Context, abbr: String, textSizeDp: Float): Int {
         val density = context.resources.displayMetrics.density
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = textSizeDp * density }
+        // 批次 3：胶囊简称在布局里是静态 `android:textStyle="bold"`，量宽 Paint 必须同源
+        // 用 DEFAULT_BOLD —— 否则量出来的是常规体宽度（更窄），宿主按它烤的位图会窄于
+        // 实际粗体文字、简称被裁。文本尺寸由调用方传入「基准 × 统一缩放 s」。
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textSizeDp * density
+            typeface = Typeface.DEFAULT_BOLD
+        }
         return (paint.measureText(abbr) + 8f * density)
             .toInt()
             .coerceAtLeast(dpToPx(context, 12))
+    }
+
+    /** 通用文字量宽（单位 px）：[bold] 必须与该 TextView 的静态 textStyle 一致。 */
+    private fun textWidthPx(context: Context, text: String, textSizeDp: Float, bold: Boolean): Float {
+        val density = context.resources.displayMetrics.density
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textSizeDp * density
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+        return paint.measureText(text)
     }
 
     /**
@@ -113,80 +130,114 @@ object WidgetRenderer {
      * 由 `applyScale(v, R.id.wg_tc_crew_label, 12f, s)` 那条护栏一并盯着）；这里不吃
      * `fitScale` 的缩放 —— 与 `wg_cc_text` 在布局里被写死 12dp 的待遇一致。
      */
-    private fun crewChipWidthPx(context: Context, text: String): Int {
+    private fun crewChipWidthPx(context: Context, text: String, textSizeDp: Float): Int {
         val density = context.resources.displayMetrics.density
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * density }
+        // 批次 3：`wg_cc_text` 静态粗体 + 受控缩放，量宽必须同为 DEFAULT_BOLD 且用同一个
+        // 「12 × s」字号 —— 位图窄于文字会被裁、宽了会空出一块。26dp 是布局里四段固定宽
+        // （左内边距 6 + 圆点 8 + 间距 6 + 右内边距 6），不随字号缩放。
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textSizeDp * density
+            typeface = Typeface.DEFAULT_BOLD
+        }
         return (paint.measureText(text) + 26f * density).toInt()
     }
 
-    // ── 字号缩放（2026-10-15） ─────────────────────────────────────────────
+    // ── 统一字阶与自适应缩放（2026-12-23 批次 3） ─────────────────────────
     //
-    // 用户 2026-10-15：「桌面小组件仍按系统 sp 排版 —— 系统字号调到 200% 时桌面那张
-    // 卡还会跟着变大」。真机实测（font_scale=2.0）今日卡的时间行被切、班组整行不见；
-    // 根因是**卡片尺寸编译期定死（resizeMode="none"）而字号写 `sp`**。
+    // 历史（2026-10-15）：系统字号 200% 时今日卡被切、其他班组整行不见，根因是卡片
+    // 尺寸编译期定死（resizeMode="none"）而字号写 sp。当时改成「全 dp + 按真实格子
+    // 尺寸缩放」；但它只缩不放大（月历还钳在 1.25）、各卡各算一套（周条完全不缩放、
+    // 徽章固定），且故意脱开系统 fontScale。
     //
-    // 两件事一起做：① 布局里全部改用 `dp`（不乘 fontScale）；② 这里按**真实格子
-    // 尺寸**算一个缩放系数再 set 回去 —— 与 App 日历格同一条规则
-    // （`app/lib/features/calendar/calendar_screen.dart:1893` 的
-    // `s = (cellH - _cellInset*2) / _cellDesignH`）。
-    //
-    // 基准数与 App 的 `app/lib/core/design_tokens.dart` 同源：
-    //   `cellDateSm` 13 / `cellShift` 12 / `tinyLabel` 11，
-    //   以及 `calendar_screen.dart:3015` 的 `_cellDesignH = 55`、`_cellInset = gapHair = 2`。
-    // **改那边要回来改这里。**
+    // 批次 3 用户追加要求：小组件字体要随不同手机分辨率（格子大小）与系统字号自适应。
+    // 统一模型（三张现役卡同一份）：
+    //   1) 基础字号仍是 dp（COMPLEX_UNIT_DIP，乘 density 不乘 fontScale）；
+    //   2) 系统 fontScale 只**受控跟随**：夹在 [WIDGET_FONT_SCALE_MIN, WIDGET_FONT_SCALE_MAX]；
+    //   3) 空间 fit 同时受宽 / 高约束，高度按「固定 + 可缩放」两段建模：
+    //        actual(s) = fixed + scalable × s ≤ availH  ⇒  s ≤ (availH − fixed) / scalable
+    //      fixed 是行距/外边距/固定高盒子（徽章 24、班组 22、周条胶囊盒 18）这类
+    //      不随字号变的量；scalable 是文字行盒之和。这样不会出现「按总高缩放、
+    //      字缩了但空隙不缩 → 仍溢出」的错算；
+    //   4) 最终 s = min(系统字号系数, wScale, hScale)，**不设向上钳位**（只有 fontScale
+    //      可以把它放大到 1.2；空间只缩不放）；也不设会把内容顶出卡外的下限——
+    //      空间不够时先进入紧凑档隐藏次要内容（见 TodayPlan），绝不让缩放下限导致裁字。
+    //   5) 设计基准按 Redmi K90 Pro Max（1200×2608 @480dpi = 3×）实测：4 列卡宽约
+    //      341.7dp（今日卡内容列 299.7dp），4×1 卡高 87.0dp、4×4 卡高约 393.5dp。
+    //      基准数与 App `design_tokens.dart` 同源：cellDateSm 13 / cellShift 12 /
+    //      tinyLabel 11、_cellDesignH 55。
 
-    /** 与 `_cellDesignH` 同一个数。 */
+    /** 系统字号受控跟随：小于 0.9 按 0.9、大于 1.2 按 1.2。 */
+    internal const val WIDGET_FONT_SCALE_MIN = 0.9f
+    internal const val WIDGET_FONT_SCALE_MAX = 1.2f
+
+    /** 空间 fit 低于此值时今日卡降档（隐藏次要内容）；周条同理但阈值见下。 */
+    internal const val WIDGET_COMPACT_BELOW = 0.85f
+
+    /**
+     * 无可用尺寸时的缺省卡尺寸（dp）：2026-12-23 在 Redmi K90 Pro Max 上实测
+     * OPTION_APPWIDGET_MIN_WIDTH/MIN_HEIGHT：三张 4 列卡均为宽 351；高 = 周条 89 /
+     * 今日卡 396 / 月历 498（比物理卡高约 +0.6%，按 options 原值校准，避免整体误缩）。
+     */
+    private const val DEFAULT_CARD_W_DP = 351
+    private const val DEFAULT_WEEK_H_DP = 89
+    private const val DEFAULT_TODAY_H_DP = 396
+    private const val DEFAULT_MONTH_H_DP = 498
+
+    // ── 今日卡（4×4） ──
+    /** 横向占用：竖条 6 + 内容列 marginStart 14 + 右内边距 22（与 widget_today_card.xml 同源）。 */
+    private const val TODAY_CARD_PAD_V = 16f
+    private const val TODAY_CARD_PAD_H = 42f
+    /** 最宽固定行（日期+两徽章 / 发薪+工资）自然宽约 246–266dp，取 260dp 留 ~15% 放大余量。 */
+    internal const val TODAY_CARD_DESIGN_W = 260f
+    /**
+     * 竖向两段模型（dp）。基准字号下最坏组合（2 行农历 + 2 行备注 + 4 班组 + 已调班 +
+     * 今天有班 + 工作块含本月工时/发薪/预计工资）实测自然高约 **321dp**：
+     *   固定段 120 = 行距 98（16+16+8+8+16+14+12+4+4）+ 班组行盒 22
+     *   可缩放段 201 = 日期行 24 + 农历 2 行 32.7 + 班次行 24 + 时间 14.7
+     *     + 用户备注 2 行 29.6 + 班组/统计行 22+14.7 + 工作块三行 24+21.3+15.9
+     *   另加 4dp 安全余量（计入 fixed）。
+     * COMPACT：隐藏「其他班组」整行（-16-22）与用户备注（-8-29.6）；
+     * MINIMAL：再隐藏农历（-16-32.7）。两者都保留：日期、班次、时间、本月统计、
+     * 工作块全部三行（状态/倒计时、本月工时、发薪+预计工资）。
+     */
+    internal const val TODAY_NORMAL_FIXED_H = 124f
+    internal const val TODAY_NORMAL_SCALABLE_H = 201f
+    internal const val TODAY_COMPACT_FIXED_H = 78f
+    internal const val TODAY_COMPACT_SCALABLE_H = 171.4f
+    internal const val TODAY_MINIMAL_FIXED_H = 62f
+    internal const val TODAY_MINIMAL_SCALABLE_H = 138.7f
+
+    internal const val TODAY_MODE_NORMAL = 0
+    internal const val TODAY_MODE_COMPACT = 1
+    internal const val TODAY_MODE_MINIMAL = 2
+
+    internal data class TodayPlan(val scale: Float, val mode: Int)
+
+    // ── 周条（4×1） ──
+    private const val WEEK_STRIP_PAD_H = 16f
+    private const val WEEK_STRIP_PAD_V = 6f
+    /** 单列可用宽 = (cardW-16)/7 − 4；最宽内容（2 字粗体简称胶囊 ≈33dp）。 */
+    internal const val WEEK_COL_DESIGN_W = 33f
+    /** 固定段：胶囊盒 18 + 上下外边距 5（2+3）+ 安全余量 2；可缩放段：周几 12 + 日 13 两行。 */
+    internal const val WEEK_STRIP_FIXED_H = 25f
+    internal const val WEEK_STRIP_TEXT_H = 38f
+    internal const val WEEK_STRIP_TEXT_H_TIGHT = 21f
+    internal const val WEEK_STRIP_COMPACT_BELOW = 0.7f
+
+    internal data class WeekPlan(val scale: Float, val hideWeekday: Boolean)
+
+    // ── 月历格（4×5） ──
+    /** 单格内容宽（排除 4dp 边距）；最宽内容（2 字粗体简称胶囊 ≈33dp）。 */
+    internal const val MONTH_CELL_DESIGN_W = 33f
+    /** 固定段：胶囊上距 3 + 农历上距 2 + 安全余量 2；可缩放段：日 / 胶囊 / 农历三行（≈50dp）。 */
+    internal const val MONTH_CELL_FIXED_H = 7f
+    internal const val MONTH_CELL_SCALABLE_H = 50f
+
+    /** 与 `_cellDesignH` 同一个数（App 日历格设计高 55dp）。 */
     private const val CARD_DESIGN_H = 55f
 
-    /**
-     * 下限 0.85（App 是 1.0）：App 的格子永远 ≥ 设计尺寸，而桌面的格高**由启动器给**，
-     * 可能更矮 —— 那时宁可字小一档，也不要溢出（桌面外壳没有滚动，溢出就是切字）。
-     * 上限 1.25 与 App 同档。
-     */
-    private const val MIN_CARD_SCALE = 0.85f
-    private const val MAX_CARD_SCALE = 1.25f
-
-    /**
-     * 今日卡的**设计高度**（dp）：按基准字号排布时，**去掉根内边距之后**内容占多高
-     * （与 App 的 `_cellDesignH = 55` 同一口径）。
-     *
-     * 旧值 148 是 2026-10-15 的实测（当时还没有用户备注与工作/工资块）。
-     * **2026-12-23 桌面小组件整改批次 2 复测 = 307dp**（Redmi K90 Pro Max，1200×2608
-     * @480dpi = 3×，系统字号 1.0，深色档）：用合成的「最坏组合」快照（2 行农历 +
-     * 2 行备注 + 4 个班组 + `已调班` + 今天有班 + 工作块含本月工时/发薪/预计工资）
-     * 出图，按各行的实际行盒逐段量得（含行距、不含根内边距 16×2）：
-     *   日期行 24 + 农历(16 间距 + 2 行 32.7) + 班次行(16 + 24) + 时间(8 + 14.7)
-     *   + 用户备注(8 + 2 行 27.3) + 班组行(16 + 22) + 本月统计(14 + 14.7)
-     *   + 工作块(12 + 状态行 18.7 + 4 + 工时行 16.7 + 4 + 发薪/工资行 14.7) ≈ **307.4dp**。
-     *
-     * 同一台机器实测：4×3 卡实际高 **291.3dp**（可用 291.3 − 32 = 259.3dp）——
-     * 自然高 307.4dp 装不下，「距下班」倒计时被卡底切掉、下面两行完全不可见；
-     * 4×1 周条卡高 87.0dp ⇒ 每多一行约 +102.2dp，4×4 卡高约 **393.5dp**、可用约
-     * **361.5dp**，比自然高多约 54dp。所以批次 2 把今日卡从 4×3 升到 4×4，并设
-     * 本常量为 307dp（`fitScale` 在 4×4 上按 `OPTION_APPWIDGET_MIN_HEIGHT` 算出的
-     * s > 1，被 `maxScale = 1.0` 钳住 —— 真机按基准字号原样渲染）。
-     *
-     * ⚠️ **别拿「内容墨迹高度」当它**：墨迹不含行盒行距。第一版曾按墨迹 192 写，
-     * s 算成 1.16、内容溢出，真机上「本月统计」那一行直接被切掉（真机出图才看见）。
-     *
-     * **改布局里的字号或间距就要重新量一次。**
-     */
-    private const val TODAY_CARD_DESIGN_H = 307f
-
-    /**
-     * 今日卡根布局的**上下**内边距（dp），必须与 `widget_today_card.xml` 的
-     * `paddingTop` / `paddingBottom` 一致（`widget_today_card_guard_test` 对账）。
-     *
-     * 2026-12-23 批次 2 从 22 收紧到 16（4dp 栅格）：收掉今日卡上下那片空白，
-     * 同时给底部并入的工作/工资块腾地方。`fitScale(cardH - 2 * TODAY_CARD_PAD_V, …)`
-     * 的扣减常量就是它。
-     */
-    private const val TODAY_CARD_PAD_V = 16f
-
-    /**
-     * 工资 / 工时卡（4×2）的**设计高度**（dp）：**已下线**（2026-12-23 批次 2 并入
-     * 今日卡）。`workCard()` 与这个常量是未注册死代码，保留到主会话清理。
-     */
+    /** 工资 / 工时卡（4×2）的**设计高度**（dp）：**已下线**（2026-12-23 批次 2 并入
+     * 今日卡）。`workCard()` 与这个常量是未注册死代码，保留到主会话清理。 */
     private const val WORK_CARD_DESIGN_H = 82f
 
     /**
@@ -200,36 +251,72 @@ object WidgetRenderer {
      */
     private const val ADJACENT_PILL_ALPHA = 0.45f
 
-    /**
-     * 月历格的缩放系数。[slotDp] 是**行槽**的高度（含格子卡两侧各 2dp 的外边距）——
-     * 与 App 那个 `cellH` 同一个口径。
-     */
-    private fun cardScale(slotDp: Float): Float =
-        ((slotDp - 4f) / CARD_DESIGN_H).coerceIn(MIN_CARD_SCALE, MAX_CARD_SCALE)
+    /** 系统 fontScale → 受控系数（夹在上下限内，不裸跟随）。 */
+    internal fun systemFontFactor(fontScaleRaw: Float): Float =
+        fontScaleRaw.coerceIn(WIDGET_FONT_SCALE_MIN, WIDGET_FONT_SCALE_MAX)
+
+    /** 统一空间 fit：min(系统字号系数, 宽 fit, 高 fit)，下限仅防除零、不顶出内容。 */
+    private fun fitTogether(f: Float, wScale: Float, availH: Float, fixedH: Float, scalableH: Float): Float =
+        minOf(f, wScale, (availH - fixedH) / scalableH).coerceAtLeast(0.01f)
 
     /**
-     * 按内容可用高算的缩放系数（今日卡用）。[availDp] 是**去掉根内边距之后**能放内容
-     * 的那一段，[designDp] 是「按基准字号自然排布时内容占多高」—— 那个数要**在真机上量**，
-     * 与 App 的 `_cellDesignH = 55` 同一种做法。
-     *
-     * ⚠️ [maxScale] 默认 1.0 —— **今日卡只缩不放**。原因是量出来的：早先在 4×3 上
-     * 行距与徽章盒是写死的、不跟着缩放，字放大就会折行溢出；批次 2 升到 4×4 后
-     * 最坏组合自然高 307dp、可用约 361dp，`fitScale` 仍钳在 1.0（基准字号原样）。
-     *
-     * 桌面外壳是定尺寸、**没有滚动**，溢出就是静默丢内容。所以宁可用 4×4 的余量
-     * 兜住最坏组合，也不让 `fitScale` 把字放大到折行。
+     * 今日卡统一 plan：先按最坏组合（NORMAL）算；空间 fit < 0.85 则依次降档隐藏次要行，
+     * 直到空间 fit ≥ 0.85，仍不够则 MINIMAL。返回的 scale 保证 `fixed + scalable×s ≤ availH`。
+     */
+    internal fun todayScalePlan(fontScaleRaw: Float, cardW: Float, cardH: Float): TodayPlan {
+        val f = systemFontFactor(fontScaleRaw)
+        val availW = cardW - TODAY_CARD_PAD_H
+        val availH = cardH - 2f * TODAY_CARD_PAD_V
+        val wScale = availW / TODAY_CARD_DESIGN_W
+        val normal = fitTogether(f, wScale, availH, TODAY_NORMAL_FIXED_H, TODAY_NORMAL_SCALABLE_H)
+        if (normal >= WIDGET_COMPACT_BELOW) return TodayPlan(normal, TODAY_MODE_NORMAL)
+        val compact = fitTogether(f, wScale, availH, TODAY_COMPACT_FIXED_H, TODAY_COMPACT_SCALABLE_H)
+        if (compact >= WIDGET_COMPACT_BELOW) return TodayPlan(compact, TODAY_MODE_COMPACT)
+        val minimal = fitTogether(f, wScale, availH, TODAY_MINIMAL_FIXED_H, TODAY_MINIMAL_SCALABLE_H)
+        return TodayPlan(minimal, TODAY_MODE_MINIMAL)
+    }
+
+    /** 周条统一 plan：空间极紧（< 0.7）时隐藏周几单字，保日数字与胶囊。 */
+    internal fun weekScalePlan(fontScaleRaw: Float, cardW: Float, cardH: Float): WeekPlan {
+        val f = systemFontFactor(fontScaleRaw)
+        val wScale = (((cardW - WEEK_STRIP_PAD_H) / 7f) - 4f) / WEEK_COL_DESIGN_W
+        val availH = cardH - WEEK_STRIP_PAD_V
+        val normal = fitTogether(f, wScale, availH, WEEK_STRIP_FIXED_H, WEEK_STRIP_TEXT_H)
+        if (normal >= WEEK_STRIP_COMPACT_BELOW) return WeekPlan(normal, false)
+        val tight = fitTogether(f, wScale, availH, WEEK_STRIP_FIXED_H, WEEK_STRIP_TEXT_H_TIGHT)
+        return WeekPlan(tight, true)
+    }
+
+    /** 月历单格统一缩放：宽（单格宽 / 33）与高（(格高 − 固定)/50）取 min，与系统字号系数合并。 */
+    internal fun monthCellScale(fontScaleRaw: Float, cellW: Float, cellH: Float): Float {
+        val f = systemFontFactor(fontScaleRaw)
+        val wScale = cellW / MONTH_CELL_DESIGN_W
+        val hScale = (cellH - MONTH_CELL_FIXED_H) / MONTH_CELL_SCALABLE_H
+        return minOf(f, wScale, hScale).coerceAtLeast(0.01f)
+    }
+
+    /**
+     * 旧 4×2 workCard 死代码专用（未注册、不渲染）；新卡一律走上面三个 plan。
      */
     private fun fitScale(availDp: Float, designDp: Float, maxScale: Float = 1f): Float =
-        (availDp / designDp).coerceIn(MIN_CARD_SCALE, maxScale)
+        (availDp / designDp).coerceAtMost(maxScale).coerceAtLeast(0.01f)
 
     /**
      * 把字号设成「基准 × 缩放」。
      *
-     * ⚠️ **必须 `COMPLEX_UNIT_DIP`**：`COMPLEX_UNIT_SP` 会乘 `fontScale`，那正是这一轮
-     * 要脱开的东西。`dp` 只乘 density。
+     * ⚠️ **必须 `COMPLEX_UNIT_DIP`**：`COMPLEX_UNIT_SP` 会乘 `fontScale` —— 系统字号
+     * 由 [systemFontFactor] 受控夹限后并入统一缩放 `s`，不是裸跟随。
      */
     private fun applyScale(v: RemoteViews, id: Int, baseDp: Float, s: Float) {
         v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, baseDp * s)
+    }
+
+    /** 读启动器给的可用尺寸（dp）。缺省值按 4 列卡实测校准，避免误缩成紧凑档。 */
+    private fun cardSizeDp(context: Context, widgetId: Int, defaultH: Int): Pair<Float, Float> {
+        val opt = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+        val w = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
+        val h = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, defaultH)
+        return w.toFloat() to h.toFloat()
     }
 
     /** WCAG 相对亮度（sRGB 线性化）—— 与 App 的 `AppTokens.contrastRatio` 同一套算式。 */
@@ -285,8 +372,8 @@ object WidgetRenderer {
      */
     private fun monthCellPx(context: Context, widgetId: Int, rows: Int): Pair<Int, Int> {
         val opt = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
-        val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-        val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 320)
+        val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
+        val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, DEFAULT_MONTH_H_DP)
         val density = context.resources.displayMetrics.density
         val cellW = (((wDp - 16) / 7f) - 4f) * density
         val cellH = (((hDp - 16 - 28 - 20) / rows.toFloat()) - 4f) * density
@@ -611,6 +698,11 @@ object WidgetRenderer {
         )
         // 「今天」那一列那块位图的尺寸（见 `stripCellPx` 的 KDoc）。一周只算一次。
         val (colW, colH) = stripCellPx(context, widgetId)
+        // 统一缩放 plan（批次 3）：周条与月历/今日卡同一套受控系统字号 + 宽高 fit。
+        val (weekCardW, weekCardH) = cardSizeDp(context, widgetId, DEFAULT_WEEK_H_DP)
+        val weekPlan = weekScalePlan(context.resources.configuration.fontScale, weekCardW, weekCardH)
+        val s = weekPlan.scale
+        AlarmLog.info(context, "WidgetRenderer week card=${weekCardW.toInt()}x${weekCardH.toInt()} font=${context.resources.configuration.fontScale} s=$s hideWeekday=${weekPlan.hideWeekday}")
 
         for (col in columns.indices) {
             // **先清空再填** —— 这一句是「内容变了之后小组件重影」的修复，见本文件顶部
@@ -659,7 +751,11 @@ object WidgetRenderer {
             }
 
             // 可见性无条件设满：宿主 reapply 时只重放新动作，漏设会保持上一次的状态。
-            c.setViewVisibility(R.id.wg_sc_weekday, android.view.View.VISIBLE)
+            // 极矮卡（tight）隐藏周几单字，保日数字与胶囊（仍保持两态都设满）。
+            c.setViewVisibility(
+                R.id.wg_sc_weekday,
+                if (weekPlan.hideWeekday) android.view.View.GONE else android.view.View.VISIBLE,
+            )
             c.setViewVisibility(R.id.wg_sc_day, android.view.View.VISIBLE)
 
             // 周标题：**单字**，与月历表头同一份（快照顶层 `weekdays`，按周一起算）。
@@ -684,15 +780,15 @@ object WidgetRenderer {
             if (d.hasShift && abbr.isNotEmpty()) {
                 c.setViewVisibility(R.id.wg_sc_pill, android.view.View.VISIBLE)
                 c.setViewVisibility(R.id.wg_sc_abbr, android.view.View.VISIBLE)
-                // 宽度按简称现量（与月历同一支）。**周条没有缩放** —— 字号就是布局里
-                // 那个 10dp（v0.11.23 加 `cardScale` 的是月历，4×1 的周条从头到尾没接它）。
+                // 宽度按简称现量（与月历同一支，粗体同源量宽）。批次 3：周条接入统一缩放 s，
+                // 胶囊简称基准 12dp（与月历一致），位图宽度按 12×s 量。
                 // 今天那列也走淡染：以前转实心是因为淡染压在实心主色块上会糊，
                 // 块改半透明浅底之后那条理由没了。
                 c.setImageViewBitmap(
                     R.id.wg_sc_pill,
                     WidgetChip.tintedChip(
                         d.color,
-                        chipWidthPx(context, abbr, 10f),
+                        chipWidthPx(context, abbr, 12f * s),
                         dpToPx(context, 18),
                     ),
                 )
@@ -713,6 +809,10 @@ object WidgetRenderer {
             } else {
                 c.setViewVisibility(R.id.wg_sc_extra_dot, android.view.View.GONE)
             }
+            // 统一字阶 × 同一个 s：周几 12 / 日数字 13 粗体 / 简称 12 粗体（布局初值同档）。
+            applyScale(c, R.id.wg_sc_weekday, 12f, s)
+            applyScale(c, R.id.wg_sc_day, 13f, s)
+            applyScale(c, R.id.wg_sc_abbr, 12f, s)
 
             v.addView(columns[col], c)
         }
@@ -809,6 +909,24 @@ object WidgetRenderer {
         // 显示哪个月见 `displayedMonth` 的注释（锚点在盘上、但画不出来时按没设处理）。
         val firstOfMonth = displayedMonth(context, widgetId, snap)
 
+        // 网格起点 / 当月可见行数 / 格子像素尺寸：整月只算一次（`monthCellPx` 里那次
+        // `getAppWidgetOptions` 是一次 binder IPC，绝不能放进 42 格循环）。
+        val leading = firstOfMonth.dayOfWeek.value - 1   // 周一 = 1 → 前导天数
+        val gridStart = firstOfMonth.minusDays(leading.toLong())
+        val cellRows = monthGridRows(snap, gridStart)
+        val (cellW, cellH) = monthCellPx(context, widgetId, cellRows)
+
+        // 统一缩放（批次 3）：月历整卡所有字（标题/箭头/周几/格内日·胶囊·农历）共用同一个 s，
+        // 不再只按行槽高放大到 1.25。格子尺寸取上面那一份（px → dp）。
+        val (mCardW, mCardH) = cardSizeDp(context, widgetId, DEFAULT_MONTH_H_DP)
+        val cellDensity = context.resources.displayMetrics.density
+        val monthScale = monthCellScale(
+            context.resources.configuration.fontScale,
+            cellW / cellDensity,
+            cellH / cellDensity,
+        )
+        AlarmLog.info(context, "WidgetRenderer month card=${mCardW.toInt()}x${mCardH.toInt()} rows=$cellRows cell=${cellW}x$cellH font=${context.resources.configuration.fontScale} s=$monthScale")
+
         // ── 标题行：‹ 月份 › ──
         val title = snap.months.firstOrNull {
             it.y == firstOfMonth.year && it.m == firstOfMonth.monthValue
@@ -821,6 +939,10 @@ object WidgetRenderer {
             v.setTextViewText(R.id.wg_m_title, title.title)
             themedColor(v, R.id.wg_m_title, system, dark, mutedLight, mutedNight)
         }
+        // 月历标题行 / 周几行也接入同一缩放（批次 3）：标题 16 粗体、箭头 16、周几 12。
+        applyScale(v, R.id.wg_m_title, 16f, monthScale)
+        applyScale(v, R.id.wg_m_prev, 16f, monthScale)
+        applyScale(v, R.id.wg_m_next, 16f, monthScale)
         // **箭头永远设点击**，哪怕那一侧没得翻：`RemoteViews` 的 `reapply` 只重放
         // **新的**动作串，**没有任何办法撤掉上一次设过的点击**（与 v0.9.9 那条
         // `removeAllViews` 同源：宿主会复用已在的那棵视图树）。所以「到头了」由
@@ -857,34 +979,23 @@ object WidgetRenderer {
                 v.setTextViewText(wdIds[i], text)
                 themedColor(v, wdIds[i], system, dark, mutedLight, mutedNight)
             }
+            applyScale(v, wdIds[i], 12f, monthScale)
         }
 
         // ── 42 格：从「该月 1 日所在周的周一」起**连续** 42 天 ──
         //
         // 月头月尾那几格因此画的是**相邻月份**的日子，整张卡读起来是一段连续的日子。
         // 窗口外的格仍然 GONE —— 「相邻月」（有数据、照画）与「没数据」（挖空）是两回事。
-        val leading = firstOfMonth.dayOfWeek.value - 1   // 周一 = 1 → 前导天数
-        val gridStart = firstOfMonth.minusDays(leading.toLong())
         val slotIds = IntArray(42) { i ->
             context.resources.getIdentifier("wg_m_slot${i + 1}", "id", context.packageName)
         }
-        // 「今天」那块块的位图尺寸要按**当月真实可见行数**反推（5 行月与 6 行月的
-        // 格子高差约 18%）。整月只算一次 —— 它里面那次 `getAppWidgetOptions` 是
-        // 一次 binder IPC，放进 42 格的循环里就是每次渲染 42 次。
-        val cellRows = monthGridRows(snap, gridStart)
-        val (cellW, cellH) = monthCellPx(context, widgetId, cellRows)
+        // 格子尺寸 `cellW / cellH` 已在函数开头、42 格循环之外算好（见那里注释）。
 
-        // 字号按格子尺寸缩放（见 `cardScale`）。`monthCellPx` 给的是**格子卡**的高
-        // （行槽减去上下各 2dp 的外边距），加回那 4dp 才是 App 那个 `cellH` 的口径。
-        // 42 格共用同一个 s —— 尺寸在循环外算一次，别按格子算（那会把位图缓存冲爆）。
-        val cellDensity = context.resources.displayMetrics.density
-        val cellScale = cardScale(cellH / cellDensity + 4f)
-
-        // 胶囊位图的**高度**：基准 18dp × 缩放，42 格共用一个。
-        // **宽度不在这里算** —— 它按各格的简称现量（`chipWidthPx`），见下面那段。
-        val pillH = (18f * cellScale * cellDensity).toInt().coerceAtLeast(1)
-        // 简称的字号（= `design_tokens.cellShift` 的基准 12 × 缩放），量宽时要用它。
-        val chipTextDp = 12f * cellScale
+        // 42 格共用同一个 s = monthScale（循环外算一次 —— 别按格子算，会把位图缓存冲爆）。
+        // 胶囊位图的**高度**按同一 s 缩放（18dp × s）；**宽度**按各格简称现量（`chipWidthPx`，
+        // 粗体同源），量宽字号 = `design_tokens.cellShift` 基准 12 × s。
+        val pillH = (18f * monthScale * cellDensity).toInt().coerceAtLeast(1)
+        val chipTextDp = 12f * monthScale
 
         for (slot in 0 until 42) {
             // 先清空再填，理由与 `weekStrip` 那处逐字相同（含放在循环开头而非 addView
@@ -960,9 +1071,9 @@ object WidgetRenderer {
             // 三个字号一起按格子缩放。基准数与 `widget_month_cell.xml` 里的初值、
             // 以及 `design_tokens.dart` 的三个令牌**三处同源**：
             //   日数字 = cellDateSm 13 / 胶囊字 = cellShift 12 / 农历 = tinyLabel 11
-            applyScale(c, R.id.wg_mc_day, 13f, cellScale)
-            applyScale(c, R.id.wg_mc_abbr, 12f, cellScale)
-            applyScale(c, R.id.wg_mc_lunar, 11f, cellScale)
+            applyScale(c, R.id.wg_mc_day, 13f, monthScale)
+            applyScale(c, R.id.wg_mc_abbr, 12f, monthScale)
+            applyScale(c, R.id.wg_mc_lunar, 11f, monthScale)
             // 三种字色：今天**不再**走 `onSolidInk` —— 半透明块是**浅底**，
             // 而 `onSolidInk` 对 teal / orange 会给白字，白压浅底读不出来
             // （静默：默认那颗蓝是对的，只有换到浅主色才现形）。
@@ -1069,8 +1180,8 @@ object WidgetRenderer {
      */
     private fun stripCellPx(context: Context, widgetId: Int): Pair<Int, Int> {
         val opt = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
-        val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-        val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 40)
+        val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
+        val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, DEFAULT_WEEK_H_DP)
         val density = context.resources.displayMetrics.density
         val cellW = (((wDp - 16) / 7f) - 4f) * density
         val cellH = (hDp - 6) * density
@@ -1241,16 +1352,17 @@ object WidgetRenderer {
         val mutedLight = context.getColor(R.color.wg_muted_light)
         val mutedNight = context.getColor(R.color.wg_muted_dark)
 
-        // 字号按**卡内可用高**缩放（今日卡没有「格子」，用的是整张卡能放内容的那一段）。
-        // 可用高 = 宿主给的卡高 − 布局根上下内边距（`TODAY_CARD_PAD_V` × 2，2026-12-23
-        // 批次 2 从 22 收到 16，与 widget_today_card.xml 的 paddingTop/Bottom 同源）。
-        // ⚠️ **徽章那三个文字不参与缩放**（今天 / N 项待办 / 已调班）：它们的盒子是
-        // 写死的 52/84/96dp，而改容器尺寸的 `setViewLayoutWidth` 要 API 31（本仓
-        // minSdk 26）—— 字放大了盒子不动就会挤。见规格 §8。
-        val cardH = AppWidgetManager.getInstance(context)
-            .getAppWidgetOptions(widgetId)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-        val s = fitScale(cardH - 2f * TODAY_CARD_PAD_V, TODAY_CARD_DESIGN_H)
+        // 统一缩放 plan（批次 3）：可用宽高来自启动器 options（缺省按 4 列实测校准），
+        // 系统 fontScale 受控夹限后并入同一个 s；空间不够时依次降档隐藏次要内容
+        // （COMPACT：隐藏其他班组 + 用户备注；MINIMAL：再隐藏农历），保证
+        // 「本月统计 + 工作块（含发薪/预计工资）」不裁、不溢出。所有文字（含徽章、
+        // 班组胶囊嵌套文字）共用同一个 s。
+        val (cardW, cardH) = cardSizeDp(context, widgetId, DEFAULT_TODAY_H_DP)
+        val todayPlan = todayScalePlan(context.resources.configuration.fontScale, cardW, cardH)
+        val s = todayPlan.scale
+        val availW = cardW - TODAY_CARD_PAD_H
+        val density = context.resources.displayMetrics.density
+        AlarmLog.info(context, "WidgetRenderer today card=${cardW.toInt()}x${cardH.toInt()} font=${context.resources.configuration.fontScale} s=$s mode=${todayPlan.mode}")
 
         // 日期/班次/时间/色点一律取 `days[todayIndex]` 而**不是** `todayCard` ——
         // `days[]` 会被原生对表右移、永远是对的；`todayCard` 不会。
@@ -1315,7 +1427,7 @@ object WidgetRenderer {
         // 今日卡（批次 2 起 4×4）比原来的紧凑档高出约 95dp 以上，多出来的地方要放**真内容**：
         // 换用 `LunarInfo.fullDescription`（App 完整版信息卡用的就是它），
         // 因此布局里那行是 maxLines="2"。
-        if (stale) {
+        if (stale || todayPlan.mode == TODAY_MODE_MINIMAL) {
             v.setViewVisibility(R.id.wg_tc_lunar, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_lunar, android.view.View.VISIBLE)
@@ -1373,18 +1485,29 @@ object WidgetRenderer {
             extraLabel.isNullOrEmpty() -> baseNote
             else -> baseNote + " · " + extraLabel
         }
-        if (shiftNoteText.isNullOrEmpty()) {
+        // 「已调班」徽章是否显示（比备注优先：徽章是固定 96dp 盒子，不能被备注挤出卡外）。
+        val showAdjusted = !(stale || !tc.adjusted)
+        // 横向预算（批次 3）：备注是班次行里唯一可截断的次要文字。给它的 maxWidth 扣掉
+        // 圆点 12 + 班次名边距 6 + 班次名实宽 + 备注边距 8 +（徽章边距 6 + 盒宽 96）。
+        // TextView.setMaxWidth 是普通公开方法，RemoteViews.setInt 反射可用（minSdk 26）；
+        // 超出的部分按布局里的 ellipsize="end" 显示省略号，徽章保持完整、不裁字。
+        val badgeReservePx = if (showAdjusted) dpToPx(context, 6) + dpToPx(context, 96) else 0
+        val noteMaxPx = (availW * density).toInt() - dpToPx(context, 12) - dpToPx(context, 6) -
+            textWidthPx(context, shiftTitle, 18f * s, true).toInt() - dpToPx(context, 8) -
+            badgeReservePx - (2f * density).toInt()
+        if (shiftNoteText.isNullOrEmpty() || noteMaxPx < dpToPx(context, 24)) {
             v.setViewVisibility(R.id.wg_tc_note, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_note, android.view.View.VISIBLE)
             v.setTextViewText(R.id.wg_tc_note, shiftNoteText)
+            v.setInt(R.id.wg_tc_note, "setMaxWidth", noteMaxPx)
             themedColor(v, R.id.wg_tc_note, system, dark, mutedLight, mutedNight)
         }
 
         // 「已调班」徽章：底色跟当天班次色走（与 App 信息卡的 `_adjustedBadge` 同源）。
         // 与色条/色点一致地**回落**：休班日 `d.color` 是 Dart 侧的 `shift?.color ?? 0`
         // = 0（全透明），直接用会得到一个占 96dp 却什么也看不见的徽章。
-        if (stale || !tc.adjusted) {
+        if (!showAdjusted) {
             v.setViewVisibility(R.id.wg_tc_adj_wrap, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_adj_wrap, android.view.View.VISIBLE)
@@ -1420,7 +1543,7 @@ object WidgetRenderer {
         // `wg_tc_user_note` 这个 id —— `RemoteViews` 的各条动作在宿主侧对
         // `findViewById` 为 null 的视图都是空操作（不抛），这里不额外做存在性判断
         // （渲染端拿不到宿主视图树；`RemoteViews` 也没有查询控件的能力）。
-        if (d.note.isNullOrEmpty()) {
+        if (d.note.isNullOrEmpty() || todayPlan.mode != TODAY_MODE_NORMAL) {
             v.setViewVisibility(R.id.wg_tc_user_note, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_user_note, android.view.View.VISIBLE)
@@ -1434,14 +1557,21 @@ object WidgetRenderer {
             R.id.wg_tc_crew_slot1, R.id.wg_tc_crew_slot2,
             R.id.wg_tc_crew_slot3, R.id.wg_tc_crew_slot4,
         )
-        if (crews.isEmpty()) {
+        if (crews.isEmpty() || todayPlan.mode != TODAY_MODE_NORMAL) {
+            // 紧凑档（COMPACT / MINIMAL）整行隐藏 —— 最低优先级的次要内容，两个方向都设满；
+            // 槽位容器仍要清空（宿主 reapply 的纪律，与 `weekStrip` 同）。
             v.setViewVisibility(R.id.wg_tc_crew_row, android.view.View.GONE)
+            for (slot in crewSlots.indices) v.removeAllViews(crewSlots[slot])
         } else {
             v.setViewVisibility(R.id.wg_tc_crew_row, android.view.View.VISIBLE)
             // 行首那个「其他班组」标签。它是一行里的**零号槽位**，所以只设一次，
             // 不参与下面按槽位循环（循环只清 4 个 crew_slot）。
             v.setTextViewText(R.id.wg_tc_crew_label, snap.otherCrews)
             themedColor(v, R.id.wg_tc_crew_label, system, dark, mutedLight, mutedNight)
+            // 横向预算：标签宽 + 每颗胶囊（8dp 间距 + 粗体量宽）。放不下的胶囊宁可后面几颗
+            // 隐藏（GONE），也不让 LinearLayout 把它们挤成省略号/不可见（批次 3 不裁字）。
+            var usedPx = textWidthPx(context, snap.otherCrews, 12f * s, false)
+            val availPx = availW * density
             for (slot in crewSlots.indices) {
                 // 先清空再填，理由与 `weekStrip` 那处逐字相同。
                 v.removeAllViews(crewSlots[slot])
@@ -1449,17 +1579,25 @@ object WidgetRenderer {
                     v.setViewVisibility(crewSlots[slot], android.view.View.GONE)
                     continue
                 }
-                v.setViewVisibility(crewSlots[slot], android.view.View.VISIBLE)
                 val crew = crews[slot]
+                val crewText = "${crew.name} ${crew.abbr}"
+                val chipW = crewChipWidthPx(context, crewText, 12f * s)
+                val needPx = 8f * density + chipW
+                if (usedPx + needPx > availPx) {
+                    v.setViewVisibility(crewSlots[slot], android.view.View.GONE)
+                    continue
+                }
+                usedPx += needPx
+                v.setViewVisibility(crewSlots[slot], android.view.View.VISIBLE)
                 val chip = RemoteViews(context.packageName, R.layout.widget_crew_chip)
                 // 胶囊底：App `_otherCrewChips` 的同款（14% 淡染 + 45% 描边），
-                // 宽度按「组名 + 简称」现量 —— 见 `crewChipWidthPx` 的 KDoc。
+                // 宽度按「组名 + 简称」粗体现量 —— 见 `crewChipWidthPx` 的 KDoc。
                 // 高 22dp 与 `wg_tc_crew_row` 同高（`tintedChip` 的圆角取高的一半）。
                 chip.setImageViewBitmap(
                     R.id.wg_cc_bg,
                     WidgetChip.tintedChip(
                         crew.color,
-                        crewChipWidthPx(context, "${crew.name} ${crew.abbr}"),
+                        chipW,
                         dpToPx(context, 22),
                     ),
                 )
@@ -1467,10 +1605,11 @@ object WidgetRenderer {
                     R.id.wg_cc_dot,
                     WidgetChip.circle(crew.color, dpToPx(context, 8)),
                 )
-                chip.setTextViewText(R.id.wg_cc_text, "${crew.name} ${crew.abbr}")
+                chip.setTextViewText(R.id.wg_cc_text, crewText)
+                applyScale(chip, R.id.wg_cc_text, 12f, s)
                 // 文字色固定走 muted：胶囊底是 14% 淡染、卡片底近不透明，两者都够对比度。
                 // 这里**有意偏离** App 的 `AppTokens.inkFor` —— 那套「按底色算可读色」要
-                // luminance 计算，为一行 11sp 的小字在原生复刻一份不值当，而快照里也没有
+                // luminance 计算，为一行 12dp 的小字在原生复刻一份不值当，而快照里也没有
                 // 现成的对比色可拿。
                 themedColor(chip, R.id.wg_cc_text, system, dark, mutedLight, mutedNight)
                 v.addView(crewSlots[slot], chip)
@@ -1549,13 +1688,19 @@ object WidgetRenderer {
             val salaryText = work.salaryText
             val salaryFresh = !salaryText.isNullOrEmpty() &&
                 work.salaryMonth == nowDate.year * 100 + nowDate.monthValue
+            // 同一行里「预计工资」优先级高于发薪日文案：两者并排时若超出可用宽，隐藏
+            // 发薪日、保住工资金额完整（单行 ellipsize 会先裁掉右端金额）。用粗体同源量宽。
+            val dropPayday = salaryFresh && paydayText != null &&
+                textWidthPx(context, paydayText, 12f * s, false) +
+                dpToPx(context, 12) +
+                textWidthPx(context, salaryText ?: "", 13f * s, false) > availW * density
             if (paydayText == null && !salaryFresh) {
                 v.setViewVisibility(R.id.wg_tc_work_pay_row, android.view.View.GONE)
                 v.setViewVisibility(R.id.wg_tc_work_payday, android.view.View.GONE)
                 v.setViewVisibility(R.id.wg_tc_work_salary, android.view.View.GONE)
             } else {
                 v.setViewVisibility(R.id.wg_tc_work_pay_row, android.view.View.VISIBLE)
-                if (paydayText == null) {
+                if (paydayText == null || dropPayday) {
                     v.setViewVisibility(R.id.wg_tc_work_payday, android.view.View.GONE)
                 } else {
                     v.setViewVisibility(R.id.wg_tc_work_payday, android.view.View.VISIBLE)
@@ -1579,20 +1724,27 @@ object WidgetRenderer {
         // `AppTokens.microText` / `microLabel` —— 原来是 11，比 App 与这张卡自己的
         // 「本月统计」都小一档（2026-10-16 用户真机反馈），由
         // `widget_today_card_guard_test.dart` 对着 Dart 令牌盯住两边不跑偏。
+        // 统一字阶（批次 3，见 docs/decisions/widget.md 字阶表）：日期 22 粗 / 农历 14 /
+        // 班次 18 粗 / 备注·时间·用户备注 13 / 徽章 11 / 班组·统计·标签 12 /
+        // 工作块：状态 13、倒计时 18 粗、工时值 16 粗、工时标签 12、发薪 12、工资 13。
+        // 所有文字（含三个徽章与班组胶囊嵌套文字）共用同一个 s。
         applyScale(v, R.id.wg_tc_date, 22f, s)
+        applyScale(v, R.id.wg_tc_today_text, 11f, s)
+        applyScale(v, R.id.wg_tc_todo_text, 11f, s)
+        applyScale(v, R.id.wg_tc_adj_text, 11f, s)
         applyScale(v, R.id.wg_tc_lunar, 14f, s)
         applyScale(v, R.id.wg_tc_shift, 18f, s)
         applyScale(v, R.id.wg_tc_note, 13f, s)
         applyScale(v, R.id.wg_tc_time, 13f, s)
-        applyScale(v, R.id.wg_tc_user_note, 12f, s)
+        applyScale(v, R.id.wg_tc_user_note, 13f, s)
         applyScale(v, R.id.wg_tc_crew_label, 12f, s)
         applyScale(v, R.id.wg_tc_tally, 12f, s)
-        applyScale(v, R.id.wg_tc_work_status, 12f, s)
-        applyScale(v, R.id.wg_tc_work_chrono, 16f, s)
+        applyScale(v, R.id.wg_tc_work_status, 13f, s)
+        applyScale(v, R.id.wg_tc_work_chrono, 18f, s)
         applyScale(v, R.id.wg_tc_work_hours_label, 12f, s)
-        applyScale(v, R.id.wg_tc_work_hours, 14f, s)
+        applyScale(v, R.id.wg_tc_work_hours, 16f, s)
         applyScale(v, R.id.wg_tc_work_payday, 12f, s)
-        applyScale(v, R.id.wg_tc_work_salary, 12f, s)
+        applyScale(v, R.id.wg_tc_work_salary, 13f, s)
 
         return v
     }

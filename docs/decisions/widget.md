@@ -56,3 +56,52 @@
   - **内边距与 fitScale**：`widget_today_card.xml` 上下 padding 22 → **16dp**（4dp 栅格，右边距 22 不动），`WidgetRenderer.TODAY_CARD_PAD_V = 16f` 与 XML 同源，`renderTodayCard` 改为 `fitScale(cardH - 2f * TODAY_CARD_PAD_V, TODAY_CARD_DESIGN_H)`（`maxScale=1.0` 只缩不放）。
   - **今日卡 4×3 → 4×4（真机实测触发）**：2026-12-23 在 Redmi K90 Pro Max（1200×2608 @480dpi = 3×，系统字号 1.0，深色档）用合成「最坏组合」快照（2 行农历 + 2 行备注 + 4 个班组 + 已调班 + 今天有班 + 工作块含本月工时/发薪/预计工资；`work/adb` 截图存 `work/notes/widget-b2/`）实测：4×3 卡高 **291.3dp**、收内边距后仍装不下——自然内容高 **307.4dp**（按行盒逐段量：日期 24 + 农历 16+32.7 + 班次 16+24 + 时间 8+14.7 + 备注 8+27.3 + 班组 16+22 + 统计 14+14.7 + 工作块 12+18.7+4+16.7+4+14.7），「距下班」倒计时被卡底切掉，工时/发薪/工资三行不可见；4×1 周条卡高 87.0dp ⇒ 每多一行约 +102.2dp ⇒ 4×4 卡高约 **393.5dp**、可用约 **361.5dp**（余约 54dp）。故 `widget_today_info.xml` 改 `targetCellHeight="4"` / `minHeight="250dp"`（70×4−30），`TODAY_CARD_DESIGN_H = 307f`，预览 `widget_preview_today*.xml` 同步 4×4 示意。**旧今日卡实例在桌面上仍是旧 4×3 格子尺寸（`resizeMode="none"`，改 info 不会把旧实例撑大），升级后需删卡重加重今日卡**。
   - **下线 4×2「工资 / 工时」**：`AndroidManifest.xml` 移除 `WorkWidgetProvider` receiver；`ShiftWidgets.PROVIDERS` 只留三张卡；`variantOf` 的 `else` 改为 `error(...)`（不再静默映射到 WORK）；`WidgetRenderer.render` 的 `WORK` 分支只做占位兜底、不再调 `workCard`。**不删文件**：`WorkWidgetProvider.kt`、`widget_work_info.xml`、`widget_work_card.xml`、`widget_preview_work*.xml`、`WidgetRenderer.workCard`/`WORK_CARD_DESIGN_H`、`WidgetVariant.WORK`、`strings widget_work_name`（中英）保留为未注册死代码/死资源，待主会话删除；桌面旧 4×2 实例会失效，需删卡重加。护栏：`widget_work_card_guard_test` 改写为今日卡工作/工资块护栏（继续守同名文件），`widget_fixed_cards_guard_test`（3 provider / 3 info / manifest 无 Work）、`widget_font_scale_guard_test`（`kWidgetLayouts` 10→9 移除 `work_card`）、`widget_today_card_guard_test`（主班次接入 + padding/fitScale）、`widget_cell_block_guard_test`（多轨圆点）、`widget_today_card_staleness_test`（工作字段按日烘焙）、`widget_snapshot_test`（英文单复数）。
+
+- **统一字阶 + 统一自适应缩放 + 受控跟随系统字号 + 紧凑降级（2026-12-23，桌面小组件整改批次 3）**：
+  - **统一字阶表（三张现役卡唯一出处；由 `widget_font_scale_guard_test.dart` 逐项核布局 dp / 静态粗体 / `applyScale` 基准）**：
+
+    | 角色 | dp | 字重 | 用在哪 |
+    |---|---|---|---|
+    | 日期 | 22 | bold | `wg_tc_date` |
+    | 班次名 / 倒计时 | 18 | bold | `wg_tc_shift` / `wg_tc_work_chrono` |
+    | 月历标题 / 翻月箭头 | 16 | 标题 bold、箭头 normal | `wg_m_title` / `wg_m_prev` / `wg_m_next` |
+    | 工时值 | 16 | bold | `wg_tc_work_hours` |
+    | 今日农历 | 14 | normal | `wg_tc_lunar` |
+    | 备注 / 时间（含用户备注、工作状态） | 13 | normal | `wg_tc_note` / `wg_tc_time` / `wg_tc_user_note` / `wg_tc_work_status` |
+    | 预计工资 | 13 | normal | `wg_tc_work_salary` |
+    | 日期数字（周条 + 月历格） | 13 | bold | `wg_sc_day` / `wg_mc_day` |
+    | 周几（周条 + 月历表头） | 12 | normal | `wg_sc_weekday` / `wg_m_wd1..7` |
+    | 胶囊简称（周条 + 月历格） | 12 | bold | `wg_sc_abbr` / `wg_mc_abbr` |
+    | 班组标签 / 胶囊文字 / 本月统计 / 工时标签 / 发薪 | 12 | 胶囊文字 bold，其余 normal | `wg_tc_crew_label` / `wg_cc_text` / `wg_tc_tally` / `wg_tc_work_hours_label` / `wg_tc_work_payday` |
+    | 月历农历 | 11 | normal | `wg_mc_lunar` |
+    | 徽章文字 | 11 | normal | `wg_tc_today_text` / `wg_tc_todo_text` / `wg_tc_adj_text` |
+
+    **字重只写布局静态 `android:textStyle="bold"`，Kotlin 禁止反射 `setTypeface`**（宿主进程抛 `ActionException`）。`chipWidthPx` 与 `crewChipWidthPx` 的量宽 `Paint` 同步 `Typeface.DEFAULT_BOLD`（胶囊简称与班组胶囊文字都是粗体），文本字号传入「基准 × 统一缩放 s」；护栏断言两者同源，避免位图窄于文字裁字。
+  - **统一缩放公式**（`WidgetRenderer` 顶部常量 + `systemFontFactor` / `todayScalePlan` / `weekScalePlan` / `monthCellScale`；旧的 `cardScale` / `MIN_CARD_SCALE` / `MAX_CARD_SCALE(1.25)` 已删，月历不再放大到 1.25）：
+    - 基础字号仍是 dp（`COMPLEX_UNIT_DIP`，只乘 density）；系统 `configuration.fontScale` 只**受控跟随**：`f = fontScale.coerceIn(0.9, 1.2)`；
+    - 每张卡同一套 `s = min(f, wScale, hScale)`，全卡所有文字（含徽章、班组胶囊嵌套文字、周条、月历标题/周几）共用一个 s；
+    - 高度按两段建模：`fixed + scalable × s ≤ availH` ⇒ `hScale = (availH − fixed) / scalable`（fixed = 不随字号变的行距/固定盒，scalable = 文字行盒之和）。**没有向上钳位也没有会把内容顶出卡的下限**；放大只来自 f ≤ 1.2，空间只缩不放；
+    - 启动器 options 真机校准（Redmi K90 Pro Max，1200×2608 @480dpi = 3×，2026-12-23）：`OPTION_APPWIDGET_MIN_WIDTH = 351`（三张 4 列卡），`MIN_HEIGHT`：周条 **89** / 今日卡 **396** / 月历 **498**（物理卡实测宽 341.7、高 87.0 / 393.5；缺省常量 `DEFAULT_CARD_W_DP=351`、`DEFAULT_WEEK_H_DP=89`、`DEFAULT_TODAY_H_DP=396`、`DEFAULT_MONTH_H_DP=498`，避免 options 缺失时误缩成紧凑档）。
+    - 设计基准：今日卡 `TODAY_CARD_PAD_H=42`（竖条 6 + marginStart 14 + paddingRight 22）、`TODAY_CARD_PAD_V=16`、`TODAY_CARD_DESIGN_W=260`（最宽固定行自然宽约 246–266，允许约 1.19 放大），竖向 NORMAL fixed 124（行距 98 + 班组行盒 22 + 安全余量 4）/ scalable 201（基准自然高约 **321dp**，新字阶实测推算；批次 2 的 307.4dp 为旧字阶历史值）。周条 `WEEK_COL_DESIGN_W=33`、fixed 25（胶囊盒 18 + 外边距 5 + 余量 2）/ text 38；月历单格 `MONTH_CELL_DESIGN_W=33`、fixed 7 / scalable 50（即旧 55dp 设计高）。真机日志以 `AlarmLog.info` 输出 `WidgetRenderer <card> card=WxH font=… s=… mode=…`（Logcat 可查）。
+  - **紧凑降级**（今日卡，空间 fit 判定；始终保留日期、班次、时间、**本月统计**、**工作块全部三行：状态/倒计时、本月工时、发薪 + 预计工资**）：
+    - NORMAL：全部显示；NORMAL 空间 fit < `WIDGET_COMPACT_BELOW=0.85` → COMPACT；
+    - COMPACT（fixed 78 / scalable 171.4）：隐藏「其他班组」整行 + 用户备注（两处双向 GONE/VISIBLE，并仍清空槽位）；COMPACT fit < 0.85 → MINIMAL；
+    - MINIMAL（fixed 62 / scalable 138.7）：再隐藏农历；s 为 MINIMAL fit（仍受 f 和 wScale 约束）。
+    - 周条：空间 fit < `WEEK_STRIP_COMPACT_BELOW=0.7` 时隐藏周几单字（`WEEK_STRIP_TEXT_H_TIGHT=21`），保日数字与胶囊；两态都设满可见性。
+    - **横向预算**（不裁字）：班组胶囊按「其他班组标签实宽 + 8dp 间距 + 粗体胶囊宽」放入、放不下的槽位 GONE（旧版会被 `LinearLayout` 挤扁/不可见）；班次备注用 `setInt("setMaxWidth", noteMaxPx)`（扣圆点 12 + 6 + 班次名粗体实宽 + 8 +（徽章 6+96 若显示）+ 2dp）让「已调班」徽章保持完整、备注按 `ellipsize="end"` 省略；工作块发薪/工资同行放不下时隐藏发薪日保金额（金额优先级高）。
+  - **Android <12 / 短卡处理（批次 2 审查遗留）**：`widget_today_info.xml` minHeight=250dp（可用高 250−32=218）时，旧公式 fit=(218−0)/307≈0.71 被 0.85 下限钳住→内容约 293dp 裁底；新模型在 250dp 高下 NORMAL/COMPACT fit 均 < 0.85 → 进入 MINIMAL，s=min(f, wScale, (218−62)/138.7≈1.12)，渲染高=62+138.7×s ≤ 218，不裁；旧 4×3 实例实高 291.3dp（可用 259.3）→ COMPACT，s=min(f, …, (259.3−78)/171.4≈1.06)→默认字号 1.0，字不缩小只隐藏班组行与用户备注；周条 4×1 40dp（可用 34）→ 隐藏周几，s=(34−25)/21≈0.43，渲染高 34dp 不溢出（字很小但该尺寸本就是元数据下限，真机 4×1 约 87dp 正常 s=1.0/大字号 1.2）。数学不变量由 `widget_font_scale_guard_test.dart` 重算常量并遍历 250–520dp × 字号 0.85–2.0 断言渲染高 ≤ 可用高。
+  - **系统字号受控跟随 + 真机矩阵**（Redmi K90 Pro Max，合成最坏快照 2 行农历 + 2 行备注 + 4 班组 + 已调班 + 工作块含金额；截图 `work/notes/widget-b3/<zh|en>_f<scale>_top.png`，日志 `log_*.txt`；en 合成快照的字阶/宽度实测，out 中 12月23日/本月统计因合成脚本未替换为英文而保留中文）：
+
+    | font_scale | 今日卡 s / 档位 | 周条 s | 月历 s | 可见结果 |
+    |---|---|---|---|---|
+    | 0.85 | 0.9 / NORMAL | 0.9 | 0.9 | 全行显示，整体略小 |
+    | 1.0 | 1.0 / NORMAL | 1.0 | 1.0 | 全行显示；4 班组时第 4 颗隐藏（3 颗完整） |
+    | 1.15 | 1.15 / NORMAL | 1.15 | 1.15 | 全行显示；备注省略号、徽章完整；3 颗班组 |
+    | 1.3 | 1.188 / NORMAL | 1.188 | 1.2 | 全行显示不溢出（宽高先卡住） |
+    | 2.0 | 1.188 / NORMAL | 1.188 | 1.2 | 同 1.3（f 上限 1.2，再受空间 fit 约束） |
+
+    - 实测 **MIUI 桌面在 `settings put system font_scale` 变化后会重新触发 provider 的 onUpdate**（logcat 可见 `updateAppWidgetInstanceLocked … from uid: 10287` 及新的 `WidgetRenderer … s=…`），三张卡随之按新 s 重渲染，无需改 manifest。AOSP 侧不保证有这条：App 进程活着时 `MainActivity` 的运行时 `ACTION_CONFIGURATION_CHANGED` 接收器（原主题兜底）会 `ShiftWidgets.refreshAll`；进程不在时等下一次刷新触发点（跨天/班次边界/数据变化/重加）。**不新增 manifest 声明**（隐式广播收不到，已踩过）。
+    - 已知平台边界：`widget_month_card.xml` 外层的标题静态粗体只在宿主 inflate 时生效（外层布局只 inflate 一次）——已有月历实例升级后若没重启桌面/删卡重加，标题字号会由 `applyScale` 更新但粗体要等重新 inflate；今日卡内层与周条/月历格子都是每次 `removeAllViews + addView` 重新 inflate，不受此限。
+  - **审查遗留处置**：① `widget_fixed_cards_guard_test.dart` 的 manifest 与 info.xml 断言先 `_stripXmlComments` 再断言，并加自证（注释里的 `WorkWidgetProvider` 不算）；② `WidgetStore.Day.resolvedIsRest` 无调用方已删除（渲染按 `hasShift` + 主班次名判休班/空白表），护栏同步为「不许再加回来」，`mainIsRest` 字段仍解析保留为协议对齐；③ 帮助文案仍写四张卡/4×3/4×2 留批次 5；④ 4×4 实卡：本批构建安装后设备上今日卡实例实测已是 4×4 物理尺寸（option 351×396），已截图确认（zh/restored_view）；新实例删卡重加仍由用户/主会话按需目视。
+  - **未在真机逐帧验证的项**：COMPACT / MINIMAL 档位在真机上未实测出图（本机今日卡是 4×4，options 恒 351×396 → 始终 NORMAL；降级仅由纯函数护栏 + 静态布局验证）；月历在 1.15/1.2 只拿到渲染日志与数学验证（截屏脚本里强制重启桌面后无法用 adb swipe 滚动桌面到卡片下方，1.0 截图已确认布局）；Android <12 小格设备无实机。以上均为数学/静态验证，需真机时再补视觉确认。
+  - 守门：`widget_font_scale_guard_test.dart`（原 3 条 → 10 条：自证清单、无 sp、DIP、字阶表、粗体量宽、月历上限删除、纯函数全区间不变量、紧凑降级、options 校准、横向预算）；`widget_today_card_guard_test` / `widget_work_card_guard_test` / `widget_fixed_cards_guard_test` 同步。全量用例 1944 → **1951**（ci.yml `EXPECTED_TESTS` 1951）。

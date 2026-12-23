@@ -37,6 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="13dp"
+            android:textStyle="bold"
             android:maxLines="1" />
 
         <FrameLayout
@@ -67,6 +68,7 @@
                 android:paddingHorizontal="4dp"
                 android:gravity="center"
                 android:textSize="12dp"
+                android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </FrameLayout>

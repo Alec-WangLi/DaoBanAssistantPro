@@ -112,9 +112,9 @@ object WidgetStore {
         val resolvedTimeRange: String?
             get() = if (hasMainFields) mainTimeRange else timeRange
 
-        /** 主班次是否休班；旧快照缺键才回退 `isRest`（旧语义是「全轨都休」）。 */
-        val resolvedIsRest: Boolean
-            get() = mainIsRest ?: isRest
+        // 批次 3：原先这里有个 `resolvedIsRest`（mainIsRest ?: isRest），但渲染器没有任何
+        // 调用方（「休班 vs 空白表」按 hasShift + resolvedShiftName 判），已按审查意见删除；
+        // mainIsRest 字段本身仍解析保留（协议字段对齐，旧 isRest 继续保留）。
     }
 
     /** 窗口覆盖到的某个月的标题（「2026年9月」/「September 2026」）。 */

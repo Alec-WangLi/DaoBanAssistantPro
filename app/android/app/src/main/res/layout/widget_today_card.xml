@@ -32,6 +32,15 @@
       可用约 **361.5dp**（> 307.4dp，余约 54dp）→ 今日卡升到 4×4；
     · 行盒逐段量法写进 `WidgetRenderer.TODAY_CARD_DESIGN_H` 注释；
     · 上下内边距 22 → **16dp**（4dp 栅格），与 `TODAY_CARD_PAD_V` 同源。
+  **2026-12-23 批次 3 字阶/缩放**（同机实测）：字号统一为 日期 22 粗 / 农历 14 /
+  班次 18 粗 / 备注·时间·用户备注 13 / 徽章 11 / 班组·统计 12 / 工作块 状态 13、
+  倒计时 18 粗、工时值 16 粗、工时标签 12、发薪 12、工资 13（表在
+  `docs/decisions/widget.md`）。基准字号下最坏组合自然高约 **321dp**（固定段 120 +
+  可缩放段 201；批次 2 的 307.4dp 是旧字阶的历史值），常量见 `TODAY_*_H`；
+  竖向统一公式 `fixed + scalable × s ≤ 可用高`，系统字号夹在 [0.9, 1.2]。
+  卡高不足（如旧 4×3 实例 / Android<12 的 250dp）时依次降档：COMPACT 隐藏其他班组
+  与用户备注、MINIMAL 再隐藏农历，始终保留本月统计与工作块（含发薪/预计工资）。
+  班组胶囊按粗体实宽放入、放不下隐藏；班次备注用 `setMaxWidth` 给已调班徽章让位。
   **改这个文件时别再凭估算往头注里写数** —— 量一次，把设备与量法一起写下来。
 -->
 
@@ -237,7 +246,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:textSize="12dp"
+        android:textSize="13dp"
         android:maxLines="2"
         android:ellipsize="end" />
 
@@ -347,7 +356,7 @@
                 android:id="@+id/wg_tc_work_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="12dp"
+                android:textSize="13dp"
                 android:maxLines="1"
                 android:ellipsize="end" />
 
@@ -356,7 +365,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:textSize="16dp"
+                android:textSize="18dp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
@@ -381,7 +390,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:textSize="14dp"
+                android:textSize="16dp"
+                android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -409,7 +419,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:gravity="end"
-                android:textSize="12dp"
+                android:textSize="13dp"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
