@@ -4,23 +4,24 @@ name: emulator-probe
 #   ① GitHub-hosted runner 上 KVM 硬件虚拟化到底有没有（/dev/kvm、kvm 组、vmx/svm、核数/内存）；
 #   ② reactivecircus/android-emulator-runner 能不能装起 API 30 x86_64 模拟器、起一次多久。
 #
-# 每个 runner 各跑一份（ubuntu-latest 与 ubuntu-latest-4-core）做对比，结果看 job log 与
+# 两个 job 各跑一份（ubuntu-latest 与 ubuntu-latest-4-cores）做对比，结果看 job log 与
 # job summary 里的 PROBE_* / KVM_* 行。它决定 android-emulator.yml 用哪个 runner 标签、
 # 哪些 API 档位与超时。探针本身不改仓库、不产出 artifact，只读权限。
 #
 # 只允许手动触发（workflow_dispatch）：每次都要下载系统镜像并启动模拟器，不能挂到 push / PR。
+# 触发方式（REST API 按文件名 + ref；`gh workflow run` 只按默认分支解析，本 workflow 只在 beta → 404）：
+#   gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/emulator-probe.yml/dispatches -f ref=beta
+#   只探 ubuntu-latest：再传 -F 'inputs[probe_4core]=false'
 #
-# 手动触发：
-#   gh workflow run emulator-probe.yml --ref beta
-#   gh workflow run emulator-probe.yml --ref beta -f probe_4core=false   # 只探 ubuntu-latest
-# 4-core 若在本仓不可用（标签不接单）会一直排队 —— job timeout 只在开始跑之后计时，
-# 所以排队超过约 10 分钟就取消那一个 job（或等 ubuntu-latest 跑完后取消整次运行，日志仍可读）。
+# 注意：两个 job 的步骤逐字相同、只差 runner 标签，改一处要同步另一处。
+# 4-cores 标签若在本仓不可用（无 larger runner 配额 / 标签不接单）会一直排队 —— job timeout
+# 只在开始跑之后计时，所以会滞后约 10 分钟就取消那一个 job（ubuntu-latest 的日志仍可读）。
 
 on:
   workflow_dispatch:
     inputs:
       probe_4core:
-        description: '同时探测 ubuntu-latest-4-core（该标签不可用时 job 会一直排队）'
+        description: '同时探测 ubuntu-latest-4-cores（该标签/配额不可用时 job 会一直排队）'
         required: false
         default: true
         type: boolean
@@ -34,23 +35,19 @@ permissions:
   contents: read
 
 jobs:
-  probe:
-    name: 探针（${{ matrix.runner }}）
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-latest, ubuntu-latest-4-core]
-    # 只让 4-core 受输入控制；ubuntu-latest 永远跑。
-    if: ${{ matrix.runner == 'ubuntu-latest' || inputs.probe_4core }}
-    runs-on: ${{ matrix.runner }}
+  probe-standard:
+    name: 探针（ubuntu-latest）
+    runs-on: ubuntu-latest
     # 开始跑之后的上限：下载镜像 + 启动模拟器正常 3–6 分钟；给足但仍要收敛。
     timeout-minutes: 25
     steps:
       - name: runner 信息与 KVM 可用性
         shell: bash
+        env:
+          RUNNER_LABEL: ubuntu-latest
         run: |
           echo "== runner =="
-          echo "RUNNER_LABEL=${{ matrix.runner }}"
+          echo "RUNNER_LABEL=$RUNNER_LABEL"
           echo "RUNNER_NAME=${RUNNER_NAME:-?} ARCH=${RUNNER_ARCH:-?}"
           uname -a
           grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release || true
@@ -84,7 +81,111 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-<unset>} SDK=$SDK"
           ls "$SDK" 2>/dev/null || true
           {
-            echo "## 模拟器探针 · ${{ matrix.runner }}"
+            echo "## 模拟器探针 · $RUNNER_LABEL"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| 内核 | \`$(uname -r)\` |"
+            echo "| nproc | $(nproc) |"
+            echo "| /dev/kvm | $kvm |"
+            echo "| vmx/svm 行数 | $virt |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 记录模拟器启动前时间
+        shell: bash
+        run: |
+          date +%s > "$RUNNER_TEMP/emulator-t0"
+          echo "T0=$(cat "$RUNNER_TEMP/emulator-t0")"
+
+      - name: 启动 API 30 x86_64 模拟器并核对版本
+        id: emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          emulator-boot-timeout: 420
+          # 显式禁止回退到纯软件模拟：没有 KVM 时让模拟器立刻报错（信号明确），
+          # 而不是软模拟十几分钟才被 boot 超时收走。
+          disable-linux-hw-accel: 'false'
+          script: |
+            set -euo pipefail
+            sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            release="$(adb shell getprop ro.build.version.release | tr -d '\r')"
+            booted="$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            uptime_s="$(adb shell cat /proc/uptime | awk '{print $1}')"
+            t0="$(cat "$RUNNER_TEMP/emulator-t0")"
+            outer="$(( $(date +%s) - t0 ))"
+            echo "PROBE_SDK=$sdk (期望 30)"
+            echo "PROBE_ABI=$abi (期望 x86_64)"
+            echo "PROBE_RELEASE=$release"
+            echo "PROBE_BOOT_COMPLETED=$booted"
+            echo "PROBE_GUEST_UPTIME_S=$uptime_s"
+            echo "PROBE_OUTER_ELAPSED_S=$outer (含装系统镜像 / 建 AVD / 启动)"
+            {
+              echo ""
+              echo "| 项 | 值 |"
+              echo "|---|---|"
+              echo "| ro.build.version.sdk | $sdk |"
+              echo "| ro.product.cpu.abi | $abi |"
+              echo "| ro.build.version.release | $release |"
+              echo "| sys.boot_completed | $booted |"
+              echo "| 客体 uptime（秒） | $uptime_s |"
+              echo "| 外层总耗时（秒） | $outer |"
+            } >> "$GITHUB_STEP_SUMMARY"
+            [ "$sdk" = "30" ] || { echo "::error::SDK 版本不是 30：$sdk"; exit 1; }
+            [ "$abi" = "x86_64" ] || { echo "::error::ABI 不是 x86_64：$abi"; exit 1; }
+
+  probe-4core:
+    name: 探针（ubuntu-latest-4-cores）
+    # job 级 if 在矩阵展开前求值，只能用 github / inputs / needs / vars 上下文（不能用 matrix）。
+    # probe_4core 默认 true；置 false 时整个 job 直接跳过，不会去等 4-cores runner 接单。
+    if: ${{ inputs.probe_4core }}
+    runs-on: ubuntu-latest-4-cores
+    timeout-minutes: 25
+    steps:
+      - name: runner 信息与 KVM 可用性
+        shell: bash
+        env:
+          RUNNER_LABEL: ubuntu-latest-4-cores
+        run: |
+          echo "== runner =="
+          echo "RUNNER_LABEL=$RUNNER_LABEL"
+          echo "RUNNER_NAME=${RUNNER_NAME:-?} ARCH=${RUNNER_ARCH:-?}"
+          uname -a
+          grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release || true
+          echo "nproc=$(nproc)"
+          free -h || true
+          echo
+          echo "== 当前用户 =="
+          id
+          echo
+          echo "== /dev/kvm =="
+          if [ -e /dev/kvm ]; then
+            ls -l /dev/kvm
+            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+              kvm="kvm-rw"
+            else
+              kvm="present-not-rw"
+            fi
+          else
+            kvm="absent"
+          fi
+          echo "KVM_DEV=$kvm"
+          echo
+          echo "== CPU 虚拟化标志 =="
+          # vmx = Intel VT-x，svm = AMD-V；为 0 说明跑在没开嵌套虚拟化的虚拟机里。
+          virt="$(grep -Ec '(vmx|svm)' /proc/cpuinfo || true)"
+          echo "VIRT_FLAG_LINES=$virt"
+          grep -m1 -E 'model name' /proc/cpuinfo || true
+          echo
+          echo "== 已装 Android SDK =="
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>} SDK=$SDK"
+          ls "$SDK" 2>/dev/null || true
+          {
+            echo "## 模拟器探针 · $RUNNER_LABEL"
             echo ""
             echo "| 项 | 值 |"
             echo "|---|---|"
