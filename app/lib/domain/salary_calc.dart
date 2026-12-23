@@ -483,8 +483,10 @@ SalaryResult _salaryPiece({
   );
 }
 
-/// 个税累计上下文：本年 1 月到 [monthOf] 的上一个月，各月「应发」（税前）与
-/// 已预扣合计。只对「开启个税」有意义；没开返回空。
+/// 个税累计上下文：本年 1 月到 [monthOf] 的上一个月，各月综合所得口径的收入
+/// （`comprehensiveIncomeCents`，即应发减去单独计税的年终奖）与已预扣合计
+/// （剔除单独计税的年终奖税额，它不参与综合所得累计预扣）。只对「工资薪金 +
+/// 开启个税」有意义；没开或劳务报酬（按次预扣、不累计）返回空。
 ///
 /// 四种计薪方式都按同一套累计预扣：此前各月用同一份配置与记录现算（计件要把
 /// [pieceEntries] 传进来）。用户若在 `taxPriorWithheldCents` 填了实际值，视为
@@ -501,7 +503,7 @@ SalaryResult _salaryPiece({
   bool Function(DateTime)? isMakeup,
   bool Function(DateTime)? isHolidaySpan,
 }) {
-  if (!config.taxEnabled) {
+  if (!config.taxEnabled || config.taxMode == SalaryIncomeTaxMode.labor) {
     return (priorGross: const <int>[], withheld: 0);
   }
   final prior = <int>[];
@@ -523,8 +525,8 @@ SalaryResult _salaryPiece({
       priorGross: List<int>.of(prior),
       withheldSoFarCents: withheld,
     );
-    withheld += r.taxCents;
-    prior.add(r.grossBeforeTaxCents);
+    withheld += r.taxCents - r.yearEndTaxCents;
+    prior.add(r.comprehensiveIncomeCents);
   }
   if (config.taxPriorWithheldCents > 0) {
     withheld = config.taxPriorWithheldCents;
@@ -649,6 +651,7 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
   var leave = 0, adjust = 0;
   var social = 0, housing = 0, annuity = 0, tax = 0, otherDeduct = 0;
   var gross = 0, net = 0;
+  var comprehensiveIncome = 0, yearEndTax = 0;
   var workDays = 0, workMinutes = 0, normalMin = 0;
   var otWd = 0, otRd = 0, otHd = 0, nightShifts = 0, nightMinutes = 0;
   var statDays = 0, leaveMin = 0, missing = 0, unscheduled = 0, blank = 0;
@@ -672,6 +675,8 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
     tax += r.taxCents;
     otherDeduct += r.otherDeductCents;
     gross += r.grossBeforeTaxCents;
+    comprehensiveIncome += r.comprehensiveIncomeCents;
+    yearEndTax += r.yearEndTaxCents;
     net += r.netCents;
     workDays += r.workDays;
     workMinutes += r.workMinutes;
@@ -760,6 +765,8 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
     otherDeductCents: otherDeduct,
     adjustCents: adjust,
     grossBeforeTaxCents: gross,
+    comprehensiveIncomeCents: comprehensiveIncome,
+    yearEndTaxCents: yearEndTax,
     netCents: net,
     lines: List<SalaryLine>.unmodifiable([for (final k in order) merged[k]!]),
     hoursLines: List<SalaryLine>.unmodifiable(aggHours),

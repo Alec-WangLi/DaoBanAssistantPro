@@ -2059,6 +2059,9 @@ class L10n {
   static String salaryTaxDetail(int taxableCents) => t(
       '累计应纳税所得额 ${formatYuan(taxableCents)}',
       'Cumulative taxable ${formatYuan(taxableCents)}');
+  static String salaryTaxDetailLabor(int taxableCents) => t(
+      '按劳务报酬预扣（应纳税所得额 ${formatYuan(taxableCents)}）',
+      'Labor remuneration withholding (taxable ${formatYuan(taxableCents)})');
   static String get salaryLineOtherDeduct => t('其他扣项', 'Other deductions');
   static String salaryPieceDetail(int count, String amount) =>
       t('$count 件 · 合计 $amount', '$count pcs · total $amount');
@@ -2345,8 +2348,10 @@ class L10n {
   static String get salaryMonthlyBonusTitle =>
       t('月度奖金覆盖', 'Monthly bonus override');
   static String get salaryWarnYearEndBonusTax => t(
-      '年终奖个税暂按并入综合所得估算，未按单独计税',
-      'Year-end bonus tax is estimated as part of comprehensive income, not taxed separately');
+      '年终奖个税当前按并入综合所得估算，可在设置里改选单独计税',
+      'Year-end bonus tax is currently estimated as part of comprehensive income; you can switch to separate taxation in Settings');
+  static String get salaryLineYearEndTax =>
+      t('年终奖个税', 'Year-end bonus tax');
   static String get salaryLineAnnuity => t('企业年金', 'Enterprise annuity');
   static String get salaryLineBackPay => t('补发', 'Back pay');
   static String get salaryLineBackDeduct => t('补扣', 'Back deduction');

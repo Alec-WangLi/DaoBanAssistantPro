@@ -18,6 +18,10 @@
 
 import 'dart:convert' show jsonDecode, jsonEncode;
 
+import 'salary_items.dart';
+
+part 'salary_config_codec.dart';
+
 /// 计薪方式。
 enum SalaryPayMode {
   monthly,
@@ -88,6 +92,54 @@ enum MonthlyStandardMode {
       s == 'statutoryWorkdays' ? statutoryWorkdays : fixed;
 }
 
+/// 工资模板的合法 id（`templateId == ''` 表示未选模板 / 旧配置）。
+const List<String> kSalaryTemplateIds = [
+  'standard',
+  'timed',
+  'comprehensive',
+  'performance',
+];
+
+/// 工厂计时模板的用工性质（决定社保 / 个税默认口径）。
+enum SalaryEmploymentType {
+  /// 非模板用户 / 未选择。
+  none,
+
+  /// 非全日制：结算 ≤15 日，多不缴社保。
+  partTime,
+
+  /// 劳务派遣：派遣单位缴五险一金。
+  dispatch,
+
+  /// 平台零工 / 日结（劳务关系）：个税按劳务报酬预扣。
+  gig;
+
+  static SalaryEmploymentType fromName(String? s) {
+    for (final m in values) {
+      if (m.name == s) return m;
+    }
+    return none;
+  }
+}
+
+/// 年终奖的个税口径：并入综合所得（默认，旧行为）或单独计税。
+enum YearEndBonusTaxMode {
+  combined,
+  separate;
+
+  static YearEndBonusTaxMode fromName(String? s) =>
+      s == 'separate' ? separate : combined;
+}
+
+/// 个税口径：工资薪金累计预扣（默认）或劳务报酬预扣。
+enum SalaryIncomeTaxMode {
+  wage,
+  labor;
+
+  static SalaryIncomeTaxMode fromName(String? s) =>
+      s == 'labor' ? labor : wage;
+}
+
 /// 小时工资折算（分）：`base × 6000 ÷ (days × mins)`（半进位）。默认 21.75 天、
 /// 480 分钟即「月工资 ÷ 21.75 ÷ 8」。全 app 的折算口径只有这一处（E19）。
 ///
@@ -151,6 +203,16 @@ class SalaryConfig {
     this.monthlyBonusOverrides = const <int, int>{},
     this.yearEndBonuses = const <int, int>{},
     this.payday = 0,
+    this.templateId = '',
+    this.employmentType = SalaryEmploymentType.none,
+    this.shownItems = const <String>[],
+    this.customAddItems = const <SalaryCustomItem>[],
+    this.customDeductItems = const <SalaryCustomItem>[],
+    this.housingBaseManualCents = 0,
+    this.housingBaseMinCents = 0,
+    this.housingBaseMaxCents = 0,
+    this.yearEndTaxMode = YearEndBonusTaxMode.combined,
+    this.taxMode = SalaryIncomeTaxMode.wage,
   });
 
   final SalaryPayMode mode;
@@ -270,6 +332,36 @@ class SalaryConfig {
   /// 当月没有这一天时按当月最后一天算（如 31 → 2 月 28/29 日）。v0.15.14。
   final int payday;
 
+  // ── 工资通用模板（2026-12-24，纯 JSON 字段、无 Drift 迁移）────────────────
+  /// 已选模板 id：`standard` / `timed` / `comprehensive` / `performance`；
+  /// 空串 = 未选模板（旧配置，行为与之前完全一致）。
+  final String templateId;
+
+  /// 工厂计时模板的用工性质。
+  final SalaryEmploymentType employmentType;
+
+  /// 对照工资条勾选的显示项 id（空 = 旧配置全部显示；只控制显示不删值）。
+  final List<String> shownItems;
+
+  /// 自定义加项：进应发、计税与社保基数。
+  final List<SalaryCustomItem> customAddItems;
+
+  /// 自定义减项：税后从到手扣（不减税）。
+  final List<SalaryCustomItem> customDeductItems;
+
+  /// 单独手填的公积金基数（分）；0 = 与社保基数相同。
+  final int housingBaseManualCents;
+
+  /// 公积金基数下限 / 上限（分）；0 = 不限。
+  final int housingBaseMinCents;
+  final int housingBaseMaxCents;
+
+  /// 年终奖个税口径（默认并入综合所得，与旧行为一致）。
+  final YearEndBonusTaxMode yearEndTaxMode;
+
+  /// 个税口径（默认工资薪金累计预扣，与旧行为一致）。
+  final SalaryIncomeTaxMode taxMode;
+
   /// 某年某月的月度奖金覆盖值（分）；没设过返回 null（走默认 [bonusCents]）。
   int? monthlyBonusOverrideFor(int year, int month) =>
       monthlyBonusOverrides[year * 100 + month];
@@ -352,6 +444,16 @@ class SalaryConfig {
     Map<int, int>? monthlyBonusOverrides,
     Map<int, int>? yearEndBonuses,
     int? payday,
+    String? templateId,
+    SalaryEmploymentType? employmentType,
+    List<String>? shownItems,
+    List<SalaryCustomItem>? customAddItems,
+    List<SalaryCustomItem>? customDeductItems,
+    int? housingBaseManualCents,
+    int? housingBaseMinCents,
+    int? housingBaseMaxCents,
+    YearEndBonusTaxMode? yearEndTaxMode,
+    SalaryIncomeTaxMode? taxMode,
   }) {
     return SalaryConfig(
       mode: mode ?? this.mode,
@@ -412,6 +514,17 @@ class SalaryConfig {
           monthlyBonusOverrides ?? this.monthlyBonusOverrides,
       yearEndBonuses: yearEndBonuses ?? this.yearEndBonuses,
       payday: payday ?? this.payday,
+      templateId: templateId ?? this.templateId,
+      employmentType: employmentType ?? this.employmentType,
+      shownItems: shownItems ?? this.shownItems,
+      customAddItems: customAddItems ?? this.customAddItems,
+      customDeductItems: customDeductItems ?? this.customDeductItems,
+      housingBaseManualCents:
+          housingBaseManualCents ?? this.housingBaseManualCents,
+      housingBaseMinCents: housingBaseMinCents ?? this.housingBaseMinCents,
+      housingBaseMaxCents: housingBaseMaxCents ?? this.housingBaseMaxCents,
+      yearEndTaxMode: yearEndTaxMode ?? this.yearEndTaxMode,
+      taxMode: taxMode ?? this.taxMode,
     );
   }
 
@@ -481,6 +594,16 @@ class SalaryConfig {
             monthlyBonusOverridesToJson(monthlyBonusOverrides),
         'yearEndBonuses': yearEndBonusesToJson(yearEndBonuses),
         'payday': payday,
+        'templateId': templateId,
+        'employmentType': employmentType.name,
+        'shownItems': shownItemsToJson(shownItems),
+        'customAddItems': salaryCustomItemsToJson(customAddItems),
+        'customDeductItems': salaryCustomItemsToJson(customDeductItems),
+        'housingBaseManualCents': housingBaseManualCents,
+        'housingBaseMinCents': housingBaseMinCents,
+        'housingBaseMaxCents': housingBaseMaxCents,
+        'yearEndTaxMode': yearEndTaxMode.name,
+        'taxMode': taxMode.name,
       };
 
   /// 容错解析：任何脏值 / 缺字段 / 越界值退回默认值或夹到合法区间，
@@ -589,6 +712,28 @@ class SalaryConfig {
       yearEndBonuses: yearEndBonusesFromJson(raw['yearEndBonuses']),
       // 旧 JSON 没这个键 → 0（未设置）；越界夹到 0..31。
       payday: intOf('payday', d.payday, min: 0, max: 31),
+      // 工资通用模板字段：旧 JSON 没这些键 → 默认值（行为不变）；未知模板 id
+      // 回落空串，列表字段坏值降级为空表。
+      templateId: raw['templateId'] is String &&
+              kSalaryTemplateIds.contains(raw['templateId'])
+          ? raw['templateId'] as String
+          : '',
+      employmentType: SalaryEmploymentType.fromName(
+          raw['employmentType'] is String ? raw['employmentType'] as String : null),
+      shownItems: shownItemsFromJson(raw['shownItems']),
+      customAddItems: salaryCustomItemsFromJson(raw['customAddItems']),
+      customDeductItems: salaryCustomItemsFromJson(raw['customDeductItems']),
+      housingBaseManualCents:
+          intOf('housingBaseManualCents', d.housingBaseManualCents,
+              max: 9999999999),
+      housingBaseMinCents:
+          intOf('housingBaseMinCents', d.housingBaseMinCents, max: 9999999999),
+      housingBaseMaxCents:
+          intOf('housingBaseMaxCents', d.housingBaseMaxCents, max: 9999999999),
+      yearEndTaxMode: YearEndBonusTaxMode.fromName(
+          raw['yearEndTaxMode'] is String ? raw['yearEndTaxMode'] as String : null),
+      taxMode: SalaryIncomeTaxMode.fromName(
+          raw['taxMode'] is String ? raw['taxMode'] as String : null),
     );
   }
 
@@ -609,192 +754,4 @@ class SalaryConfig {
 
   @override
   String toString() => 'SalaryConfig(mode=${mode.name}, basic=$basicCents)';
-}
-
-/// 按月补发 / 补扣 → 规范 JSON 字符串（键 `yyyy-MM` 升序，值 = 分）。
-///
-/// 入参的键是 `年 × 100 + 月`；越界或 0 值直接丢掉。不合法输入返回 `{}`。
-String monthAdjustmentsToJson(Map<int, int> adjustments) {
-  final keys = <int>[
-    for (final e in adjustments.entries)
-      if (e.value != 0 && e.key >= 200001 && e.key <= 210012) e.key,
-  ]..sort();
-  final out = <String, int>{};
-  for (final k in keys) {
-    final y = k ~/ 100, m = k % 100;
-    if (m < 1 || m > 12) continue;
-    out['${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}'] =
-        adjustments[k]!;
-  }
-  return jsonEncode(out);
-}
-
-/// 容错解析按月补发 / 补扣：接受 prefs 里的 JSON 字符串（也接受已经解好的 Map）。
-/// 坏键 / 坏值逐条丢弃；金额绝对值上限 99,999,999 元。
-Map<int, int> monthAdjustmentsFromJson(Object? raw) {
-  Object? decoded = raw;
-  if (raw is String) {
-    if (raw.trim().isEmpty) return const <int, int>{};
-    try {
-      decoded = jsonDecode(raw);
-    } catch (_) {
-      return const <int, int>{};
-    }
-  }
-  if (decoded is! Map) return const <int, int>{};
-  final out = <int, int>{};
-  final keyPattern = RegExp(r'^(\d{4})-(\d{2})$');
-  for (final e in decoded.entries) {
-    final m = keyPattern.firstMatch('${e.key}'.trim());
-    if (m == null) continue;
-    final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
-    if (y < 2000 || y > 2100 || mo < 1 || mo > 12) continue;
-    final v = e.value;
-    int? cents;
-    if (v is int) cents = v;
-    if (v is num) cents = v.round();
-    if (cents == null || cents == 0) continue;
-    if (cents.abs() > 9999999999) continue;
-    out[y * 100 + mo] = cents;
-  }
-  return out;
-}
-
-/// 按月奖金覆盖 / 年终奖 → 规范 JSON 字符串（键 `yyyy-MM` 升序，值 = 分）。
-///
-/// 月度奖金覆盖保留 0（0 表示该月没有奖金，是有效覆盖）；年终奖丢 0。
-/// 负数与越界逐条丢弃。
-String _monthCentMapToJson(Map<int, int> map, {required bool keepZero}) {
-  final keys = <int>[
-    for (final e in map.entries)
-      if ((keepZero || e.value != 0) &&
-          e.value >= 0 &&
-          e.value <= 9999999999 &&
-          e.key >= 200001 &&
-          e.key <= 210012)
-        e.key,
-  ]..sort();
-  final out = <String, int>{};
-  for (final k in keys) {
-    final y = k ~/ 100, m = k % 100;
-    if (m < 1 || m > 12) continue;
-    out['${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}'] =
-        map[k]!;
-  }
-  return jsonEncode(out);
-}
-
-/// 容错解析按月奖金覆盖 / 年终奖：接受 JSON 字符串或已解好的 Map，
-/// 坏键 / 负值 / 超过上限的值逐条丢弃。年终奖丢 0，月度奖金覆盖保留 0。
-Map<int, int> _monthCentMapFromJson(Object? raw, {required bool keepZero}) {
-  Object? decoded = raw;
-  if (raw is String) {
-    if (raw.trim().isEmpty) return const <int, int>{};
-    try {
-      decoded = jsonDecode(raw);
-    } catch (_) {
-      return const <int, int>{};
-    }
-  }
-  if (decoded is! Map) return const <int, int>{};
-  final out = <int, int>{};
-  final keyPattern = RegExp(r'^(\d{4})-(\d{2})$');
-  for (final e in decoded.entries) {
-    final m = keyPattern.firstMatch('${e.key}'.trim());
-    if (m == null) continue;
-    final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
-    if (y < 2000 || y > 2100 || mo < 1 || mo > 12) continue;
-    final v = e.value;
-    int? cents;
-    if (v is int) cents = v;
-    if (v is num) cents = v.round();
-    if (cents == null || cents < 0) continue;
-    if (cents == 0 && !keepZero) continue;
-    if (cents > 9999999999) continue;
-    out[y * 100 + mo] = cents;
-  }
-  return out;
-}
-
-/// 按月月度奖金覆盖 → 规范 JSON 字符串。
-String monthlyBonusOverridesToJson(Map<int, int> overrides) =>
-    _monthCentMapToJson(overrides, keepZero: true);
-
-/// 容错解析按月月度奖金覆盖（坏键 / 负值丢弃，0 保留）。
-Map<int, int> monthlyBonusOverridesFromJson(Object? raw) =>
-    _monthCentMapFromJson(raw, keepZero: true);
-
-/// 年终奖 → 规范 JSON 字符串（0 不入表）。
-String yearEndBonusesToJson(Map<int, int> bonuses) =>
-    _monthCentMapToJson(bonuses, keepZero: false);
-
-/// 容错解析年终奖（坏键 / 负值 / 0 丢弃）。
-Map<int, int> yearEndBonusesFromJson(Object? raw) =>
-    _monthCentMapFromJson(raw, keepZero: false);
-
-/// 闭区间 [fromDay]..[toDay]（`dayNumber`）命中的月份，YYYYMM 升序。
-List<int> salaryMonthsInRange(int fromDay, int toDay) {
-  if (toDay < fromDay) return const <int>[];
-  final start = DateTime.fromMillisecondsSinceEpoch(
-      fromDay * Duration.millisecondsPerDay,
-      isUtc: true);
-  final end = DateTime.fromMillisecondsSinceEpoch(
-      toDay * Duration.millisecondsPerDay,
-      isUtc: true);
-  final out = <int>[];
-  var y = start.year, m = start.month;
-  final last = end.year * 100 + end.month;
-  while (y * 100 + m <= last) {
-    out.add(y * 100 + m);
-    m++;
-    if (m > 12) {
-      m = 1;
-      y++;
-    }
-  }
-  return out;
-}
-
-/// 区间内生效的月度奖金（分）与是否用了按月覆盖。
-///
-/// 与 `salary_tax.dart` 的 `monthAdjustmentInRange` 同一套「月份与区间有重叠
-/// 即命中」口径：单月区间取该月生效奖金（覆盖优先，否则默认 `bonusCents`）；
-/// 跨月区间按命中月份逐月相加。任一命中月份有覆盖时 [overridden] 为 true。
-({int cents, bool overridden}) effectiveBonusInRange(
-    SalaryConfig config, int fromDay, int toDay) {
-  final months = salaryMonthsInRange(fromDay, toDay);
-  if (months.isEmpty) {
-    return (cents: config.bonusCents, overridden: false);
-  }
-  var total = 0;
-  var overridden = false;
-  for (final k in months) {
-    final o = config.monthlyBonusOverrides[k];
-    if (o != null) {
-      total += o;
-      overridden = true;
-    } else {
-      total += config.bonusCents;
-    }
-  }
-  return (cents: total, overridden: overridden);
-}
-
-/// 区间内生效的年终奖合计（分）：命中月份逐月相加。
-int yearEndBonusInRange(SalaryConfig config, int fromDay, int toDay) {
-  var total = 0;
-  for (final k in salaryMonthsInRange(fromDay, toDay)) {
-    total += config.yearEndBonuses[k] ?? 0;
-  }
-  return total;
-}
-
-/// 把 prefs 里的 JSON 原文解析成配置；空串 / 脏数据回退默认配置。
-SalaryConfig parseSalaryConfig(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return const SalaryConfig();
-  try {
-    return SalaryConfig.fromJson(jsonDecode(raw));
-  } catch (_) {
-    return const SalaryConfig();
-  }
 }

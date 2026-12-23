@@ -187,6 +187,8 @@ class SalaryResult {
     this.adjustCents = 0,
     this.otherDeductCents = 0,
     this.grossBeforeTaxCents = 0,
+    this.comprehensiveIncomeCents = 0,
+    this.yearEndTaxCents = 0,
     this.netCents = 0,
     this.lines = const <SalaryLine>[],
     this.hoursLines = const <SalaryLine>[],
@@ -242,6 +244,14 @@ class SalaryResult {
 
   /// 税前应发合计（个税累计预扣的「累计收入」用这个）。
   final int grossBeforeTaxCents;
+
+  /// 综合所得口径的收入（分）：`grossBeforeTaxCents` 减去「单独计税的年终奖」。
+  /// `combined`（默认）时与应发相等；跨月累计预扣用这个数（不重复计税年终奖）。
+  final int comprehensiveIncomeCents;
+
+  /// 单独计税的年终奖税额（分）：`taxCents` 的一部分，跨月累计已预扣时剔除
+  /// （它不参与综合所得累计预扣，否则会把后续月份工资个税抵掉）。
+  final int yearEndTaxCents;
 
   /// 税后到手。
   final int netCents;

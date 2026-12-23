@@ -146,3 +146,29 @@
 - **隐私与支持者闸门**：预计工资（`salaryForCalendarMonth().grossBeforeTaxCents`）只在 `salaryFeatureActive`（支持者解锁 && 工资开关）且 `SalaryConfig.isConfigured` 且 `showSalaryOnWidget` 时才由 `WidgetService.push` 计算并进入快照 `workCard.salaryText`；未开启时 `buildWidgetSnapshot` 也会把传入的估算丢掉 —— 快照 JSON 里不出现任何金额字段。`salaryMonth` 记录生成月份，跨月后原生不再把旧估算当本月显示。
 - **口径**：本月累计工时 = `days[].workMinutes` 之和（`shiftStatsFor` 单日口径：正常工时扣请假 + 加班，整天请假不计，跨零点夜班整段归上班开始那天），原生按「当前月、截至今天」求和。
 - 测试：`salary_config_test` +3、`widget_snapshot_test` +6、`widget_push_dedup_test` +1、`salary_settings_test` +2、`home_shell_nav_test` +1、新 `widget_work_card_guard_test` +5。
+
+## 工资通用模板（2026-12-24，批次 1 领域层；UI 批次 2 另做）
+
+设计依据见 `docs/superpowers/specs/2026-12-24-salary-template-generalization-design.md`，实施计划见 `docs/superpowers/plans/2026-12-24-salary-template-generalization.md`。**没有新表、没有迁移**（schema 24 不变），新字段全部是 `salaryConfig` JSON 键，旧配置（缺新键）逐字段等于 `const SalaryConfig()`。
+
+### 配置契约（`domain/salary_config.dart` + part `salary_config_codec.dart`）
+
+- 新字段与默认：`templateId`（`''` = 未选模板；合法值 `standard`/`timed`/`comprehensive`/`performance`，未知回落 `''`）、`employmentType`（`SalaryEmploymentType.none`）、`shownItems`（`[]`，空 = 旧配置全部显示）、`customAddItems` / `customDeductItems`（`[]`）、`housingBaseManualCents` / `housingBaseMinCents` / `housingBaseMaxCents`（0）、`yearEndTaxMode`（`YearEndBonusTaxMode.combined`）、`taxMode`（`SalaryIncomeTaxMode.wage`）。
+- 列表/对象字段存**规范 JSON 字符串**（`shownItems` 去重、丢未知 id、按 `kSalaryItemIds` 排序；自定义项数组键 `id/label/amountCents`，空名/零金额丢弃、label trim ≤40 字符、金额夹到 `[0, 9999999999]`、最多 30 条、id 为空补 `item{原序号}` 并去重），这样 `toJson` 全是原始值，`==` / `hashCode` 的逐值比较直接成立；`fromJson` 也接受原生 List，坏值降级为空表。
+- E14 拆分：`salary_config.dart` 原本 800 行 → 顶层编解码 helper（按月表 / 区间 / `parseSalaryConfig`）迁到 `part 'salary_config_codec.dart'`；Dart 的类成员不能跨 part，所以 `toJson/fromJson/==/hashCode/toString` 留在类体（主文件约 757 行）。
+- `domain/salary_items.dart`：`SalaryCustomItem`、`kSalaryItemIds`（12 项）、`shownItemsToJson/FromJson`、`salaryCustomItemsToJson/FromJson`、`normalizeSalaryCustomItems`（计算与编码共用同一清洁规则）。
+
+### 模板预设（`domain/salary_templates.dart`）
+
+- `applySalaryTemplate(base, templateId, {employment})` 只改结构性默认（`mode` / `employmentType` / `comprehensive` / `monthlyStandardMode` / `overtimeBaseMode` / `holidayTotalMode` / `socialEnabled` / `socialBaseMode` / `taxEnabled` / `taxMode` / `yearEndTaxMode` / `shownItems`），**不改任何金额字段**，保留 `name`、`payday`、三张按月表与自定义项；未知 id 原样返回；`timed` 未传/非法用工性质按 `partTime`（`dispatch` 开社保、`gig` 切劳务报酬）。
+- `defaultShownItemsFor`：standard / comprehensive / performance 为固定 8 项；timed 非全日制与零工 5 项、派遣再加 `social`；未知 id 空表。倒班不默认综合工时，只有 `comprehensive` 模板开（向导须让用户确认单位获批）。
+
+### 计算口径（`domain/salary_tax.dart` / `salary_calc.dart`）
+
+- **自定义加减项（`finishSalary`，四种计薪方式都经过）**：加项在补发/补扣行之前逐条追加非扣款行并计入应发、计税与社保基数；减项在「其他扣项」之后逐条追加扣款行，**税后**从到手扣；`SalaryResult.otherAddCents = otherAddCents + 加项合计`、`otherDeductCents = otherDeductCents + 减项合计`，年视图 `combineSalaryResults` 按同名行自然合并；无自定义项时输出逐字段不变。
+- **社保与公积金分基数**：`SocialDeduction.housingBaseCents` + `housingBaseCentsOf(config, gross)`；`housingBaseManualCents > 0` 用它再夹公积金上下限，否则跟随 `socialBaseCentsOf`（已夹社保上下限）再夹公积金上下限；`socialBaseCentsOf` 在 `manual` 且 `socialBaseManualCents <= 0` 时回落用应发（留空 = 按应发，不再按 0 算）；社保/公积金明细行 detail 各用各自基数。
+- **年终奖单独计税**：`yearEndBonusTaxCents(bonus)` 按月均（`bonus/12`，按分比较边界）定档：≤3000 元 3%/0、≤12000 元 10%/210、≤25000 元 20%/1410、≤35000 元 25%/2660、≤55000 元 30%/4410、≤80000 元 35%/7160、>80000 元 45%/15160；税率乘奖金的半进位减速度算扣除，<0 按 0。`separate` 且年终奖 > 0 时综合所得个税按 `comprehensiveIncome = gross − 年终奖` 算，普通个税行之后紧随 `salaryLineYearEndTax` 扣款行，`taxCents = 综合税 + 年终奖税`。
+- **跨月累计**：`SalaryResult.comprehensiveIncomeCents = gross −（单独计税时的年终奖）`、`yearEndTaxCents`；`taxContextForMonth` 的 `prior.add(comprehensiveIncomeCents)`，`withheld` 累计时剔除 `yearEndTaxCents`（单独计税的年终奖不进综合所得累计预扣，否则后续月份工资个税会被它抵掉 —— 计划原文未写明这一条，这是批次 1 的实现修正）。`combined`（默认）两者相等且年终奖税为 0 → 旧结果逐字段不变。
+- **劳务报酬预扣**：`laborRemunerationTaxableCents` / `laborRemunerationTaxCents`（≤800 元 0；800–4000 元减 800 后 20%；>4000 元应纳税所得额 = 收入 × 80%，≤20000 元 20%、≤50000 元 30% − 2000、>50000 元 40% − 7000）；`monthlyTaxCents` 在 `taxMode == labor` 时忽略此前月份与已预扣，`taxContextForMonth` 对 labor 直接返回空上下文（不跨月累计）。个税行 detail 用 `L10n.salaryTaxDetailLabor`（工资薪金口径文案不变）。
+- **警告**：`salaryWarnYearEndBonusTax` 只在 `taxEnabled && 年终奖 > 0 && yearEndTaxMode == combined` 时挂，文案改为提示可在设置里改选单独计税（`separate` 不挂）。
+- 测试：`salary_config_test` +9、`salary_templates_test` 新文件 +10、`salary_custom_items_test` 新文件 +8、`salary_tax_test` 新文件 +14；单测 1976 → **2017**（`ci.yml` 同步）；既有 salary 用例全部原样通过。批次 2 尚需处理 UI：模板向导、勾项显隐与高级折叠、自定义项编辑、新字段保存/恢复默认/AI 应用保留、帮助文案。

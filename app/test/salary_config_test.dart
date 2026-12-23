@@ -2,8 +2,11 @@
 //
 // 工资配置模型：默认值、copyWith、JSON 往返、容错解析（脏值 / 缺字段 / 越界）、
 // 小时工资折算与「是否填过」判据。
+import 'dart:convert' show jsonEncode;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_items.dart';
 
 void main() {
   test('默认值：月薪制、国标倍率 150/200/300、另付、21.75 天、8 小时、社保个税关', () {
@@ -418,6 +421,316 @@ void main() {
       expect(SalaryConfig.fromJson({'payday': 15.4}).payday, 15);
       expect(SalaryConfig.fromJson({'payday': '15'}).payday, 0);
       expect(SalaryConfig.fromJson({'payday': null}).payday, 0);
+    });
+  });
+
+  // ── 批次 1（工资通用模板）：新配置字段 JSON 契约 ──────────────────────────
+  group('工资通用模板新字段（Task 1.1）', () {
+    test('默认值：未选模板、旧配置语义不变', () {
+      const c = SalaryConfig();
+      expect(c.templateId, '');
+      expect(c.employmentType, SalaryEmploymentType.none);
+      expect(c.shownItems, isEmpty);
+      expect(c.customAddItems, isEmpty);
+      expect(c.customDeductItems, isEmpty);
+      expect(c.housingBaseManualCents, 0);
+      expect(c.housingBaseMinCents, 0);
+      expect(c.housingBaseMaxCents, 0);
+      expect(c.yearEndTaxMode, YearEndBonusTaxMode.combined);
+      expect(c.taxMode, SalaryIncomeTaxMode.wage);
+    });
+
+    test('新枚举 fromName 容错：未知值回落默认', () {
+      expect(SalaryEmploymentType.fromName('partTime'),
+          SalaryEmploymentType.partTime);
+      expect(SalaryEmploymentType.fromName('dispatch'),
+          SalaryEmploymentType.dispatch);
+      expect(SalaryEmploymentType.fromName('gig'), SalaryEmploymentType.gig);
+      expect(SalaryEmploymentType.fromName('none'),
+          SalaryEmploymentType.none);
+      expect(SalaryEmploymentType.fromName('nope'),
+          SalaryEmploymentType.none);
+      expect(SalaryEmploymentType.fromName(null),
+          SalaryEmploymentType.none);
+      expect(YearEndBonusTaxMode.fromName('separate'),
+          YearEndBonusTaxMode.separate);
+      expect(YearEndBonusTaxMode.fromName('combined'),
+          YearEndBonusTaxMode.combined);
+      expect(YearEndBonusTaxMode.fromName('x'),
+          YearEndBonusTaxMode.combined);
+      expect(YearEndBonusTaxMode.fromName(null),
+          YearEndBonusTaxMode.combined);
+      expect(SalaryIncomeTaxMode.fromName('labor'),
+          SalaryIncomeTaxMode.labor);
+      expect(SalaryIncomeTaxMode.fromName('wage'), SalaryIncomeTaxMode.wage);
+      expect(SalaryIncomeTaxMode.fromName('x'), SalaryIncomeTaxMode.wage);
+      expect(SalaryIncomeTaxMode.fromName(null),
+          SalaryIncomeTaxMode.wage);
+    });
+
+    test('round-trip：新字段（含列表）copyWith / toJson / fromJson / 相等性', () {
+      const c = SalaryConfig(
+        templateId: 'timed',
+        employmentType: SalaryEmploymentType.dispatch,
+        shownItems: ['fixed', 'tax'],
+        customAddItems: [
+          SalaryCustomItem(id: 'a', label: '岗位工资', amountCents: 80000),
+          SalaryCustomItem(id: 'b', label: '全勤奖', amountCents: 20000),
+        ],
+        customDeductItems: [
+          SalaryCustomItem(id: 'c', label: '宿舍费', amountCents: 15000),
+        ],
+        housingBaseManualCents: 600000,
+        housingBaseMinCents: 200000,
+        housingBaseMaxCents: 900000,
+        yearEndTaxMode: YearEndBonusTaxMode.separate,
+        taxMode: SalaryIncomeTaxMode.labor,
+      );
+      final json = Map<String, Object?>.from(c.toJson());
+      expect(json['templateId'], 'timed');
+      expect(json['employmentType'], 'dispatch');
+      expect(json['shownItems'], '["fixed","tax"]');
+      expect(json['customAddItems'],
+          '[{"id":"a","label":"岗位工资","amountCents":80000},{"id":"b","label":"全勤奖","amountCents":20000}]');
+      expect(json['customDeductItems'],
+          '[{"id":"c","label":"宿舍费","amountCents":15000}]');
+      expect(json['housingBaseManualCents'], 600000);
+      expect(json['housingBaseMinCents'], 200000);
+      expect(json['housingBaseMaxCents'], 900000);
+      expect(json['yearEndTaxMode'], 'separate');
+      expect(json['taxMode'], 'labor');
+
+      final back = SalaryConfig.fromJson(json);
+      expect(back, c);
+      expect(back.hashCode, c.hashCode);
+      expect(back.customAddItems.map((e) => e.label), ['岗位工资', '全勤奖']);
+      expect(back.customDeductItems.single.amountCents, 15000);
+
+      final copied = c.copyWith(
+        templateId: 'standard',
+        employmentType: SalaryEmploymentType.gig,
+        shownItems: const ['night'],
+        customAddItems: const [],
+        customDeductItems: const [],
+        housingBaseManualCents: 0,
+        housingBaseMinCents: 0,
+        housingBaseMaxCents: 0,
+        yearEndTaxMode: YearEndBonusTaxMode.combined,
+        taxMode: SalaryIncomeTaxMode.wage,
+      );
+      expect(copied.templateId, 'standard');
+      expect(copied.employmentType, SalaryEmploymentType.gig);
+      expect(copied.shownItems, ['night']);
+      expect(copied.customAddItems, isEmpty);
+      expect(copied.customDeductItems, isEmpty);
+      expect(copied.housingBaseManualCents, 0);
+      expect(copied.yearEndTaxMode, YearEndBonusTaxMode.combined);
+      expect(copied.taxMode, SalaryIncomeTaxMode.wage);
+      // 没改的字段原样保留。
+      expect(c.copyWith(taxMode: SalaryIncomeTaxMode.wage).customAddItems,
+          c.customAddItems);
+      expect(c.copyWith(templateId: 'standard').housingBaseManualCents,
+          600000);
+    });
+
+    test('旧配置 JSON（没有新键）解析结果与 const SalaryConfig() 逐字段一致', () {
+      final oldJson = <String, Object?>{
+        'version': 1,
+        'mode': 'monthly',
+        'name': '',
+        'basicCents': 0,
+        'fixedCents': 0,
+        'otherAllowanceCents': 0,
+        'otherAddCents': 0,
+        'otherDeductCents': 0,
+        'nightMode': 'perShift',
+        'nightAllowanceCents': 0,
+        'hourlyRateCents': 0,
+        'dailyRateCents': 0,
+        'overtimeBaseMode': 'basic',
+        'overtimeBaseCustomCents': 0,
+        'overtimeWorkdayPercent': 150,
+        'overtimeRestPercent': 200,
+        'overtimeHolidayPercent': 300,
+        'holidayTotalMode': false,
+        'dailyStandardMinutes': 480,
+        'monthPaidDaysCenti': 2175,
+        'monthlyStandardMinutes': 9920,
+        'comprehensive': false,
+        'monthlyStandardMode': 'fixed',
+        'overtimeNextMonth': false,
+        'bonusCents': 0,
+        'annuityCents': 0,
+        'leaveAnnualPercent': 0,
+        'leavePersonalPercent': 100,
+        'leaveSickPercent': 100,
+        'leaveOtherPercent': 100,
+        'socialEnabled': false,
+        'socialBaseMode': 'gross',
+        'socialBaseManualCents': 0,
+        'pensionBp': 800,
+        'medicalBp': 200,
+        'unemploymentBp': 50,
+        'housingFundBp': 1200,
+        'socialBaseMinCents': 0,
+        'socialBaseMaxCents': 0,
+        'taxEnabled': false,
+        'taxSpecialMonthlyCents': 0,
+        'taxOtherMonthlyCents': 0,
+        'taxPriorWithheldCents': 0,
+        'breakMinutesPerShift': 0,
+      };
+      final parsed = SalaryConfig.fromJson(oldJson);
+      expect(parsed, const SalaryConfig());
+      expect(parsed.hashCode, const SalaryConfig().hashCode);
+      // 旧配置里带自己的值也照常读，新字段仍是默认。
+      final legacy = SalaryConfig.fromJson(
+          <String, Object?>{'basicCents': 500000, 'mode': 'hourly'});
+      expect(legacy, const SalaryConfig(basicCents: 500000,
+          mode: SalaryPayMode.hourly));
+      expect(legacy.templateId, '');
+      expect(legacy.shownItems, isEmpty);
+    });
+
+    test('新字段容错：未知模板回落空串、未知枚举回落默认、负/超大金额夹断', () {
+      final dirty = SalaryConfig.fromJson(<String, Object?>{
+        'templateId': 'not-a-template',
+        'employmentType': 'bogus',
+        'shownItems': '["fixed","bogus","fixed","tax"]',
+        'customAddItems': 'not json',
+        'customDeductItems': '[{"id":"a","label":"","amountCents":100}]',
+        'housingBaseManualCents': -50,
+        'housingBaseMinCents': 99999999999999,
+        'housingBaseMaxCents': 'abc',
+        'yearEndTaxMode': 'bogus',
+        'taxMode': 'bogus',
+      });
+      expect(dirty.templateId, '');
+      expect(dirty.employmentType, SalaryEmploymentType.none);
+      expect(dirty.shownItems, ['fixed', 'tax']);
+      expect(dirty.customAddItems, isEmpty);
+      expect(dirty.customDeductItems, isEmpty);
+      expect(dirty.housingBaseManualCents, 0);
+      expect(dirty.housingBaseMinCents, 9999999999);
+      expect(dirty.housingBaseMaxCents, 0);
+      expect(dirty.yearEndTaxMode, YearEndBonusTaxMode.combined);
+      expect(dirty.taxMode, SalaryIncomeTaxMode.wage);
+      // 合法模板 id 照收。
+      expect(SalaryConfig.fromJson({'templateId': 'comprehensive'}).templateId,
+          'comprehensive');
+      expect(SalaryConfig.fromJson({'templateId': 123}).templateId, '');
+    });
+
+    test('shownItems：去重、未知 id 丢弃、按标准顺序规范化、接受原生 List', () {
+      expect(kSalaryItemIds, [
+        'fixed', 'bonus', 'allowance', 'night', 'overtime', 'hours', 'leave',
+        'social', 'tax', 'customAdd', 'customDeduct', 'monthAdjust',
+      ]);
+      expect(shownItemsFromJson('["tax","fixed","bogus","fixed"]'),
+          ['fixed', 'tax']);
+      expect(shownItemsFromJson(['monthAdjust', 'night']),
+          ['night', 'monthAdjust']);
+      expect(shownItemsFromJson('not json'), isEmpty);
+      expect(shownItemsFromJson(''), isEmpty);
+      expect(shownItemsFromJson(null), isEmpty);
+      expect(shownItemsFromJson(42), isEmpty);
+      expect(shownItemsFromJson(['fixed', 3, null]), ['fixed']);
+      expect(shownItemsToJson(['tax', 'fixed', 'bogus', 'fixed']),
+          '["fixed","tax"]');
+      expect(shownItemsToJson(const []), '[]');
+      expect(SalaryConfig.fromJson({'shownItems': ['fixed', 'bogus']})
+          .shownItems, ['fixed']);
+    });
+
+    test('自定义加减项：清洗空名/零金额/负数、label trim 与截断、金额夹断、id 补齐与去重、最多 30 条', () {
+      final items = salaryCustomItemsFromJson(jsonEncode([
+        {'id': 'a', 'label': '  岗位工资  ', 'amountCents': 80000},
+        {'label': '全勤奖', 'amountCents': 20000},
+        {'id': '', 'label': '餐补', 'amountCents': 15000},
+        {'id': 'a', 'label': '交通补贴', 'amountCents': 10000},
+        {'label': '   ', 'amountCents': 100},
+        {'label': '零金额', 'amountCents': 0},
+        {'label': '负数', 'amountCents': -1},
+        {'label': '超大', 'amountCents': 99999999999999},
+        {'label': '小数', 'amountCents': 1999.6},
+        'not a map',
+        null,
+      ]));
+      expect(items.map((e) => e.id),
+          ['a', 'item2', 'item3', 'a_2', 'item8', 'item9']);
+      expect(items.map((e) => e.label),
+          ['岗位工资', '全勤奖', '餐补', '交通补贴', '超大', '小数']);
+      expect(items.map((e) => e.amountCents),
+          [80000, 20000, 15000, 10000, 9999999999, 2000]);
+      // 名称超 40 字符截断。
+      final long = salaryCustomItemsFromJson([
+        {'label': '一' * 45, 'amountCents': 100},
+      ]);
+      expect(long.single.label.length, 40);
+      // 最多 30 条。
+      final many = salaryCustomItemsFromJson([
+        for (var i = 0; i < 40; i++) {'label': '项$i', 'amountCents': 100 + i},
+      ]);
+      expect(many, hasLength(30));
+      // 坏输入一律空表，不抛异常。
+      expect(salaryCustomItemsFromJson('not json'), isEmpty);
+      expect(salaryCustomItemsFromJson(''), isEmpty);
+      expect(salaryCustomItemsFromJson(null), isEmpty);
+      expect(salaryCustomItemsFromJson({'x': 1}), isEmpty);
+      // 规范编码可往返且相等。
+      final again = salaryCustomItemsFromJson(
+          salaryCustomItemsToJson(items));
+      expect(again, items);
+      expect(again.map((e) => e.toJson()).toList(),
+          items.map((e) => e.toJson()).toList());
+    });
+
+    test('两个独立构造但内容相同的配置 == 且 hashCode 相等', () {
+      final a = SalaryConfig(
+        templateId: 'standard',
+        shownItems: const ['tax', 'fixed'],
+        customAddItems: const [
+          SalaryCustomItem(id: 'a', label: '岗位工资', amountCents: 80000),
+        ],
+        customDeductItems: const [
+          SalaryCustomItem(id: 'c', label: '宿舍费', amountCents: 15000),
+        ],
+      );
+      final b = SalaryConfig(
+        templateId: 'standard',
+        shownItems: const ['fixed', 'tax'],
+        customAddItems: const [
+          SalaryCustomItem(id: 'a', label: '岗位工资', amountCents: 80000),
+        ],
+        customDeductItems: const [
+          SalaryCustomItem(id: 'c', label: '宿舍费', amountCents: 15000),
+        ],
+      );
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a, isNot(b.copyWith(templateId: 'timed')));
+      expect(
+          a,
+          isNot(b.copyWith(customAddItems: const [
+            SalaryCustomItem(id: 'a', label: '岗位工资', amountCents: 80001),
+          ])));
+    });
+
+    test('parseSalaryConfig：空串 / 脏 JSON 仍是默认配置；新字段可解析', () {
+      expect(parseSalaryConfig(''), const SalaryConfig());
+      expect(parseSalaryConfig(null), const SalaryConfig());
+      expect(parseSalaryConfig('{broken'), const SalaryConfig());
+      final parsed = parseSalaryConfig(String.fromCharCodes('{}'.codeUnits));
+      expect(parsed, const SalaryConfig());
+      final raw = jsonEncode(const SalaryConfig(
+        templateId: 'performance',
+        taxMode: SalaryIncomeTaxMode.labor,
+        yearEndTaxMode: YearEndBonusTaxMode.separate,
+      ).toJson());
+      final c = parseSalaryConfig(raw);
+      expect(c.templateId, 'performance');
+      expect(c.taxMode, SalaryIncomeTaxMode.labor);
+      expect(c.yearEndTaxMode, YearEndBonusTaxMode.separate);
     });
   });
 }

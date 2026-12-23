@@ -14,6 +14,7 @@
 import '../core/l10n.dart';
 import 'piece_work.dart';
 import 'salary_config.dart';
+import 'salary_items.dart';
 import 'salary_model.dart';
 import 'shift_rotation.dart';
 
@@ -45,30 +46,38 @@ int salaryPayCentsForMinutes(SalaryConfig config, int minutes, int percent) {
   return salaryRoundDiv(config.overtimeBaseCents() * minutes * percent, denom);
 }
 
-/// 社保 + 公积金的个人部分（分）与缴费基数（分）。
+/// 社保 + 公积金的个人部分（分）与各自的缴费基数（分）。
 class SocialDeduction {
   const SocialDeduction({
     required this.baseCents,
+    required this.housingBaseCents,
     required this.socialCents,
     required this.housingFundCents,
   });
 
+  /// 社保基数（分）。
   final int baseCents;
+
+  /// 公积金基数（分）：默认与社保基数相同，可单独手填 / 单独设上下限。
+  final int housingBaseCents;
+
   final int socialCents;
   final int housingFundCents;
 
   int get totalCents => socialCents + housingFundCents;
 }
 
-const SocialDeduction _zeroSocial =
-    SocialDeduction(baseCents: 0, socialCents: 0, housingFundCents: 0);
+const SocialDeduction _zeroSocial = SocialDeduction(
+    baseCents: 0, housingBaseCents: 0, socialCents: 0, housingFundCents: 0);
 
-/// 缴费基数：按当月应发（`gross`）或用户手填，再夹到 [min, max]（0 = 不限）。
+/// 社保缴费基数：按当月应发（`gross`）或用户手填，再夹到 [min, max]
+/// （0 = 不限）。手填口径留空（`manual` 且 `socialBaseManualCents <= 0`）
+/// 时回落用应发（「留空 = 按应发」）。
 int socialBaseCentsOf(SalaryConfig config, int gross) {
-  var base =
-      config.socialBaseMode == SocialBaseMode.manual
-          ? config.socialBaseManualCents
-          : gross;
+  var base = (config.socialBaseMode == SocialBaseMode.manual &&
+          config.socialBaseManualCents > 0)
+      ? config.socialBaseManualCents
+      : gross;
   if (config.socialBaseMinCents > 0 && base < config.socialBaseMinCents) {
     base = config.socialBaseMinCents;
   }
@@ -79,19 +88,39 @@ int socialBaseCentsOf(SalaryConfig config, int gross) {
   return base;
 }
 
+/// 公积金缴费基数：单独手填了就用它（只夹公积金上下限），否则跟随社保基数
+/// （已夹过社保上下限），再按公积金自己的上下限（>0 才夹）夹一次。
+int housingBaseCentsOf(SalaryConfig config, int gross) {
+  var base = config.housingBaseManualCents > 0
+      ? config.housingBaseManualCents
+      : socialBaseCentsOf(config, gross);
+  if (config.housingBaseMinCents > 0 && base < config.housingBaseMinCents) {
+    base = config.housingBaseMinCents;
+  }
+  if (config.housingBaseMaxCents > 0 && base > config.housingBaseMaxCents) {
+    base = config.housingBaseMaxCents;
+  }
+  if (base < 0) base = 0;
+  return base;
+}
+
 /// 某月应发 [gross] 对应的社保 / 公积金个人部分；总开关关着返回全 0。
 SocialDeduction socialDeductionFor(SalaryConfig config, int gross) {
   if (!config.socialEnabled) return _zeroSocial;
   final base = socialBaseCentsOf(config, gross);
+  final housingBase = housingBaseCentsOf(config, gross);
   final social = salaryRoundDiv(
       base *
           (config.pensionBp +
               config.medicalBp +
               config.unemploymentBp),
       10000);
-  final housing = salaryRoundDiv(base * config.housingFundBp, 10000);
+  final housing = salaryRoundDiv(housingBase * config.housingFundBp, 10000);
   return SocialDeduction(
-      baseCents: base, socialCents: social, housingFundCents: housing);
+      baseCents: base,
+      housingBaseCents: housingBase,
+      socialCents: social,
+      housingFundCents: housing);
 }
 
 /// 个税：7 级超额累进的「累计应纳税额」（输入为累计应纳税所得额，分）。
@@ -116,6 +145,59 @@ int cumulativeTaxCents(int cumulativeTaxableCents) {
     }
   }
   return 0;
+}
+
+/// 年终奖单独计税的应纳税额（分）：先用「全年一次性奖金 ÷ 12」定档
+/// （按分比较边界，不做除法舍入），再「奖金 × 税率 − 速算扣除数」。
+///
+/// 月度均值档位：≤3000 元 3% / 0；≤12000 元 10% / 210；≤25000 元 20% / 1410；
+/// ≤35000 元 25% / 2660；≤55000 元 30% / 4410；≤80000 元 35% / 7160；
+/// 超过 80000 元 45% / 15160（速算扣除数为分）。政策延续至 2027-12-31。
+int yearEndBonusTaxCents(int bonusCents) {
+  if (bonusCents <= 0) return 0;
+  // 档位按「月均值 ≤ 对应月度门槛」写成分的整倍数：bonus ≤ 月度门槛 × 12。
+  const levels = <(int, int, int)>[
+    (3600000, 3, 0),
+    (14400000, 10, 21000),
+    (30000000, 20, 141000),
+    (42000000, 25, 266000),
+    (66000000, 30, 441000),
+    (96000000, 35, 716000),
+    (0, 45, 1516000),
+  ];
+  for (final (cap, rate, quick) in levels) {
+    if (cap == 0 || bonusCents <= cap) {
+      final tax = salaryRoundDiv(bonusCents * rate, 100) - quick;
+      return tax < 0 ? 0 : tax;
+    }
+  }
+  return 0;
+}
+
+/// 劳务报酬预扣的应纳税所得额（分）：≤800 元不扣（0）；800–4000 元减 800；
+/// 超过 4000 元减 20%。与 [laborRemunerationTaxCents] 共用同一处算式（E19）。
+int laborRemunerationTaxableCents(int incomeCents) {
+  if (incomeCents <= 80000) return 0;
+  if (incomeCents <= 400000) return incomeCents - 80000;
+  return salaryRoundDiv(incomeCents * 80, 100);
+}
+
+/// 劳务报酬预扣税额（分）：单次 ≤800 元 0；800–4000 元按（收入 − 800）× 20%；
+/// >4000 元按 应纳税所得额（收入 × 80%）分档：≤20000 元 20%；≤50000 元
+/// 30% − 2000 元；>50000 元 40% − 7000 元。按次预扣、不跨月累计。
+int laborRemunerationTaxCents(int incomeCents) {
+  if (incomeCents <= 80000) return 0;
+  if (incomeCents <= 400000) {
+    return salaryRoundDiv((incomeCents - 80000) * 20, 100);
+  }
+  final taxable = laborRemunerationTaxableCents(incomeCents);
+  if (taxable <= 2000000) return salaryRoundDiv(taxable * 20, 100);
+  if (taxable <= 5000000) {
+    final tax = salaryRoundDiv(taxable * 30, 100) - 200000;
+    return tax < 0 ? 0 : tax;
+  }
+  final tax = salaryRoundDiv(taxable * 40, 100) - 700000;
+  return tax < 0 ? 0 : tax;
 }
 
 /// 累计应纳税所得额（分）：累计收入 − 5000 × 月数 − 累计专项扣除（社保公积金
@@ -161,6 +243,8 @@ int monthAdjustmentInRange(SalaryConfig config, int fromDay, int toDay) {
 }
 
 /// 当月应预扣个税（分）：累计应纳税额 − 已预扣合计，小于 0 按 0。
+///
+/// `taxMode == labor` 时按劳务报酬按次预扣（忽略此前月份与已预扣，不串累计预扣）。
 int monthlyTaxCents({
   required SalaryConfig config,
   required int grossBeforeTaxCents,
@@ -168,6 +252,9 @@ int monthlyTaxCents({
   required int withheldSoFarCents,
 }) {
   if (!config.taxEnabled) return 0;
+  if (config.taxMode == SalaryIncomeTaxMode.labor) {
+    return laborRemunerationTaxCents(grossBeforeTaxCents);
+  }
   final taxable = cumulativeTaxableCentsFor(
       config: config,
       grossBeforeTaxCents: grossBeforeTaxCents,
@@ -187,6 +274,13 @@ SalaryResult finishSalary({
   int? withheldSoFarCents,
 }) {
   final lines = List<SalaryLine>.of(draft.lines);
+  // 自定义加项：在补发 / 补扣行之前逐条追加，进应发、计税与社保基数。
+  final customAdds = normalizeSalaryCustomItems(config.customAddItems);
+  var customAddTotal = 0;
+  for (final item in customAdds) {
+    customAddTotal += item.amountCents;
+    lines.add(SalaryLine(label: item.label, amountCents: item.amountCents));
+  }
   final adjust = monthAdjustmentInRange(config, draft.fromDay, draft.toDay);
   if (adjust > 0) {
     lines.add(SalaryLine(
@@ -210,9 +304,14 @@ SalaryResult finishSalary({
       draft.allowanceCents +
       draft.variableCents +
       config.otherAddCents +
+      customAddTotal +
       yearEnd +
       adjust -
       draft.leaveDeductCents;
+  final separate = config.yearEndTaxMode == YearEndBonusTaxMode.separate &&
+      yearEnd > 0;
+  // 综合所得口径的收入：单独计税时剔除年终奖（不进累计预扣基数）。
+  final comprehensiveIncome = gross - (separate ? yearEnd : 0);
 
   var social = 0, housing = 0;
   if (config.socialEnabled) {
@@ -231,7 +330,7 @@ SalaryResult finishSalary({
       lines.add(SalaryLine(
         label: L10n.salaryLineHousingFund,
         amountCents: housing,
-        detail: L10n.salarySocialDetail(d.baseCents),
+        detail: L10n.salarySocialDetail(d.housingBaseCents),
         isDeduction: true,
       ));
     }
@@ -247,26 +346,46 @@ SalaryResult finishSalary({
   }
 
   var tax = 0;
+  var yearEndTax = 0;
   if (config.taxEnabled) {
     final withheld = withheldSoFarCents ?? config.taxPriorWithheldCents;
-    tax = monthlyTaxCents(
+    final wageTax = monthlyTaxCents(
       config: config,
-      grossBeforeTaxCents: gross,
+      grossBeforeTaxCents: comprehensiveIncome,
       priorGross: priorGross,
       withheldSoFarCents: withheld,
     );
-    if (tax > 0) {
-      final taxable = cumulativeTaxableCentsFor(
-          config: config,
-          grossBeforeTaxCents: gross,
-          priorGross: priorGross);
+    if (wageTax > 0) {
+      final String detail;
+      if (config.taxMode == SalaryIncomeTaxMode.labor) {
+        detail = L10n.salaryTaxDetailLabor(
+            laborRemunerationTaxableCents(comprehensiveIncome));
+      } else {
+        final taxable = cumulativeTaxableCentsFor(
+            config: config,
+            grossBeforeTaxCents: comprehensiveIncome,
+            priorGross: priorGross);
+        detail = L10n.salaryTaxDetail(taxable < 0 ? 0 : taxable);
+      }
       lines.add(SalaryLine(
         label: L10n.salaryLineTax,
-        amountCents: tax,
-        detail: L10n.salaryTaxDetail(taxable < 0 ? 0 : taxable),
+        amountCents: wageTax,
+        detail: detail,
         isDeduction: true,
       ));
     }
+    // 年终奖单独计税：普通个税行之后紧随年终奖税行，两者合计进 taxCents。
+    if (separate) {
+      yearEndTax = yearEndBonusTaxCents(yearEnd);
+      if (yearEndTax > 0) {
+        lines.add(SalaryLine(
+          label: L10n.salaryLineYearEndTax,
+          amountCents: yearEndTax,
+          isDeduction: true,
+        ));
+      }
+    }
+    tax = wageTax + yearEndTax;
   }
   if (config.otherDeductCents > 0) {
     lines.add(SalaryLine(
@@ -275,10 +394,22 @@ SalaryResult finishSalary({
       isDeduction: true,
     ));
   }
-  // 年终奖「单独计税 / 并入综合所得」双算法本版不做：开了个税且有年终奖时
-  // 只在提示里说明当前按并入综合所得估算。
+  // 自定义减项：在「其他扣项」之后逐条追加，税后从到手扣（不减税）。
+  final customDeducts = normalizeSalaryCustomItems(config.customDeductItems);
+  var customDeductTotal = 0;
+  for (final item in customDeducts) {
+    customDeductTotal += item.amountCents;
+    lines.add(SalaryLine(
+      label: item.label,
+      amountCents: item.amountCents,
+      isDeduction: true,
+    ));
+  }
+  // 年终奖并入综合所得（默认）时提示可改选单独计税；单独计税不挂该警告。
   final warnings = List<String>.of(draft.warnings);
-  if (config.taxEnabled && yearEnd > 0) {
+  if (config.taxEnabled &&
+      yearEnd > 0 &&
+      config.yearEndTaxMode == YearEndBonusTaxMode.combined) {
     warnings.add(L10n.salaryWarnYearEndBonusTax);
   }
 
@@ -291,16 +422,24 @@ SalaryResult finishSalary({
     bonusCents: draft.bonusCents,
     allowanceCents: draft.allowanceCents,
     overtimeCents: draft.variableCents,
-    otherAddCents: config.otherAddCents,
+    otherAddCents: config.otherAddCents + customAddTotal,
     leaveDeductCents: draft.leaveDeductCents,
     socialCents: social,
     housingFundCents: housing,
     annuityCents: annuity,
     taxCents: tax,
-    otherDeductCents: config.otherDeductCents,
+    otherDeductCents: config.otherDeductCents + customDeductTotal,
     adjustCents: adjust,
     grossBeforeTaxCents: gross,
-    netCents: gross - social - housing - annuity - tax - config.otherDeductCents,
+    comprehensiveIncomeCents: comprehensiveIncome,
+    yearEndTaxCents: yearEndTax,
+    netCents: gross -
+        social -
+        housing -
+        annuity -
+        tax -
+        config.otherDeductCents -
+        customDeductTotal,
     lines: List<SalaryLine>.unmodifiable(lines),
     hoursLines: List<SalaryLine>.unmodifiable(draft.hoursLines),
     days: List<SalaryDayFact>.unmodifiable(draft.days),
