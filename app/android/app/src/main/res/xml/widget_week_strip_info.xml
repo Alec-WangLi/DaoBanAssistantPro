@@ -25,13 +25,16 @@
   验证前必须 `am force-stop com.miui.home`。
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:minWidth="250dp"
     android:minHeight="40dp"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
     android:resizeMode="none"
+    android:description="@string/widget_week_strip_desc"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_placeholder"
     android:previewLayout="@layout/widget_preview_strip"
-    android:previewImage="@drawable/widget_preview_strip_img" />
+    android:previewImage="@drawable/widget_preview_strip_img"
+    tools:targetApi="31" />

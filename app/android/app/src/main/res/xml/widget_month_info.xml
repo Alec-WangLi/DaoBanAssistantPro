@@ -7,13 +7,16 @@
   且每格还要盛得下一个日数字。`targetCellHeight="5"` 给 Android 12+ 的桌面按格子摆。
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:minWidth="250dp"
     android:minHeight="320dp"
     android:targetCellWidth="4"
     android:targetCellHeight="5"
     android:resizeMode="none"
+    android:description="@string/widget_month_desc"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_placeholder"
     android:previewLayout="@layout/widget_preview_month"
-    android:previewImage="@drawable/widget_preview_month_img" />
+    android:previewImage="@drawable/widget_preview_month_img"
+    tools:targetApi="31" />

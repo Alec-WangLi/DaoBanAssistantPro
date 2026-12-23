@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  picker 缩略图（`previewImage`）：4×4 今日卡（2026-12-23 批次 2 由 4×3 升到 4×4，底部
-  并入工作/工资块）。**结构示意、无文字、无假数据**；批次 4 会换成彩色无字矢量示意图。
+  picker 缩略图（`previewImage`）与 `previewLayout` 共用：4×4 今日卡。
+  **彩色、无文字、无假数据**（批次 4；批次 2 已从 4×3 升到 4×4，底部并入工作/工资块）。
 
-  为什么是 `<vector>` 而不是 PNG、以及配色来源，见 `widget_preview_strip_img.xml` 的头注。
-
-  形状按真卡比例：viewport 400×400 = 4:4。左侧一条竖色条（对齐 App 信息卡日期行那根），
-  右侧递减的块 + 底部一组工作/工资块。改版式时这张要与 `widget_preview_today.xml` 一起改。
+  为什么是 `<vector>`、配色来源见 `widget_preview_strip_img.xml` 头注。
+  形状按真卡比例：viewport 400×400 = 4:4（与 targetCellWidth/Height=4/4 一致）。
+  左侧主色竖条 → 日期行（主色「今天」胶囊 + 主色描边「待办」胶囊）→ 农历细条 →
+  班次色胶囊 + 时间 → 两行备注 → 三颗班组小胶囊 + 本月统计 →
+  底部工作/工资玻璃块三行（状态/倒计时、本月工时、发薪 + 预计工资）。
+  改版式时这张要与 `widget_preview_today.xml` 一起改。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="400dp"
@@ -14,34 +16,109 @@
     android:viewportWidth="400"
     android:viewportHeight="400">
 
-    <!-- 卡底（圆角 24） -->
+    <!-- 玻璃卡底：深空蓝紫 + 白描边 -->
     <path
-        android:pathData="M24,0 H376 A24,24 0 0 1 400,24 V376 A24,24 0 0 1 376,400 H24 A24,24 0 0 1 0,376 V24 A24,24 0 0 1 24,0 Z"
-        android:fillColor="#F7FFFFFF"
-        android:strokeColor="#24111118"
+        android:pathData="M26,0 H374 A26,26 0 0 1 400,26 V374 A26,26 0 0 1 374,400 H26 A26,26 0 0 1 0,374 V26 A26,26 0 0 1 26,0 Z"
+        android:fillColor="#F2141626"
+        android:strokeColor="#38FFFFFF"
+        android:strokeWidth="2" />
+    <!-- 顶部高光（玻璃反光层） -->
+    <path
+        android:pathData="M30,4 H370 A22,22 0 0 1 392,26 V74 H8 V26 A22,22 0 0 1 30,4 Z"
+        android:fillColor="#12FFFFFF" />
+
+    <!-- 左侧主色竖条（圆头，通高） -->
+    <path
+        android:pathData="M28,28 A4,4 0 0 1 32,32 V368 A4,4 0 0 1 28,372 A4,4 0 0 1 24,368 V32 A4,4 0 0 1 28,28 Z"
+        android:fillColor="#4F5BE8" />
+
+    <!-- 1. 日期行：日期块 + 「今天」主色实心胶囊 + 「待办」主色描边胶囊 -->
+    <path
+        android:pathData="M62,31 H146 A14,14 0 0 1 160,45 V45 A14,14 0 0 1 146,59 H62 A14,14 0 0 1 48,45 V45 A14,14 0 0 1 62,31 Z"
+        android:fillColor="#E6F2F2F7" />
+    <path
+        android:pathData="M183,32 H219 A13,13 0 0 1 232,45 A13,13 0 0 1 219,58 H183 A13,13 0 0 1 170,45 A13,13 0 0 1 183,32 Z"
+        android:fillColor="#4F5BE8" />
+    <path
+        android:pathData="M253,32 H313 A13,13 0 0 1 326,45 A13,13 0 0 1 313,58 H253 A13,13 0 0 1 240,45 A13,13 0 0 1 253,32 Z"
+        android:fillColor="#2E4F5BE8"
+        android:strokeColor="#B34F5BE8"
         android:strokeWidth="2" />
 
-    <!-- 左侧竖色条（10×250，两端半圆头） -->
+    <!-- 2. 农历细条 -->
     <path
-        android:pathData="M37,78 A5,5 0 0 1 42,83 V323 A5,5 0 0 1 37,328 A5,5 0 0 1 32,323 V83 A5,5 0 0 1 37,78 Z"
-        android:fillColor="#556E6E82" />
+        android:pathData="M54,72 H194 A6,6 0 0 1 200,78 A6,6 0 0 1 194,84 H54 A6,6 0 0 1 48,78 A6,6 0 0 1 54,72 Z"
+        android:fillColor="#809AA0B4" />
 
-    <!-- 右侧上半：三行递减的块（圆角 8） -->
+    <!-- 3. 班次行：白班色点 + 班次色胶囊 + 时间细条 -->
     <path
-        android:pathData="M70,78 H360 A8,8 0 0 1 368,86 V116 A8,8 0 0 1 360,124 H70 A8,8 0 0 1 62,116 V86 A8,8 0 0 1 70,78 Z"
-        android:fillColor="#556E6E82" />
+        android:pathData="M57,103 A7,7 0 0 1 64,110 A7,7 0 0 1 57,117 A7,7 0 0 1 50,110 A7,7 0 0 1 57,103 Z"
+        android:fillColor="#4C8DFF" />
     <path
-        android:pathData="M70,142 H250 A8,8 0 0 1 258,150 V164 A8,8 0 0 1 250,172 H70 A8,8 0 0 1 62,164 V150 A8,8 0 0 1 70,142 Z"
-        android:fillColor="#556E6E82" />
+        android:pathData="M89,96 H199 A15,15 0 0 1 214,111 A15,15 0 0 1 199,126 H89 A15,15 0 0 1 74,111 A15,15 0 0 1 89,96 Z"
+        android:fillColor="#4C8DFF" />
     <path
-        android:pathData="M70,186 H186 A8,8 0 0 1 194,194 V208 A8,8 0 0 1 186,216 H70 A8,8 0 0 1 62,208 V194 A8,8 0 0 1 70,186 Z"
-        android:fillColor="#556E6E82" />
+        android:pathData="M232,104 H304 A6,6 0 0 1 310,110 A6,6 0 0 1 304,116 H232 A6,6 0 0 1 226,110 A6,6 0 0 1 232,104 Z"
+        android:fillColor="#669AA0B4" />
 
-    <!-- 底部工作/工资块：两行（状态行 + 工时/工资行） -->
+    <!-- 4. 两行备注 -->
     <path
-        android:pathData="M70,262 H300 A8,8 0 0 1 308,270 V288 A8,8 0 0 1 300,296 H70 A8,8 0 0 1 62,288 V270 A8,8 0 0 1 70,262 Z"
-        android:fillColor="#556E6E82" />
+        android:pathData="M53,142 H363 A5,5 0 0 1 368,147 A5,5 0 0 1 363,152 H53 A5,5 0 0 1 48,147 A5,5 0 0 1 53,142 Z"
+        android:fillColor="#4D9AA0B4" />
     <path
-        android:pathData="M70,306 H360 A8,8 0 0 1 368,314 V326 A8,8 0 0 1 360,334 H70 A8,8 0 0 1 62,326 V314 A8,8 0 0 1 70,306 Z"
-        android:fillColor="#556E6E82" />
+        android:pathData="M53,160 H295 A5,5 0 0 1 300,165 A5,5 0 0 1 295,170 H53 A5,5 0 0 1 48,165 A5,5 0 0 1 53,160 Z"
+        android:fillColor="#4D9AA0B4" />
+
+    <!-- 5. 其他班组：三颗彩色淡染小胶囊 -->
+    <path
+        android:pathData="M59,190 H111 A11,11 0 0 1 122,201 A11,11 0 0 1 111,212 H59 A11,11 0 0 1 48,201 A11,11 0 0 1 59,190 Z"
+        android:fillColor="#4D7A5CFF"
+        android:strokeColor="#B37A5CFF"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M141,190 H185 A11,11 0 0 1 196,201 A11,11 0 0 1 185,212 H141 A11,11 0 0 1 130,201 A11,11 0 0 1 141,190 Z"
+        android:fillColor="#4D4C8DFF"
+        android:strokeColor="#B34C8DFF"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M215,190 H251 A11,11 0 0 1 262,201 A11,11 0 0 1 251,212 H215 A11,11 0 0 1 204,201 A11,11 0 0 1 215,190 Z"
+        android:fillColor="#4D00B3A6"
+        android:strokeColor="#B300B3A6"
+        android:strokeWidth="2" />
+
+    <!-- 6. 本月统计：主色圆点 + 统计细条 -->
+    <path
+        android:pathData="M282,196 A5,5 0 0 1 287,201 A5,5 0 0 1 282,206 A5,5 0 0 1 277,201 A5,5 0 0 1 282,196 Z"
+        android:fillColor="#4F5BE8" />
+    <path
+        android:pathData="M299,196 H361 A5,5 0 0 1 366,201 A5,5 0 0 1 361,206 H299 A5,5 0 0 1 294,201 A5,5 0 0 1 299,196 Z"
+        android:fillColor="#CC9AA0B4" />
+
+    <!-- 7. 底部工作/工资玻璃块（三行：状态/倒计时、本月工时、发薪 + 预计工资） -->
+    <path
+        android:pathData="M64,232 H352 A16,16 0 0 1 368,248 V356 A16,16 0 0 1 352,372 H64 A16,16 0 0 1 48,356 V248 A16,16 0 0 1 64,232 Z"
+        android:fillColor="#14FFFFFF"
+        android:strokeColor="#26FFFFFF"
+        android:strokeWidth="2" />
+    <!-- 工作状态主色胶囊 + 倒计时粗条 -->
+    <path
+        android:pathData="M70,250 H130 A6,6 0 0 1 136,256 A6,6 0 0 1 130,262 H70 A6,6 0 0 1 64,256 A6,6 0 0 1 70,250 Z"
+        android:fillColor="#4F5BE8" />
+    <path
+        android:pathData="M156,247 H248 A8,8 0 0 1 256,255 A8,8 0 0 1 248,263 H156 A8,8 0 0 1 148,255 A8,8 0 0 1 156,247 Z"
+        android:fillColor="#E6F2F2F7" />
+    <!-- 本月工时标签 + 青色工时条 -->
+    <path
+        android:pathData="M69,288 H115 A5,5 0 0 1 120,293 A5,5 0 0 1 115,298 H69 A5,5 0 0 1 64,293 A5,5 0 0 1 69,288 Z"
+        android:fillColor="#809AA0B4" />
+    <path
+        android:pathData="M140,284 H218 A9,9 0 0 1 227,293 A9,9 0 0 1 218,302 H140 A9,9 0 0 1 131,293 A9,9 0 0 1 140,284 Z"
+        android:fillColor="#00B3A6" />
+    <!-- 发薪日标签 + 橙色预计工资条 -->
+    <path
+        android:pathData="M69,326 H123 A5,5 0 0 1 128,331 A5,5 0 0 1 123,336 H69 A5,5 0 0 1 64,331 A5,5 0 0 1 69,326 Z"
+        android:fillColor="#809AA0B4" />
+    <path
+        android:pathData="M148,322 H248 A9,9 0 0 1 257,331 A9,9 0 0 1 248,340 H148 A9,9 0 0 1 139,331 A9,9 0 0 1 148,322 Z"
+        android:fillColor="#F08800" />
 </vector>

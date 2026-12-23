@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  picker 缩略图（`previewImage`）：4×1 本周条。**结构示意、无文字、无假数据**。
+  picker 缩略图（`previewImage`）与 `previewLayout` 共用：4×1 本周条。
+  **彩色、无文字、无假数据**（批次 4）。
 
-  为什么是 `<vector>` 而不是 PNG：分辨率无关、不需要额外的配图管线，也不含任何文字
-  （写中文撞双语、写英文中文用户看不懂）。配色取自现有两张 drawable：卡底 `#F7FFFFFF`
-  （`widget_card_light` 的 `wg_card_from_light`）、块 `#556E6E82`（`widget_preview_block`）。
+  为什么是 `<vector>` 而不是 PNG：分辨率无关、无需配图管线；VectorDrawable 不支持文字，
+  所以里面没有任何字母/数字/汉字（写中文撞双语、写英文中文用户看不懂）。
+  配色取自 App 真实色板：卡底深空蓝紫（surfaceDark #16161E 叠主色微光）、玻璃白描边、
+  主色 #4F5BE8（今日列高亮）、班次色 白班 #4C8DFF / 上夜班 #7A5CFF / 下夜班 #9AA0B4 /
+  大休 #5A5F73（与 app_colors.dart、widget_colors.xml 同源）。
 
-  形状按真卡比例：viewport 400×100 = 4:1 的扁条；里面七列，每列「细块（周几/日数字）+ 胶囊块（班次）」。
-  改版式时这张要与 `widget_preview_strip.xml` 一起改。
+  形状按真卡比例：viewport 400×100 = 4:1。七列 = 周几细块 + 日数字块 + 班次胶囊，
+  今日列（第 3 列）用主色底 + 主色描边高亮。
+  改版式时这张要与 `widget_preview_strip.xml`、`widget_week_strip_info.xml` 一起改。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="400dp"
@@ -15,28 +19,36 @@
     android:viewportWidth="400"
     android:viewportHeight="100">
 
-    <!-- 卡底（圆角 18，1dp 描边同色系） -->
+    <!-- 玻璃卡底：深空蓝紫 + 白描边 -->
     <path
-        android:pathData="M18,0 H382 A18,18 0 0 1 400,18 V82 A18,18 0 0 1 382,100 H18 A18,18 0 0 1 0,82 V18 A18,18 0 0 1 18,0 Z"
-        android:fillColor="#F7FFFFFF"
-        android:strokeColor="#24111118"
+        android:pathData="M22,0 H378 A22,22 0 0 1 400,22 V78 A22,22 0 0 1 378,100 H22 A22,22 0 0 1 0,78 V22 A22,22 0 0 1 22,0 Z"
+        android:fillColor="#F2141626"
+        android:strokeColor="#38FFFFFF"
+        android:strokeWidth="2" />
+    <!-- 顶部高光（玻璃反光层） -->
+    <path
+        android:pathData="M26,4 H374 A16,16 0 0 1 390,20 V26 H10 V20 A16,16 0 0 1 26,4 Z"
+        android:fillColor="#12FFFFFF" />
+
+    <!-- 今日列（第 3 列）高亮底板：主色淡染 + 主色描边 -->
+    <path
+        android:pathData="M130,8 H160 A14,14 0 0 1 174,22 V78 A14,14 0 0 1 160,92 H130 A14,14 0 0 1 116,78 V22 A14,14 0 0 1 130,8 Z"
+        android:fillColor="#2E4F5BE8"
+        android:strokeColor="#B34F5BE8"
         android:strokeWidth="2" />
 
-    <!-- 七列的「细块」 -->
-    <path android:pathData="M31,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M83,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M135,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M187,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M239,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M291,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M343,28 h26 v9 h-26 Z" android:fillColor="#556E6E82" />
+    <!-- 七列周几细块（18×6） -->
+    <path android:pathData="M32,18 h18 v6 h-18 Z M84,18 h18 v6 h-18 Z M136,18 h18 v6 h-18 Z M188,18 h18 v6 h-18 Z M240,18 h18 v6 h-18 Z M292,18 h18 v6 h-18 Z M344,18 h18 v6 h-18 Z" android:fillColor="#669AA0B4" />
 
-    <!-- 七列的「胶囊块」（34×20，两端各 10 半径） -->
-    <path android:pathData="M37,46 H51 A10,10 0 0 1 61,56 A10,10 0 0 1 51,66 H37 A10,10 0 0 1 27,56 A10,10 0 0 1 37,46 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M89,46 H103 A10,10 0 0 1 113,56 A10,10 0 0 1 103,66 H89 A10,10 0 0 1 79,56 A10,10 0 0 1 89,46 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M141,46 H155 A10,10 0 0 1 165,56 A10,10 0 0 1 155,66 H141 A10,10 0 0 1 131,56 A10,10 0 0 1 141,46 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M193,46 H207 A10,10 0 0 1 217,56 A10,10 0 0 1 207,66 H193 A10,10 0 0 1 183,56 A10,10 0 0 1 193,46 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M245,46 H259 A10,10 0 0 1 269,56 A10,10 0 0 1 259,66 H245 A10,10 0 0 1 235,56 A10,10 0 0 1 245,46 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M297,46 H311 A10,10 0 0 1 321,56 A10,10 0 0 1 311,66 H297 A10,10 0 0 1 287,56 A10,10 0 0 1 297,46 Z" android:fillColor="#556E6E82" />
-    <path android:pathData="M349,46 H363 A10,10 0 0 1 373,56 A10,10 0 0 1 363,66 H349 A10,10 0 0 1 339,56 A10,10 0 0 1 349,46 Z" android:fillColor="#556E6E82" />
+    <!-- 七列日数字块（16×12） -->
+    <path android:pathData="M33,34 h16 v12 h-16 Z M85,34 h16 v12 h-16 Z M137,34 h16 v12 h-16 Z M189,34 h16 v12 h-16 Z M241,34 h16 v12 h-16 Z M293,34 h16 v12 h-16 Z M345,34 h16 v12 h-16 Z" android:fillColor="#CCF2F2F7" />
+
+    <!-- 班次胶囊（44×24，半径 12）：白班 / 下夜班 / 白班(今日) / 大休 / 上夜班 / 上夜班 / 大休 -->
+    <path android:pathData="M31,58 H51 A12,12 0 0 1 63,70 A12,12 0 0 1 51,82 H31 A12,12 0 0 1 19,70 A12,12 0 0 1 31,58 Z" android:fillColor="#4C8DFF" />
+    <path android:pathData="M83,58 H103 A12,12 0 0 1 115,70 A12,12 0 0 1 103,82 H83 A12,12 0 0 1 71,70 A12,12 0 0 1 83,58 Z" android:fillColor="#9AA0B4" />
+    <path android:pathData="M135,58 H155 A12,12 0 0 1 167,70 A12,12 0 0 1 155,82 H135 A12,12 0 0 1 123,70 A12,12 0 0 1 135,58 Z" android:fillColor="#4C8DFF" />
+    <path android:pathData="M187,58 H207 A12,12 0 0 1 219,70 A12,12 0 0 1 207,82 H187 A12,12 0 0 1 175,70 A12,12 0 0 1 187,58 Z" android:fillColor="#5A5F73" />
+    <path android:pathData="M239,58 H259 A12,12 0 0 1 271,70 A12,12 0 0 1 259,82 H239 A12,12 0 0 1 227,70 A12,12 0 0 1 239,58 Z" android:fillColor="#7A5CFF" />
+    <path android:pathData="M291,58 H311 A12,12 0 0 1 323,70 A12,12 0 0 1 311,82 H291 A12,12 0 0 1 279,70 A12,12 0 0 1 291,58 Z" android:fillColor="#7A5CFF" />
+    <path android:pathData="M343,58 H363 A12,12 0 0 1 375,70 A12,12 0 0 1 363,82 H343 A12,12 0 0 1 331,70 A12,12 0 0 1 343,58 Z" android:fillColor="#5A5F73" />
 </vector>

@@ -2,15 +2,22 @@
 <!--
   English display names for the three widget cards (the 4th card "Pay &amp; Hours" was
   retired in batch 2 / 2026-12-23 and merged into the Today card; widget_work_name is
-  kept as dead copy until cleanup), resolved by the system at install
-  time from the device language (see the default res/values/strings.xml for why this
-  cannot follow the in-app language switch).
+  kept as dead copy until cleanup). Batch 4 uses short picker names (This week / Today /
+  Month) because the picker already shows the app name and truncates long entries;
+  descriptions are referenced by the info XMLs' android:description (API 31+).
+  Resolved by the system at install time from the device language (see the default
+  res/values/strings.xml for why this cannot follow the in-app language switch).
 -->
 <resources>
-    <string name="widget_week_strip_name">Shift Assistant Pro · This week</string>
-    <string name="widget_today_name">Shift Assistant Pro · Today</string>
-    <string name="widget_month_name">Shift Assistant Pro · Month</string>
+    <string name="widget_week_strip_name">This week</string>
+    <string name="widget_today_name">Today</string>
+    <string name="widget_month_name">Month</string>
     <string name="widget_work_name">Shift Assistant Pro · Pay &amp; Hours</string>
+
+    <!-- Picker descriptions (info XML android:description, API 31+). -->
+    <string name="widget_week_strip_desc">A week of shifts at a glance</string>
+    <string name="widget_today_desc">Today\'s shift, to-dos, monthly tally, hours, payday and estimated pay</string>
+    <string name="widget_month_desc">Full-month shift calendar with lunar dates and shifts</string>
 
     <!-- The one line shown in the fallback state (see layout/widget_placeholder.xml). -->
     <string name="widget_placeholder_hint">Open the app to sync</string>

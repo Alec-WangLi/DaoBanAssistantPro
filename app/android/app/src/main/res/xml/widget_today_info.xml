@@ -18,13 +18,16 @@
   `targetCellWidth/Height = 4/4` 给 Android 12+ 的桌面直接按格子摆。
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:minWidth="250dp"
     android:minHeight="250dp"
     android:targetCellWidth="4"
     android:targetCellHeight="4"
     android:resizeMode="none"
+    android:description="@string/widget_today_desc"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_placeholder"
     android:previewLayout="@layout/widget_preview_today"
-    android:previewImage="@drawable/widget_preview_today_img" />
+    android:previewImage="@drawable/widget_preview_today_img"
+    tools:targetApi="31" />
