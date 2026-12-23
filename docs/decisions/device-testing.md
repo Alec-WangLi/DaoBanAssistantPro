@@ -72,8 +72,9 @@
    ```bash
    bash scripts/device/device-tool.sh hint
    bash scripts/device/device-tool.sh status
-   bash scripts/device/device-tool.sh pull            # 截图 + logcat + 闹钟/包信息 -> work/device-artifacts/
+   bash scripts/device/device-tool.sh pull            # 截图（exec-out）+ logcat + 闹钟/包信息 -> work/device-artifacts/
    bash scripts/device/device-tool.sh verify-version --expect 0.15.15
+   bash scripts/device/test-device-tool.sh            # fake-adb 自测（无真机可跑）
    ```
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\device\device-tool.ps1 status
@@ -98,7 +99,7 @@
 - **Tailscale ACL 收紧**：Tailscale 的 ACL 是 deny-by-default，但**策略里没有 `acls` 段时默认 allow all**；请显式写规则，只允许你的电脑（或 tag）访问测试手机的 ADB 端口，其他设备拒绝；测试手机单独放一个 tag/独立 tailnet 更稳。ACL 不管本机防火墙，仍建议关闭不必要服务。
 - **配对码/授权**：配对码一次性、会过期，不要截图发人；不再使用在手机「无线调试 → 已配对设备」忘记工作站或撤销调试授权；卖机/退备用机前恢复出厂。
 - **数据隐私**：logcat、截图、`.dshbackup` 备份与诊断包可能包含排班、待办、备注等个人信息；只保存在本机 `work/`，对外发 issue 前脱敏。
-- **脚本边界**：`device-tool` 不执行 `uninstall`、`pm clear`、`restore` 等破坏性命令；装包/导入备份前按第 4 节与验收清单先备份。
+- **脚本边界**：`device-tool` 不执行 `uninstall`、`pm clear`、`restore` 等破坏性命令，也不在设备侧写文件（截图走 `adb exec-out`，失败会清理半成品并返回非 0）；装包/导入备份前按第 4 节与验收清单先备份。无真机时可跑 `bash scripts/device/test-device-tool.sh`（fake-adb 自测）。
 - **主力机禁区**：不要在主力机上装性能测量包（会按 manifest 包名卸载正式包，见 [perf-testing.md](perf-testing.md)）；发版前验收优先备用机，主力机仅在先导出备份后使用。
 
 ## 4. 发版前真机验收
@@ -119,7 +120,7 @@
 
 ## 5. 本批未验证项（诚实记录）
 
-- 未连接任何真机：`scripts/device/*` 只跑了 `bash -n`、PowerShell 语法解析、`hint` 与无设备 `status` 分支；`pull` / `verify-version` 的真机行为待首次连机确认。
+- 未连接任何真机：`scripts/device/*` 跑了 `bash -n`、PowerShell 语法解析、自测脚本（fake-adb 覆盖缺值不挂起、精确包段头、pull 成功/失败退出码、`exec-out` 截图字节与 PS connect 退出码）及无设备 `status` 分支；`pull` / `verify-version` 的真机行为待首次连机确认。
 - 无线 ADB 经 Tailscale 100.x 地址配对/连接、连接端口在重启后的变化，需在备用 Redmi 上实测；不通则退回同 Wi-Fi 或 USB 小主机方案。
 - Samsung RTL 的每日配额/单次时长/实名要求未登录核实；华为 AGC 云调试正文未抓取；WeTest/Testin 的单价与小米/Redmi 库存未登录核实；Firebase/AWS/BrowserStack/TestMu 的中国大陆访问与支付未实测。
 - 云平台页面价格/额度随时可能调整；本文只作为 2026-12-23 的决策快照。

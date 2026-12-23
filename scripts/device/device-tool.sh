@@ -2,7 +2,9 @@
 # scripts/device/device-tool.sh
 #
 # 真机辅助脚本（Git Bash / macOS / Linux）：检查 adb 设备、无线连接提示、备份提醒、
-# 拉截图与 logcat、核对已装版本号。只读为主：**不执行 uninstall / pm clear / 恢复备份**。
+# 拉截图与 logcat、核对已装版本号。不修改 App 数据/系统设置、不写设备侧文件
+# （截图走 adb exec-out）；pair/connect 仅建立 adb 连接。**不执行 uninstall / pm clear / 恢复备份**。
+# 自测：bash scripts/device/test-device-tool.sh
 # 远端真机链路（Redmi 无线 ADB + Tailscale + scrcpy）与安全注意见
 # docs/decisions/device-testing.md；发版验收清单见 docs/release/DEVICE-CHECKLIST.md。
 #
@@ -15,8 +17,8 @@
 #   bash scripts/device/device-tool.sh pair <HOST:PAIR_PORT>       # 交互输入配对码
 #   bash scripts/device/device-tool.sh connect <HOST:CONNECT_PORT>
 #
-# 注意：本脚本在 2026-12-23 落地时无真机，只验证了语法、help/hint/remind 与无设备分支；
-# status/verify-version/pull 的真机行为需首次连机确认。
+# 注意：脚本在 2026-12-23 落地时无真机，只验证了语法、自测脚本（fake-adb 冒烟）与无设备分支；
+# 真机行为需首次连机确认。
 set -uo pipefail
 
 PKG_DEFAULT="com.daoban.shiftassistantpro"
@@ -118,6 +120,16 @@ device_serials() {
   adb_devices_raw | awk 'NR > 1 && $2 == "device" { print $1 }'
 }
 
+# 只取精确匹配 Package [<pkg>] 的段，避免把 .debug 等前缀相同包误当目标包。
+package_section() {
+  awk -v pkg="$PKG" '
+    index($0, "Package [" pkg "]") > 0 { found=1; insec=1; next }
+    insec && index($0, "Package [") > 0 { insec=0; next }
+    insec { print }
+    END { if (!found) exit 2 }
+  '
+}
+
 resolve_serial() {
   if [ -n "$SERIAL" ]; then
     printf '%s\n' "$SERIAL"
@@ -143,19 +155,27 @@ resolve_serial() {
 
 cmd="${1:-help}"
 if [ $# -gt 0 ]; then shift; fi
+need_value() {
+  # $1 = 当前剩余位置参数个数；缺值直接退出，避免 shift 2 失败后原地死循环。
+  if [ "$1" -lt 2 ] || [ -z "${2:-}" ]; then
+    echo "错误：选项缺少参数值（用 help 看用法）" >&2
+    usage >&2
+    exit 2
+  fi
+}
 while [ $# -gt 0 ]; do
   case "$1" in
-    --serial|-s) SERIAL="${2:-}"; shift 2 ;;
-    --pkg) PKG="${2:-}"; shift 2 ;;
-    --expect) EXPECT="${2:-}"; shift 2 ;;
-    --target) TARGET="${2:-}"; shift 2 ;;
-    --out) OUT="${2:-}"; shift 2 ;;
+    --serial|-s) need_value $# "${2:-}"; SERIAL="$2"; shift 2 ;;
+    --pkg) need_value $# "${2:-}"; PKG="$2"; shift 2 ;;
+    --expect) need_value $# "${2:-}"; EXPECT="$2"; shift 2 ;;
+    --target) need_value $# "${2:-}"; TARGET="$2"; shift 2 ;;
+    --out) need_value $# "${2:-}"; OUT="$2"; shift 2 ;;
     -h|--help) cmd="help"; shift ;;
     *)
       if [ "$cmd" = "pair" ] || [ "$cmd" = "connect" ]; then
         TARGET="${TARGET:-$1}"; shift
       else
-        echo "未知参数：$1（用 help 看用法）" >&2; exit 2
+        echo "未知参数：$1（用 help 看用法）" >&2; usage >&2; exit 2
       fi
       ;;
   esac
@@ -184,8 +204,8 @@ case "$cmd" in
     printf 'miui=%s\n' "$(adb_s shell getprop ro.miui.ui.version.name 2>/dev/null | tr -d '\r')"
     echo "== package ($PKG) =="
     dump="$(adb_s shell dumpsys package "$PKG" 2>&1 | tr -d '\r')"
-    if printf '%s\n' "$dump" | grep -q "Package \[$PKG\]"; then
-      printf '%s\n' "$dump" | grep -E 'versionName=|versionCode=|firstInstallTime=|lastUpdateTime=|codePath=' | head -8
+    if section="$(printf '%s\n' "$dump" | package_section)"; then
+      printf '%s\n' "$section" | grep -E 'versionName=|versionCode=|firstInstallTime=|lastUpdateTime=|codePath=' | head -8
     else
       echo "NOT INSTALLED ($PKG)"
     fi
@@ -196,10 +216,14 @@ case "$cmd" in
   verify-version)
     serial="$(resolve_serial)" || exit $?
     dump="$("$ADB" -s "$serial" shell dumpsys package "$PKG" 2>&1 | tr -d '\r')"
-    ver="$(printf '%s\n' "$dump" | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n 1)"
-    code="$(printf '%s\n' "$dump" | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -n 1)"
+    if ! section="$(printf '%s\n' "$dump" | package_section)"; then
+      echo "FAIL: 找不到精确的 Package [$PKG] 段（未安装或 dumpsys 输出异常，serial=$serial）" >&2
+      exit 1
+    fi
+    ver="$(printf '%s\n' "$section" | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n 1)"
+    code="$(printf '%s\n' "$section" | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -n 1)"
     if [ -z "$ver" ]; then
-      echo "FAIL: $PKG 未安装或读不到版本号（serial=$serial）" >&2
+      echo "FAIL: $PKG 段内读不到 versionName（serial=$serial）" >&2
       exit 1
     fi
     echo "installed: pkg=$PKG versionName=$ver versionCode=$code serial=$serial"
@@ -219,27 +243,55 @@ case "$cmd" in
     out="${OUT:-$ROOT/work/device-artifacts/${safe}-${stamp}}"
     mkdir -p "$out"
     adb_s() { "$ADB" -s "$serial" "$@"; }
+    failed=0
+    bad() { echo "WARN: $*" >&2; failed=1; }
+
+    if ! adb_s shell true >/dev/null 2>&1; then
+      echo "FAIL: 设备不可达（serial=$serial）" >&2
+      exit 1
+    fi
+
+    if ! manufacturer="$(adb_s shell getprop ro.product.manufacturer 2>/dev/null | tr -d '\r')"; then bad "getprop manufacturer failed"; fi
+    if ! model="$(adb_s shell getprop ro.product.model 2>/dev/null | tr -d '\r')"; then bad "getprop model failed"; fi
+    if ! android="$(adb_s shell getprop ro.build.version.release 2>/dev/null | tr -d '\r')"; then bad "getprop android failed"; fi
+    if ! sdk="$(adb_s shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"; then bad "getprop sdk failed"; fi
+    if ! miui="$(adb_s shell getprop ro.miui.ui.version.name 2>/dev/null | tr -d '\r')"; then bad "getprop miui failed"; fi
+    [ -n "${model:-}" ] || bad "model empty"
     {
       echo "serial=$serial"
       echo "pkg=$PKG"
       echo "captured_at=$(date '+%Y-%m-%d %H:%M:%S %z' 2>/dev/null || date)"
-      echo "manufacturer=$(adb_s shell getprop ro.product.manufacturer 2>/dev/null | tr -d '\r')"
-      echo "model=$(adb_s shell getprop ro.product.model 2>/dev/null | tr -d '\r')"
-      echo "android=$(adb_s shell getprop ro.build.version.release 2>/dev/null | tr -d '\r')"
-      echo "sdk=$(adb_s shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
-      echo "miui=$(adb_s shell getprop ro.miui.ui.version.name 2>/dev/null | tr -d '\r')"
+      echo "manufacturer=${manufacturer:-}"
+      echo "model=${model:-}"
+      echo "android=${android:-}"
+      echo "sdk=${sdk:-}"
+      echo "miui=${miui:-}"
     } > "$out/device.txt"
-    adb_s shell dumpsys package "$PKG" 2>&1 | tr -d '\r' > "$out/package.txt"
-    adb_s shell dumpsys alarm 2>&1 | tr -d '\r' > "$out/alarm.txt"
-    adb_s shell dumpsys activity activities 2>&1 | tr -d '\r' | head -n 200 > "$out/activity.txt"
-    adb_s shell dumpsys window 2>&1 | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' > "$out/window.txt" || true
+
+    if ! adb_s shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' > "$out/package.txt"; then bad "dumpsys package failed"; fi
+    [ -s "$out/package.txt" ] || bad "package.txt empty"
+    if ! adb_s shell dumpsys alarm 2>/dev/null | tr -d '\r' > "$out/alarm.txt"; then bad "dumpsys alarm failed"; fi
+    [ -s "$out/alarm.txt" ] || bad "alarm.txt empty"
+    if ! adb_s shell dumpsys activity activities 2>/dev/null | tr -d '\r' > "$out/activity.txt"; then bad "dumpsys activity failed"; fi
+    [ -s "$out/activity.txt" ] || bad "activity.txt empty"
+    if ! adb_s shell dumpsys window 2>/dev/null | tr -d '\r' > "$out/window.raw.txt"; then bad "dumpsys window failed"; fi
+    grep -E 'mCurrentFocus|mFocusedApp' "$out/window.raw.txt" > "$out/window.txt" 2>/dev/null || true
+    rm -f "$out/window.raw.txt"
+
     echo "抓取 logcat（可能含个人数据，勿外传）..." >&2
-    adb_s logcat -d -v threadtime 2>&1 | tr -d '\r' > "$out/logcat.txt"
-    shot="/sdcard/device_tool_${stamp}.png"
-    if adb_s shell screencap -p "$shot" >/dev/null 2>&1 && adb_s pull "$shot" "$out/screen.png" >/dev/null 2>&1; then
-      adb_s shell rm -f "$shot" >/dev/null 2>&1 || true
-    else
-      echo "WARN: 截图失败（可重试或手动 adb exec-out screencap -p）" >&2
+    if ! adb_s logcat -d -v threadtime 2>/dev/null | tr -d '\r' > "$out/logcat.txt"; then bad "logcat failed"; fi
+    [ -s "$out/logcat.txt" ] || bad "logcat.txt empty"
+
+    # 截图直接落本地（exec-out），不在设备 /sdcard 写临时文件。
+    if ! adb_s exec-out screencap -p > "$out/screen.png" 2>/dev/null || [ ! -s "$out/screen.png" ]; then
+      rm -f "$out/screen.png"
+      bad "screenshot failed or empty"
+    fi
+
+    if [ "$failed" -ne 0 ]; then
+      echo "FAIL: 抓取不完整（详见 WARN），OUT=$out" >&2
+      ls -lh "$out" 2>/dev/null >&2 || true
+      exit 1
     fi
     echo "OUT=$out"
     ls -lh "$out" 2>/dev/null || true

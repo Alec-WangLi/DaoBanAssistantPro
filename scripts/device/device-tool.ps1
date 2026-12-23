@@ -1,7 +1,9 @@
 # scripts/device/device-tool.ps1
 #
-# Read-mostly helper for real-device checks on Windows PowerShell 5.1 / PowerShell 7.
-# It NEVER uninstalls, clears app data, or restores backups.
+# Helper for real-device checks on Windows PowerShell 5.1 / PowerShell 7.
+# It NEVER uninstalls, clears app data, writes device files, or restores backups
+# (screenshots use adb exec-out; pair/connect only establish an adb connection).
+# Self-test: bash scripts/device/test-device-tool.sh
 # ASCII-only on purpose: PowerShell 5.1 mis-reads UTF-8 without BOM Chinese text.
 #
 # Usage:
@@ -65,6 +67,23 @@ function Get-AdbText {
   param([string[]]$AdbArgs = @())
   $r = Invoke-Adb -AdbArgs $AdbArgs
   return (($r.Output -join "`n").Trim())
+}
+
+# Return only the exact "Package [<pkg>]" section, so a .debug or similarly
+# prefixed package can never be mistaken for the target package.
+function Get-PackageSection {
+  param([string]$Dump, [string]$Package)
+  $marker = "Package [$Package]"
+  $in = $false
+  $found = $false
+  $section = @()
+  foreach ($line in ($Dump -split "`n")) {
+    if ($line.Contains($marker)) { $in = $true; $found = $true; continue }
+    if ($in -and $line.Contains("Package [")) { $in = $false; continue }
+    if ($in) { $section += $line }
+  }
+  if (-not $found) { return $null }
+  return ($section -join "`n")
 }
 
 function Get-DeviceSerials {
@@ -148,8 +167,9 @@ function Show-Status {
   Write-Host ("miui=" + (Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.miui.ui.version.name")))
   Write-Host "== package ($Pkg) =="
   $dump = Get-AdbText -AdbArgs @("-s", $s, "shell", "dumpsys", "package", $Pkg)
-  $lines = @($dump -split "`n" | Where-Object { $_ -match 'versionName=|versionCode=|firstInstallTime=|lastUpdateTime=|codePath=' })
-  if ($dump -match [regex]::Escape("Package [$Pkg]")) {
+  $section = Get-PackageSection -Dump $dump -Package $Pkg
+  if ($null -ne $section) {
+    $lines = @($section -split "`n" | Where-Object { $_ -match 'versionName=|versionCode=|firstInstallTime=|lastUpdateTime=|codePath=' })
     $lines | Select-Object -First 8 | ForEach-Object { Write-Host $_ }
   } else {
     Write-Host "NOT INSTALLED ($Pkg)"
@@ -161,12 +181,17 @@ function Show-Status {
 function Verify-Version {
   $s = Resolve-Serial
   $dump = Get-AdbText -AdbArgs @("-s", $s, "shell", "dumpsys", "package", $Pkg)
+  $section = Get-PackageSection -Dump $dump -Package $Pkg
+  if ($null -eq $section) {
+    Write-Host "FAIL: exact Package [$Pkg] section not found (not installed or dumpsys anomaly, serial=$s)" -ForegroundColor Red
+    exit 1
+  }
   $ver = ""
   $code = ""
-  if ($dump -match 'versionName=([^\s]+)') { $ver = $Matches[1] }
-  if ($dump -match 'versionCode=(\d+)') { $code = $Matches[1] }
+  if ($section -match 'versionName=([^\s]+)') { $ver = $Matches[1] }
+  if ($section -match 'versionCode=(\d+)') { $code = $Matches[1] }
   if (-not $ver) {
-    Write-Host "FAIL: $Pkg is not installed or versionName is unreadable (serial=$s)" -ForegroundColor Red
+    Write-Host "FAIL: versionName not found inside Package [$Pkg] section (serial=$s)" -ForegroundColor Red
     exit 1
   }
   Write-Host "installed: pkg=$Pkg versionName=$ver versionCode=$code serial=$s"
@@ -184,43 +209,96 @@ function Save-Text {
   Set-Content -Path $Path -Value $Text -Encoding UTF8
 }
 
+function Save-AdbTextFile {
+  param([string]$Path, [string[]]$AdbArgs = @(), [switch]$RequireNonEmpty)
+  $r = Invoke-Adb -AdbArgs $AdbArgs
+  $text = ($r.Output -join "`n")
+  if ($r.Code -ne 0) {
+    Write-Host ("WARN: adb failed (exit=" + $r.Code + "): " + ($AdbArgs -join " ")) -ForegroundColor Yellow
+    $script:PullFailed = $true
+  }
+  if ($RequireNonEmpty -and -not $text.Trim()) {
+    Write-Host ("WARN: empty output: " + ($AdbArgs -join " ")) -ForegroundColor Yellow
+    $script:PullFailed = $true
+  }
+  Save-Text -Path $Path -Text $text
+}
+
 function Pull-Artifacts {
   $s = Resolve-Serial
   $safe = $s -replace '[:/]', '_'
   $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
   if (-not $Out) { $Out = Join-Path $Root "work\device-artifacts\$safe-$stamp" }
   New-Item -ItemType Directory -Force -Path $Out | Out-Null
+  $script:PullFailed = $false
+
+  $probe = Invoke-Adb -AdbArgs @("-s", $s, "shell", "true")
+  if ($probe.Code -ne 0) {
+    Write-Host ("FAIL: device unreachable (serial=$s): " + ($probe.Output -join " ")) -ForegroundColor Red
+    exit 1
+  }
+
+  $manufacturer = Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.product.manufacturer")
+  $model = Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.product.model")
+  $android = Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.build.version.release")
+  $sdk = Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.build.version.sdk")
+  $miui = Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.miui.ui.version.name")
+  if (-not $model.Trim()) {
+    Write-Host "WARN: model empty" -ForegroundColor Yellow
+    $script:PullFailed = $true
+  }
   $deviceLines = @(
     "serial=$s",
     "pkg=$Pkg",
     ("captured_at=" + (Get-Date -Format "yyyy-MM-dd HH:mm:ss")),
-    ("manufacturer=" + (Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.product.manufacturer"))),
-    ("model=" + (Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.product.model"))),
-    ("android=" + (Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.build.version.release"))),
-    ("sdk=" + (Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.build.version.sdk"))),
-    ("miui=" + (Get-AdbText -AdbArgs @("-s", $s, "shell", "getprop", "ro.miui.ui.version.name")))
+    ("manufacturer=" + $manufacturer),
+    ("model=" + $model),
+    ("android=" + $android),
+    ("sdk=" + $sdk),
+    ("miui=" + $miui)
   )
   Save-Text -Path (Join-Path $Out "device.txt") -Text ($deviceLines -join "`n")
-  Save-Text -Path (Join-Path $Out "package.txt") -Text (Get-AdbText -AdbArgs @("-s", $s, "shell", "dumpsys", "package", $Pkg))
-  Save-Text -Path (Join-Path $Out "alarm.txt") -Text (Get-AdbText -AdbArgs @("-s", $s, "shell", "dumpsys", "alarm"))
-  $act = Get-AdbText -AdbArgs @("-s", $s, "shell", "dumpsys", "activity", "activities")
-  Save-Text -Path (Join-Path $Out "activity.txt") -Text (($act -split "`n" | Select-Object -First 200) -join "`n")
-  $win = Get-AdbText -AdbArgs @("-s", $s, "shell", "dumpsys", "window")
-  $winLines = @($win -split "`n" | Where-Object { $_ -match 'mCurrentFocus|mFocusedApp' })
+
+  Save-AdbTextFile -Path (Join-Path $Out "package.txt") -AdbArgs @("-s", $s, "shell", "dumpsys", "package", $Pkg) -RequireNonEmpty
+  Save-AdbTextFile -Path (Join-Path $Out "alarm.txt") -AdbArgs @("-s", $s, "shell", "dumpsys", "alarm") -RequireNonEmpty
+  Save-AdbTextFile -Path (Join-Path $Out "activity.txt") -AdbArgs @("-s", $s, "shell", "dumpsys", "activity", "activities") -RequireNonEmpty
+
+  $winRaw = Invoke-Adb -AdbArgs @("-s", $s, "shell", "dumpsys", "window")
+  if ($winRaw.Code -ne 0) {
+    Write-Host ("WARN: dumpsys window failed (exit=" + $winRaw.Code + ")") -ForegroundColor Yellow
+    $script:PullFailed = $true
+  }
+  $winLines = @($winRaw.Output | Where-Object { $_ -match 'mCurrentFocus|mFocusedApp' })
   Save-Text -Path (Join-Path $Out "window.txt") -Text ($winLines -join "`n")
+
   Write-Host "Capturing logcat (may contain personal data)..."
-  Save-Text -Path (Join-Path $Out "logcat.txt") -Text (Get-AdbText -AdbArgs @("-s", $s, "logcat", "-d", "-v", "threadtime"))
-  $shot = "/sdcard/device_tool_$stamp.png"
-  $r1 = Invoke-Adb -AdbArgs @("-s", $s, "shell", "screencap", "-p", $shot)
-  if ($r1.Code -eq 0) {
-    $r2 = Invoke-Adb -AdbArgs @("-s", $s, "pull", $shot, (Join-Path $Out "screen.png"))
-    if ($r2.Code -eq 0) {
-      $null = Invoke-Adb -AdbArgs @("-s", $s, "shell", "rm", "-f", $shot)
+  Save-AdbTextFile -Path (Join-Path $Out "logcat.txt") -AdbArgs @("-s", $s, "logcat", "-d", "-v", "threadtime") -RequireNonEmpty
+
+  # Screenshot via adb exec-out directly to a local file. Start-Process redirects the
+  # process stdout as raw bytes (PowerShell 5.1 pipeline redirection would decode it as text).
+  $shotPath = Join-Path $Out "screen.png"
+  $errPath = Join-Path $Out "screen.err.txt"
+  $shotOk = $false
+  try {
+    $p = Start-Process -FilePath (Find-Adb) -ArgumentList @("-s", $s, "exec-out", "screencap", "-p") -RedirectStandardOutput $shotPath -RedirectStandardError $errPath -NoNewWindow -Wait -PassThru
+    if ($p.ExitCode -eq 0 -and (Test-Path $shotPath) -and ((Get-Item $shotPath).Length -gt 0)) {
+      $shotOk = $true
     } else {
-      Write-Host "WARN: screenshot pull failed" -ForegroundColor Yellow
+      Write-Host ("WARN: screenshot failed (exit=" + $p.ExitCode + ")") -ForegroundColor Yellow
     }
-  } else {
-    Write-Host "WARN: screenshot failed" -ForegroundColor Yellow
+  } catch {
+    Write-Host ("WARN: screenshot error: " + $_.Exception.Message) -ForegroundColor Yellow
+  }
+  if (-not $shotOk) {
+    if (Test-Path $shotPath) { Remove-Item $shotPath -Force -ErrorAction SilentlyContinue }
+    $script:PullFailed = $true
+  }
+  if (Test-Path $errPath) { Remove-Item $errPath -Force -ErrorAction SilentlyContinue }
+
+  if ($script:PullFailed) {
+    Write-Host "FAIL: artifact capture incomplete (see WARN above), OUT=$Out" -ForegroundColor Red
+    Get-ChildItem $Out | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host
+    exit 1
   }
   Write-Host "OUT=$Out"
   Get-ChildItem $Out | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host
@@ -233,18 +311,22 @@ function Invoke-PairOrConnect {
     exit 2
   }
   $adb = Find-Adb
+  $code = 1
   $old = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   try {
     if ($Mode -eq "pair") {
       Write-Host "Private network / Tailscale only. Pairing code is one-time and expires; do not share screenshots."
       & $adb pair $Target
+      $code = $LASTEXITCODE
     } else {
       Write-Host "Use the phone's Tailscale 100.x address and connect port; never expose 5555 publicly."
       & $adb connect $Target
-      & $adb devices -l
+      $code = $LASTEXITCODE
+      # Capture connect's exit code BEFORE listing devices; devices -l can succeed
+      # even when connect failed and would otherwise overwrite $LASTEXITCODE.
+      & $adb devices -l | Out-Host
     }
-    $code = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $old
   }

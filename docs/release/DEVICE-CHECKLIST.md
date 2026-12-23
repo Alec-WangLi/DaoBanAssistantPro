@@ -110,5 +110,5 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 
 ---
 
-> 说明：`scripts/device/device-tool.*` 提供状态检查、无线连接提示、备份提醒、截图/logcat 抓取与版本核对，**不执行卸载、清数据或恢复**。
-> 本清单与脚本在 2026-12-23 批次 4 落地时**未在真机上实跑**（仅静态检查 + 无设备分支）；第一次真机执行后请把实际偏差回写本文件。
+> 说明：`scripts/device/device-tool.*` 提供状态检查、无线连接提示、备份提醒、截图（`adb exec-out`，不写设备文件）/logcat 抓取与版本核对，**不执行卸载、清数据或恢复**；无真机时可跑 `bash scripts/device/test-device-tool.sh` 自测。
+> 本清单与脚本在 2026-12-23 批次 4 落地时**未在真机上实跑**（仅静态检查 + fake-adb 自测）；第一次真机执行后请把实际偏差回写本文件。
