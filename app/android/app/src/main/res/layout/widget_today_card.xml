@@ -30,7 +30,7 @@
       **307.4dp**，底部「距下班」被卡底切掉、工时/发薪/工资三行完全不可见；
     · 4×1 周条卡高 87.0dp ⇒ 每多一行约 +102.2dp ⇒ 4×4 卡高约 **393.5dp**、
       可用约 **361.5dp**（> 307.4dp，余约 54dp）→ 今日卡升到 4×4；
-    · 行盒逐段量法写进 `WidgetRenderer.TODAY_CARD_DESIGN_H` 注释；
+    · 行盒逐段量法写进 `WidgetRenderer` 顶部批次 3 常量注释；
     · 上下内边距 22 → **16dp**（4dp 栅格），与 `TODAY_CARD_PAD_V` 同源。
   **2026-12-23 批次 3 字阶/缩放**（同机实测）：字号统一为 日期 22 粗 / 农历 14 /
   班次 18 粗 / 备注·时间·用户备注 13 / 徽章 11 / 班组·统计 12 / 工作块 状态 13、
@@ -238,8 +238,8 @@
 
     <!-- 4b. 用户当天备注（v0.15.13）：调班备注 / 请假加班备注，与 App 底栏信息卡同源
          同格式（Dart 侧快照把信息卡的备注行按天烘焙进 `days[].note`，多行用换行
-         分隔）。独占一行、最多两行、超出省略号；由渲染侧 `applyScale(..., 12f, s)`
-         按卡内可用高缩放（12 = App 信息卡备注行的 `microText` 档）。
+         分隔）。独占一行、最多两行、超出省略号；由渲染侧 `applyScale(..., 13f, s)`
+         按统一缩放 s 渲染（13 = 批次 3 字阶表的「备注」档，与班次备注/时间同档）。
          没有备注时渲染侧设 GONE —— GONE 不占位，无备注的日子与改动前逐像素相同。 -->
     <TextView
         android:id="@+id/wg_tc_user_note"
@@ -337,8 +337,9 @@
                    整行或对应项 GONE）。
          文案全部来自快照 `workCard.labels` / `salaryText`（Kotlin 侧没有用户可见字面量）；
          整块由渲染侧 `snap.workCard == null`（旧快照）时设 GONE，不占位。
-         字号基准 12 / 16 / 12 / 14 / 12 / 12，由渲染侧 `applyScale(..., s)` 与今日卡
-         其它字一起按卡内可用高缩放（`widget_work_card_guard_test` 盯着两边一致）。 -->
+         字号基准（状态 / 倒计时 / 工时标签 / 工时值 / 发薪 / 预计工资）=
+         13 / 18 / 12 / 16 / 12 / 13，倒计时与工时值静态粗体；由渲染侧 `applyScale(..., s)`
+         与今日卡其它字共用一个统一缩放 s（`widget_work_card_guard_test` 盯着两边一致）。 -->
     <LinearLayout
         android:id="@+id/wg_tc_work_block"
         android:layout_width="match_parent"

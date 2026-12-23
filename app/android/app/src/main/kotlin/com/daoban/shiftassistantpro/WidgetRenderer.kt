@@ -115,20 +115,19 @@ object WidgetRenderer {
     }
 
     /**
-     * 今日卡「其他班组」那颗**胶囊**的位图宽度：按「组名 + 空格 + 简称」现量，
+     * 今日卡「其他班组」那颗**胶囊**的位图宽度：按「组名 + 空格 + 简称」在 [textSizeDp]
+     * （= 基准 12 × 统一缩放 s，粗体，与 `wg_cc_text` 的 `applyScale` 同一个 s）下现量，
      * 再加布局里那四段固定宽 —— 左内边距 6 + 圆点 8 + 间距 6 + 右内边距 6 = **26dp**
-     * （逐项见 `widget_crew_chip.xml`）。**改那边的内边距或圆点尺寸就要回来改这个 26。**
+     * （逐项见 `widget_crew_chip.xml`；这几段在布局里是固定 dp、不随 s 缩放）。
+     * **改那边的内边距或圆点尺寸就要回来改这个 26。**
      *
      * ⚠️ 内边距取 **6 而不是 App 的 8**（2026-10-16 真机量出来的）：桌面这张卡宽
      * **341.7dp**，而 App 的信息卡是 **368dp** —— 同样的内容在桌面这边就少 26dp。
-     * App 那套（标签 47.7 + 三颗胶囊 81.3/81.3/69 + 三个 8dp 间距 = 303.3dp）在
-     * 桌面只有 299.3dp 可用，最后那颗会被 `LinearLayout` 挤成「四班…」。每颗少 2dp×2
-     * 内边距正好让出 12dp、留 8dp 余量，三颗都完整；胶囊之间的 8dp 间距仍是 App 的值。
      *
      * 与 [chipWidthPx] 同一条路子：位图宽必须与布局真正量出来的一致，否则要么比文字窄
-     * 被裁、要么空出一块。字号固定 **12dp = App 的 `microLabel`**（与那行的文字同档，
-     * 由 `applyScale(v, R.id.wg_tc_crew_label, 12f, s)` 那条护栏一并盯着）；这里不吃
-     * `fitScale` 的缩放 —— 与 `wg_cc_text` 在布局里被写死 12dp 的待遇一致。
+     * 被裁、要么空出一块。量宽 Paint 与 `wg_cc_text` 的静态粗体同源（`Typeface.DEFAULT_BOLD`）。
+     * 批次 3 起调用方先拿这个宽做横向预算，放不下的胶囊槽位设 GONE，不再交给
+     * `LinearLayout` 去挤（见 `renderTodayCard` 班组循环）。
      */
     private fun crewChipWidthPx(context: Context, text: String, textSizeDp: Float): Int {
         val density = context.resources.displayMetrics.density
@@ -187,8 +186,17 @@ object WidgetRenderer {
     /** 横向占用：竖条 6 + 内容列 marginStart 14 + 右内边距 22（与 widget_today_card.xml 同源）。 */
     private const val TODAY_CARD_PAD_V = 16f
     private const val TODAY_CARD_PAD_H = 42f
-    /** 最宽固定行（日期+两徽章 / 发薪+工资）自然宽约 246–266dp，取 260dp 留 ~15% 放大余量。 */
-    internal const val TODAY_CARD_DESIGN_W = 260f
+    /**
+     * 横向两段模型（批次 3 审查修正）：日期行里**不随字号缩放**的固定宽 = 今天徽章 52 +
+     * marginStart 8 + 待办徽章 84 + marginStart 6 = **150dp**（与 widget_today_card.xml 同源，
+     * 由 `widget_font_scale_guard_test` 解析布局对账）；日期文字（22dp 粗体，最坏中文
+     * 「12月23日」4 数字 + 2 汉字 ≈ **96dp**，英文「Dec 23」更窄）随 s 缩放。
+     * 宽度 fit：`150 + 96 × s ≤ availW` ⇒ `wFit = (availW − 150) / 96`。
+     * 之前用单一 `DESIGN_W=260` 缩放整卡，窄卡（4 列 260–275dp）会把日期和固定宽徽章
+     * 一起算小、仍挤掉日期，而且误触发紧凑降档 —— 现在宽度只约束 s、**降档只由高度决定**。
+     */
+    internal const val TODAY_ROW_FIXED_W = 150f
+    internal const val TODAY_DATE_TEXT_W = 96f
     /**
      * 竖向两段模型（dp）。基准字号下最坏组合（2 行农历 + 2 行备注 + 4 班组 + 已调班 +
      * 今天有班 + 工作块含本月工时/发薪/预计工资）实测自然高约 **321dp**：
@@ -229,12 +237,14 @@ object WidgetRenderer {
     // ── 月历格（4×5） ──
     /** 单格内容宽（排除 4dp 边距）；最宽内容（2 字粗体简称胶囊 ≈33dp）。 */
     internal const val MONTH_CELL_DESIGN_W = 33f
-    /** 固定段：胶囊上距 3 + 农历上距 2 + 安全余量 2；可缩放段：日 / 胶囊 / 农历三行（≈50dp）。 */
-    internal const val MONTH_CELL_FIXED_H = 7f
+    /**
+     * 固定段：胶囊上距 3 + 农历上距 2 + **安全余量 5**；可缩放段：日 / 胶囊 / 农历三行
+     * （≈50dp）。余量从 2 加到 5（批次 3 审查）：6 行月真机格高约 68dp，1.2 时按 50dp
+     * 建模只剩约 0.6–1dp，留 5dp 后 6 行月大字号 s 收到约 1.16（5 行月格高 ~83dp 仍到 1.2），
+     * 换取任何行高波动下都不裁「农历」行。
+     */
+    internal const val MONTH_CELL_FIXED_H = 10f
     internal const val MONTH_CELL_SCALABLE_H = 50f
-
-    /** 与 `_cellDesignH` 同一个数（App 日历格设计高 55dp）。 */
-    private const val CARD_DESIGN_H = 55f
 
     /** 工资 / 工时卡（4×2）的**设计高度**（dp）：**已下线**（2026-12-23 批次 2 并入
      * 今日卡）。`workCard()` 与这个常量是未注册死代码，保留到主会话清理。 */
@@ -255,36 +265,43 @@ object WidgetRenderer {
     internal fun systemFontFactor(fontScaleRaw: Float): Float =
         fontScaleRaw.coerceIn(WIDGET_FONT_SCALE_MIN, WIDGET_FONT_SCALE_MAX)
 
-    /** 统一空间 fit：min(系统字号系数, 宽 fit, 高 fit)，下限仅防除零、不顶出内容。 */
-    private fun fitTogether(f: Float, wScale: Float, availH: Float, fixedH: Float, scalableH: Float): Float =
-        minOf(f, wScale, (availH - fixedH) / scalableH).coerceAtLeast(0.01f)
+    /** 纯高度 fit：保证 `fixedH + scalableH×s ≤ availH`，下限仅防除零、不顶出内容。 */
+    private fun heightFit(availH: Float, fixedH: Float, scalableH: Float): Float =
+        ((availH - fixedH) / scalableH).coerceAtLeast(0.01f)
 
     /**
-     * 今日卡统一 plan：先按最坏组合（NORMAL）算；空间 fit < 0.85 则依次降档隐藏次要行，
-     * 直到空间 fit ≥ 0.85，仍不够则 MINIMAL。返回的 scale 保证 `fixed + scalable×s ≤ availH`。
+     * 今日卡统一 plan。
+     * **降档只看高度**（NORMAL 高度 fit ≥ 0.85 → COMPACT ≥ 0.85 → MINIMAL），宽度绝不触发降档；
+     * 最终 `s = min(系统字号系数, 所选档位的高度 fit, 宽度 fit)`，宽度 fit 按日期行的
+     * `TODAY_ROW_FIXED_W + TODAY_DATE_TEXT_W × s ≤ availW` 解出。返回的 s 同时保证
+     * 竖向 `fixed + scalable×s ≤ availH` 与日期行 `150 + 96×s ≤ availW`（日期不省略）。
      */
     internal fun todayScalePlan(fontScaleRaw: Float, cardW: Float, cardH: Float): TodayPlan {
         val f = systemFontFactor(fontScaleRaw)
         val availW = cardW - TODAY_CARD_PAD_H
         val availH = cardH - 2f * TODAY_CARD_PAD_V
-        val wScale = availW / TODAY_CARD_DESIGN_W
-        val normal = fitTogether(f, wScale, availH, TODAY_NORMAL_FIXED_H, TODAY_NORMAL_SCALABLE_H)
-        if (normal >= WIDGET_COMPACT_BELOW) return TodayPlan(normal, TODAY_MODE_NORMAL)
-        val compact = fitTogether(f, wScale, availH, TODAY_COMPACT_FIXED_H, TODAY_COMPACT_SCALABLE_H)
-        if (compact >= WIDGET_COMPACT_BELOW) return TodayPlan(compact, TODAY_MODE_COMPACT)
-        val minimal = fitTogether(f, wScale, availH, TODAY_MINIMAL_FIXED_H, TODAY_MINIMAL_SCALABLE_H)
-        return TodayPlan(minimal, TODAY_MODE_MINIMAL)
+        val wFit = ((availW - TODAY_ROW_FIXED_W) / TODAY_DATE_TEXT_W).coerceAtLeast(0.01f)
+        val normalH = heightFit(availH, TODAY_NORMAL_FIXED_H, TODAY_NORMAL_SCALABLE_H)
+        if (normalH >= WIDGET_COMPACT_BELOW) {
+            return TodayPlan(minOf(f, normalH, wFit), TODAY_MODE_NORMAL)
+        }
+        val compactH = heightFit(availH, TODAY_COMPACT_FIXED_H, TODAY_COMPACT_SCALABLE_H)
+        if (compactH >= WIDGET_COMPACT_BELOW) {
+            return TodayPlan(minOf(f, compactH, wFit), TODAY_MODE_COMPACT)
+        }
+        val minimalH = heightFit(availH, TODAY_MINIMAL_FIXED_H, TODAY_MINIMAL_SCALABLE_H)
+        return TodayPlan(minOf(f, minimalH, wFit), TODAY_MODE_MINIMAL)
     }
 
-    /** 周条统一 plan：空间极紧（< 0.7）时隐藏周几单字，保日数字与胶囊。 */
+    /** 周条统一 plan：**只在高度极紧（< 0.7）时**隐藏周几单字，保日数字与胶囊；宽度只约束 s。 */
     internal fun weekScalePlan(fontScaleRaw: Float, cardW: Float, cardH: Float): WeekPlan {
         val f = systemFontFactor(fontScaleRaw)
-        val wScale = (((cardW - WEEK_STRIP_PAD_H) / 7f) - 4f) / WEEK_COL_DESIGN_W
+        val wScale = ((((cardW - WEEK_STRIP_PAD_H) / 7f) - 4f) / WEEK_COL_DESIGN_W).coerceAtLeast(0.01f)
         val availH = cardH - WEEK_STRIP_PAD_V
-        val normal = fitTogether(f, wScale, availH, WEEK_STRIP_FIXED_H, WEEK_STRIP_TEXT_H)
-        if (normal >= WEEK_STRIP_COMPACT_BELOW) return WeekPlan(normal, false)
-        val tight = fitTogether(f, wScale, availH, WEEK_STRIP_FIXED_H, WEEK_STRIP_TEXT_H_TIGHT)
-        return WeekPlan(tight, true)
+        val normalH = heightFit(availH, WEEK_STRIP_FIXED_H, WEEK_STRIP_TEXT_H)
+        if (normalH >= WEEK_STRIP_COMPACT_BELOW) return WeekPlan(minOf(f, normalH, wScale), false)
+        val tightH = heightFit(availH, WEEK_STRIP_FIXED_H, WEEK_STRIP_TEXT_H_TIGHT)
+        return WeekPlan(minOf(f, tightH, wScale), true)
     }
 
     /** 月历单格统一缩放：宽（单格宽 / 33）与高（(格高 − 固定)/50）取 min，与系统字号系数合并。 */

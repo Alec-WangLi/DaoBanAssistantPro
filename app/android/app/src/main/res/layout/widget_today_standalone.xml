@@ -10,8 +10,8 @@
   外壳 256.3dp、内容 168dp、上下各空 43.0 / 44.7dp；之后又补了用户备注（v0.15.13）与
   底部工作/工资块（2026-12-23 批次 2），并且今日卡在批次 2 从 4×3 升到 4×4
   （4×3 装不下最坏组合，真机实测数据见 `docs/decisions/widget.md` 批次 2 与
-  `widget_today_info.xml` 头注）。最新实测以 `WidgetRenderer.TODAY_CARD_DESIGN_H`
-  的注释为准，别再引用旧估算。
+  `widget_today_info.xml` 头注）。最新实测以 `WidgetRenderer` 顶部 `TODAY_*_H`
+  常量注释（批次 3：基准自然高约 321dp）为准，别再引用旧估算。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wg_ts_root"

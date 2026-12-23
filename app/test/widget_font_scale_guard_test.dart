@@ -332,7 +332,8 @@ void main() {
     final compactBelow = c('WIDGET_COMPACT_BELOW');
     final padV = c('TODAY_CARD_PAD_V');
     final padH = c('TODAY_CARD_PAD_H');
-    final todayW = c('TODAY_CARD_DESIGN_W');
+    final rowFixedW = c('TODAY_ROW_FIXED_W');
+    final dateTextW = c('TODAY_DATE_TEXT_W');
     final nFix = c('TODAY_NORMAL_FIXED_H'), nSca = c('TODAY_NORMAL_SCALABLE_H');
     final cFix = c('TODAY_COMPACT_FIXED_H'), cSca = c('TODAY_COMPACT_SCALABLE_H');
     final mFix = c('TODAY_MINIMAL_FIXED_H'), mSca = c('TODAY_MINIMAL_SCALABLE_H');
@@ -345,31 +346,46 @@ void main() {
 
     // 与 Kotlin 逐字同一套算式
     double fontFactor(double raw) => raw.clamp(fMin, fMax);
-    double fitTogether(double f, double w, double availH, double fix, double sca) {
-      final v = [f, w, (availH - fix) / sca].reduce((a, b) => a < b ? a : b);
+    double heightFit(double availH, double fix, double sca) {
+      final v = (availH - fix) / sca;
       return v < 0.01 ? 0.01 : v;
     }
 
     (double, int, double) todayPlan(double raw, double cw, double ch) {
       final f = fontFactor(raw);
       final availW = cw - padH, availH = ch - 2 * padV;
-      final w = availW / todayW;
-      final n = fitTogether(f, w, availH, nFix, nSca);
-      if (n >= compactBelow) return (n, 0, nFix + nSca * n);
-      final cp = fitTogether(f, w, availH, cFix, cSca);
-      if (cp >= compactBelow) return (cp, 1, cFix + cSca * cp);
-      final mn = fitTogether(f, w, availH, mFix, mSca);
-      return (mn, 2, mFix + mSca * mn);
+      final wFit = ((availW - rowFixedW) / dateTextW).clamp(0.01, double.infinity);
+      double pick(double fix, double sca) {
+        final v = [f, heightFit(availH, fix, sca), wFit]
+            .reduce((a, b) => a < b ? a : b);
+        return v < 0.01 ? 0.01 : v;
+      }
+      final nh = heightFit(availH, nFix, nSca);
+      if (nh >= compactBelow) {
+        final s = pick(nFix, nSca);
+        return (s, 0, nFix + nSca * s);
+      }
+      final ch2 = heightFit(availH, cFix, cSca);
+      if (ch2 >= compactBelow) {
+        final s = pick(cFix, cSca);
+        return (s, 1, cFix + cSca * s);
+      }
+      final s = pick(mFix, mSca);
+      return (s, 2, mFix + mSca * s);
     }
 
     (double, bool, double) weekPlan(double raw, double cw, double ch) {
       final f = fontFactor(raw);
-      final w = (((cw - wPadH) / 7) - 4) / wCol;
+      final w = ((((cw - wPadH) / 7) - 4) / wCol).clamp(0.01, double.infinity);
       final availH = ch - wPadV;
-      final n = fitTogether(f, w, availH, wFix, wTxt);
-      if (n >= wBelow) return (n, false, wFix + wTxt * n);
-      final t = fitTogether(f, w, availH, wFix, wTight);
-      return (t, true, wFix + wTight * t);
+      final nh = heightFit(availH, wFix, wTxt);
+      if (nh >= wBelow) {
+        final s = [f, nh, w].reduce((a, b) => a < b ? a : b);
+        return (s, false, wFix + wTxt * s);
+      }
+      final th = heightFit(availH, wFix, wTight);
+      final s = [f, th, w].reduce((a, b) => a < b ? a : b);
+      return (s, true, wFix + wTight * s);
     }
 
     double monthScale(double raw, double cw, double ch) {
@@ -421,6 +437,35 @@ void main() {
     expect(legacy.$1, closeTo(1.0, 1e-6));
     expect(legacy.$3, lessThanOrEqualTo(291.3 - 2 * padV + 0.01));
 
+    // 审查阻塞 1：窄 4 列卡（260–275dp）宽度按 fixedW + textW×s 建模；降档只看高度。
+    // 日期行 = 固定宽徽章 150 + 日期文字 96×s ≤ availW，日期不省略；中英文用同一最坏宽。
+    for (final cw in [260.0, 265.0, 270.0, 275.0]) {
+      final availW = cw - padH;
+      for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
+        final p = todayPlan(raw, cw, 396);
+        expect(p.$2, 0,
+            reason: '卡宽 $cw（availW $availW）不得仅因宽度降档（font $raw）');
+        expect(rowFixedW, 150, reason: '固定宽徽章 = 52 + 8 + 84 + 6');
+        expect(rowFixedW + dateTextW * p.$1, lessThanOrEqualTo(availW + 0.01),
+            reason: '日期行溢出：cardW=$cw font=$raw s=${p.$1} → '
+                '${rowFixedW + dateTextW * p.$1} > $availW（日期会被省略）');
+        expect(p.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
+        // 高度仍满足
+        expect(nFix + nSca * p.$1,
+            lessThanOrEqualTo(396 - 2 * padV + 0.01));
+      }
+      // 短卡仍按高度降档（与宽度无关）
+      expect(todayPlan(1.0, cw, 291.3).$2, 1,
+          reason: '卡宽 $cw × 4×3 高 291.3 应 COMPACT');
+      expect(todayPlan(1.0, cw, 250).$2, 2,
+          reason: '卡宽 $cw × 250 高应 MINIMAL');
+    }
+    // 窄卡 s 确实由宽度 fit 约束（260dp 默认字号 s=0.708，而不是 1.0）
+    expect(todayPlan(1.0, 260, 396).$1, closeTo((218 - 150) / 96, 1e-6));
+    expect(todayPlan(1.0, 275, 396).$1, closeTo((233 - 150) / 96, 1e-6));
+    // 宽卡（351 实测）宽度不约束：wFit=(309-150)/96=1.656
+    expect(todayPlan(1.0, 351, 396).$1, 1.0);
+
     // 周条：K90 4×1（342×87），font 1.0 → s=1 不隐藏；font 2.0 → ≤1.2 且装得下
     final w1 = weekPlan(1.0, 342, 87);
     expect(w1.$2, false);
@@ -442,6 +487,16 @@ void main() {
     expect(mBig, greaterThan(1.0));
     expect(mcFix + mcSca * mBig, lessThanOrEqualTo(67 + 0.01));
     expect(monthScale(0.85, 42.5, 67), closeTo(0.9, 1e-6));
+    // 审查 nit：6 行月真机格高（options 498 → 6 行 → cellH≈68.33dp；物理推算 67.97dp）
+    // 在系统字号上限 1.2 下必须留出 ≥4dp 安全余量，不够就降 s（安全余量 5dp 已计入 fixed）。
+    for (final cellH in [68.33, 67.97]) {
+      final sBig = monthScale(2.0, 131 / 3, cellH);
+      expect(sBig, lessThanOrEqualTo(1.2 + 1e-6));
+      expect(sBig, greaterThan(1.0));
+      // 真实内容高 = 边距 5 + 50×s；必须比格高至少小 4dp
+      expect(5 + 50 * sBig, lessThanOrEqualTo(cellH - 4 + 0.01),
+          reason: '6 行月 $cellH dp 在 2.0 字号下余量不足 4dp（s=$sBig）');
+    }
 
     // 全区间不变量：渲染高 ≤ 可用高（不过裁）
     for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
@@ -536,5 +591,31 @@ void main() {
     expect(today.contains('v.setViewVisibility(crewSlots[slot], android.view.View.GONE)'), true);
     // 预计工资行：溢出时藏发薪日保金额
     expect(today.contains('dropPayday'), true);
+  });
+
+  test('横向固定宽 TODAY_ROW_FIXED_W 与 widget_today_card.xml 的两个徽章宽/边距对账', () {
+    final xml = _stripXmlComments(
+        _read('today_card'));
+    double attr(String id, String pattern) {
+      final i = xml.indexOf('@+id/$id"');
+      expect(i, greaterThanOrEqualTo(0), reason: '布局里没有 $id');
+      final block = xml.substring(i, xml.indexOf('>', i));
+      final m = RegExp(pattern).firstMatch(block);
+      expect(m, isNotNull, reason: '$id 上找不到 $pattern');
+      return double.parse(m!.group(1)!);
+    }
+    final todayW = attr('wg_tc_today_wrap', r'layout_width="([0-9.]+)dp"');
+    final todayM = attr('wg_tc_today_wrap', r'layout_marginStart="([0-9.]+)dp"');
+    final todoW = attr('wg_tc_todo_wrap', r'layout_width="([0-9.]+)dp"');
+    final todoM = attr('wg_tc_todo_wrap', r'layout_marginStart="([0-9.]+)dp"');
+    final kt = _stripKotlinComments(File(ktPath).readAsStringSync());
+    final m = RegExp(r'TODAY_ROW_FIXED_W = ([0-9.]+)f').firstMatch(kt);
+    expect(m, isNotNull, reason: '缺 TODAY_ROW_FIXED_W');
+    expect(double.parse(m!.group(1)!), todayW + todayM + todoW + todoM,
+        reason: '固定宽徽章预算与布局的徽章宽/边距分岔');
+    final dm = RegExp(r'TODAY_DATE_TEXT_W = ([0-9.]+)f').firstMatch(kt);
+    expect(dm, isNotNull);
+    expect(double.parse(dm!.group(1)!), greaterThanOrEqualTo(92),
+        reason: '日期基准宽至少应覆盖最坏中文日期 22dp 粗体（约 92–96dp）');
   });
 }
