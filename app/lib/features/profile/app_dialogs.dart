@@ -49,6 +49,14 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.16\n'
+    '· 桌面「今日」小组件不再溢出：窄卡片、矮卡片和系统大字号下会按实际文字行高与折行数缩放，本月班次、农历、当天备注与工作信息完整显示，不裁字也不越出卡片\n'
+    '· 响铃界面适配横屏：按可用高度调整上滑轨道，顶部时钟、标签与「上滑关闭」整块自适应缩放，横屏（含带说明的联动闹钟和特大字号）下都完整可见、可上滑关闭\n'
+    '· 英文界面小窗适配：底部导航栏四个标签在窄窗口下自动缩小为单行，不再折行顶出导航胶囊\n'
+    '· 修复 Android 8–11 上桌面「整月」小组件可能闪退的问题\n'
+    '· 修复几处偶发报错：删除排班模板、改排班、刷新权限等操作在页面已经关闭后继续执行引发的异常；全新安装时不再做一次无用的历史闹钟扫描\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.15\n'
     '· 桌面三张小组件统一字阶，字号随手机屏幕尺寸与系统字体大小在安全范围内自适应，放大后也不裁字、不溢出；有附加排班时，本周条与今日卡空间不够只显示主班次并标出「另 N 班」，桌面月历的统计也只计主班次（App 内日历信息卡不变）\n'
     '· 今日卡（4×4）底部并入工作与工资信息：今日工作倒计时、本月工时、发薪日与可选的预计工资；原 4×2「工资工时」卡下线，桌面上若还有它请移除；工资设置里的发薪日与「显示预计工资」开关继续有效\n'
@@ -100,12 +108,17 @@ const String _changelogZh =
     '· 小时工资改用整数分子一次算完再取整，修复按小时加班 / 请假扣款偶尔多算几分钱（如 1 小时 150% 由 43.11 元变回 43.10 元）\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
     '\n'
-        'v0.15.6\n'
-    '· 工资计算（计件）多了一个顺手入口：在日历里点某一天 →「调整班次」面板多出一行「记一件」，点开就能选工序、调件数记一笔（工资开关要开着、计薪方式是计件；只对单日显示）\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.16\n'
+    '· The Today home-screen widget no longer overflows: on narrow or short cards and with large system fonts it scales by the measured text line height and wrap count, so shifts this month, lunar date, the day note and work info all stay complete inside the card\n'
+    '· The ringing screen now fits landscape: the swipe track adjusts to the available height and the top clock, labels and Swipe up to dismiss scale as one block, so everything stays visible and swipeable in landscape (including linked alarms with a detail line and extra-large fonts)\n'
+    '· English UI on small windows: the four bottom navigation labels now shrink to a single line on narrow windows instead of wrapping out of the capsule\n'
+    '· Fixed a possible crash of the Month home-screen widget on Android 8-11\n'
+    '· Fixed a few occasional errors after a page was closed while an action was still running (deleting schedule templates, editing schedules, refreshing permissions); a fresh install no longer runs a needless sweep of old alarms\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.15\n'
     '· All three home-screen widgets now share one text hierarchy, and font sizes adapt to the phone screen and system font size within a safe range so nothing is clipped or overflows; when extra shifts (additional teams) are enabled and space is short, the week strip and Today card show only the main shift plus an N more shifts label, and the monthly tally on the month widget counts only the main shift (the in-app calendar info card is unchanged)\n'
     '· The Today card (4x4) now includes work and pay info at the bottom: today work countdown, hours this month, payday and optional estimated pay; the old 4x2 Pay & Hours card is retired, so remove it from your home screen if present; the payday and Show estimated pay settings under Pay settings still apply\n'
@@ -156,9 +169,6 @@ const String _changelogEn =
     '· More pay fields: bonus, monthly back pay / deduction, enterprise annuity and other pre-tax deductions; monthly pay gains an Overtime paid next month switch; comprehensive hours can use the month statutory workdays x daily hours as the monthly standard\n'
     '· Hourly pay is now computed from the exact integer ratio and rounded once, fixing a few cents of drift in hourly overtime and leave deductions (e.g. 1 h at 150% now gives 43.10 instead of 43.11)\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.6\n'
-    '· Piece work now has a quick entry: tap a day in the calendar and the Adjust shift sheet gains an Add piece row that opens the piece-entry sheet (pick a process, adjust the count). Shown only when the pay switch is on, the pay mode is piece work, and a single day is selected\n'
     '\n'
                 ;
 
