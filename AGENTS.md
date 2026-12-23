@@ -205,9 +205,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.15(+263) 测试版**：桌面小组件整改收口——三卡统一字阶 + 宽高 / 系统字号受控自适应（`todayScalePlan` / `weekScalePlan` / `monthCellScale`，fontScale 夹 [0.9,1.2]）；附加排班时周条 / 今日卡只显主班次 +「另 N 班」、桌面本月统计只计主班次（快照 `main*` 烘焙，App 信息卡口径不动）；4×2「工资工时」卡下线，工作 / 发薪 / 预计工资块并入 4×4 今日卡，6 个死文件与 `WidgetVariant.WORK` / `workCard()` 等死代码已删（`65d39b3`、`5eb557c`）；选择器短名「本周 / 今日 / 整月」+ `description` + 三张彩色无字矢量示意图 + `previewLayout` 同源；月历 44dp 标题行与「今天」按钮、周末淡一档、空态二级标题、三卡读屏 `contentDescription`（快照 `a11y` / `emptyTitle` 可选字段）、`tintInkFor` AA 对比度、桌面统计前缀改「本月班次」；无新表无迁移，协议仍 v2 只加可选字段；用例 1903 → **1974**。
 - **v0.15.14(+262) 测试版**：新增第 4 张固定桌面小组件「工资工时」（4×2，`WorkWidgetProvider` + `widget_work_card.xml` + `WidgetRenderer.workCard`）：今日工作倒计时（原生 Chronometer `setChronometerCountDown` + `elapsedRealtime` 时基，昨天夜班跨零点优先）、本月累计工时（`days[].workMinutes` 按 `shiftStatsFor` 单日口径烘焙，原生按当前月截至今天求和）、发薪日倒计时（`SalaryConfig.payday` 1–31，0 未设置，短月按月末，`days[].paydayInDays` 按日烘焙）、可选预计工资（`salaryForCalendarMonth`，仅在支持者工资开关 + 配置已填 + `showSalaryOnWidget` 默认关时进快照 `workCard.salaryText`，带 `salaryMonth`）；快照协议仍 v2 只加可选字段；`HomeShell` 监听工资配置 / 开关 / 逐日覆盖 / 计件重推；工资设置页新增「桌面小组件」分组；守门用例同步为四张卡（+新 `widget_work_card_guard_test`）；无新表无迁移。
 - **v0.15.13(+261) 测试版**：桌面「今日」小组件显示用户当天备注（调班备注 + 请假 / 加班备注）：`buildWidgetSnapshot` 直接复用 `buildLaneDayView(... LaneViewFilter.all ...).noteLines` 按日烘焙进 `days[].note`（多行 `\n`，协议仍 v2 只加可选字段）；`WidgetService.push` 传 `dayNotes` / `dayExtras`，`HomeShell` 监听 `dayNotesProvider` / `dayExtrasProvider` 随备注变化重推；Kotlin `WidgetStore.Day.note`（`isNull` 兜底）、`renderTodayCard` 画 `wg_tc_user_note`（12dp、最多 2 行、空 GONE、旧布局动作空操作）；用例 +10（1903 → **1913**）；动 XML 后旧卡片要重启桌面或删卡重加才见新布局；无新表无迁移。
-- **v0.15.12(+260) 测试版**：修单班组排班下日历信息卡富余均摊除数：`calendar_screen.dart` 改为按 `buildContent` 实际画出的段数 `2 + (showCrews ? 1 : 0)`（旧式在单班组算成 1，富余摊两遍，12/23 单行农历 + 调班备注被挤出卡底，issue #25）；`calendar_card_compact_test.dart` +2（1901 → **1903**）；无新表无迁移。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

@@ -49,6 +49,13 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.15\n'
+    '· 桌面三张小组件统一字阶，字号随手机屏幕尺寸与系统字体大小在安全范围内自适应，放大后也不裁字、不溢出；有附加排班时，本周条与今日卡空间不够只显示主班次并标出「另 N 班」，桌面月历的统计也只计主班次（App 内日历信息卡不变）\n'
+    '· 今日卡（4×4）底部并入工作与工资信息：今日工作倒计时、本月工时、发薪日与可选的预计工资；原 4×2「工资工时」卡下线，桌面上若还有它请移除；工资设置里的发薪日与「显示预计工资」开关继续有效\n'
+    '· 系统小组件选择器更好认：卡名改为「本周」「今日」「整月」短名并带说明，预览从灰白骨架换成彩色无字示意图（与卡片布局同源）\n'
+    '· 整月卡标题栏加高到 44dp 更好点按，并新增「今天」按钮回到本月；周末列颜色淡一档，空态增加标题与说明；三张卡都支持读屏朗读（班次、备注、月历各格）\n'
+    '· 浅色与深色壁纸下文字对比度都按 4.5:1 校准；桌面月历统计前缀改为「本月班次」以免与「本月工时」混淆；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留；桌面已有旧「今日」或「整月」卡片时需重启桌面或删卡重加才能看到新布局\n'
+    '\n'
         'v0.15.14\n'
     '· 新增第 4 张桌面小组件「工资工时」（4×2）：今日工作倒计时（上班前倒数到上班、上班中倒数到下班，下班 / 休息日 / 无排班显示对应短文案；原生每秒自己走，跨零点的夜班也算得对）+ 本月累计工时（截至今天的正常工时与加班，与统计页同口径）+ 发薪日倒计时（在「工资设置 → 桌面小组件」填每月发薪日 1–31，当月没有这一天按月末算；留空则不显示）\n'
     '· 预计工资默认隐藏：工资设置页新增「在桌面小组件显示预计工资」开关（默认关），打开后才显示本月预计应发；发薪日与预计工资整块受支持者工资开关控制，未开启或未配置工资时不显示；在 App 里改发薪日、改工资或拨开关，桌面卡片立刻更新\n'
@@ -96,12 +103,16 @@ const String _changelogZh =
         'v0.15.6\n'
     '· 工资计算（计件）多了一个顺手入口：在日历里点某一天 →「调整班次」面板多出一行「记一件」，点开就能选工序、调件数记一笔（工资开关要开着、计薪方式是计件；只对单日显示）\n'
     '\n'
-        'v0.15.5\n'
-    '· 修了工资计算的三处小问题：年视图里只在某几个月记了计件或补记工时，顶部却仍提示「这段时间还没有记录」；「反推时薪」没算上手动覆盖的日期性质，算出的时薪跟工资页对不上；计件明细的副标题改写成「3 件 · 合计 ¥7.50」，不再让人误当成单价\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.15\n'
+    '· All three home-screen widgets now share one text hierarchy, and font sizes adapt to the phone screen and system font size within a safe range so nothing is clipped or overflows; when extra shifts (additional teams) are enabled and space is short, the week strip and Today card show only the main shift plus an N more shifts label, and the monthly tally on the month widget counts only the main shift (the in-app calendar info card is unchanged)\n'
+    '· The Today card (4x4) now includes work and pay info at the bottom: today work countdown, hours this month, payday and optional estimated pay; the old 4x2 Pay & Hours card is retired, so remove it from your home screen if present; the payday and Show estimated pay settings under Pay settings still apply\n'
+    '· The system widget picker is easier to recognize: cards use short names (This week, Today, Month) with a description, and previews are colorful text-free illustrations matching the real card layout instead of gray placeholders\n'
+    '· The Month card header is taller (44dp) for easier tapping and gains a Today button to jump back to this month; weekend columns are tinted one step lighter, empty states gain a title and hint, and all three cards support screen-reader descriptions (shifts, notes and each calendar cell)\n'
+    '· Text contrast on light and dark wallpapers is tuned to at least 4.5:1; the month widget tally prefix now reads Shifts this month to tell it apart from Hours this month; no new tables and no database migration - install over the previous version and your data stays intact; if an old Today or Month card is already on your home screen, restart the launcher or remove and re-add it to see the new layout\n'
+    '\n'
             'v0.15.14\n'
     '· New fourth home-screen widget, Pay & Hours (4x2): a countdown to the end of today shift (before work counts down to the start, during work to the end; after work / rest day / no shift shows a short status; the widget ticks natively every second and handles overnight shifts) + hours so far this month (regular plus overtime up to today, same basis as Statistics) + a payday countdown (set the monthly payday 1-31 under Pay settings > Home-screen widget; months without that day use the last day; leave it empty to hide)\n'
     '· Estimated pay stays hidden by default: Pay settings gains a Show estimated pay on the widget switch (off by default); payday and estimated pay are shown only while the supporter pay feature is on and pay is configured; changes to the payday, pay settings or switches update the card right away\n'
@@ -148,9 +159,6 @@ const String _changelogEn =
     '\n'
             'v0.15.6\n'
     '· Piece work now has a quick entry: tap a day in the calendar and the Adjust shift sheet gains an Add piece row that opens the piece-entry sheet (pick a process, adjust the count). Shown only when the pay switch is on, the pay mode is piece work, and a single day is selected\n'
-    '\n'
-            'v0.15.5\n'
-    '· Three small pay-calculator fixes: in the year view, logging piecework or extra hours in only some months no longer leaves the No records in this period banner at the top; Derive hourly rate now takes your manual day-type overrides into account so it matches the pay page; piecework detail lines now read 3 pcs · total ¥7.50 instead of an unlabeled amount that looked like a unit price\n'
     '\n'
                 ;
 
