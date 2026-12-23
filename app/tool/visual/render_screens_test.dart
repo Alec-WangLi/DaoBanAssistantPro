@@ -27,6 +27,7 @@ import 'package:shiftassistantpro/features/calendar/schedule_editor_screen.dart'
 import 'package:shiftassistantpro/features/calendar/shift_color_picker.dart';
 import 'package:shiftassistantpro/features/schedule/schedule_screen.dart';
 
+import '../../test/support/fixed_clock.dart';
 import 'visual_harness.dart';
 import 'visual_screens.dart';
 import 'package:shiftassistantpro/core/clock.dart';
@@ -38,6 +39,8 @@ void visualTest(String description, Future<void> Function(WidgetTester) body) {
 }
 
 void main() {
+  // 固定时钟：2026-10-15（kAnchor，5 行月）—— 视觉截图 / 基线 / 金样不随墙钟漂移。
+  useFixedNow();
   // 字体与 locale 数据都必须在这里装：只有 setUpAll 不在 fake_async 的伪造
   // 时钟区里，真 I/O 才会完成（详见 ensureVisualFonts 的注释）。
   setUpAll(() async {
@@ -97,8 +100,8 @@ void main() {
   // `text_fit_guard_test.dart` 已经在**每一档 × 两个保证宽度 × 中英**下盯着
   // 「有没有字被吃掉」了 —— 这里要的是「还读不读得出来」，只需要看那几屏。
   for (final cfg in const <({String suffix, Size size})>[
-    (suffix: 'xl360', size: Size(360, 780)),
-    (suffix: 'xl320', size: Size(320, 640)),
+    (suffix: 'xl360', size: kPhone360Size),
+    (suffix: 'xl320', size: kPhone320Size),
   ]) {
     for (final slug in const <String>[
       '00_home_shell',
@@ -159,8 +162,8 @@ void main() {
   // **不做成 `visualVariants` 的新变体**：那会给 39 屏各加两档（+78 张），
   // 而真正需要人眼的只有这六屏。
   for (final cfg in const <({String suffix, Size size})>[
-    (suffix: 'wide', size: Size(1280, 800)),
-    (suffix: 'car', size: Size(1920, 720)),
+    (suffix: 'wide', size: kWideSize),
+    (suffix: 'car', size: kCarSize),
   ]) {
     for (final slug in const <String>[
       '00_home_shell',
@@ -200,9 +203,9 @@ void main() {
   //
   // `padding` 必须给：横屏手机上 24 + 48 正好把可用高从 360 压到 288，
   // 而那 72dp 就是「装得下 / 装不下」的分界。
-  const Size workLandscape = Size(780, 360);
-  const FakeViewPadding workLandscapePadding =
-      FakeViewPadding(top: 24, bottom: 48);
+  const Size workLandscape = kWorkLandscapeSize;
+  final FakeViewPadding workLandscapePadding =
+      fakePadding(deviceProfile('work_landscape').padding);
   for (final slug in const <String>[
     '00_home_shell',
     '01_calendar',
@@ -276,6 +279,41 @@ void main() {
           overrides: <Override>[databaseProvider.overrideWithValue(db)],
           size: cfg.size,
           fontSize: cfg.font,
+          extraPrefs: extraPrefs,
+        );
+      });
+    }
+  }
+
+  // 「主流宽度 393×873 / 411×891」（2026-12-23 设备矩阵补齐，device_matrix.dart）：
+  // 只出 6 个核心屏 × 标准字号 × 浅色中文留人眼可看的图；全部 13 档 × 四档字号 ×
+  // 中英的结构 / 文字 / 触控 / 对比度不变量由 `visual_invariant_test.dart` 覆盖。
+  for (final deviceId in const <String>['phone_393', 'phone_411']) {
+    final device = deviceProfile(deviceId);
+    for (final slug in const <String>[
+      '00_home_shell',
+      '01_calendar',
+      '02_editor',
+      '05_todos',
+      '06_alarm',
+      '07_profile',
+    ]) {
+      final screen = visualScreens.firstWhere((s) => s.slug == slug,
+          orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+      visualTest('${screen.title} · ${device.id}', (tester) async {
+        failOnOverflow(tester);
+        final db = await freshDb();
+        final extraPrefs = <String, Object>{
+          ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+          ...screenExtraPrefs(screen.slug),
+        };
+        if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+        await renderScreen(
+          tester,
+          name: '${screen.slug}_${device.id}',
+          home: await screen.build(db),
+          overrides: <Override>[databaseProvider.overrideWithValue(db)],
+          device: device,
           extraPrefs: extraPrefs,
         );
       });
@@ -741,7 +779,7 @@ void main() {
         home: const HomeShell(),
         overrides: <Override>[databaseProvider.overrideWithValue(db)],
         brightness: v.brightness,
-        size: const Size(420, 900),
+        size: kVisualSize,
         extraPrefs: extraPrefs,
         settleAfterCapture: false,
         beforeCapture: (t) async {

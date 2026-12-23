@@ -28,10 +28,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 
+import '../../test/support/fixed_clock.dart';
 import 'visual_harness.dart';
 import 'visual_screens.dart';
 
 void main() {
+  // 固定时钟：2026-10-15（kAnchor，5 行月）—— 视觉截图 / 基线 / 金样不随墙钟漂移。
+  useFixedNow();
   setUpAll(() async {
     await initializeDateFormatting('zh');
     await initializeDateFormatting('en');

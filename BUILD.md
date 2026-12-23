@@ -63,11 +63,21 @@ PUB_CACHE=$PWD/../toolchain/pub-cache TMP=$PWD/../work/tmp TEMP=$PWD/../work/tmp
 
 ```bash
 cd app
-flutter test tool/visual/     # 上千条（认尾行 +N）
+flutter test tool/visual/     # 数千条（认尾行 +N；约数分钟）
 ```
 
-它把每个界面按屏单渲成 PNG 到 `app/build/visual/`，**只看不出图、不比对基线**；唯一的断言是
-「渲染期间没有布局溢出、没有静默截断」。参考耗时 **57 秒**。
+它把每个界面按屏单渲成 PNG 到 `app/build/visual/`，并带三类断言：出图期间**没有布局溢出 /
+没有静默截断**（全 104 屏文字护栏 `text_fit_guard_test.dart`）；**视觉矩阵不变量**（设备矩阵
+13 档 × App 自管字号四档 × 中英，核心屏浅色全量 + 关键页深色：溢出 / 截断 / 触控 ≥48dp /
+对比度，`visual_invariant_test.dart`，存量缺陷登记在 `known_defects.json`）；**Linux 像素金样**
+（`golden_screens_test.dart`，仅 Linux + `VISUAL_GOLDEN=1` 比对，Windows/macOS 只跑确定性自检）。
+设备尺寸 / DPR / 系统栏 / insets 的唯一来源是 `app/tool/visual/device_matrix.dart`，往矩阵加档位
+只改那一处（`device_matrix_test.dart` 守门）。
+
+CI：`.github/workflows/ci.yml` 的 `visual-invariants` job 是 **PR 必过门禁**（矩阵守卫 + 文字护栏 +
+不变量，约 3 分钟）；`.github/workflows/visual.yml` 仍是每日巡场（出图，只报告）并新增 Linux
+`golden` job（`workflow_dispatch` 的 `update_goldens=true` 生成金样 artifact，不自动提交）。
+Windows 本机不生成 / 不比对跨平台像素金样；本地逐条命令见 `docs/decisions/ui-rules.md`「视觉工装矩阵」条。
 
 **字体是入库资产，不再靠系统找**：`app/test/fonts/` 里放着三份
 （`NotoSansSC-Regular.otf` 2.86MB、`materialicons-regular.otf` 1.6MB、`roboto-regular.ttf` 172KB），

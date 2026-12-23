@@ -40,6 +40,7 @@ import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/features/calendar/schedule_editor_screen.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
 
+import '../../test/support/fixed_clock.dart';
 import 'visual_harness.dart';
 import 'visual_screens.dart';
 
@@ -47,6 +48,8 @@ import 'visual_screens.dart';
 // —— 单屏的用例（Task 5~8）也要用它，抄两份迟早走样。
 
 void main() {
+  // 固定时钟：2026-10-15（kAnchor，5 行月）—— 视觉截图 / 基线 / 金样不随墙钟漂移。
+  useFixedNow();
   setUpAll(() async {
     await initializeDateFormatting('zh');
     await initializeDateFormatting('en');
@@ -108,22 +111,31 @@ void main() {
     String lang,
     bool strict
   })>[
-    (label: '320·小·中', size: Size(320, 640), font: AppFontSize.small, lang: 'zh', strict: true),
-    (label: '320·标准·中', size: Size(320, 640), font: AppFontSize.standard, lang: 'zh', strict: true),
-    (label: '320·大·中', size: Size(320, 640), font: AppFontSize.large, lang: 'zh', strict: true),
-    (label: '320·特大·中', size: Size(320, 640), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
-    (label: '320·标准·英', size: Size(320, 640), font: AppFontSize.standard, lang: 'en', strict: true),
-    (label: '320·大·英', size: Size(320, 640), font: AppFontSize.large, lang: 'en', strict: true),
-    (label: '320·特大·英', size: Size(320, 640), font: AppFontSize.extraLarge, lang: 'en', strict: true),
-    (label: '360·小·中', size: Size(360, 780), font: AppFontSize.small, lang: 'zh', strict: true),
-    (label: '360·标准·中', size: Size(360, 780), font: AppFontSize.standard, lang: 'zh', strict: true),
-    (label: '360·大·中', size: Size(360, 780), font: AppFontSize.large, lang: 'zh', strict: true),
-    (label: '360·特大·中', size: Size(360, 780), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
-    (label: '360·特大·英', size: Size(360, 780), font: AppFontSize.extraLarge, lang: 'en', strict: true),
-    (label: '420·标准·中', size: Size(420, 900), font: AppFontSize.standard, lang: 'zh', strict: true),
-    (label: '420·特大·中', size: Size(420, 900), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
-    (label: '小窗·标准·中', size: Size(200, 400), font: AppFontSize.standard, lang: 'zh', strict: false),
-    (label: '小窗·特大·中', size: Size(200, 400), font: AppFontSize.extraLarge, lang: 'zh', strict: false),
+    (label: '320·小·中', size: kPhone320Size, font: AppFontSize.small, lang: 'zh', strict: true),
+    (label: '320·标准·中', size: kPhone320Size, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '320·大·中', size: kPhone320Size, font: AppFontSize.large, lang: 'zh', strict: true),
+    (label: '320·特大·中', size: kPhone320Size, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '320·标准·英', size: kPhone320Size, font: AppFontSize.standard, lang: 'en', strict: true),
+    (label: '320·大·英', size: kPhone320Size, font: AppFontSize.large, lang: 'en', strict: true),
+    (label: '320·特大·英', size: kPhone320Size, font: AppFontSize.extraLarge, lang: 'en', strict: true),
+    (label: '360·小·中', size: kPhone360Size, font: AppFontSize.small, lang: 'zh', strict: true),
+    (label: '360·标准·中', size: kPhone360Size, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '360·大·中', size: kPhone360Size, font: AppFontSize.large, lang: 'zh', strict: true),
+    (label: '360·特大·中', size: kPhone360Size, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '360·特大·英', size: kPhone360Size, font: AppFontSize.extraLarge, lang: 'en', strict: true),
+    // 2026-12-23 矩阵补齐主流宽度 393×873 / 411×891（device_matrix.dart）：
+    // 每档三条（标准·中 / 特大·中 / 特大·英）全屏清单跑一遍；其余字号 × 中英
+    // 组合由 `visual_invariant_test.dart` 的核心屏 × 全矩阵交叉兜住。
+    (label: '393·标准·中', size: kPhone393Size, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '393·特大·中', size: kPhone393Size, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '393·特大·英', size: kPhone393Size, font: AppFontSize.extraLarge, lang: 'en', strict: true),
+    (label: '411·标准·中', size: kPhone411Size, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '411·特大·中', size: kPhone411Size, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '411·特大·英', size: kPhone411Size, font: AppFontSize.extraLarge, lang: 'en', strict: true),
+    (label: '420·标准·中', size: kPhone420Size, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '420·特大·中', size: kPhone420Size, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '小窗·标准·中', size: kSmallWindowSize, font: AppFontSize.standard, lang: 'zh', strict: false),
+    (label: '小窗·特大·中', size: kSmallWindowSize, font: AppFontSize.extraLarge, lang: 'zh', strict: false),
 
     // ── 宽屏 / 折叠 / 平板（2026-11-30 新增，**先冒烟**）──
     //
@@ -139,14 +151,14 @@ void main() {
     // 三个尺寸常量在 `visual_harness.dart`（`kFoldOpenSize` / `kFoldCoverSize` /
     // `kTabletSize`），与出图工装共用同一份；换口径之前先用真机 `dumpsys` 或
     // `avdmanager list device` 核一遍。
-    (label: '宽屏·标准·中', size: Size(1280, 800), font: AppFontSize.standard, lang: 'zh', strict: true),
-    (label: '宽屏·特大·中', size: Size(1280, 800), font: AppFontSize.extraLarge, lang: 'zh', strict: true),
+    (label: '宽屏·标准·中', size: kWideSize, font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '宽屏·特大·中', size: kWideSize, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
     // ⚠️ **横屏这一格仍是冒烟**（2026-11-30 首轮量到 10 条，全是同一处）：
     // 闹钟页空态那句「还没有自定义闹钟…」在 900×420 下被压成 0 高 ——
     // `alarm_screen.dart:167` 的 `Flexible(fit: loose)` 与上面的 `Expanded` 抢空间，
     // `Expanded` 先吃干剩余，`Flexible` 分到 0。根因已定位、修法未定；
     // **修好之后把这一格改成 `strict: true`**，别让它一直是冒烟。
-    (label: '横屏·标准·中', size: Size(900, 420), font: AppFontSize.standard, lang: 'zh', strict: true),
+    (label: '横屏·标准·中', size: kLandscape900Size, font: AppFontSize.standard, lang: 'zh', strict: true),
     (label: '折叠展开·标准·中', size: kFoldOpenSize, font: AppFontSize.standard, lang: 'zh', strict: true),
     (label: '折叠展开·特大·中', size: kFoldOpenSize, font: AppFontSize.extraLarge, lang: 'zh', strict: true),
     (label: '折叠外屏·标准·中', size: kFoldCoverSize, font: AppFontSize.standard, lang: 'zh', strict: true),
@@ -172,7 +184,8 @@ void main() {
           tester,
           home: await screen.build(db),
           overrides: <Override>[databaseProvider.overrideWithValue(db)],
-          size: cfg.size,
+          device: deviceForSize(cfg.size),
+          brightness: Brightness.light,
           fontSize: cfg.font,
           language: cfg.lang,
           extraPrefs: extraPrefs,
@@ -220,7 +233,7 @@ void main() {
           initialCrewExpanded: true,
         ),
         overrides: <Override>[databaseProvider.overrideWithValue(db)],
-        size: cfg.size,
+        device: deviceForSize(cfg.size),
         fontSize: cfg.font,
         language: cfg.lang,
         extraPrefs: onboardingPrefs,
@@ -263,8 +276,7 @@ void main() {
         tester,
         home: await screen.build(db),
         overrides: <Override>[databaseProvider.overrideWithValue(db)],
-        size: const Size(780, 360),
-        padding: const FakeViewPadding(top: 24, bottom: 48),
+        device: deviceProfile('work_landscape'),
         extraPrefs: extraPrefs,
       );
       for (final hit in truncatedParagraphs(tester)) {

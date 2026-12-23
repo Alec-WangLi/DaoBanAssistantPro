@@ -13,6 +13,12 @@ on:
     # 02:00 北京时间 = 18:00 UTC（前一天）。GitHub 的 cron 只认 UTC，写本地时间会提前 8 小时。
     - cron: '0 18 * * *'
   workflow_dispatch:
+    inputs:
+      update_goldens:
+        description: 'Linux 像素金样：生成 / 更新 app/tool/visual/goldens/*.png 并上传 artifact（不自动提交）'
+        required: false
+        default: false
+        type: boolean
 
 # 不要 push / pull_request：它不该在每次提交上跑（上千条、约 55 秒、出 300+ 张 600MB+ 的图）。
 concurrency:
@@ -134,4 +140,82 @@ jobs:
           name: visual-${{ github.run_number }}
           path: app/build/visual/
           retention-days: 7
+          if-no-files-found: warn
+
+  # 像素金样：**Linux CI 是唯一基准平台**（Windows / macOS 本机不比对、不提交
+  # 跨平台像素；本机只跑 `golden_screens_test.dart` 里的确定性自检）。
+  #
+  # 生成 / 更新基准（不自动提交，artifact 下载后人工核对再入库）：
+  #   Actions → visual → Run workflow → update_goldens = true
+  #   产物：artifact `visual-goldens-<run>`（app/tool/visual/goldens/*.png）
+  # 日常比对：update_goldens = false（默认）。⚠️ 基准文件尚未入库时该 job 会红 ——
+  # 这是如实信号，不是假红；把 artifact 里的金样提交进仓库后即转绿。
+  # 在基准入库前 `continue-on-error: true` 保持与主视觉 job 一致的「只报告、不染红
+  # 仓库」策略；基准入库后应删掉这一行让它成为硬门禁（见 docs/decisions/ui-rules.md）。
+  golden:
+    name: Linux 像素金样（仅 Linux；金样未入库前红属预期）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub 缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: 系统依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsqlite3-dev
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: 字体资产
+        shell: bash
+        run: |
+          for f in app/test/fonts/roboto-regular.ttf \
+                   app/test/fonts/materialicons-regular.otf \
+                   app/test/fonts/NotoSansSC-Regular.otf; do
+            if [ ! -s "$f" ]; then
+              echo "::error::缺字体资产 $f —— 视觉工装会直接抛 StateError。"
+              exit 1
+            fi
+          done
+
+      - name: 金样生成 / 比对（VISUAL_GOLDEN=1，仅 Linux）
+        working-directory: app
+        shell: bash
+        env:
+          VISUAL_GOLDEN: '1'
+        run: |
+          set -o pipefail
+          if [ "${{ inputs.update_goldens }}" = "true" ]; then
+            echo "== 生成 / 更新 Linux 像素金样（不会自动提交） =="
+            flutter test --reporter expanded --update-goldens \
+              tool/visual/golden_screens_test.dart 2>&1 | tee "$RUNNER_TEMP/golden.log"
+          else
+            echo "== 对比已入库的 Linux 像素金样 =="
+            flutter test --reporter expanded \
+              tool/visual/golden_screens_test.dart 2>&1 | tee "$RUNNER_TEMP/golden.log"
+          fi
+
+      - name: 上传金样 artifact（仅生成模式）
+        if: always() && inputs.update_goldens == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: visual-goldens-${{ github.run_number }}
+          path: app/tool/visual/goldens/
+          retention-days: 14
           if-no-files-found: warn

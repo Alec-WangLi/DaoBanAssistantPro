@@ -173,6 +173,7 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
   动 UI 另跑 `flutter test tool/visual/`（条数认尾行 `+N`，别写死）。**Kotlin 侧的 API 等级由 `android-lint.yml`
   守着**（`NewApi`；本地等价 `cd app/android && ./gradlew :app:lintDebug`）—— v0.13.10 那次 HarmonyOS 冷启动闪退，
   `analyze` / `test` 全绿也照样漏了。
+- 视觉矩阵不变量（PR 必过，`ci.yml` 的 `visual-invariants` job；不动 `EXPECTED_TESTS`）：`bash tools/flutter-test.sh --no-pub tool/visual/device_matrix_test.dart tool/visual/text_fit_guard_test.dart tool/visual/visual_invariant_test.dart`；矩阵唯一来源 `app/tool/visual/device_matrix.dart`，存量缺陷基线 `known_defects.json`，像素金样仅 Linux CI（见 `docs/decisions/ui-rules.md`）。
 - 原生小组件 JVM 护栏：`cd app/android && ./gradlew :app:testDebugUnitTest --console=plain`（测试 JVM 需 JDK 21；Windows 坑 / 覆盖 / 已知缺陷见 `docs/decisions/widget.md`「无真机 JVM 渲染测试」）。
 - 构建：`flutter build apk --release --target-platform android-arm64` →
   `app/build/app/outputs/flutter-apk/app-release.apk`（arm64 单 ABI，约 23MB，仅 64 位设备）。

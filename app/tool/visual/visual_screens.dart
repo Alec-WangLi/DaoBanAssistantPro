@@ -1994,14 +1994,14 @@ final List<
     label: '横屏 900×420',
     brightness: Brightness.light,
     language: 'zh',
-    size: const Size(900, 420),
+    size: kLandscape900Size,
   ),
   (
     suffix: 'small',
     label: '小窗 200×400',
     brightness: Brightness.light,
     language: 'zh',
-    size: const Size(200, 400),
+    size: kSmallWindowSize,
   ),
 ];
 

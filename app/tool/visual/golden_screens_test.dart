@@ -1,0 +1,235 @@
+// app/tool/visual/golden_screens_test.dart
+//
+// **像素金样：Linux CI 是唯一基准平台。**
+//
+// 为什么不在 Windows 本机比、不提交「本机生成」的金样：图是字体光栅化画出来的，
+// 不同操作系统 / 字体栈 / Skia 构建之间会有亚像素级差异；拿 Windows 生成的基准
+// 去卡 Linux runner（或反过来）只会制造假红。金样只在 `ubuntu-latest` 上生成与
+// 比对，基准文件入库前**不伪造**（未生成的路径会让对比 job 红 —— 这是如实信号）。
+//
+// 字体策略：沿用仓库内三份字体字节（`test/fonts/`：Roboto / MaterialIcons /
+// NotoSansSC，`ensureVisualFonts()` 加载），不用 Ahem（Ahem 没有 CJK 字形，
+// 量不出中文排版差异）。同一 Linux runner 镜像上字节一致。
+//
+// 运行条件（两道闸，缺一即跳过并保留确定性自检）：
+//   1) `Platform.isLinux` —— Windows / macOS 不比对像素金样；
+//   2) 环境变量 `VISUAL_GOLDEN=1` —— 防止每日全量 `flutter test tool/visual/`
+//      在基准尚未入库时被这个文件拖红；由 `.github/workflows/visual.yml` 的
+//      golden job 显式打开。
+//
+// 本地验证（Windows 也能跑）：
+//   bash tools/flutter-test.sh --no-pub tool/visual/golden_screens_test.dart
+//   → 确定性自检始终执行（同屏两次渲染 PNG 字节必须一致、尺寸 = 逻辑 dp × 2）；
+//     Linux 金样用例按上面两道闸跳过。
+// Linux CI：
+//   VISUAL_GOLDEN=1 flutter test tool/visual/golden_screens_test.dart
+//   VISUAL_GOLDEN=1 flutter test --update-goldens tool/visual/golden_screens_test.dart
+//   （生成后由人下载 artifact / 提交 `app/tool/visual/goldens/*.png`；不自动提交）
+
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shiftassistantpro/data/app_repository.dart';
+
+import '../../test/support/fixed_clock.dart';
+import 'visual_harness.dart';
+import 'visual_screens.dart';
+
+/// 金样用例清单（精选核心屏，覆盖新增主流宽度 393×873 / 工作机横屏 / 浅深 / 英）。
+const List<
+    ({
+      String name,
+      String slug,
+      String deviceId,
+      Brightness brightness,
+      String language,
+    })> kGoldenCases = <({
+  String name,
+  String slug,
+  String deviceId,
+  Brightness brightness,
+  String language,
+})>[
+  (
+    name: '00_home_shell_phone393_light',
+    slug: '00_home_shell',
+    deviceId: 'phone_393',
+    brightness: Brightness.light,
+    language: 'zh',
+  ),
+  (
+    name: '00_home_shell_phone393_dark',
+    slug: '00_home_shell',
+    deviceId: 'phone_393',
+    brightness: Brightness.dark,
+    language: 'zh',
+  ),
+  (
+    name: '01_calendar_phone393_light',
+    slug: '01_calendar',
+    deviceId: 'phone_393',
+    brightness: Brightness.light,
+    language: 'zh',
+  ),
+  (
+    name: '01_calendar_phone393_dark',
+    slug: '01_calendar',
+    deviceId: 'phone_393',
+    brightness: Brightness.dark,
+    language: 'zh',
+  ),
+  (
+    name: '02_editor_phone393_light',
+    slug: '02_editor',
+    deviceId: 'phone_393',
+    brightness: Brightness.light,
+    language: 'zh',
+  ),
+  (
+    name: '05_todos_phone393_light',
+    slug: '05_todos',
+    deviceId: 'phone_393',
+    brightness: Brightness.light,
+    language: 'zh',
+  ),
+  (
+    name: '06_alarm_phone393_dark',
+    slug: '06_alarm',
+    deviceId: 'phone_393',
+    brightness: Brightness.dark,
+    language: 'zh',
+  ),
+  (
+    name: '07_profile_phone393_en_light',
+    slug: '07_profile',
+    deviceId: 'phone_393',
+    brightness: Brightness.light,
+    language: 'en',
+  ),
+  (
+    name: '06_alarm_work_landscape_light',
+    slug: '06_alarm',
+    deviceId: 'work_landscape',
+    brightness: Brightness.light,
+    language: 'zh',
+  ),
+];
+
+Future<Uint8List> _capturePng(WidgetTester tester, GlobalKey boundaryKey) async {
+  final boundary = boundaryKey.currentContext!.findRenderObject()!
+      as RenderRepaintBoundary;
+  late Uint8List bytes;
+  await tester.runAsync(() async {
+    final ui.Image image = await boundary.toImage(pixelRatio: kVisualDpr);
+    final ByteData? data =
+        await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    bytes = data!.buffer.asUint8List();
+  });
+  return bytes;
+}
+
+Future<Uint8List> _renderOne(
+  WidgetTester tester, {
+  required String slug,
+  required String deviceId,
+  required Brightness brightness,
+  required String language,
+}) async {
+  final screen = visualScreens.firstWhere((s) => s.slug == slug,
+      orElse: () => throw StateError('屏单里没有 $slug —— 屏改名了？'));
+  useStandardGlassTier();
+  final db = await makeVisualDatabase();
+  final extraPrefs = <String, Object>{
+    ...(screen.needsOnboardingPrefs ? onboardingPrefs : const {}),
+    ...screenExtraPrefs(screen.slug),
+  };
+  if (extraPrefs['liquidGlass'] == true) useLiquidGlassTier();
+  try {
+    final key = await pumpScreen(
+      tester,
+      home: await screen.build(db),
+      overrides: <Override>[databaseProvider.overrideWithValue(db)],
+      device: deviceProfile(deviceId),
+      brightness: brightness,
+      language: language,
+      extraPrefs: extraPrefs,
+    );
+    return await _capturePng(tester, key);
+  } finally {
+    await teardownVisual(tester);
+    await db.close();
+  }
+}
+
+void main() {
+  // 固定时钟：2026-10-15（kAnchor，5 行月）—— 视觉截图 / 基线 / 金样不随墙钟漂移。
+  useFixedNow();
+  setUpAll(() async {
+    await initializeDateFormatting('zh');
+    await initializeDateFormatting('en');
+    await ensureVisualFonts();
+  });
+  setUp(setUpVisualPrefs);
+
+  // 确定性自检：跨平台都跑（不需要金样文件）——同一屏两次渲染，PNG 字节必须
+  // 逐字节一致；PNG IHDR 尺寸 = 逻辑 dp × kVisualDpr（786×1746 for 393×873）。
+  testWidgets('矩阵出图确定性：同屏两次渲染 PNG 字节一致且尺寸正确', (tester) async {
+    failOnOverflow(tester);
+    final first = await _renderOne(
+      tester,
+      slug: '00_home_shell',
+      deviceId: 'phone_393',
+      brightness: Brightness.light,
+      language: 'zh',
+    );
+    final second = await _renderOne(
+      tester,
+      slug: '00_home_shell',
+      deviceId: 'phone_393',
+      brightness: Brightness.light,
+      language: 'zh',
+    );
+    expect(first, orderedEquals(second),
+        reason: '同一屏同一档两次渲染的 PNG 字节必须一致（工装确定性）');
+    // PNG 签名 + IHDR：bytes 0..8 = \x89PNG\r\n\x1a\n；宽高在 16..24 大端。
+    expect(first.sublist(0, 8), <int>[137, 80, 78, 71, 13, 10, 26, 10]);
+    final bd = ByteData.sublistView(first);
+    final w = bd.getUint32(16);
+    final h = bd.getUint32(20);
+    expect(w, (kPhone393Size.width * kVisualDpr).round(), reason: 'PNG 宽');
+    expect(h, (kPhone393Size.height * kVisualDpr).round(), reason: 'PNG 高');
+  });
+
+  final bool goldenEnabled =
+      Platform.isLinux && Platform.environment['VISUAL_GOLDEN'] == '1';
+
+  for (final c in kGoldenCases) {
+    testWidgets(
+      '金样（Linux CI）· ${c.name}',
+      (tester) async {
+        failOnOverflow(tester);
+        final bytes = await _renderOne(
+          tester,
+          slug: c.slug,
+          deviceId: c.deviceId,
+          brightness: c.brightness,
+          language: c.language,
+        );
+        // 与 Linux 基准逐像素比对（字节级）；`--update-goldens` 时由框架写入
+        // `app/tool/visual/goldens/<name>.png`。
+        await expectLater(
+          bytes,
+          matchesGoldenFile('goldens/${c.name}.png'),
+        );
+      },
+      skip: !goldenEnabled, // 像素金样只认 Linux CI（VISUAL_GOLDEN=1）
+    );
+  }
+}

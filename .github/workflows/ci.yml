@@ -225,3 +225,62 @@ jobs:
             echo "::error::用例数 $total ≠ 期望 $EXPECTED_TESTS —— 删了测试、给用例加了 skip:，或者真加了用例却没改 env.EXPECTED_TESTS"
             exit 1
           fi
+
+  # 视觉矩阵不变量（必过门禁）：设备矩阵 × App 自管字号四档 × 中英（核心屏浅色
+  # 全量 + 关键页深色）+ 全部 104 屏文字截断护栏 + 已知缺陷基线。
+  # 与 `flutter test` 默认套件分开计（这些文件在 app/tool/visual/，不进
+  # EXPECTED_TESTS 口径）；跑的是结构 / 语义不变量，不是像素金样 ——
+  # Windows/Linux 字体像素差异不会在这条门禁上造成假红。
+  visual-invariants:
+    name: 视觉矩阵不变量（设备矩阵 / 文字 / 触控 / 对比度）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub 缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: 系统依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsqlite3-dev
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: 字体资产
+        shell: bash
+        run: |
+          for f in app/test/fonts/roboto-regular.ttf \
+                   app/test/fonts/materialicons-regular.otf \
+                   app/test/fonts/NotoSansSC-Regular.otf; do
+            if [ ! -s "$f" ]; then
+              echo "::error::缺字体资产 $f —— 视觉工装会直接抛 StateError。"
+              exit 1
+            fi
+          done
+
+      - name: 视觉矩阵不变量（阻断）
+        working-directory: app
+        shell: bash
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          flutter test --reporter expanded \
+            tool/visual/device_matrix_test.dart \
+            tool/visual/text_fit_guard_test.dart \
+            tool/visual/visual_invariant_test.dart \
+            2>&1 | tee "$RUNNER_TEMP/visual-invariants.log"
+          echo "ELAPSED=$(( $(date +%s) - start ))s"

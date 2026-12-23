@@ -53,29 +53,15 @@ import 'package:sqlite3/sqlite3.dart' as sqlite3;
 // 两者都要，`export` 不会把名字引进本文件。`export` 必须待在所有声明之前。
 import '../../test/support/plugin_channels.dart';
 import 'package:shiftassistantpro/core/clock.dart';
+import 'device_matrix.dart';
 
 export '../../test/support/plugin_channels.dart';
+// 设备矩阵（逻辑尺寸 / DPR / 系统栏 / 来源）是唯一来源，定义在 device_matrix.dart；
+// 既有常量名（kVisualSize / kFoldOpenSize / …）继续从这里可见，调用点不用改 import。
+export 'device_matrix.dart';
 
-/// 渲染画布：6.8" 级别手机的常见逻辑尺寸（K90 Pro Max 一类）。
-const Size kVisualSize = Size(420, 900);
-
-/// 折叠屏**展开态**（内屏竖持）。
-///
-/// 这是「宽且不矮」里最极端的一档：比 [kVisualSize] 宽 67%、比 1280×800 窄 45%，
-/// 同时踩「两栏并排」与「内容被拉伸」两种版式风险 —— 此前工装里没有任何一档是它。
-///
-/// ⚠️ **数值不许估**（v0.6.4 把小窗估成 360×360、实际 200×400 的教训）。下面三个是
-/// Pixel Fold 一类的口径，国产折叠屏（小米 MIX Fold、华为 Mate X）未必一样 ——
-/// 换口径之前先用真机 `adb shell dumpsys activity` 或 `avdmanager list device` 量。
-const Size kFoldOpenSize = Size(701, 841);
-
-/// 折叠屏**折叠态的外屏**：窄而长，比 320×640 更极端。
-const Size kFoldCoverSize = Size(424, 820);
-
-/// 10 寸平板**竖持**。与既有的 wide（1280×800）是两条分支 —— 内容区宽 800 而不是 1280。
-const Size kTabletSize = Size(800, 1280);
-
-/// 出图倍率。2.0 让文字边缘干净，同时 PNG 还不至于大到没法一眼看完。
+/// 出图倍率（PNG 取像倍率）。2.0 让文字边缘干净，同时 PNG 还不至于大到没法一眼看完。
+/// 与设备档位自身的 DPR（[DeviceProfile.dpr]）是两回事：后者决定逻辑 dp ↔ 物理像素。
 const double kVisualDpr = 2.0;
 
 /// 产物目录（相对 `app/`，即运行 `flutter test` 时的工作目录）。
@@ -1060,6 +1046,51 @@ Future<void> settleVisual(WidgetTester tester, {int frames = 60}) async {
   }
 }
 
+/// 把设备矩阵的 [DeviceInsets]（逻辑 dp）转成 `flutter_test` 的 [FakeViewPadding]。
+///
+/// 注意：`FakeViewPadding` 被写进 `TestFlutterView` 时是**物理像素**语义，
+/// [pumpScreen] 会按档位 DPR 乘上去；这里保持 dp，便于与矩阵/文档一致。
+FakeViewPadding fakePadding(DeviceInsets i) => FakeViewPadding(
+      left: i.left,
+      top: i.top,
+      right: i.right,
+      bottom: i.bottom,
+    );
+
+/// 断言当前测试视图的物理像素 / DPR / 系统栏 / insets 与档位一致。
+///
+/// 这是「物理像素与逻辑 dp 换算正确」的现场守门：`physicalSize / devicePixelRatio`
+/// 必须回到档位的逻辑尺寸，且 viewPadding / viewInsets 按 DPR 换算回 dp 后等于档位值。
+void expectViewMatchesDevice(WidgetTester tester, DeviceProfile device) {
+  final view = tester.view;
+  expect(view.devicePixelRatio, device.dpr, reason: '${device.id} DPR');
+  final double logicalW = view.physicalSize.width / view.devicePixelRatio;
+  final double logicalH = view.physicalSize.height / view.devicePixelRatio;
+  expect(logicalW, closeTo(device.width, 1e-6),
+      reason: '${device.id} 物理宽 ÷ DPR 应等于逻辑宽 dp');
+  expect(logicalH, closeTo(device.height, 1e-6),
+      reason: '${device.id} 物理高 ÷ DPR 应等于逻辑高 dp');
+  double edge(num v) => v / view.devicePixelRatio;
+  expect(edge(view.viewPadding.left), closeTo(device.padding.left, 1e-6),
+      reason: '${device.id} 左安全区（dp）');
+  expect(edge(view.viewPadding.top), closeTo(device.padding.top, 1e-6),
+      reason: '${device.id} 上安全区（dp）');
+  expect(edge(view.viewPadding.right), closeTo(device.padding.right, 1e-6),
+      reason: '${device.id} 右安全区（dp）');
+  expect(edge(view.viewPadding.bottom), closeTo(device.padding.bottom, 1e-6),
+      reason: '${device.id} 下安全区（dp）');
+  expect(edge(view.padding.bottom), closeTo(device.padding.bottom, 1e-6),
+      reason: '${device.id} MediaQuery padding.bottom（dp）');
+  expect(edge(view.viewInsets.left), closeTo(device.viewInsets.left, 1e-6),
+      reason: '${device.id} 左 viewInsets（dp）');
+  expect(edge(view.viewInsets.top), closeTo(device.viewInsets.top, 1e-6),
+      reason: '${device.id} 上 viewInsets（dp）');
+  expect(edge(view.viewInsets.right), closeTo(device.viewInsets.right, 1e-6),
+      reason: '${device.id} 右 viewInsets（dp）');
+  expect(edge(view.viewInsets.bottom), closeTo(device.viewInsets.bottom, 1e-6),
+      reason: '${device.id} 下 viewInsets（dp）');
+}
+
 /// 装配一个界面、推进到稳定态，返回根 RepaintBoundary 的 key。
 ///
 /// 出图（[renderScreen]）与对比度审计（`contrast_audit_test.dart`）都要先做这
@@ -1079,6 +1110,9 @@ Future<GlobalKey> pumpScreen(
   Size size = kVisualSize,
   AppFontSize fontSize = AppFontSize.standard,
   FakeViewPadding? padding,
+  FakeViewPadding? insets,
+  double? dpr,
+  DeviceProfile? device,
   Future<void> Function(WidgetTester tester)? beforeCapture,
   bool settleAfterCapture = true,
 }) async {
@@ -1087,6 +1121,19 @@ Future<GlobalKey> pumpScreen(
   if (!_fontsReady) {
     throw StateError(
         'ensureVisualFonts() 必须在 setUpAll 里 await 一次，否则中英文都渲染成方块。');
+  }
+
+  // 设备档位（device_matrix.dart）统一给出逻辑尺寸 / DPR / 系统栏 / insets；
+  // 旧的 size / padding / dpr 参数保留给局部用例，优先级是 device > 显式参数 > 默认。
+  final Size effectiveSize = device?.size ?? size;
+  final double effectiveDpr = device?.dpr ?? dpr ?? kVisualDpr;
+  final FakeViewPadding? effectivePadding =
+      device != null ? fakePadding(device.padding) : padding;
+  final FakeViewPadding? effectiveInsets =
+      device != null ? fakePadding(device.viewInsets) : insets;
+  if (device != null) {
+    // 按档位内自己的默认值（若调用方没另传 language / brightness / fontSize）
+    // 不在这里覆盖：矩阵交叉由调用方显式传参，避免「device 默认偷偷改掉配置」。
   }
 
   // 语言不能只靠 VisualApp 设 L10n.locale：各屏在 build 里 `ref.watch(appSettingsProvider)`
@@ -1108,20 +1155,45 @@ Future<GlobalKey> pumpScreen(
           : ChristmasLook.off);
   stubPluginChannels();
 
+  // 物理像素 = 逻辑 dp × DPR；逻辑宽高由后续 `physicalSize / devicePixelRatio` 读回，
+  // 与 device.size 一致的断言在 [expectViewMatchesDevice] 里（device 档位自动跑一次）。
   tester.view.physicalSize = Size(
-    size.width * kVisualDpr,
-    size.height * kVisualDpr,
+    effectiveSize.width * effectiveDpr,
+    effectiveSize.height * effectiveDpr,
   );
-  tester.view.devicePixelRatio = kVisualDpr;
+  tester.view.devicePixelRatio = effectiveDpr;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   // 系统栏按真机实测值传（例：工作机横屏的状态栏 24 / 导航栏 48）。
   // **不传就按 0 算** —— `AppLayout` 用「可用高」判档，而横屏手机上那 72dp
   // 正好是「装得下 / 装不下」的分界，不模拟就等于把问题藏起来（v0.14.7 的
   // 360×780 与 v0.14.10 的 780×360 都是这么量出来的）。
-  if (padding != null) {
-    tester.view.padding = padding;
+  // ⚠️ TestFlutterView 的 padding / viewPadding / viewInsets 单位是**物理像素**，
+  // 而工装参数与设备矩阵给的是**逻辑 dp** —— 必须 × DPR 再写。此前工装直接写
+  // `tester.view.padding = FakeViewPadding(top: 24, bottom: 48)`，在 DPR=2 下
+  // 实际只有 12 / 24 dp（不是文档写的 24 / 48 dp）；2026-12-23 矩阵核对换算时
+  // 抓到并改正（`expectViewMatchesDevice` 现场断言 dp 往返一致）。
+  // padding 与 viewPadding 同步写：真机上无输入法时二者相等；只写 padding 会让
+  // 「读 viewPadding 的安全区逻辑」拿到 0。insets 写 viewInsets（键盘 / 弹层占位）。
+  FakeViewPadding scaleToPhysical(FakeViewPadding dp) => FakeViewPadding(
+        left: dp.left * effectiveDpr,
+        top: dp.top * effectiveDpr,
+        right: dp.right * effectiveDpr,
+        bottom: dp.bottom * effectiveDpr,
+      );
+  if (effectivePadding != null) {
+    final FakeViewPadding physical = scaleToPhysical(effectivePadding);
+    tester.view.padding = physical;
+    tester.view.viewPadding = physical;
     addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+  }
+  if (effectiveInsets != null) {
+    tester.view.viewInsets = scaleToPhysical(effectiveInsets);
+    addTearDown(tester.view.resetViewInsets);
+  }
+  if (device != null) {
+    expectViewMatchesDevice(tester, device);
   }
 
   // 测试环境默认关掉阴影，玻璃的立体感会整个塌掉；渲染期间打开。
@@ -1188,6 +1260,9 @@ Future<void> renderScreen(
   Size size = kVisualSize,
   AppFontSize fontSize = AppFontSize.standard,
   FakeViewPadding? padding,
+  FakeViewPadding? insets,
+  double? dpr,
+  DeviceProfile? device,
   Future<void> Function(WidgetTester tester)? beforeCapture,
   bool settleAfterCapture = true,
 }) async {
@@ -1201,6 +1276,9 @@ Future<void> renderScreen(
     size: size,
     fontSize: fontSize,
     padding: padding,
+    insets: insets,
+    dpr: dpr,
+    device: device,
     beforeCapture: beforeCapture,
     settleAfterCapture: settleAfterCapture,
   );
