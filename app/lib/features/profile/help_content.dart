@@ -434,11 +434,11 @@ const List<HelpFaqGroup> helpFaqGroups = [
             ),
           ),
           (
-            question: L10nText('桌面「工资工时」卡怎么设置发薪日 / 预计工资',
-                'How do I set the payday or estimated pay on the Pay & Hours widget'),
+            question: L10nText('今日卡底部的工作 / 工资块怎么设置发薪日 / 预计工资',
+                'How do I set the payday or estimated pay in the Today widget\'s work block'),
             answer: L10nText(
-              '在「工资设置 → 桌面小组件」里填每月发薪日（1–31，留空不显示；当月没有这一天按月末算）。预计工资默认隐藏，打开同一处的「在桌面小组件显示预计工资」才会显示本月预计应发；发薪日与预计工资需要先打开支持者的「工资计算」开关并填好工资配置，未开启时卡片只显示倒计时与本月累计工时。',
-              'Open Pay settings → Home-screen widget and set the monthly payday (1–31; leave empty to hide; months without that day use the last day). Estimated pay is hidden by default - turn on Show estimated pay on the widget in the same section. Both need the supporter Pay calculator switch on and pay settings filled in; otherwise the card shows only the countdown and hours this month.',
+              '在「工资设置 → 桌面小组件」里填每月发薪日（1–31，留空不显示；当月没有这一天按月末算）。预计工资默认隐藏，打开同一处的「在桌面小组件显示预计工资」才会显示本月预计应发；发薪日与预计工资需要先打开支持者的「工资计算」开关并填好工资配置，未开启时今日卡底部只显示今日工作倒计时与本月累计工时（本月工时按天更新）。',
+              'Open Pay settings → Home-screen widget and set the monthly payday (1–31; leave empty to hide; months without that day use the last day). Estimated pay is hidden by default - turn on Show estimated pay on the widget in the same section. Both need the supporter Pay calculator switch on and pay settings filled in; otherwise the bottom block of the Today widget shows only the work countdown and hours so far this month.',
             ),
           ),
           (

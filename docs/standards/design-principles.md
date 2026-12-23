@@ -154,9 +154,9 @@
 ### D11. 班次色可读性 = 描边对比度，不是色块本身
 - **原则**：班次色走「14% 淡染 + 45% 描边」，可读性压在那道描边上；描边对四处卡底
   （App 浅 `#FFFFFF`/深 `#16161E`、小组件浅 `#F5F5F5`/深 `#24242B`）对比度 ≥ **1.3501**。
-  文字色另走 `AppTokens.inkFor`（App）/ 小组件走中性 `wg_ink_*`。
-- **落到哪**：`core/shift_palette.dart` 的 `kShiftPalette` / `kShiftColorBar`。
-- **谁守门**：`shift_palette_test`（16 颗 × 4 卡底逐颗断言，门槛钉在现有八颗的下界 1.350188）——**机器拦**。
+  文字色走 `AppTokens.inkFor`（App）/ 小组件 `tintInkFor`（复刻 inkFor，AA 4.5，其余中性 `wg_ink_*`）。
+- **落到哪**：`core/shift_palette.dart` 的 `kShiftPalette` / `kShiftColorBar`；`WidgetRenderer.tintInkFor`。
+- **谁守门**：`shift_palette_test`（16 颗 × 4 卡底，下界 1.350188）；`widget_beauty_a11y_guard_test`（AA 矩阵）——**机器拦**。
 - **例外与豁免**：卡底以 int 形式存（`shift_palette.dart:11-15` 有注释说明为何不存 `Color`），改门槛要动常量。盘里一颗都不许多。
 - **反模式**：往盘里塞正黄 `#FFCC00`（白卡上 1.22 必红）——「黄」只能是琥珀/暗金/橄榄。
 
@@ -192,8 +192,9 @@
 - **原则**：可点元素的有效命中区 ≥ 44×44dp；视觉可以比 44 小（用 `Padding`/`Transform` 撑命中区），
   **不许**为了命中区把视觉放大，也不许让命中区重叠。
 - **落到哪**：`core/widgets/glass_choice_chip.dart:44`（`_hitPad` 补到 44dp）、
-  `core/widgets/glass_step_button.dart:41-47`（20+12×2=44，`glass_pickers.dart` 复用）、`core/widgets/glass_segment.dart:38`。
-- **谁守门**：`press_feedback_guard_test` 等按件钉——**半机器**。
+  `core/widgets/glass_step_button.dart:41-47`（20+12×2=44，`glass_pickers.dart` 复用）、`core/widgets/glass_segment.dart:38`；
+  桌面整月标题行 ‹ › 与「今」各 ≥44×44dp（`widget_month_card.xml`）。
+- **谁守门**：`press_feedback_guard_test` 等；月历命中区 `widget_beauty_a11y_guard_test`——**半机器**。
 - **例外与豁免**：整行可点的列表行（命中区=行高）不需要额外撑；跨全宽的拖拽区同理。
 - **反模式**：直接给 28dp 的圆点挂 `GestureDetector`（点不中，用户以为是坏的）。
 
