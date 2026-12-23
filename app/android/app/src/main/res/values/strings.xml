@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  只有三张卡在系统 picker 里的名字（v0.15.14 曾加第 4 张「工资工时」；2026-12-23
-  批次 2 起 4×2 已下线并入今日卡，`widget_work_name` 保留为待清理死资源）。
+  只有三张卡在系统 picker 里的名字（v0.15.14 曾加第 4 张「工资工时」；
+  2026-12-23 批次 2 起 4×2 已下线并入今日卡，其死资源已随清理删除）。
   批次 4：picker 里改用**短名**（本周 / 今日 / 整月）—— 系统选择器常把条目名截断，
   长前缀「倒班助手Pro · 」会把卡片名挤成省略号；选择器标题已显示 App 名。
   描述（`widget_*_desc`）由三份 info XML 的 `android:description` 引用（API 31+）。
@@ -13,7 +13,6 @@
     <string name="widget_week_strip_name">本周</string>
     <string name="widget_today_name">今日</string>
     <string name="widget_month_name">整月</string>
-    <string name="widget_work_name">倒班助手Pro · 工资工时</string>
 
     <!-- 选择器描述（info XML 的 android:description，API 31+）。 -->
     <string name="widget_week_strip_desc">未来一周班次速览</string>

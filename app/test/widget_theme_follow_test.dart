@@ -63,7 +63,7 @@ void main() {
         reason: '背景也必须走同一个 API 分档 —— 只翻背景不翻字比不翻更糟');
     // 剥壳之后只许剩：helper 的兜底 1 处 + 5 处纯主色/班次色的字
     // （今日徽章 / 待办徽章 / 已调班徽章 / 用户备注——v0.15.13；以及批次 5 月历标题行的
-    // 「今天」胶囊文字——走 `tintInkFor(snap.accent, cardSurface)`，是主色派生字而非需要
+    // 「今天」胶囊文字——走 `tintInkFor(snap.accent, pageSurface)`，是主色派生字而非需要
     // 日夜翻档的中性色；中性色仍走 themedColor）。
     expect(RegExp(r'\.setTextColor\(').allMatches(kt).length,
         lessThanOrEqualTo(6),

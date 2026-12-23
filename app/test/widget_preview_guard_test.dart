@@ -134,11 +134,21 @@ void main() {
         reason: '短名反例自证失效：英文旧长名被谓词放行');
     expect(_isShortName('今天', '今日'), false,
         reason: '短名反例自证失效：错名被谓词放行');
-    // 已下线 4×2 的死资源保留不许删，只是不得再进 manifest / info。
-    expect(zh.contains('widget_work_name'), true, reason: '死资源 widget_work_name 应保留（不删文件）');
+    // 已下线 4×2 的死资源 / 死文件已随清理删除，不得再进 manifest / info / 字符串。
+    expect(zh.contains('widget_work_name'), false,
+        reason: 'widget_work_name 已随 4×2 清理从 strings.xml 删除');
+    expect(en.contains('widget_work_name'), false,
+        reason: 'widget_work_name 已随 4×2 清理从 values-en/strings.xml 删除');
     expect(manifest.contains('.WorkWidgetProvider'), false,
         reason: '4×2 已下线，选择器不该再出现第 4 张卡');
     expect(manifest.contains('@xml/widget_work_info'), false);
+    for (final gone in [
+      'android/app/src/main/res/layout/widget_preview_work.xml',
+      'android/app/src/main/res/drawable/widget_preview_work_img.xml',
+      'android/app/src/main/res/drawable/widget_preview_block.xml',
+    ]) {
+      expect(File(gone).existsSync(), false, reason: '$gone 已随 4×2 清理删除');
+    }
   });
 
   test('三份 info XML：previewImage / previewLayout 引用存在，android:description 中英非空且不过时', () {

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   English display names for the three widget cards (the 4th card "Pay &amp; Hours" was
-  retired in batch 2 / 2026-12-23 and merged into the Today card; widget_work_name is
-  kept as dead copy until cleanup). Batch 4 uses short picker names (This week / Today /
+  retired in batch 2 / 2026-12-23, merged into the Today card, and its dead resources
+  were removed in the cleanup). Batch 4 uses short picker names (This week / Today /
   Month) because the picker already shows the app name and truncates long entries;
   descriptions are referenced by the info XMLs' android:description (API 31+).
   Resolved by the system at install time from the device language (see the default
@@ -12,7 +12,6 @@
     <string name="widget_week_strip_name">This week</string>
     <string name="widget_today_name">Today</string>
     <string name="widget_month_name">Month</string>
-    <string name="widget_work_name">Shift Assistant Pro · Pay &amp; Hours</string>
 
     <!-- Picker descriptions (info XML android:description, API 31+). -->
     <string name="widget_week_strip_desc">A week of shifts at a glance</string>

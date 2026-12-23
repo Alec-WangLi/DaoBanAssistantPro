@@ -6,8 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 
 /**
- * 固定卡的注册表（2026-12-23 桌面小组件整改批次 2 起三张：4×2「工资 / 工时」已并入
- * 今日卡并下线，`WorkWidgetProvider` 不再注册，旧文件保留待主会话清理）。
+ * 固定卡的注册表（三张：本周 / 今日 / 整月；4×2「工资 / 工时」已并入今日卡并下线，
+ * 其 provider 与布局已随死代码清理删除）。
  * **所有「对全部实例」的操作都必须走这里** ——
  * 少扫一张卡的症状是静默的：那张卡不刷新、或者卡都删光了刷新闹钟还在跑。
  */
@@ -100,8 +100,8 @@ object ShiftWidgets {
         WeekStripWidgetProvider::class.java -> WidgetVariant.WEEK_STRIP
         TodayCardWidgetProvider::class.java -> WidgetVariant.TODAY
         MonthWidgetProvider::class.java -> WidgetVariant.MONTH
-        // 4×2 的 WorkWidgetProvider 已下线（2026-12-23 批次 2）：不再把任何未知类
-        // 静默映射到 WORK，漏配一个 provider 应当炸在日志里而不是画错卡。
+        // 4×2 已下线并清理（2026-12-23）：不再把任何未知类静默映射到某张卡，
+        // 漏配一个 provider 应当炸在日志里而不是画错卡。
         else -> error("Unregistered widget provider: ${cls.name}")
     }
 }

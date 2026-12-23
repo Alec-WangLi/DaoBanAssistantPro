@@ -308,10 +308,6 @@ object WidgetRenderer {
     /** 淡染胶囊填充 alpha（与 `WidgetChip.tintedChip` 的 36 同源）。 */
     internal const val TINT_FILL_ALPHA = 36
 
-    /** 工资 / 工时卡（4×2）的**设计高度**（dp）：**已下线**（2026-12-23 批次 2 并入
-     * 今日卡）。`workCard()` 与这个常量是未注册死代码，保留到主会话清理。 */
-    private const val WORK_CARD_DESIGN_H = 82f
-
     /**
      * 相邻月的格子里，班次胶囊位图压到的视觉强度（视图 alpha）。
      *
@@ -399,12 +395,6 @@ object WidgetRenderer {
         return (MONTH_TITLE_DP * (availW / (titleWidthAt16 * scale)))
             .coerceIn(MONTH_TITLE_MIN_DP, MONTH_TITLE_DP)
     }
-
-    /**
-     * 旧 4×2 workCard 死代码专用（未注册、不渲染）；新卡一律走上面三个 plan。
-     */
-    private fun fitScale(availDp: Float, designDp: Float, maxScale: Float = 1f): Float =
-        (availDp / designDp).coerceAtMost(maxScale).coerceAtLeast(0.01f)
 
     /**
      * 把字号设成「基准 × 缩放」。
@@ -761,8 +751,8 @@ object WidgetRenderer {
      * 三张卡的分派。**纯渲染**：不写盘、不排闹钟、不读除宿主配置之外的任何系统状态。
      *
      * 三张注册卡各自走自己的渲染函数：`weekStrip` / `todayStandalone` / `monthCard`。
-     * 4×2 工资工时卡（`WidgetVariant.WORK` / `workCard`）已于 2026-12-23 批次 2 下线并入
-     * 今日卡；枚举与 `workCard` 死代码保留待主会话清理，这里不再路由到它。
+     * 4×2 工资工时卡已于 2026-12-23 批次 2 下线并入今日卡，其枚举 / `workCard()` / 布局 /
+     * 预览资源已被删除清理（`WidgetVariant` 只剩三支）。
      * 旧版式的五档渲染族（两行/五行列表、一周/两周网格、网格+今日卡片的装配壳）连同
      * 尺寸分档枚举已一并删净（Task 8 清账，见那次的提交信息）—— 尺寸在编译期定死
      * （`resizeMode="none"`），这里不再有分档分支。
@@ -798,14 +788,6 @@ object WidgetRenderer {
             WidgetVariant.WEEK_STRIP -> weekStrip(context, snap, todayIndex, widgetId)
             WidgetVariant.TODAY -> todayStandalone(context, snap, todayIndex, widgetId)
             WidgetVariant.MONTH -> monthCard(context, snap, widgetId)
-            // 已下线：注册表 / manifest 都不再有 WORK，这里只做防御性兜底（不画 4×2）。
-            WidgetVariant.WORK -> placeholder(
-                context,
-                isDark(context, snap.themeMode),
-                widgetId = widgetId,
-                system = snap.themeMode == "system",
-                variant = variant,
-            )
         }
     }
 
@@ -1454,134 +1436,6 @@ object WidgetRenderer {
     }
 
     /**
-     * 4×2 工资 / 工时卡（v0.15.14）：今日工作倒计时 + 本月累计工时 + 发薪日 / 预计工资。
-     *
-     * 倒计时走原生 Chronometer（`setChronometerCountDown`，API 24+，本仓 minSdk 26）：
-     * 宿主每秒自己走，**不靠 App 定时刷新**；状态切换（上班前 → 上班中 → 已下班、跨天）
-     * 仍由 `WidgetRefreshScheduler` 的边界闹钟重推。`setBase` 吃的是
-     * `SystemClock.elapsedRealtime()` 时基，所以要把目标 epoch 毫秒换算过去。
-     *
-     * 目标时刻与状态在渲染时现算，数据全来自**按日烘焙**的 `days[]`：
-     *   · 昨天那行的 `workEndMs` 还没到 → 现在仍在昨天开始的夜班里（跨零点窗口），
-     *     倒计时到昨天那班的结束；
-     *   · 否则看今天那行：`now < workStartMs` → 距上班；`now < workEndMs` → 距下班；
-     *     之后 → 已下班；没有工作班次 → 休息 / 无排班。
-     *
-     * 本月累计工时 = 当前月、截至今天（`day <= 今天`）的 `days[].workMinutes` 之和，
-     * 跨天后原生自己按 `LocalDate.now()` 重新求和，不依赖 App 刷新。
-     *
-     * 发薪日与预计工资整块受支持者开关控制（快照里没开时字段为 null，这里整行隐藏）；
-     * 金额另受「在桌面显示预计工资」开关控制（默认关），且只在生成月份内显示。
-     */
-    private fun workCard(
-        context: Context,
-        snap: WidgetStore.Snapshot,
-        todayIndex: Int,
-        widgetId: Int,
-    ): RemoteViews {
-        val v = RemoteViews(context.packageName, R.layout.widget_work_card)
-        val dark = isDark(context, snap.themeMode)
-        val system = snap.themeMode == "system"
-        v.setInt(
-            R.id.wg_wc_root,
-            "setBackgroundResource",
-            cardBackground(system, dark),
-        )
-        v.setOnClickPendingIntent(
-            R.id.wg_wc_root,
-            launchIntent(context, rootRequestCode(widgetId)),
-        )
-
-        val inkLight = context.getColor(R.color.wg_ink_light)
-        val inkNight = context.getColor(R.color.wg_ink_dark)
-        val mutedLight = context.getColor(R.color.wg_muted_light)
-        val mutedNight = context.getColor(R.color.wg_muted_dark)
-
-        val labels = snap.workCard
-        val cardH = AppWidgetManager.getInstance(context)
-            .getAppWidgetOptions(widgetId)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
-        val s = fitScale(cardH - 24f, WORK_CARD_DESIGN_H)
-
-        val today = LocalDate.now()
-        val todayRow = snap.days.getOrNull(todayIndex)
-        val nowMs = System.currentTimeMillis()
-        // 状态 / 目标时刻 / 文案与今日卡工作块共用同一套 helper（single source）。
-        val status = workStatusOf(snap, todayIndex, nowMs)
-        val counting = status.counting
-        val targetMs = status.targetMs
-        val statusText = status.text
-
-        v.setTextViewText(R.id.wg_wc_status, statusText)
-        themedColor(
-            v, R.id.wg_wc_status, system, dark,
-            if (counting) mutedLight else inkLight,
-            if (counting) mutedNight else inkNight,
-        )
-        if (counting) {
-            v.setViewVisibility(R.id.wg_wc_chrono, android.view.View.VISIBLE)
-            v.setChronometerCountDown(R.id.wg_wc_chrono, true)
-            // Chronometer 的时基是 elapsedRealtime；把「目标 epoch 毫秒 − 现在 epoch 毫秒」
-            // 的差值加到当前 elapsedRealtime 上，宿主从那一刻倒计时。
-            v.setChronometer(
-                R.id.wg_wc_chrono,
-                SystemClock.elapsedRealtime() + (targetMs - nowMs),
-                "%s",
-                true,
-            )
-            themedColor(v, R.id.wg_wc_chrono, system, dark, inkLight, inkNight)
-        } else {
-            v.setChronometer(R.id.wg_wc_chrono, 0L, "%s", false)
-            v.setChronometerCountDown(R.id.wg_wc_chrono, false)
-            v.setViewVisibility(R.id.wg_wc_chrono, android.view.View.GONE)
-        }
-
-        // 本月累计工时：当前月、截至今天的 workMinutes 之和（跨天后原生自己重算）。
-        val hoursText = formatWorkHours(labels, monthWorkMinutesOf(snap, today))
-        v.setTextViewText(R.id.wg_wc_hours_label, labels?.hoursLabel ?: "")
-        themedColor(v, R.id.wg_wc_hours_label, system, dark, mutedLight, mutedNight)
-        v.setTextViewText(R.id.wg_wc_hours, hoursText)
-        themedColor(v, R.id.wg_wc_hours, system, dark, inkLight, inkNight)
-
-        // 发薪日倒计时（按日烘焙的 paydayInDays）与预计工资（默认关，跨月不显示旧估算）。
-        val paydayText = paydayTextOf(labels, todayRow)
-        val salaryText = snap.workCard?.salaryText
-        val salaryFresh = !salaryText.isNullOrEmpty() &&
-            snap.workCard?.salaryMonth == today.year * 100 + today.monthValue
-        if (paydayText == null && !salaryFresh) {
-            v.setViewVisibility(R.id.wg_wc_salary_row, android.view.View.GONE)
-            v.setViewVisibility(R.id.wg_wc_payday, android.view.View.GONE)
-            v.setViewVisibility(R.id.wg_wc_salary, android.view.View.GONE)
-        } else {
-            v.setViewVisibility(R.id.wg_wc_salary_row, android.view.View.VISIBLE)
-            if (paydayText == null) {
-                v.setViewVisibility(R.id.wg_wc_payday, android.view.View.GONE)
-            } else {
-                v.setViewVisibility(R.id.wg_wc_payday, android.view.View.VISIBLE)
-                v.setTextViewText(R.id.wg_wc_payday, paydayText)
-                themedColor(v, R.id.wg_wc_payday, system, dark, mutedLight, mutedNight)
-            }
-            if (!salaryFresh) {
-                v.setViewVisibility(R.id.wg_wc_salary, android.view.View.GONE)
-            } else {
-                v.setViewVisibility(R.id.wg_wc_salary, android.view.View.VISIBLE)
-                v.setTextViewText(R.id.wg_wc_salary, salaryText ?: "")
-                themedColor(v, R.id.wg_wc_salary, system, dark, inkLight, inkNight)
-            }
-        }
-
-        // 字号按卡内可用高缩放；基准 dp 与 `widget_work_card.xml` 的初值一一对应。
-        applyScale(v, R.id.wg_wc_status, 13f, s)
-        applyScale(v, R.id.wg_wc_chrono, 24f, s)
-        applyScale(v, R.id.wg_wc_hours_label, 12f, s)
-        applyScale(v, R.id.wg_wc_hours, 15f, s)
-        applyScale(v, R.id.wg_wc_payday, 12f, s)
-        applyScale(v, R.id.wg_wc_salary, 12f, s)
-
-        return v
-    }
-
-    /**
      * 今日卡片。照搬 App 底栏信息卡的**完整版**（`calendar_screen.dart` 的 `_infoCard`，
      * 不是 `compact` 版），元素与配方逐项对照 spec §7。
      *
@@ -2222,9 +2076,9 @@ object WidgetRenderer {
         // App 让它推一份下来。
         v.setOnClickPendingIntent(R.id.wg_ph_root, launchIntent(context, rootRequestCode(widgetId)))
         v.setImageViewResource(R.id.wg_ph_icon, R.mipmap.ic_launcher)
-        // 批次 5：4×1 周条（与已下线 4×2）高度紧，按 variant 隐藏应用名一行，
-        // 只留图标 + 提示；4×4 今日 / 4×5 整月保留图标 + 应用名 + 提示三行。
-        val compact = variant == WidgetVariant.WEEK_STRIP || variant == WidgetVariant.WORK
+        // 批次 5：4×1 周条高度紧，按 variant 隐藏应用名一行，只留图标 + 提示；
+        // 4×4 今日 / 4×5 整月保留图标 + 应用名 + 提示三行。
+        val compact = variant == WidgetVariant.WEEK_STRIP
         if (compact) {
             v.setViewVisibility(R.id.wg_ph_label, android.view.View.GONE)
         } else {

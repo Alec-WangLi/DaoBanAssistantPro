@@ -3,8 +3,9 @@
 // 「工作 / 工时 / 发薪 / 预计工资」那一块的护栏。
 //
 // v0.15.14 时这里守的是第 4 张 4×2「工资 / 工时」卡；桌面小组件整改批次 2
-// （2026-12-23）把 4×2 并入今日卡（同批 4×3 → 4×4）并下线 4×2（WorkWidgetProvider 不再注册，
-// 旧文件与 workCard 死代码保留待主会话清理），护栏整体改守今日卡里的新块。
+// （2026-12-23）把 4×2 并入今日卡（同批 4×3 → 4×4）并下线 4×2；随后用户授权清理，
+// 旧的 provider / 布局 / 预览 / info / 字符串 / WidgetVariant.WORK / workCard 死代码已删除，
+// 护栏整体改守今日卡里的新块，并兼守清理结果（文件与符号不得回来）。
 // 文件名保留（主会话以后可重命名）。
 //
 // Kotlin 在这个仓库里没有可跑的测试目标，所以与 `widget_fixed_cards_guard_test.dart`
@@ -19,7 +20,7 @@
 //   ④ 读的是按日烘焙的 days[] 字段与快照顶层 workCard，不挂在 todayCard 的跨天门控下；
 //   ⑤ 工资闸门：salaryText 为空 / salaryMonth 不是当月就隐藏，旧快照回退；
 //   ⑥ 双向显隐（宿主 reapply 只重放新动作）；文案全部来自快照，没有中文字面量；
-//   ⑦ 4×2 已下线：注册表 / manifest / 渲染落实按三张卡，旧死文件仍在。
+//   ⑦ 4×2 已下线并清理：三张卡注册 / manifest / 渲染落实，死文件与死符号均已删除且无引用。
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -260,7 +261,7 @@ void main() {
         reason: 'mainIsRest 字段仍要解析保留（协议对齐）');
   });
 
-  test('4×2 已下线：三张卡注册 / manifest / 渲染落实；旧文件与枚举保留待清理', () {
+  test('4×2 已下线并清理：三张卡注册 / manifest / 渲染落实，死文件与死符号已删除', () {
     final widgets = _stripKotlinComments(_read('$_ktDir/ShiftWidgets.kt'));
     final provStart = widgets.indexOf('private val PROVIDERS');
     expect(provStart, greaterThanOrEqualTo(0), reason: '找不到 PROVIDERS');
@@ -279,47 +280,98 @@ void main() {
     expect(manifest.contains('widget_work_info'), false);
     expect(manifest.contains('widget_work_name'), false);
 
-    // 旧文件不得删除（本批由主会话清理）：组件、布局、info.xml、枚举、renderer 死代码。
+    // 用户授权清理后：6 个死文件不存在；枚举 / provider / renderer 死代码 / 字符串均已删。
+    for (final gone in [
+      'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WorkWidgetProvider.kt',
+      'android/app/src/main/res/xml/widget_work_info.xml',
+      'android/app/src/main/res/layout/widget_work_card.xml',
+      'android/app/src/main/res/layout/widget_preview_work.xml',
+      'android/app/src/main/res/drawable/widget_preview_work_img.xml',
+      'android/app/src/main/res/drawable/widget_preview_block.xml',
+    ]) {
+      expect(File(gone).existsSync(), false, reason: '$gone 已随 4×2 清理删除');
+    }
     final variant = _stripKotlinComments(_read('$_ktDir/WidgetVariant.kt'));
-    expect(variant.contains('WORK'), true, reason: 'WidgetVariant.WORK 保留以维持编译');
-    expect(_stripKotlinComments(_read('$_ktDir/WorkWidgetProvider.kt'))
-            .contains('WidgetVariant.WORK'),
-        true);
-    expect(File('android/app/src/main/res/xml/widget_work_info.xml').existsSync(),
-        true);
-    expect(File('android/app/src/main/res/layout/widget_work_card.xml').existsSync(),
-        true);
-    expect(File('android/app/src/main/res/layout/widget_preview_work.xml').existsSync(),
-        true);
-    expect(
-        File('android/app/src/main/res/drawable/widget_preview_work_img.xml')
-            .existsSync(),
-        true);
+    expect(variant.contains('WORK'), false,
+        reason: 'WidgetVariant.WORK 已随 4×2 清理删除');
     final renderer = _stripKotlinComments(_read('$_ktDir/WidgetRenderer.kt'));
-    expect(renderer.contains('private fun workCard('), true,
-        reason: 'workCard 死代码本批保留，由主会话清理');
-    expect(renderer.contains('WORK_CARD_DESIGN_H'), true);
-    // 渲染落实：WORK 分支不再调用 workCard。
+    expect(renderer.contains('private fun workCard('), false,
+        reason: 'WidgetRenderer.workCard 死代码已删除');
+    expect(renderer.contains('WORK_CARD_DESIGN_H'), false,
+        reason: 'WORK_CARD_DESIGN_H 死常量已删除');
+    expect(renderer.contains('WidgetVariant.WORK'), false);
+    expect(renderer.contains('fitScale('), false,
+        reason: '只服务旧 4×2 的 fitScale 已删除；三卡一律走各自统一 plan');
+    // 渲染落实：render() 只分派三张卡，不再有 WORK 分支。
     final renderStart = renderer.indexOf('fun render(');
     final renderEnd = renderer.indexOf('private fun weekStrip(');
     expect(renderEnd, greaterThan(renderStart));
     final dispatch = renderer.substring(renderStart, renderEnd);
     expect(dispatch.contains('workCard('), false,
-        reason: '4×2 渲染入口已下线：render() 的 WORK 分支不许再调 workCard');
+        reason: 'render() 不许再引用已删除的 workCard');
+    expect(dispatch.contains('WidgetVariant.WORK'), false);
 
-    // 卡名死资源保留（不删）。
-    expect(_read('android/app/src/main/res/values/strings.xml')
-            .contains('widget_work_name'),
-        true);
-    expect(_read('android/app/src/main/res/values-en/strings.xml')
-            .contains('widget_work_name'),
-        true);
+    final zh = _stripXmlComments(_read('android/app/src/main/res/values/strings.xml'));
+    final en = _stripXmlComments(_read('android/app/src/main/res/values-en/strings.xml'));
+    expect(zh.contains('widget_work_name'), false,
+        reason: 'widget_work_name 死字符串已从中文 strings.xml 删除');
+    expect(en.contains('widget_work_name'), false,
+        reason: 'widget_work_name 死字符串已从英文 strings.xml 删除');
+    // 今日卡工作块仍在（没有被误删）：快照 workCard 数据模型 + 今日卡工作块渲染。
+    expect(renderer.contains('private fun renderTodayCard('), true);
+    expect(renderer.contains('R.id.wg_tc_work_hours'), true,
+        reason: '今日卡底部工作 / 工资块仍在渲染');
   });
 
-  test('预览布局里没有 sp 字号（静态缩略图，随 widget_font_scale_guard 一起豁免）', () {
-    final xml = _stripXmlComments(
-        _read('android/app/src/main/res/layout/widget_preview_work.xml'));
-    expect(RegExp(r'textSize=').hasMatch(xml), false,
-        reason: '缩略图只画形状、不放假文字');
+  test('4×2 清理：现役 Android 源码与 Dart 不再引用已删除的符号 / 资源', () {
+    // 扫现役源码（不含测试、文档与 gradle 缓存）确认死引用清零。
+    final roots = [
+      'android/app/src/main/kotlin/com/daoban/shiftassistantpro',
+      'android/app/src/main/res/layout',
+      'android/app/src/main/res/xml',
+      'android/app/src/main/res/drawable',
+      'android/app/src/main/res/values',
+      'android/app/src/main/res/values-en',
+      'lib/features/widget',
+    ];
+    final dead = [
+      'WorkWidgetProvider',
+      'widget_work_info',
+      'widget_work_card',
+      'widget_preview_work',
+      'widget_preview_block',
+      'widget_work_name',
+      'WORK_CARD_DESIGN_H',
+      'WidgetVariant.WORK',
+      'wg_wc_',
+    ];
+    final offenders = <String>[];
+    for (final root in roots) {
+      final dir = Directory(root);
+      expect(dir.existsSync(), true, reason: '找不到 $root');
+      for (final f in dir.listSync(recursive: true).whereType<File>()) {
+        final path = f.path.replaceAll('\\', '/');
+        if (!(path.endsWith('.kt') ||
+            path.endsWith('.xml') ||
+            path.endsWith('.dart'))) {
+          continue;
+        }
+        final text = f.readAsStringSync();
+        // 剥注释后扫描（本文件已删的死符号出现在注释里也算残留线索；这里只看代码）。
+        final code = path.endsWith('.xml')
+            ? _stripXmlComments(text)
+            : path.endsWith('.kt')
+                ? _stripKotlinComments(text)
+                : text.replaceAll(RegExp(r'//[^\n]*'), '');
+        for (final d in dead) {
+          if (code.contains(d)) offenders.add('$path: $d');
+        }
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: '现役源码仍引用已删除的 4×2 符号/资源：${offenders.join('、')}');
+    // 自证：判据对真实死串有鉴别力。
+    expect(dead.any((d) => 'WidgetRenderer.workCard(WidgetVariant.WORK)'.contains(d)),
+        true);
   });
 }

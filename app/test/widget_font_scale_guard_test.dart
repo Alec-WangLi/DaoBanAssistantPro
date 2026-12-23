@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 会渲染真数据的那 9 张（v0.15.14 曾加第 4 张卡 `work_card`；2026-12-23 桌面小组件
 /// 整改批次 2 下线 4×2 并把工作/工资块并入今日卡，`work_card` 变成未注册死布局，
-/// 不再由渲染器出货，故移出清单 —— 文件本身保留待主会话清理）。`widget_preview_*`
+/// 随后用户授权清理时已删除文件，故移出清单）。`widget_preview_*`
 /// 是静态缩略图（永远不渲染数据），按设计豁免 —— 但**这份清单本身就是自证的一部分**，
 /// 见下面第一条。
 const List<String> kWidgetLayouts = [
@@ -94,19 +94,18 @@ void main() {
     for (final n in [
       'preview_month',
       'preview_strip',
-      'preview_today',
-      'preview_work'
+      'preview_today'
     ]) {
       expect(kWidgetLayouts.contains(n), false,
           reason: '$n 是静态缩略图，按设计豁免');
     }
     expect(kWidgetLayouts.contains('work_card'), false,
         reason: 'work_card 已随 4×2 下线成为死布局 —— 不能再把它当作会被渲染的布局来守');
-    // 死文件本身不得删除（由主会话清理）。
+    // 旧 4×2 死布局已由用户授权清理删除。
     expect(
         File('android/app/src/main/res/layout/widget_work_card.xml').existsSync(),
-        true,
-        reason: '旧 4×2 布局本批保留待主会话清理，不应被删');
+        false,
+        reason: 'widget_work_card.xml 已随 4×2 清理删除，不应再存在');
   });
 
   test('这 9 张布局里一个 sp 都没有（含注释之外的每一处 textSize）', () {

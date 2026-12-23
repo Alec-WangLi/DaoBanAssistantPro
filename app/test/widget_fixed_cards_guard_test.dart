@@ -1,6 +1,6 @@
 // 固定卡的结构护栏 —— 扫源码，把「编译期没有保护」的三处约定钉住。
 // （2026-12-23 桌面小组件整改批次 2 起回到三张卡：4×2「工资 / 工时」并入今日卡并下线，
-// 不再注册；其旧文件保留待主会话清理。下面的名单与尺寸表同步去掉它。）
+// 不再注册；后续清理已删除其 provider / 布局 / 预览 / info / 字符串。下面的名单与尺寸表同步去掉它。）
 //
 // 为什么需要它：这一版把「尺寸分档」换成了「各自注册的固定卡」，而三处关键约定
 // 都是字符串/数字，编译器一点忙都帮不上：
@@ -92,6 +92,17 @@ void main() {
     expect(manifest.contains('.WorkWidgetProvider'), false,
         reason: '4×2 WorkWidgetProvider 已下线，选择器里不该再出现第 4 张卡');
     expect(manifest.contains('@xml/widget_work_info'), false);
+    // 用户授权清理后的死文件必须已不存在（防止被误恢复）。
+    for (final gone in [
+      'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WorkWidgetProvider.kt',
+      'android/app/src/main/res/xml/widget_work_info.xml',
+      'android/app/src/main/res/layout/widget_work_card.xml',
+      'android/app/src/main/res/layout/widget_preview_work.xml',
+      'android/app/src/main/res/drawable/widget_preview_work_img.xml',
+      'android/app/src/main/res/drawable/widget_preview_block.xml',
+    ]) {
+      expect(File(gone).existsSync(), false, reason: '$gone 已随 4×2 清理删除');
+    }
   });
 
   test('三份 info.xml：不可拉伸，且 min 尺寸与 targetCell 同源（70n-30）', () {

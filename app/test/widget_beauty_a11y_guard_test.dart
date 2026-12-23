@@ -778,8 +778,9 @@ void main() {
       expect(_tagOf(xml, 'wg_ph_hint').contains('@string/widget_placeholder_hint'), true);
 
       final kt = _kt();
-      expect(kt.contains('val compact = variant == WidgetVariant.WEEK_STRIP || '
-          'variant == WidgetVariant.WORK'), true);
+      expect(kt.contains('val compact = variant == WidgetVariant.WEEK_STRIP'), true);
+      expect(kt.contains('WidgetVariant.WORK'), false,
+          reason: '4×2 WORK 枚举已随清理删除');
       expect(kt.contains('if (compact) {'), true);
       expect(kt.contains('R.id.wg_ph_label, android.view.View.GONE'), true,
           reason: '4×1 占位必须隐藏应用名，给提示留出高度');

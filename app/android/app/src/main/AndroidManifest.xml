@@ -85,8 +85,8 @@
         <!-- 待办提醒：到点弹普通通知（与响铃闹钟那条链路分开，见 TodoReminderReceiver）。 -->
         <receiver android:name=".TodoReminderReceiver" android:exported="false" />
         <!-- 桌面小组件：三张固定卡 + 一个刷新广播的落点（2026-12-23 批次 2 起：
-             原第 4 张 4×2「工资 / 工时」已并入 4×3 今日卡并下线，WorkWidgetProvider
-             不再在这里声明 —— 选择器里不再出现第 4 张卡）。
+             原第 4 张 4×2「工资 / 工时」已并入 4×4 今日卡并下线，其 provider / 布局 / 预览
+             资源已删除清理 —— 选择器里不再出现第 4 张卡）。
              label 走 res/values/strings.xml（中英各一份），跟随**系统语言**。
              必须在这里显式声明：release 构建 isMinifyEnabled = true，
              只靠代码引用的类会被 R8 裁掉。 -->

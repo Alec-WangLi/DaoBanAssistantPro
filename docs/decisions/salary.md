@@ -139,6 +139,8 @@
 
 ## v0.15.14：发薪日 + 桌面「工资 / 工时」卡
 
+> 注：4×2「工资 / 工时」卡已于 2026-12-23 批次 2 并入 4×4 今日卡并下线，死文件 / 死代码已随批次 5 清理删除；本节记录的 `payday` / `workCard` 快照字段、`workMinutes` / `paydayInDays` 与工作块口径仍由今日卡使用。
+
 - **`SalaryConfig.payday`**（1–31；0 = 未设置）：纯 JSON 字段（`salaryConfig` prefs 里的 `payday`），**没有新表、没有迁移**；旧 JSON 没这个键自动读 0，`fromJson` 越界夹到 0..31。规则只在 `domain/salary_widget` 同处的 `paydayDaysLeft`（`widget_snapshot.dart`）：今天就是发薪日返回 0，当月没有该日按当月最后一天（31 → 2 月 28/29、30 天月 30 日），否则数到未来最近一个发薪日；按日烘焙进快照 `days[].paydayInDays`，原生只读数字。
 - **设置页「桌面小组件」分组**（`salary_settings_form.dart`）：每月发薪日输入框（留空 = 0，越界 1–31 之外拦下不保存）+「在桌面小组件显示预计工资」开关（prefs `showSalaryOnWidget`，`AppSettings.showSalaryOnWidget`，**默认关**，拨动即写 prefs 并触发桌面重推；不随 `SalaryConfig` 保存/恢复默认清掉）。
 - **隐私与支持者闸门**：预计工资（`salaryForCalendarMonth().grossBeforeTaxCents`）只在 `salaryFeatureActive`（支持者解锁 && 工资开关）且 `SalaryConfig.isConfigured` 且 `showSalaryOnWidget` 时才由 `WidgetService.push` 计算并进入快照 `workCard.salaryText`；未开启时 `buildWidgetSnapshot` 也会把传入的估算丢掉 —— 快照 JSON 里不出现任何金额字段。`salaryMonth` 记录生成月份，跨月后原生不再把旧估算当本月显示。
