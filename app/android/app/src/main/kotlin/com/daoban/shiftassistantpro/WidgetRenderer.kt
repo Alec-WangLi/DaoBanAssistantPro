@@ -232,6 +232,9 @@ object WidgetRenderer {
      * 被省略（原 29 例里 `ELLIPSIZED:wg_tc_tally` 的根因）。
      */
     internal const val TODAY_TALLY_TEXT_W = 200f
+    /** 农历 / 用户备注的字阶基准（dp，与统一字阶表一致；`saveLines` 量宽与 `applyScale` 同源）。 */
+    internal const val TODAY_LUNAR_TEXT_DP = 14f
+    internal const val TODAY_USER_NOTE_TEXT_DP = 13f
     /**
      * 竖向两段模型（dp，批次 3 起；2026-12-23 溢出修复按 AOSP/NotoSans 实测行盒重标）。
      *
@@ -406,8 +409,8 @@ object WidgetRenderer {
     /**
      * 今日卡农历 / 用户备注的实际行数（0–2）。在**系统字号上限** `f = systemFontFactor(...)`
      * 下用 StaticLayout 实测（s 永远 ≤ f，字号越小行数不增，取上限行数即保守上界）：
-     *   · 农历：跨天（stale）隐藏 → 0；否则按 14dp×f 量 `tc.lunarFull`（布局 maxLines=2）；
-     *   · 用户备注：空 / null → 0；否则按 13dp×f 量 `d.note`（布局 maxLines=2）。
+     *   · 农历：跨天（stale）隐藏 → 0；否则按 14dp×f（`TODAY_LUNAR_TEXT_DP`）量 `tc.lunarFull`（布局 maxLines=2）；
+     *   · 用户备注：空 / null → 0；否则按 13dp×f（`TODAY_USER_NOTE_TEXT_DP`）量 `d.note`（布局 maxLines=2）。
      * 量宽比内容列再让出 1dp，宁可多算一行也不漏算（防不同字体实现 1px 级差异）。
      */
     internal fun todayContentLines(
@@ -418,14 +421,14 @@ object WidgetRenderer {
         cardW: Float,
     ): Pair<Int, Int> {
         val tc = snap.todayCard
-        val stale = tc == null || tc.day != LocalDate.now().toEpochDay()
+        val stale = tc == null || tc.day != WidgetClock.today().toEpochDay()
         val d = snap.days.getOrNull(todayIndex)
         val f = systemFontFactor(fontScaleRaw)
         val density = context.resources.displayMetrics.density
         val widthPx = ((cardW - TODAY_CARD_PAD_H - 1f) * density).toInt().coerceAtLeast(1)
-        val lunarLines = if (stale || tc == null) 0 else textLines(context, tc.lunarFull, 14f * f, widthPx, 2)
+        val lunarLines = if (stale || tc == null) 0 else textLines(context, tc.lunarFull, TODAY_LUNAR_TEXT_DP * f, widthPx, 2)
         val note = d?.note
-        val noteLines = if (note.isNullOrEmpty()) 0 else textLines(context, note, 13f * f, widthPx, 2)
+        val noteLines = if (note.isNullOrEmpty()) 0 else textLines(context, note, TODAY_USER_NOTE_TEXT_DP * f, widthPx, 2)
         return lunarLines to noteLines
     }
 
@@ -1116,7 +1119,7 @@ object WidgetRenderer {
         widgetId: Int,
         snap: WidgetStore.Snapshot?,
     ): LocalDate {
-        val todayFirst = LocalDate.now().withDayOfMonth(1)
+        val todayFirst = WidgetClock.today().withDayOfMonth(1)
         val anchored = WidgetStore.monthAnchor(context, widgetId)
             ?.let { LocalDate.ofEpochDay(it).withDayOfMonth(1) }
         return if (anchored != null && monthCovered(snap, anchored)) anchored else todayFirst
@@ -1177,7 +1180,7 @@ object WidgetRenderer {
         val mutedNight = context.getColor(R.color.wg_muted_dark)
         val holiday = context.getColor(R.color.wg_holiday)
 
-        val today = LocalDate.now()
+        val today = WidgetClock.today()
         val todayEpoch = today.toEpochDay()
         // 显示哪个月见 `displayedMonth` 的注释（锚点在盘上、但画不出来时按没设处理）。
         val firstOfMonth = displayedMonth(context, widgetId, snap)
@@ -1584,7 +1587,7 @@ object WidgetRenderer {
         // `days[]` 会被原生对表右移、永远是对的；`todayCard` 不会。
         val d = snap.days[todayIndex]
         val tc = snap.todayCard
-        val stale = tc == null || tc.day != LocalDate.now().toEpochDay()
+        val stale = tc == null || tc.day != WidgetClock.today().toEpochDay()
         // 「N 项待办」徽章的文字：为空（没有待办）或快照跨天 → 整块隐藏。
         // 必须先于 todayScalePlan 算出来：宽度模型按这枚徽章实际 GONE/VISIBLE 扣固定宽
         // （`todayScalePlan` 的 todoVisible 与此处同源），无待办时不白占 90dp。
@@ -1898,8 +1901,8 @@ object WidgetRenderer {
             v.setViewVisibility(R.id.wg_tc_work_block, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_work_block, android.view.View.VISIBLE)
-            val nowDate = LocalDate.now()
-            val nowMs = System.currentTimeMillis()
+            val nowDate = WidgetClock.today()
+            val nowMs = WidgetClock.millis()
             val todayRow = snap.days.getOrNull(todayIndex)
 
             val status = workStatusOf(snap, todayIndex, nowMs)
@@ -1981,11 +1984,11 @@ object WidgetRenderer {
         applyScale(v, R.id.wg_tc_today_text, 11f, s)
         applyScale(v, R.id.wg_tc_todo_text, 11f, s)
         applyScale(v, R.id.wg_tc_adj_text, 11f, s)
-        applyScale(v, R.id.wg_tc_lunar, 14f, s)
+        applyScale(v, R.id.wg_tc_lunar, TODAY_LUNAR_TEXT_DP, s)
         applyScale(v, R.id.wg_tc_shift, 18f, s)
         applyScale(v, R.id.wg_tc_note, 13f, s)
         applyScale(v, R.id.wg_tc_time, 13f, s)
-        applyScale(v, R.id.wg_tc_user_note, 13f, s)
+        applyScale(v, R.id.wg_tc_user_note, TODAY_USER_NOTE_TEXT_DP, s)
         applyScale(v, R.id.wg_tc_crew_label, 12f, s)
         applyScale(v, R.id.wg_tc_tally, 12f, s)
         applyScale(v, R.id.wg_tc_work_status, 13f, s)
@@ -2015,7 +2018,7 @@ object WidgetRenderer {
         nowMs: Long,
     ): WorkStatus {
         val labels = snap.workCard
-        val today = LocalDate.now()
+        val today = WidgetClock.today()
         val todayEpoch = today.toEpochDay()
         val todayRow = snap.days.getOrNull(todayIndex)
         val yesterdayEnd = snap.days.firstOrNull { it.day == todayEpoch - 1 }?.workEndMs

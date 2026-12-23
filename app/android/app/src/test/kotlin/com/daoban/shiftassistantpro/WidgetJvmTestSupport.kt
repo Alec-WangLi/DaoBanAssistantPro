@@ -28,34 +28,40 @@ internal object WidgetJvmTestSupport {
     private const val BASE_QUALIFIERS = "w360dp-h640dp-xhdpi"
 
     /**
-     * 把 Robolectric 时钟锁到 [WidgetTestFixtures.ANCHOR_MILLIS]：`WidgetRenderer`
-     * 现算 `LocalDate.now()` / `System.currentTimeMillis()`，不锁的话测试结果会随
-     * 运行日期漂移（锚点日可能变成休班 → 时间串隐藏、29 条基线签名变化）。
-     * 每个测试 `@Before` 调一次（Robolectric 每个用例重置时钟）。
-     * 注意：`System.currentTimeMillis()` 的拦截要求 `@Config(instrumentedPackages =
-     * ["com.daoban.shiftassistantpro"])`（已加在各 Robolectric 测试类上；缺了它
-     * `SystemClock` 锁得住但 `System.currentTimeMillis()` 仍返回真实时间）。
-     * Robolectric 暂停时钟只允许向前拨（初始值=真实时间，锚点日正午可能更早），
-     * 所以先 `ShadowPausedSystemClock.reset()` 回到 100ms 再拨到锚点。
+     * 把测试时钟锁到 [WidgetTestFixtures.ANCHOR_MILLIS]/[WidgetTestFixtures.ANCHOR_TODAY]。
+     *
+     * 两条路都要锁，缺一不可：
+     *  1. `WidgetClock.fix(ANCHOR_TODAY, ANCHOR_MILLIS)` —— 生产渲染（`WidgetRenderer` /
+     *     `WidgetStore`）读「今天 / 现在」全部走 `WidgetClock`，这是真正决定 stale /
+     *     倒计时 / 发薪月的时钟；**Robolectric 锁不住 `java.time.LocalDate.now()`**
+     *     （它在 `java.time` 内部直接读真实墙钟，不经过被插桩的 app 类），2026-12-23
+     *     当天因为真实日期恰好等于锚点而假绿，12-24 跨日后整片红。
+     *  2. `ShadowPausedSystemClock.reset()` + `SystemClock.setCurrentTimeMillis(ANCHOR_MILLIS)`
+     *     —— 锁 Android 的 `elapsedRealtime()/uptimeMillis()`，Chronometer 的
+     *     `setChronometer(elapsedRealtime + …)` 与 Robolectric 内部时间依赖它。
+     * 每个测试 `@Before` 调一次（Robolectric 每个用例重置），`resetEnv()` 里 `clear()`。
      */
     fun lockClock() {
+        WidgetClock.fix(WidgetTestFixtures.ANCHOR_TODAY, WidgetTestFixtures.ANCHOR_MILLIS)
         org.robolectric.shadows.ShadowPausedSystemClock.reset()
         val ok = SystemClock.setCurrentTimeMillis(WidgetTestFixtures.ANCHOR_MILLIS)
         check(ok) { "SystemClock.setCurrentTimeMillis failed (target=${WidgetTestFixtures.ANCHOR_MILLIS})" }
     }
 
-    /** 时钟锁定的实际读数（供测试自证不是空转）。 */
-    fun clockReadout(): Pair<LocalDate, Long> = LocalDate.now() to System.currentTimeMillis()
+    /**
+     * 生产代码实际读到的「今天 / 现在」（走 `WidgetClock`，与渲染同一入口），
+     * 外加是否处于测试注入状态。供自证锁生效、不是空转。
+     */
+    fun clockReadout(): Pair<LocalDate, Long> = WidgetClock.today() to WidgetClock.millis()
+
+    fun clockIsInjected(): Boolean = WidgetClock.isFixed()
 
     fun resetEnv() {
         RuntimeEnvironment.setFontScale(1.0f)
         RuntimeEnvironment.setQualifiers(BASE_QUALIFIERS)
+        WidgetClock.clear()
     }
 
-    /**
-     * 设置本次渲染的宿主条件：系统字号 + 语言 + 密度。
-     * 宽度 / 高度不进 qualifiers —— 卡片尺寸由 `AppWidgetOptions`（启动器给的格子）驱动。
-     */
     fun setEnv(fontScale: Float, zh: Boolean, densityQualifier: String = "xhdpi") {
         RuntimeEnvironment.setFontScale(fontScale)
         val locale = if (zh) "zh-rCN" else "en-rUS"

@@ -225,7 +225,26 @@ void main() {
           reason: '$id 的静态 textStyle 与字阶表（bold=$bold）不一致 —— '
               '字重只能写布局静态属性（禁反射 setTypeface）');
       // ② 渲染侧 applyScale 基准与布局同档（同一张表、同一个 s）
+      // 2026-12-23 溢出修复：农历/用户备注的字阶基准抽成常量（todayContentLines 量折行
+      // 行数与 applyScale 同源），常量必须等于统一字阶表的 dp。
+      const roleConst = {
+        'wg_tc_lunar': 'TODAY_LUNAR_TEXT_DP',
+        'wg_tc_user_note': 'TODAY_USER_NOTE_TEXT_DP',
+      };
       final lit = dp == dp.roundToDouble() ? '${dp.toInt()}f' : '${dp}f';
+      final constName = roleConst[id];
+      if (constName != null) {
+        final cm = RegExp('const val $constName = ([0-9.]+)f').firstMatch(kt);
+        expect(cm, isNotNull, reason: '缺字阶常量 $constName');
+        expect(double.parse(cm!.group(1)!), dp,
+            reason: '$constName 与统一字阶表（$dp）分岔了');
+        expect(
+            RegExp('applyScale\\([^,]+, R\\.id\\.$id, $constName, (?:s|monthScale)\\)')
+                .hasMatch(kt),
+            true,
+            reason: '$id 的 applyScale 基准应引用 $constName（与 todayContentLines 同源）');
+        continue;
+      }
       final ok = id.startsWith('wg_m_wd')
           ? kt.contains('applyScale(v, wdIds[i], 12f, monthScale)')
           : id == 'wg_m_title'
@@ -238,6 +257,15 @@ void main() {
       expect(ok, true,
           reason: '$id 的 applyScale 基准不是 $lit（或没接入统一缩放 s）');
     }
+    // todayContentLines 量折行用的字号必须与 applyScale 同一对常量（不许再写 14f/13f 字面量）
+    final tcl = kt.substring(kt.indexOf('internal fun todayContentLines('),
+        kt.indexOf('private fun textLines('));
+    expect(tcl.contains('TODAY_LUNAR_TEXT_DP * f'), true,
+        reason: 'todayContentLines 农历量宽应引用 TODAY_LUNAR_TEXT_DP');
+    expect(tcl.contains('TODAY_USER_NOTE_TEXT_DP * f'), true,
+        reason: 'todayContentLines 备注量宽应引用 TODAY_USER_NOTE_TEXT_DP');
+    expect(tcl.contains('14f * f') || tcl.contains('13f * f'), false,
+        reason: 'todayContentLines 仍在写 14f/13f 字面量（与字阶表分岔风险）');
     // 自证：表被清空就什么都扫不到；代表性角色必须覆盖到。
     expect(table.length, greaterThanOrEqualTo(30));
     for (final id in ['wg_tc_work_chrono', 'wg_sc_abbr', 'wg_mc_abbr', 'wg_cc_text']) {

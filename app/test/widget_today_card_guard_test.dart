@@ -146,9 +146,10 @@ void main() {
     expect(today.contains('R.id.wg_tc_user_note, android.view.View.VISIBLE'), true,
         reason: '少了「显示」那一支 —— 备注写了也看不见');
     expect(
-        RegExp(r'applyScale\(v, R\.id\.wg_tc_user_note, 13f, s\)').hasMatch(today),
+        RegExp(r'applyScale\(v, R\.id\.wg_tc_user_note, TODAY_USER_NOTE_TEXT_DP, s\)')
+            .hasMatch(today),
         true,
-        reason: '用户备注没跟今日卡其它字一样按统一缩放 s（基准 13）');
+        reason: '用户备注没跟今日卡其它字一样按统一缩放 s（基准 TODAY_USER_NOTE_TEXT_DP=13，与今日卡其它字同源）');
     // 批次 5（P1-3）：备注字色由直接写主色改为 `tintInkFor(snap.accent, cardSurface, 0)`
     // —— 压在卡片底（无淡染）上时按对比度把主色朝黑/白调到 AA 4.5:1。
     expect(today.contains('R.id.wg_tc_user_note, tintInkFor(snap.accent, cardSurface, 0)'),

@@ -272,7 +272,7 @@ object WidgetStore {
     ) {
         /** 今天在 [days] 里的下标；快照过期（对不上）时返回 -1。 */
         fun indexOfToday(): Int {
-            val t = LocalDate.now().toEpochDay()
+            val t = WidgetClock.today().toEpochDay()
             return days.indexOfFirst { it.day == t }
         }
     }

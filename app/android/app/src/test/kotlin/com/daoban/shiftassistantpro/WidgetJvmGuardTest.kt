@@ -138,9 +138,13 @@ class WidgetJvmGuardTest {
 
     @Test
     fun clockAndFixturesAreDeterministicAndAnchoredToDayShift() {
+        assertTrue(
+            "WidgetClock 未被测试注入 —— 生产会读真实墙钟，跨日后矩阵整片红",
+            WidgetJvmTestSupport.clockIsInjected(),
+        )
         val (date, ms) = WidgetJvmTestSupport.clockReadout()
-        assertEquals("Robolectric 时钟未锁到锚点日", WidgetTestFixtures.ANCHOR_TODAY, date)
-        assertEquals("Robolectric 时钟未锁到锚点毫秒", WidgetTestFixtures.ANCHOR_MILLIS, ms)
+        assertEquals("生产时钟未锁到锚点日", WidgetTestFixtures.ANCHOR_TODAY, date)
+        assertEquals("生产时钟未锁到锚点毫秒", WidgetTestFixtures.ANCHOR_MILLIS, ms)
         val epoch = WidgetTestFixtures.ANCHOR_TODAY.toEpochDay()
         val zhDay = WidgetTestFixtures.snapshot(context, zh = true).days.first { it.day == epoch }
         assertFalse("锚点日必须是白班（不能是休班）", zhDay.isRest)
@@ -159,8 +163,8 @@ class WidgetJvmGuardTest {
 
     @Test
     fun testSourcesDoNotCallWallClock() {
-        // 夹具/断言不许摸系统墙钟（LocalDate.now/System.currentTimeMillis 等），否则矩阵随日期漂移。
-        // 唯一例外：WidgetJvmTestSupport.kt 的锁时钟管线（lockClock/clockReadout）。
+        // 测试/夹具不许直接摸系统墙钟（LocalDate.now/System.currentTimeMillis 等），否则矩阵随日期漂移。
+        // WidgetJvmTestSupport 也在扫描范围内：它只准通过 WidgetClock.fix 注入锚点 + 锁 SystemClock。
         val dir = sequenceOf(
             java.io.File("src/test/kotlin/com/daoban/shiftassistantpro"),
             java.io.File("app/src/test/kotlin/com/daoban/shiftassistantpro"),
@@ -170,11 +174,11 @@ class WidgetJvmGuardTest {
             // 拆开拼接，免得扫描器命中本行自己
             "LocalDate" + ".now(", "System" + ".currentTimeMillis(", "TimeOfDay" + ".now(",
             "Instant" + ".now(", "ZonedDateTime" + ".now(", "LocalDateTime" + ".now(",
+            "Calendar" + ".getInstance(", "new " + "Date(",
         )
         val hits = ArrayList<String>()
         var scanned = 0
         for (f in dir.listFiles { x -> x.name.endsWith(".kt") }.orEmpty().sortedBy { it.name }) {
-            if (f.name == "WidgetJvmTestSupport.kt") continue
             scanned++
             val code = stripKotlinComments(f.readText())
             code.lines().forEachIndexed { i, line ->
@@ -183,8 +187,60 @@ class WidgetJvmGuardTest {
                 }
             }
         }
-        assertTrue("没扫到测试源码", scanned >= 4)
+        assertTrue("没扫到测试源码", scanned >= 5)
         assertTrue("测试源码出现墙钟调用（应改用 WidgetTestFixtures 锚点）：$hits", hits.isEmpty())
+        // 扫描器自证：合成违规源码必须被同一 forbidden 列表命中
+        val synthetic = stripKotlinComments("val d = LocalDate" + ".now()")
+        assertTrue("墙钟扫描器自证失败（假绿）", forbidden.any { synthetic.contains(it) })
+        val support = stripKotlinComments(
+            java.io.File(dir, "WidgetJvmTestSupport.kt").readText(),
+        )
+        assertTrue(
+            "lockClock 必须给 WidgetClock 注入锚点日/毫秒",
+            support.contains("WidgetClock.fix(WidgetTestFixtures.ANCHOR_TODAY, WidgetTestFixtures.ANCHOR_MILLIS)"),
+        )
+    }
+
+    @Test
+    fun widgetProductionSourcesUseInjectableClock() {
+        // 生产小组件渲染（WidgetRenderer / WidgetStore）不许直接读墙钟 —— 全部走 WidgetClock，
+        // 测试才能把「今天 / 现在」钉到锚点。2026-12-24 跨日事故：只锁 Robolectric SystemClock
+        // 拦不住 `java.time.LocalDate.now()`，12-23 当天真实日期恰好等于锚点 → 假绿。
+        val mainDir = sequenceOf(
+            java.io.File("src/main/kotlin/com/daoban/shiftassistantpro"),
+            java.io.File("app/src/main/kotlin/com/daoban/shiftassistantpro"),
+        ).firstOrNull { it.isDirectory }
+            ?: fail("找不到生产源码目录（工作目录 ${java.io.File(".").absolutePath}）").let { error("unreachable") }
+        val forbidden = listOf(
+            "LocalDate" + ".now(", "LocalDateTime" + ".now(", "Instant" + ".now(",
+            "System" + ".currentTimeMillis(", "ZonedDateTime" + ".now(",
+            "Calendar" + ".getInstance(", "new " + "Date(",
+        )
+        val hits = ArrayList<String>()
+        for (name in listOf("WidgetRenderer.kt", "WidgetStore.kt")) {
+            val f = java.io.File(mainDir, name)
+            assertTrue("缺生产文件 $name", f.isFile)
+            val code = stripKotlinComments(f.readText())
+            assertTrue("$name 没有通过 WidgetClock 读时间", code.contains("WidgetClock."))
+            code.lines().forEachIndexed { i, line ->
+                for (bad in forbidden) {
+                    if (line.contains(bad)) hits.add("$name:${i + 1} $bad")
+                }
+            }
+        }
+        assertTrue("生产小组件渲染直接读墙钟（应走 WidgetClock）：$hits", hits.isEmpty())
+        val clock = stripKotlinComments(java.io.File(mainDir, "WidgetClock.kt").readText())
+        assertTrue(
+            "WidgetClock.today 默认分支丢了系统墙钟（生产行为必须走系统时钟）",
+            clock.contains("fixed?.today ?: LocalDate" + ".now()"),
+        )
+        assertTrue(
+            "WidgetClock.millis 默认分支丢了系统墙钟",
+            clock.contains("fixed?.millis ?: System" + ".currentTimeMillis()"),
+        )
+        // 自证：同一条 forbidden 列表能抓到直接墙钟写法
+        val synthetic = stripKotlinComments("fun x() = LocalDate" + ".now() + System" + ".currentTimeMillis()")
+        assertTrue("生产墙钟扫描器自证失败（假绿）", forbidden.count { synthetic.contains(it) } >= 2)
     }
 
     private fun stripKotlinComments(src: String): String =
