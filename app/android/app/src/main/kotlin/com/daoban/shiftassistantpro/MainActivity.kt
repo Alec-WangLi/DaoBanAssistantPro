@@ -981,7 +981,13 @@ class MainActivity : FlutterActivity() {
                     }
                     // 一次性历史清扫的标记。留在原生这份 prefs 里：出厂重置会清空
                     // Flutter 那份，而重置之后不需要再盲扫（空库重排的差集已经撤干净）。
-                    "legacySweepDone" -> result.success(AlarmStore.legacySwept(this))
+                    // 全新安装也直接算「已扫」（AlarmStore.legacySweepDone 会记上标记）：
+                    // 没有旧版本残留可清，省掉两万多次系统查询。
+                    "legacySweepDone" -> result.success(
+                        AlarmStore.legacySweepDone(
+                            this, AlarmStore.detectFreshInstall(this)
+                        )
+                    )
                     "markLegacySweepDone" -> {
                         AlarmStore.markLegacySwept(this)
                         result.success(null)
@@ -991,13 +997,19 @@ class MainActivity : FlutterActivity() {
                         // **不动落盘清单**。清单留给随后那次整批重排改写：清扫与重排
                         // 之间进程若被杀，清单里还留着旧的一批，开机重排能排回去。
                         val keepStore = call.argument<Boolean>("keepStore") ?: false
-                        // 后台线程执行，避免 ~1600 次 cancel 卡住主线程（重排时开关动画会卡顿）
+                        // 后台线程执行，避免上万次查询 / cancel 卡住主线程（重排时开关动画会卡顿）。
+                        // **只查已存在的（FLAG_NO_CREATE）**：盲扫范围里绝大多数 id 从未存在，
+                        // 用 FLAG_UPDATE_CURRENT 会为每个 id 新建一条 PendingIntentRecord，
+                        // 两段扫描（通知 + 原生）合起来 2 万多枚 —— Android 11（API 30）
+                        // 调试包在 BinderProxy.ProxyMap 超 20000 条时直接 AssertionError
+                        // 崩进程（`Binder ProxyMap has too many entries`），正式包也会白白
+                        // 在 system_server 留一堆记录（`Too many PendingIntent created for uid`）。
                         Thread {
                             try {
                                 val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                for (id in 0 until 9600) am.cancel(nativePendingIntent(id))
-                                for (id in 10000..11000) am.cancel(nativePendingIntent(id))
-                                for (id in 99990..100000) am.cancel(nativePendingIntent(id))
+                                for (id in 0 until 9600) existingNativePendingIntent(id)?.let { am.cancel(it) }
+                                for (id in 10000..11000) existingNativePendingIntent(id)?.let { am.cancel(it) }
+                                for (id in 99990..100000) existingNativePendingIntent(id)?.let { am.cancel(it) }
                                 // 清单一起清空：随后 Dart 会把要留的重新排一遍，
                                 // 两份清单因此始终一致。
                                 if (!keepStore) AlarmStore.clear(this)
@@ -1404,11 +1416,17 @@ class MainActivity : FlutterActivity() {
         alarmVibrator = null
     }
 
-    private fun nativePendingIntent(id: Int): PendingIntent {
+    /// 只查**已经存在**的原生闹钟 PendingIntent；不存在返回 null，不创建。
+    ///
+    /// 一次性历史清扫按号段盲查两万多个 id：用 `FLAG_UPDATE_CURRENT` 会把每个
+    /// 不存在的 id 都新建一条记录 + 一枚 IIntentSender binder 代理，API 30 调试包
+    /// 撞 `BinderProxy.ProxyMap` 上限（20000，`Build.IS_DEBUGGABLE`）直接断言崩溃。
+    /// `FLAG_NO_CREATE` 查不到就是 null，既不建记录也不涨代理表。
+    private fun existingNativePendingIntent(id: Int): PendingIntent? {
         val intent = Intent(this, AlarmReceiver::class.java)
         return PendingIntent.getBroadcast(
             this, id, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
@@ -1418,10 +1436,11 @@ class MainActivity : FlutterActivity() {
                 this,
                 com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver::class.java
             )
+            // 同 existingNativePendingIntent：只取消真实存在的，绝不新建（盲扫 9600 个 id）。
             val pi = PendingIntent.getBroadcast(
                 this, id, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            ) ?: return
             am.cancel(pi)
         } catch (_: Exception) {
         }

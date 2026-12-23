@@ -87,10 +87,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
   }
 
   /// 跑一遍重复待办的生成器，再重排提醒（改完「当前这一次」提醒也要跟着走）。
+  ///
+  /// 仓库实例在第一个 `await` 之前取好：写库期间用户可能已经切走 / 这页被销毁，
+  /// `await` 之后再用 `ref.read` 会抛 `Cannot use "ref" after the widget was
+  /// disposed`（API 30 模拟器冒烟实测）。重排本身不依赖界面，页面没了也照跑。
   Future<void> _advanceRecurring() async {
     final repo = ref.read(appRepositoryProvider);
     await repo.advanceRecurringTodos(today: dateOnly(appNow()));
-    await _rescheduleReminders(ref);
+    await _rescheduleReminders(repo);
   }
 
   @override
@@ -352,6 +356,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     // 「撤销」是异步的、而且可能在页面已经被切走之后才被点到 —— 那一下再 `setState`
     // 就会打在已经销毁的 State 上（仓库里 `dialogCloser` 那条老规矩的同类）。
     if (!context.mounted) return;
+    // 仓库实例在第一个 `await` 之前取好 —— 写库期间页面可能已被销毁，
+    // 之后不能再读 `ref`（见 `_advanceRecurring`）。
+    final repo = ref.read(appRepositoryProvider);
     // 这里**不**加 `Haptics.commit()`：勾选的载体是 `GlassCheck`，它在自己的
     // `onTap` 里发一次 `select()`（「选中变了」正是它的语义，与开关同一处）。
     // 再加一次就是每点一下震两下 —— 两下比一下信息量**更少**，正是这套设计要消灭的噪音。
@@ -364,8 +371,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     //    （2026-10-11 真机反馈，用例在 `todo_archive_screen_test.dart` 的「取消勾选：
     //    那一条整趟都留在主列表里，不许跳走」，靠一个刻意拖慢写库的仓库把窗口撑开）。
     setState(() => _sessionRows.add(e.id));
-    await ref.read(appRepositoryProvider).setEventCompleted(e, v);
-    await _rescheduleReminders(ref);
+    await repo.setEventCompleted(e, v);
+    await _rescheduleReminders(repo);
     if (!v || !context.mounted) return;
     // 勾错了要能一眼改回来：那一条虽然还在主列表里、再点一下那个勾也能取消，但它
     // 淡到 35% 不透明度、还带删除线，读起来是「已经处理完、别碰了」—— 一个写着
@@ -375,9 +382,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     // tab、再切回来之后它可能还挂着。而回调里的 `context` / `ref` 属于**切走前
     // 那个已经销毁的 State** —— 只判 `context.mounted` 就早退的话，点了「撤销」
     // 只会收掉提示条、待办不恢复（v0.12.0 做归档动图时发现，v0.11.4 起就有）。
-    // 所以这里先把仓库实例捕获下来：页面还在时走原来那条路（带乐观写），页面
+    // 所以这里先把仓库实例捕获下来（第一个 await 之前）：页面还在时走原来那条路（带乐观写），页面
     // 已经销毁时直接写库并重排提醒。
-    final AppRepository repo = ref.read(appRepositoryProvider);
     showGlassSnack(context, L10n.todoCheckedOff,
         icon: Icons.check_circle_outline,
         actionLabel: L10n.undo,
@@ -562,7 +568,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                   await repo.deleteEvent(e);
                 }
               }
-              await _rescheduleReminders(ref);
+              await _rescheduleReminders(repo);
             },
           ),
         ],
@@ -576,8 +582,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
   /// 用户看到的就是「设了提前提醒，却什么都不会发生」。
   ///
   /// 只重排待办提醒，不动班次闹钟：勾一个复选框不该把上千条班次闹钟全扫一遍。
-  Future<void> _rescheduleReminders(WidgetRef ref) async {
-    final repo = ref.read(appRepositoryProvider);
+  ///
+  /// 收仓库实例而不是 `WidgetRef`：调用点都在 `await` 之后，页面可能已被销毁。
+  Future<void> _rescheduleReminders(AppRepository repo) async {
     // 一次性与重复待办的提醒一起排 —— 只排前者的话，新建的重复待办要等到
     // 下一次 `rescheduleAll`（冷启动等）才排得上，当天可能该响而不响。
     await AlarmService.rescheduleTodoReminders(repo);
@@ -655,12 +662,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                     // 标题为空 = 这一下什么也没做，按钮的锁当帧就放开（同步返回，
                     // 见 `GlassActionButton._fire`）。
                     if (title.isEmpty) return;
+                    final repo = ref.read(appRepositoryProvider);
                     final ok = await fields.commit(ref, title: title);
                     if (!ok) {
                       setState(() {});
                       return;
                     }
-                    await _rescheduleReminders(ref);
+                    await _rescheduleReminders(repo);
                     close();
                   },
                   label: L10n.add,
@@ -1061,14 +1069,14 @@ Future<void> showEditEventDialog(
                 onPressed: () async {
                   final title = titleCtrl.text.trim();
                   if (title.isEmpty) return;
+                  final repo = ref.read(appRepositoryProvider);
                   final ok =
                       await fields.commit(ref, title: title, existing: e);
                   if (!ok) {
                     setState(() {});
                     return;
                   }
-                  await AlarmService.rescheduleTodoReminders(
-                      ref.read(appRepositoryProvider));
+                  await AlarmService.rescheduleTodoReminders(repo);
                   close();
                 },
                 label: L10n.save,

@@ -66,6 +66,14 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
+      # sqlite3 构建钩子的预编译库缓存（见 scripts/prefetch_sqlite3_native.py）。
+      - name: sqlite3 原生库缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-native-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: sqlite3-native-${{ runner.os }}-
+
       # 硬需求，不是保险：视觉工装里也有一批用例直接开内存 SQLite
       # （sqlite3-2.9.4/lib/src/ffi/load_library.dart:60 在 Linux 上只找 libsqlite3.so）。
       - name: 系统依赖
@@ -76,6 +84,15 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      # 预取 sqlite3 钩子要下载的 libsqlite3.x64.linux.so 到钩子共享缓存目录：
+      # 钩子的 GitHub Releases 下载偶发 403，会让下面的 flutter test 在「构建原生
+      # 资产」处失败；本步骤带 GITHUB_TOKEN 重试 + API 兜底 + sha256 校验。
+      - name: 预取 sqlite3 原生库
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ../scripts/prefetch_sqlite3_native.py linux-x64
 
       # 三份字体是入库资产（app/test/fonts/），缺一份 ensureVisualFonts() 就抛 StateError。
       # 提前喊比跑完 55 秒才炸划算。
@@ -177,6 +194,13 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
+      - name: sqlite3 原生库缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-native-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: sqlite3-native-${{ runner.os }}-
+
       - name: 系统依赖
         run: |
           sudo apt-get update -qq
@@ -185,6 +209,12 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      - name: 预取 sqlite3 原生库
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ../scripts/prefetch_sqlite3_native.py linux-x64
 
       - name: 字体资产
         shell: bash
@@ -254,6 +284,13 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
+      - name: sqlite3 原生库缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-native-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: sqlite3-native-${{ runner.os }}-
+
       - name: 系统依赖
         run: |
           sudo apt-get update -qq
@@ -262,6 +299,12 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      - name: 预取 sqlite3 原生库
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ../scripts/prefetch_sqlite3_native.py linux-x64
 
       - name: 字体资产
         shell: bash

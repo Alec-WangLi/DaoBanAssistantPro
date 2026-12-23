@@ -286,6 +286,8 @@ Future<void> permissionOpen(
   WidgetRef ref,
   PermissionEntry entry,
 ) async {
+  // 容器在 await 之前取好：动作打开系统设置期间这页可能已被销毁。
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   await entry.onOpen();
-  ref.invalidate(permissionStatesProvider);
+  container.invalidate(permissionStatesProvider);
 }

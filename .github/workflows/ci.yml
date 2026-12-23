@@ -88,7 +88,8 @@ env:
   # 2026-12-23：批次 4 选择器短名/描述/彩色无字矢量/previewLayout 同源护栏 —— +4（widget_preview_guard_test 新文件）→ 1958。
   # 2026-12-23：批次 5 美观二梯队/无障碍护栏 —— +15（widget_beauty_a11y_guard_test 新文件 13 条 + widget_snapshot_test 增 a11y/emptyTitle 与本月班次 2 条）→ 1973。
   # 2026-12-23：批次 5 主会话复核收尾 —— +1（widget_beauty_a11y_guard_test 增窄卡标题 shrink-only 护栏）→ 1974。
-  EXPECTED_TESTS: '1974'
+  # 2026-12-23：模拟器冒烟首跑回传修复 —— +1（recurring_advance_hooks_test 增「生成器 await 期间页面被销毁：重排照跑，不再碰已失效的 ref」）→ 1975。
+  EXPECTED_TESTS: '1975'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key
@@ -172,6 +173,15 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
+      # sqlite3 构建钩子的预编译库缓存（见 scripts/prefetch_sqlite3_native.py）：
+      # 钩子默认缓存目录被缓存住后，重复运行不再依赖 GitHub Releases 下载（偶发 403）。
+      - name: sqlite3 原生库缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-native-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: sqlite3-native-${{ runner.os }}-
+
       # 硬需求，不是保险：用例直接 package:sqlite3 开内存库，而
       # sqlite3-2.9.4/lib/src/ffi/load_library.dart:60 在 Linux 上只有一句
       # DynamicLibrary.open('libsqlite3.so')，没有 .so.0 回退；
@@ -184,6 +194,16 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      # 预取 sqlite3 钩子要下载的 libsqlite3.x64.linux.so 到钩子共享缓存目录：
+      # 钩子的 GitHub Releases 下载偶发 403（共享 runner IP 限流），会让下面的
+      # flutter test 在「构建原生资产」处直接失败；本步骤带 GITHUB_TOKEN 重试 +
+      # API 兜底 + sha256 校验，命中缓存则跳过。
+      - name: 预取 sqlite3 原生库
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ../scripts/prefetch_sqlite3_native.py linux-x64
 
       # 四条「文字尺寸」类用例量的是**真实字形宽度**，靠
       # app/tool/visual/visual_harness.dart 的 ensureVisualFonts() 现场装字体。
@@ -258,6 +278,14 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
+      # sqlite3 构建钩子的预编译库缓存（见 scripts/prefetch_sqlite3_native.py）。
+      - name: sqlite3 原生库缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-native-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: sqlite3-native-${{ runner.os }}-
+
       - name: 系统依赖
         run: |
           sudo apt-get update -qq
@@ -266,6 +294,13 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      # 同上：预取 libsqlite3.x64.linux.so，避免 flutter test 构建原生资产时被 403 打断。
+      - name: 预取 sqlite3 原生库
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ../scripts/prefetch_sqlite3_native.py linux-x64
 
       - name: 字体资产
         shell: bash

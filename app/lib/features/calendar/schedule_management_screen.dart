@@ -188,6 +188,8 @@ class ScheduleManagementScreen extends ConsumerWidget {
 
   Future<void> _deleteSchedule(
       BuildContext context, WidgetRef ref, ShiftScheduleRow s) async {
+    // 仓库实例在第一个 await 之前取好：弹窗打开期间页面可能被销毁，之后不能读 ref。
+    final repo = ref.read(appRepositoryProvider);
     final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (context) => GlassDialog(
@@ -208,8 +210,8 @@ class ScheduleManagementScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(appRepositoryProvider).deleteSchedule(s.id);
-      await _replanAlarms(ref);
+      await repo.deleteSchedule(s.id);
+      await _replanAlarms(repo);
     }
   }
 }
@@ -226,8 +228,8 @@ class ScheduleManagementScreen extends ConsumerWidget {
 ///
 /// 与「编辑排班页保存」「日历调整班次」两条路保持一致：写库之后立刻整链重排。
 /// 调用点都在**关窗之后**——那串原生调用真机上要几百毫秒，别让弹层陪着卡。
-Future<void> _replanAlarms(WidgetRef ref) =>
-    AlarmService.replanAfterScheduleChange(ref.read(appRepositoryProvider));
+Future<void> _replanAlarms(AppRepository repo) =>
+    AlarmService.replanAfterScheduleChange(repo);
 
 /// 排班管理页顶部那一节「排班时段」。
 ///
@@ -328,6 +330,8 @@ Future<void> showRemainingPicker(
   WidgetRef ref, {
   String? label,
 }) async {
+  // 弹窗里的 onTap 与 await 之后的重排都不再读 ref（页面可能已销毁）。
+  final repo = ref.read(appRepositoryProvider);
   final schedules = await ref.read(schedulesProvider.future);
   if (!context.mounted) return;
   final currentId =
@@ -353,11 +357,11 @@ Future<void> showRemainingPicker(
               ),
               title: Text(s.name),
               onTap: () async {
-                await ref.read(appRepositoryProvider).setCurrentSchedule(s.id);
+                await repo.setCurrentSchedule(s.id);
                 // `dialogCloser` **返回**闭包（用法是 `onPressed: dialogCloser(ctx)`）——
                 // 这里在 await 之后调，所以要再 () 一下才真的关窗。
                 if (dialogContext.mounted) dialogCloser(dialogContext)();
-                await _replanAlarms(ref);
+                await _replanAlarms(repo);
               },
             ),
           ListTile(
@@ -372,11 +376,11 @@ Future<void> showRemainingPicker(
             ),
             title: Text(L10n.remainingNone),
             onTap: () async {
-              await ref.read(appRepositoryProvider).setRemainingNone();
+              await repo.setRemainingNone();
               // `dialogCloser` **返回**闭包（用法是 `onPressed: dialogCloser(ctx)`）——
                 // 这里在 await 之后调，所以要再 () 一下才真的关窗。
                 if (dialogContext.mounted) dialogCloser(dialogContext)();
-              await _replanAlarms(ref);
+              await _replanAlarms(repo);
             },
           ),
         ],
@@ -406,6 +410,8 @@ Future<void> showSpanEditor(
   WidgetRef ref, {
   ScheduleSpanRow? existing,
 }) async {
+  // 弹窗里的删除 / 保存都在 await 之后重排，先用仓库实例，不再读 ref。
+  final repo = ref.read(appRepositoryProvider);
   final schedules = await ref.read(schedulesProvider.future);
   final spans = await ref.read(scheduleSpansProvider.future);
   if (!context.mounted || schedules.isEmpty) return;
@@ -480,11 +486,11 @@ Future<void> showSpanEditor(
               variant: GlassActionVariant.danger,
               label: L10n.delete,
               onPressed: () async {
-                await ref.read(appRepositoryProvider).deleteSpan(existing.id);
+                await repo.deleteSpan(existing.id);
                 // `dialogCloser` **返回**闭包（用法是 `onPressed: dialogCloser(ctx)`）——
                 // 这里在 await 之后调，所以要再 () 一下才真的关窗。
                 if (dialogContext.mounted) dialogCloser(dialogContext)();
-                await _replanAlarms(ref);
+                await _replanAlarms(repo);
               },
             ),
             const SizedBox(width: 8),
@@ -515,7 +521,6 @@ Future<void> showSpanEditor(
                 );
                 return;
               }
-              final repo = ref.read(appRepositoryProvider);
               if (existing == null) {
                 await repo.addSpan(picked.id, from: from, to: to);
               } else {
@@ -525,7 +530,7 @@ Future<void> showSpanEditor(
               // `dialogCloser` **返回**闭包（用法是 `onPressed: dialogCloser(ctx)`）——
                 // 这里在 await 之后调，所以要再 () 一下才真的关窗。
                 if (dialogContext.mounted) dialogCloser(dialogContext)();
-              await _replanAlarms(ref);
+              await _replanAlarms(repo);
             },
           ),
         ],

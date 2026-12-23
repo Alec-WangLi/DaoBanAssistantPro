@@ -295,6 +295,9 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
+    // 仓库 / 设置通知器都在第一个 await 之前取好：确认框开着时这页可能已被销毁。
+    final repo = ref.read(appRepositoryProvider);
+    final settings = ref.read(appSettingsProvider.notifier);
     final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => GlassDialog(
@@ -316,7 +319,6 @@ class ProfileScreen extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final repo = ref.read(appRepositoryProvider);
       // 「清空重置」= **回到第一次安装的样子**（2026-10-01 用户定）。库以外还有几样
       // 也得跟着回去，此前漏了：
       //   · 我保存的铃声文件（留在应用目录里，谁也再看不到它，白占空间）
@@ -332,9 +334,7 @@ class ProfileScreen extends ConsumerWidget {
       final wasSupporter = sp.getBool(kSupporterUnlockedKey) ?? false;
       await sp.clear();
       if (wasSupporter) await sp.setBool(kSupporterUnlockedKey, true);
-      ref
-          .read(appSettingsProvider.notifier)
-          .resetToDefaults(supporterUnlocked: wasSupporter);
+      settings.resetToDefaults(supporterUnlocked: wasSupporter);
       // **放在清 prefs 之后**：这一步会把上面几样一起算进推给桌面的快照里。
       await AlarmService.rescheduleAll(repo);
       if (context.mounted) {
@@ -349,6 +349,8 @@ class ProfileScreen extends ConsumerWidget {
   static const String _actionRemoveFile = 'action:removeFile';
 
   Future<void> _showRingtonePicker(BuildContext context, WidgetRef ref) async {
+    // 选完铃声后的重排都在 await 之后，仓库实例先取好（页面可能已被销毁）。
+    final repo = ref.read(appRepositoryProvider);
     final sp = await SharedPreferences.getInstance();
     // 没存 = 内置铃声（不是存了 'builtin'，见下面写入的分支）。
     final current = sp.getString('ringtoneUri');
@@ -470,7 +472,7 @@ class ProfileScreen extends ConsumerWidget {
     if (selection == null || !context.mounted) return;
 
     if (selection == _actionPickFile) {
-      await _pickRingtoneFile(context, ref, sp);
+      await _pickRingtoneFile(context, sp, repo);
       return;
     }
 
@@ -478,7 +480,7 @@ class ProfileScreen extends ConsumerWidget {
       await AlarmService.clearRingtoneFile();
       await sp.remove('ringtoneUri');
       await sp.remove('ringtoneTitle');
-      await _rescheduleAlarms(ref);
+      await _rescheduleAlarms(repo);
       if (context.mounted) {
         showGlassSnack(context, L10n.ringtoneFileRemoved,
             icon: Icons.delete_outline);
@@ -527,7 +529,7 @@ class ProfileScreen extends ConsumerWidget {
       await sp.setString('ringtoneUri', imported.uri);
       await sp.setString('ringtoneTitle', imported.name);
     }
-    await _rescheduleAlarms(ref);
+    await _rescheduleAlarms(repo);
     if (context.mounted) {
       final vibrateOnly = selection == AlarmService.vibrateOnlyRingtone;
       showGlassSnack(
@@ -577,7 +579,7 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _pickRingtoneFile(
-      BuildContext context, WidgetRef ref, SharedPreferences sp) async {
+      BuildContext context, SharedPreferences sp, AppRepository repo) async {
     try {
       final picked = await AlarmService.pickRingtoneFile();
       // 用户按返回取消了 —— 什么都不做，也不提示。
@@ -586,7 +588,7 @@ class ProfileScreen extends ConsumerWidget {
       // 删掉了，再清一次会把刚复制进来的这个也删掉。
       await sp.setString('ringtoneUri', picked.uri);
       await sp.setString('ringtoneTitle', picked.name);
-      await _rescheduleAlarms(ref);
+      await _rescheduleAlarms(repo);
       if (context.mounted) {
         showGlassSnack(context, L10n.ringtoneSet,
             icon: Icons.music_note_outlined);
@@ -607,8 +609,8 @@ class ProfileScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _rescheduleAlarms(WidgetRef ref) async {
-    await AlarmService.rescheduleAll(ref.read(appRepositoryProvider));
+  Future<void> _rescheduleAlarms(AppRepository repo) async {
+    await AlarmService.rescheduleAll(repo);
   }
 }
 

@@ -105,6 +105,14 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
+      # sqlite3 构建钩子的预编译库缓存（见 scripts/prefetch_sqlite3_native.py）。
+      - name: sqlite3 原生库缓存
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-native-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: sqlite3-native-${{ runner.os }}-
+
       - name: gradle 缓存
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -117,6 +125,23 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      # 预取 sqlite3 钩子要下载的 linux x64（宿主测试）/ android x64（模拟器 APK）
+      # 预编译库到钩子共享缓存目录：钩子的 GitHub Releases 下载偶发 403（API 26 曾
+      # 在构建阶段因此失败），这里带 GITHUB_TOKEN 重试 + API 兜底 + sha256 校验。
+      # 同时把日志写进 artifact 目录：即使后续构建失败也有东西可看。
+      - name: 预取 sqlite3 原生库
+        working-directory: app
+        shell: bash
+        env:
+          API_LEVEL: ${{ matrix.api-level }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/emulator-smoke-${API_LEVEL}"
+          mkdir -p "$out"
+          python3 ../scripts/prefetch_sqlite3_native.py linux-x64 android-x64 2>&1 \
+            | tee "$out/prefetch-sqlite3.log"
 
       # 模拟器是 x86_64，而仓库默认只打 arm64-v8a（app/android/app/build.gradle.kts 的
       # emulatorAbi 开关）。只改本次 CI 工作区的 gradle.properties（不提交），
@@ -132,7 +157,15 @@ jobs:
       # 放在起模拟器之前构建，免得在已启动的模拟器上空等 Gradle。
       - name: 构建 x86_64 debug APK（预授权用）
         working-directory: app
-        run: flutter build apk --debug --no-pub --target-platform android-x64
+        shell: bash
+        env:
+          API_LEVEL: ${{ matrix.api-level }}
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/emulator-smoke-${API_LEVEL}"
+          mkdir -p "$out"
+          flutter build apk --debug --no-pub --target-platform android-x64 \
+            2>&1 | tee "$out/build-apk.log"
 
       # 探针验证过的标准前置：把 /dev/kvm 放开到 0666（不加这条，模拟器报
       # "This user doesn't have permissions to use KVM (/dev/kvm)"）。

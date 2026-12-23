@@ -137,8 +137,10 @@ gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.y
 API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 ```
 
-每档 job 失败时也会上传 artifact（`device.txt` / `install-apk.txt` / `grants.txt` / `integration-test.log` /
-`logcat.txt` / `screen.png`，留 7 天）。脚本会先预装 debug APK 并按 API 档预授权
+每档 job 失败时也会上传 artifact（`device.txt` / `prefetch-sqlite3.log` / `build-apk.log` / `install-apk.txt` /
+`grants.txt` / `integration-test.log` / `logcat.txt` / `screen.png`，留 7 天；预取与构建日志在步骤一开始就 `tee`
+进去，构建失败也有东西可看）。workflow 在构建前跑 `scripts/prefetch_sqlite3_native.py` 预取 sqlite3 钩子要下载的
+预编译库（GitHub Releases 偶发 403 的兜底，见 `docs/decisions/emulator-testing.md`）。脚本会先预装 debug APK 并按 API 档预授权
 （33+ `POST_NOTIFICATIONS`、31+ 精确闹钟、34+ 全屏通知），避免冷启动时弹系统权限框 / 系统设置页把测试挂到超时；
 APK 不存在时脚本会先 `flutter build apk --debug --no-pub --target-platform android-x64`。
 平台取舍与探针数据（ubuntu-latest 需 udev 放开 `/dev/kvm`；Windows 的 WHPX 可行但未 nightly 化；macOS 探针 cancelled）、

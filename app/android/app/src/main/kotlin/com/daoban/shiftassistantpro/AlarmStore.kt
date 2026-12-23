@@ -49,6 +49,43 @@ object AlarmStore {
         }
     }
 
+    /**
+     * 判断「全新安装」（系统记录的首次安装时刻 == 最后一次更新时刻）。
+     *
+     * 全新安装的系统里不可能有旧版本留下的孤儿闹钟，一次性历史清扫没有对象，
+     * 可以直接记成已扫、不必做那两万多号 id 的盲查。**严格相等**而不是留几秒
+     * 容差：宁可多扫一次（盲查已改成 `FLAG_NO_CREATE`，只查不建，安全），也绝不
+     * 把「装完一会儿就升级」的真实升级误判成全新安装而漏扫旧残留。
+     *
+     * 两个时间戳都是 0（取不到、异常兜底）时按「不是全新安装」处理。
+     */
+    fun isFreshInstall(firstInstallTime: Long, lastUpdateTime: Long): Boolean =
+        firstInstallTime > 0L && firstInstallTime == lastUpdateTime
+
+    /** 从 PackageManager 读安装时间判断全新安装；读失败按「不是」处理（照常扫）。 */
+    fun detectFreshInstall(context: Context): Boolean = try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        isFreshInstall(info.firstInstallTime, info.lastUpdateTime)
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * 「一次性历史清扫跑过了吗」：已扫过 → true；全新安装 → 顺手记成已扫并返回
+     * true（这次不扫）；其余（从旧版本升级上来）→ false，由调用方扫完再
+     * [markLegacySwept]。
+     *
+     * [freshInstall] 拆成参数是为了 JVM 测试能直接覆盖两条分支，不必伪造系统包信息。
+     */
+    fun legacySweepDone(context: Context, freshInstall: Boolean): Boolean {
+        if (legacySwept(context)) return true
+        if (freshInstall) {
+            markLegacySwept(context)
+            return true
+        }
+        return false
+    }
+
     /** 一条已排定闹钟的全部参数，够 `AlarmScheduler.schedule` 原样再排一次。 */
     data class Entry(
         val id: Int,

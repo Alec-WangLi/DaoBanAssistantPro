@@ -51,11 +51,13 @@ sudo udevadm trigger --name-match=kvm
 - 矩阵：`ubuntu-latest`，`api-level` 取 `26,30,36`（26 = minSdk；30 = 探针已验证档；36 = 较新 API，与 targetSdk 同代）。
   镜像 `system-images;android-{26,30,36};default;x86_64` 都已核在 Google sys-img 仓库里；每档一个 job，`fail-fast: false`。
 - 流程：checkout → JDK 17 → `sdkmanager` 补 `platforms;android-37.0` / `build-tools;36.0.0` → Flutter 3.47.2
-  → pub / gradle 缓存 → `flutter pub get` → **向 CI 工作区的 `app/android/gradle.properties` 追加
-  `emulatorAbi=x86_64`** → **`flutter build apk --debug --no-pub --target-platform android-x64`**（预授权用，见下）
+  → pub / sqlite3 原生库 / gradle 缓存 → `flutter pub get` → **`python3 ../scripts/prefetch_sqlite3_native.py linux-x64 android-x64`**
+  （把 sqlite3 钩子要下载的 `libsqlite3.*` 预取进钩子共享缓存，日志写 `prefetch-sqlite3.log`；见下节 403 修复）
+  → **向 CI 工作区的 `app/android/gradle.properties` 追加 `emulatorAbi=x86_64`** → **`flutter build apk --debug --no-pub --target-platform android-x64`**
+  （预授权用，输出 `tee` 到 `build-apk.log`；目录在预取前就 `mkdir -p`，构建失败也有日志可上传）
   → udev 放开 `/dev/kvm` → `reactivecircus/android-emulator-runner@v2.38.0`（API 档 / `default` /
   `x86_64` / boot timeout 420 / `disable-linux-hw-accel: 'false'`）→ 其 `script` 调
-  `bash scripts/run-emulator-smoke.sh` → `if: always()` 上传 artifact。
+  `bash scripts/run-emulator-smoke.sh`（脚本开头即 `mkdir -p "$out"`）→ `if: always()` 上传 artifact。
 - 一次 job 的典型耗时：环境 + 镜像下载 + 启动约 3–5 分钟，Gradle 构建（两次：预授权 APK + 集成测试入口 APK，
   第二次增量）+ 装包 + 测试约 6–12 分钟；job `timeout-minutes: 40`，脚本里 `flutter test` 另有 `timeout 900`。
 - **x86_64 原生库开关**：仓库默认只打 `arm64-v8a`（`app/android/app/build.gradle.kts` 的 `ndk.abiFilters` +
@@ -78,8 +80,9 @@ sudo udevadm trigger --name-match=kvm
   APK（同包名同签名，按 Android 更新语义保留已授运行时权限与 appops）再启动。manifest 同时声明了
   `USE_EXACT_ALARM`（33+ 自动授予的精确闹钟权限）。
 - artifact（保留 7 天）：`emulator-smoke-api<API>-run<run_number>/` 下有 `device.txt`（SDK/ABI/型号）、
-  `install-apk.txt`、`grants.txt`（授权命令与回读状态）、`integration-test.log`（`flutter test --reporter expanded` 原文）、
-  `logcat.txt`、`screen.png`、`screencap.err`（截图命令 stderr 单独落盘）。测试失败也会先落盘再退出。
+  `prefetch-sqlite3.log`、`build-apk.log`、`install-apk.txt`、`grants.txt`（授权命令与回读状态）、
+  `integration-test.log`（`flutter test --reporter expanded` 原文）、`logcat.txt`、`screen.png`、`screencap.err`
+  （截图命令 stderr 单独落盘）。测试失败也会先落盘再退出；预取/构建步骤失败时目录里已有对应 log。
 - 脚本 `scripts/run-emulator-smoke.sh` 做的事：设备信息 → 预装+预授权 → `logcat -c` →
   `timeout 900 flutter test integration_test/app_smoke_test.dart -d <serial> --reporter expanded | tee integration-test.log`
   （退出码即脚本退出码）→ 收尾写 `logcat -d` 与 `screencap`；本地找不到 `app-debug.apk` 时会先自行
@@ -94,8 +97,11 @@ sudo udevadm trigger --name-match=kvm
   外层边距）四等分坐标依次点 闹钟→待办→我的→日历，每步等 `PageView` 页码到位、对应 `*Screen` 在场、
   `nav-highlight` 滑块位置跟着变。
 - **框架错误必须让用例失败**：`app.main()` 把 `FlutterError.onError` 换成了「presentError + 写日志」，
-  框架错误不会自己让用例红。用例在 `app.main()` 之后包一层收集 `FlutterErrorDetails`，每阶段断言
-  `errors` 为空并 `tester.takeException()` 为 null（渲染溢出这类只走 `FlutterError` 的问题也会被抓到）。
+  框架错误不会自己让用例红，且 `flutter_test` 绑定此后收不到错误（未捕获异步错误会退化成
+  `_pendingExceptionDetails != null` 二次断言、原始错误被吞）。用例在 `app.main()` **之前**记住绑定原处理器、
+  **之后**取 `app.main()` 装的处理器，包一层时**两个都转发**（app：presentError + 日志；绑定：记入
+  `_pendingExceptionDetails` 供 `takeException()` / 完整栈报出），每阶段断言 `errors` 为空并
+  `tester.takeException()` 为 null；`addTearDown` 还原绑定的原处理器。
 - **不依赖 `pumpAndSettle`**：主壳一直有动画在调度下一帧（背景光晕 / 圣诞落雪 / 过场），会等到超时。
   用有界循环 `tester.pump(Duration)` + `appNow()` 截止时间；切页后额外推 12×50ms 等滑块 120ms 吸附动画收完。
 - **不用图标 finder 点 tab**：日历信息卡的待办徽章与「待办」tab 是同一颗 `event_note_outlined`，只能按坐标点。
@@ -128,14 +134,98 @@ API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 - 本层只跑 **1 条冒烟**（冷启动 + 底栏切换）；闹钟真实响铃、通知权限弹窗交互、桌面小组件在真桌面的渲染、
   排班/待办/工资页的深层交互都不在这里 —— 别把它当端到端全量回归。
 - 预授权方案依赖「`adb install -r` 更新安装保留运行时权限与 appops」这一 Android 更新语义（`flutter test`
-  会自己再 `-r` 重装一次集成测试入口 APK）—— **本地无模拟器未实测，等首次 Actions 实跑验证**；
-  若某档仍被系统 UI 挡住，先看 artifact `grants.txt`（回读状态）与 `logcat.txt`（`GrantPermissionsActivity` /
+  会自己再 `-r` 重装一次集成测试入口 APK）—— **2026-12-23 首跑验证**：API 36 `+1: All tests passed!`（5s），
+  API 30 也过了预装/预授权阶段（失败在 App 自身两处，见下节），API 26 首跑卡在构建期 sqlite3 下载 403（非 App）。
+  若后续某档仍被系统 UI 挡住，先看 artifact `grants.txt`（回读状态）与 `logcat.txt`（`GrantPermissionsActivity` /
   `com.android.settings` 是否被拉起），再调整：必要时把默认 `api_levels` 收为 `26,30`、36 改为手动档
   （`-F 'inputs[api_levels]=36'`），不要为绿而删档。
-- API 26/36 的 AOSP 镜像与该集成冒烟**在真实 Actions 上首次运行结果待验证**；若镜像行为差异导致失败，
-  先看 artifact，再决定是否调整档位。
+- 首跑（run 51350917029）结果：**API 36 通过**；API 30 暴露两处真实 bug（`ref` after dispose、API 30 调试包
+  盲扫 PendingIntent 触发 BinderProxy 断言崩溃），API 26 与 `ci.yml` visual-invariants 同轮撞 sqlite3 钩子
+  下载 403 —— 均已在 2026-12-23 修复并本地验证（见下节），三档重跑待主会话 push 后确认。
 - Windows runner 的 WHPX 路径已被探针证明可行（180s），但没有 nightly 化（单价/分钟数不划算，且 `android-emulator-runner`
   v2.38.0 本身不支持 win32，需手写 sdkmanager/avdmanager/emulator 启动，见 `emulator-probe.yml` 的 `probe-windows`）。
 - macOS runner 探针 cancelled 原因未定位；`emulator-probe.yml` 的 `probe_macos` 默认 false。
 - action `script:` 是按行拆成独立 `sh -c` 执行的（`src/script-parser.ts`）：不要把多行逻辑写进 `script:`，一律调仓库脚本。
 - 模拟器每次冷启（`-no-snapshot`），不缓存 AVD 快照；首次 nightly 会比后续慢一点（Gradle 缓存预热后稳定）。
+
+## 首跑回传（2026-12-23，run 51350917029）与四项修复
+
+首跑矩阵：**API 36 通过**（`00:05 +1: All tests passed!`）；**API 30 失败**（两处 App 自身问题）；
+**API 26 构建阶段失败**（sqlite3 原生库下载 403）；同日 `ci.yml` 的 `visual-invariants` 同为 sqlite3 403。修复如下：
+
+### 1. sqlite3 原生预编译库下载 403（CI 基础设施，非 App）
+- 现象：钩子 `PrecompiledFromGithubAssets._fetchFromSource`（`sqlite3-3.9.3/lib/src/hook/compile/description.dart:334`）
+  从 `https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.9.3/libsqlite3.<arch>.<os>.so` 下载返回
+  `403 Forbidden`；间歇性（同轮 API 30/36 成功，API 26 与 visual-invariants 403）。
+- 钩子缓存约定：`<app>/.dart_tool/hooks_runner/shared/sqlite3/build/download-<sha256 前 8 位>/<lib 名>`
+  （`libsqlite3.so`）；目标文件存在且 sha256 等于 `lib/src/hook/asset_hashes.dart` 的哈希就直接复用、不联网。
+- 修法：新增 `scripts/prefetch_sqlite3_native.py`（读 `app/.dart_tool/package_config.json` 定位 sqlite3 包与版本 /
+  哈希；已存在且哈希一致就跳过；否则带 `GITHUB_TOKEN` 直链重试 → 仍失败走 GitHub API release asset 端点兜底 →
+  sha256 校验 → 原子落盘）。在 `ci.yml`（`test`、`visual-invariants`）、`visual.yml`（`visual` / `golden` /
+  `baseline`）、`android-emulator.yml` 加 sqlite3 原生库缓存（路径
+  `app/.dart_tool/hooks_runner/shared/sqlite3`，键 `sqlite3-native-<os>-<pubspec.lock hash>`）与预取步骤；emulator
+  预取 `linux-x64` + `android-x64`。不改 `pubspec.yaml` / App 行为，release APK 的 sqlite3 打包不变。
+  `android-lint.yml` / `android-jvm-tests.yml` 只跑 `flutter pub get` + `flutter build apk --config-only --debug`
+  （Flutter 3.47.2 `gradle.dart` 在 `configOnly` 直接 return，不走原生资产构建），首跑也 success，未加预取。
+- 日志兜底：emulator workflow 的预取与 `flutter build apk` 输出都 `tee` 到
+  `$RUNNER_TEMP/emulator-smoke-<API>/`（`prefetch-sqlite3.log` / `build-apk.log`），目录在构建前建好；
+  `run-emulator-smoke.sh` 开头本来就 `mkdir -p "$out"` —— 构建失败也能上传部分日志 artifact。
+
+### 2. API 30：`Bad state: Cannot use "ref" after the widget was disposed`（生产代码）
+- 现场：`integration-test.log` 栈 `_ScheduleScreenState._rescheduleReminders (schedule_screen.dart:580)` ←
+  `_advanceRecurring (schedule_screen.dart:93)`；冒烟切页快，`initState` post-frame 的 `_advanceRecurring` 在
+  `await repo.advanceRecurringTodos(...)` 期间页面被销毁，回来后再 `ref.read`。
+- 修法：`schedule_screen.dart` 的 `_rescheduleReminders` 改收 `AppRepository`（仓库在第一个 `await` 前取好），
+  覆盖 `_advanceRecurring` / `_toggleDone` / 删除 / 添加 / 编辑弹窗五处；同类「await 后再碰 ref / invalidate」也
+  最小修复：`schedule_management_screen.dart`（`_replanAlarms` 改收 repo；`_deleteSchedule` / `showRemainingPicker` /
+  `showSpanEditor` 先捕获 repo）、`recurring_panel.dart`、`recurring_series_editor.dart`、`profile_screen.dart`
+  （`_rescheduleAlarms` 改收 repo、`_confirmReset` 捕获 repo/notifier、铃声选择）、`permission_screen.dart`
+  （`permissionOpen` 捕获 `ProviderContainer`）、`shift_template_picker_screen.dart`（改名 / 删除捕获 repo 与容器）。
+- 护栏：`app/test/recurring_advance_hooks_test.dart` 增「生成器 await 期间页面被销毁：重排照跑，不再碰已失效的
+  ref」—— TDD 先红复现同一条 `Bad state`，修后绿，并断言 `reconcileNativeAlarms` 仍被调用。默认套件 1974 → 1975。
+
+### 3. API 30：`AssertionError: Binder ProxyMap has too many entries: 21259`（原生侧）
+- 现场：`logcat.txt` 22:09:07 `FATAL EXCEPTION: Thread-6`，`BinderProxy$ProxyMap.set(BinderProxy.java:229)` ←
+  `PendingIntent.getBroadcast` ← `MainActivity.nativePendingIntent(MainActivity.kt:1409)` ← `cancelAllNativeAlarms`
+  （MainActivity.kt:1000）；`BinderProxy descriptor histogram` 里 `android.content.IIntentSender x21224`。
+- 根因：首次启动 `_sweepLegacyOnce` 跑三段盲扫（`0..9599` + `10000..11000` + `99990..100000` = 10612 个 id），
+  `cancelAllNotificationAlarms` 与 `cancelAllNativeAlarms` 各用 `FLAG_UPDATE_CURRENT` 查一次 —— 不存在的 id 也会被
+  **新建** PendingIntentRecord 并返回 IIntentSender binder 代理，两轮共 21224 枚；AOSP Android 11
+  `BinderProxy.ProxyMap.set` 在 `Build.IS_DEBUGGABLE && totalSize >= 20000`（GC 后 uncleared 也 ≥20000）时
+  `throw AssertionError`（Android 10/11 有 `CRASH_AT_SIZE`，Android 9 无此检查）。
+  **release 不崩**（`Build.IS_DEBUGGABLE` 门闸，不是 release P0），但正式包同样会在首次启动为两万多个不存在的 id
+  创建 / 留下系统记录（system_server 打 `Too many PendingIntent created for uid`）；v0.14.23 把 `0..600` 扩成
+  `0 until 9600` 后，全新装的 Android 10/11 都会撞上。
+- 修法：
+  1. 盲扫全部改 `FLAG_NO_CREATE or FLAG_IMMUTABLE`（只查已存在的；查不到返回 null，不建记录、不涨代理表）：
+     `MainActivity.existingNativePendingIntent` / `cancelNotificationAlarm`、`AlarmScheduler.cancelTodoReminders`
+     （含 `TODO_BASE_ID..+1000` 盲扫兜底）。旧版 v0.5+ 的原生闹钟与 flutter_local_notifications 17.2.4 都用
+     `FLAG_IMMUTABLE` 创建；`flags` 属于 `PendingIntentRecord.Key` 身份，`NO_CREATE` 查询命中原记录。
+  2. 全新安装直接跳过：`AlarmStore.isFreshInstall(firstInstallTime, lastUpdateTime)` 严格相等（`>0 && ==`）才算
+     全新安装；`legacySweepDone` 对全新安装顺手记已扫并返回 true（`AlarmStore.legacySweepDone`），升级上来仍返回
+     false 照常扫一次、成功后记标记。严格相等避免把「装完很快升级」误判成全新安装而漏扫旧残留。
+  3. 语义不变：升级残留的孤儿 id 仍由 `_sweepLegacyOnce` 清掉；`keepStore` 与「先排后清」不动。
+- 护栏：`app/android/app/src/test/kotlin/com/daoban/shiftassistantpro/AlarmLegacySweepTest.kt`（Robolectric，3 条：
+  `isFreshInstall` 边界 / 全新安装记已扫不扫 / 升级仍需扫且记标记后不再扫）。
+
+### 4. 冒烟自身：`FlutterError.onError` 包装吞掉绑定处理器
+- 现象：未捕获异步错误后集成测试只报 `_pendingExceptionDetails != null: A test overrode FlutterError.onError...`
+  （`flutter_test/binding.dart:1912`），原始 StateError 栈只在 logcat 里出现。
+- 根因：`app.main()` 把 `FlutterError.onError` 换成自己的（presentError + 写日志），顶掉了 flutter_test 绑定的
+  处理器；用例包装又只转发给 app 的处理器 → 绑定 `handleUncaughtError` 收不到错误、`_pendingExceptionDetails`
+  仍为 null，触发二次断言。
+- 修法：`app.main()` 之前保存 `bindingOnError`、之后保存 `appOnError`；包装层记录后**依次转发给两者**
+  （app：presentError + 日志；绑定：记入 `_pendingExceptionDetails`，`takeException()` 可取、原栈完整报出）；
+  tearDown 还原 `bindingOnError`。
+
+### 本轮本地验证（2026-12-23）
+- `flutter analyze --no-pub` → `No issues found! (ran in 6.6s)`；默认套件 → `+1975: All tests passed!`
+  （`ci.yml` `EXPECTED_TESTS` 1974→1975）；`tool/visual` → `+5384 ~9: All tests passed!`。
+- `python scripts/standards_check.py` EXIT 0；`python scripts/link_check.py` 断 0 EXIT 0；
+  `actionlint -shellcheck= .github/workflows/*.yml` EXIT 0；`bash -n scripts/run-emulator-smoke.sh` OK；
+  `scripts/prefetch_sqlite3_native.py` 本地实跑：linux-x64 下载并校验 `0a6585270376…`、重跑命中缓存跳过。
+- Android JVM（JDK 21）：`./gradlew :app:testDebugUnitTest --console=plain --max-workers=1` → `BUILD SUCCESSFUL`，
+  7 个测试类共 **36 tests / 0 failures / 0 errors**（含新增 `AlarmLegacySweepTest` 3 条）；`:app:lintDebug` →
+  `BUILD SUCCESSFUL`（0 error，93 条既有 warning）。（本机 `local.properties` 的 Windows SDK 路径会让 lint 报
+  `PropertyEscape`，跑 Gradle 时临时换成转义写法并已逐字节还原，原文件不受影响。）
+- 真模拟器复跑（API 26/30/36）与真机未在本地验证：需主会话 push 后 dispatch `android-emulator.yml` 确认。

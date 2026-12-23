@@ -62,19 +62,27 @@ void main() {
       'lastSeenVersion': appVersion,
     });
 
+    // flutter_test 绑定自己的处理器：会按 Flutter 惯例把错误记进
+    // `_pendingExceptionDetails`（随后由 `takeException()` 取走 / 报出）。`app.main()`
+    // 会把它换成「presentError + 写日志」，换掉之后绑定就再也收不到错误 ——
+    // 未捕获异步错误走到绑定的 handleUncaughtError 时只剩一句 `_pendingExceptionDetails
+    // != null` 的二次断言，原始异常与栈被吞掉（API 30 日志里就是这样）。
+    final bindingOnError = FlutterError.onError;
     await app.main();
+    final appOnError = FlutterError.onError;
 
-    // app.main() 把 FlutterError.onError 换成了「presentError + 写日志」—— 框架错误
-    // 不会自己让用例失败。这里包一层收集起来，每个阶段断言为空（也不会漏掉渲染溢出
-    // 这类只走 FlutterError 的问题）。
+    // 包一层收集给每个阶段断言：**两个原处理器都要转发** ——
+    //   · appOnError：presentError + 写 App 日志（原行为）；
+    //   · bindingOnError：记入 flutter_test 的待处理异常，原始错误与栈才能完整报出。
+    // 只调 appOnError 会复现上面的二次断言；只调 bindingOnError 会丢 App 日志。
     final errors = <FlutterErrorDetails>[];
-    final previousOnError = FlutterError.onError;
     FlutterError.onError = (details) {
       errors.add(details);
-      previousOnError?.call(details);
+      appOnError?.call(details);
+      bindingOnError?.call(details);
     };
     addTearDown(() {
-      FlutterError.onError = previousOnError;
+      FlutterError.onError = bindingOnError;
     });
 
     void expectNoErrors(String stage) {

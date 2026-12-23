@@ -477,6 +477,9 @@ class _ShiftTemplatePickerScreenState
       BuildContext context, ScheduleTemplate t) async {
     final id = t.id;
     if (id == null) return;
+    // 仓库与容器在第一个 await 之前取好：弹窗开着时这页可能已被销毁。
+    final repo = ref.read(appRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     // 控制器不 dispose（与待办弹窗同一套写法）：提前 dispose 会在弹窗退场
     // 动画里被 TextField 再读一次，直接抛「used after being disposed」。
     final ctrl = TextEditingController(text: t.name);
@@ -509,15 +512,17 @@ class _ShiftTemplatePickerScreenState
     );
     // 空名字当没改：模板名是卡片上唯一的识别信息，留空比不改更糟。
     if (name == null || name.isEmpty || !context.mounted) return;
-    await ref.read(appRepositoryProvider).renameTemplate(id, name);
+    await repo.renameTemplate(id, name);
     // 卡片上的名字跟着变（provider 是一次性读，见 savedTemplatesProvider）
-    ref.invalidate(savedTemplatesProvider);
+    container.invalidate(savedTemplatesProvider);
   }
 
   Future<void> _deleteTemplate(
       BuildContext context, ScheduleTemplate t) async {
     final id = t.id;
     if (id == null) return;
+    final repo = ref.read(appRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     final ok = await showGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => GlassDialog(
@@ -538,8 +543,8 @@ class _ShiftTemplatePickerScreenState
       ),
     );
     if (ok != true || !context.mounted) return;
-    await ref.read(appRepositoryProvider).deleteTemplate(id);
-    ref.invalidate(savedTemplatesProvider);
+    await repo.deleteTemplate(id);
+    container.invalidate(savedTemplatesProvider);
   }
 
   Widget _customCard(BuildContext context) {

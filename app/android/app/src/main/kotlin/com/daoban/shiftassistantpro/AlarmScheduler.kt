@@ -153,6 +153,11 @@ object AlarmScheduler {
         // ② 一小段盲扫兜底：旧版本用过、清单里没有的那些
         for (i in 0 until 1000) ids.add(TODO_BASE_ID + i)
 
+        // 清单里的用同一个 id 取消；尾段 1000 个旧号段的盲扫兜底也一样。
+        //
+        // **一律 FLAG_NO_CREATE**：不存在就跳过，不顺手为每个不存在的 id 新建一条
+        // PendingIntentRecord（旧号段盲扫 1000 个 id × 2 个目标 = 2000 枚；叠加
+        // 一次性清扫的全号段盲查时会在 API 30 调试包撞 BinderProxy 代理表上限）。
         for (id in ids) {
             for (target in targets) {
                 try {
@@ -162,8 +167,8 @@ object AlarmScheduler {
                         // 只比 action/data/type/class/categories，extras 不参与，
                         // 所以空 Intent 也能稳稳取消掉排定时那个。
                         Intent(context, target),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
+                        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                    ) ?: continue
                     am.cancel(pi)
                 } catch (_: Exception) {
                 }

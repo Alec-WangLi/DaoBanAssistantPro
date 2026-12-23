@@ -5,6 +5,8 @@
 //
 // 漏掉「回到前台」的后果最隐蔽：App 一直没关、跨过午夜之后列表不会动 ——
 // 因为列表是 drift 流，**不写库就不会重发**。用户看到的是「昨天的日期还在那儿」。
+import 'dart:async';
+
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +57,19 @@ Future<void> _resume(WidgetTester tester) async {
     SystemChannels.lifecycle.codec.encodeMessage('AppLifecycleState.resumed'),
     (_) {},
   );
+}
+
+/// 把生成器卡住的仓库：模拟「写库还没回来，用户已经切走 / 页面被销毁」。
+class _GatedRepo extends AppRepository {
+  _GatedRepo(super.db, this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> advanceRecurringTodos({required DateTime today}) async {
+    await gate.future;
+    await super.advanceRecurringTodos(today: today);
+  }
 }
 
 void main() {
@@ -135,5 +150,53 @@ void main() {
         reason: '回到前台要顺延到今天，否则界面上一直挂着昨天的日期');
     expect((await repo.listEvents()).single.id, row.id, reason: '就地顺延');
     await _dispose(tester);
+  });
+
+  testWidgets('生成器 await 期间页面被销毁：重排照跑，不再碰已失效的 ref', (tester) async {
+    // 真机（API 30 模拟器冒烟）复现：进待办页 → `_advanceRecurring` 正在 await
+    // `advanceRecurringTodos` → 切走页面（State dispose）→ await 回来后再
+    // `ref.read(appRepositoryProvider)` 抛 `Bad state: Cannot use "ref" after
+    // the widget was disposed`。修法：仓库实例在第一个 await 之前取好，后续
+    // 重排直接传仓库，不再读 ref。
+    final gate = Completer<void>();
+    final gated = _GatedRepo(db, gate);
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('com.daoban.shiftassistantpro/settings'),
+      (call) async {
+        calls.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(
+        const MethodChannel('com.daoban.shiftassistantpro/settings'), null));
+
+    tester.view.physicalSize = const Size(420, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        appRepositoryProvider.overrideWithValue(gated),
+      ],
+      child: const MaterialApp(home: ScheduleScreen()),
+    ));
+    // 第一帧结束后 post-frame 已经进 `_advanceRecurring`，卡在 gate 上。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    // 页面被销毁（切去别的 tab / 退出待办页），随后写库才回来。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 20));
+    gate.complete();
+    await _settle(tester);
+
+    expect(tester.takeException(), isNull,
+        reason: '销毁后重排不该再读 ref（Cannot use "ref" after the widget was disposed）');
+    expect(calls, contains('reconcileNativeAlarms'),
+        reason: '重排仍要落下去：页面销毁只是界面没了，待办提醒不能漏排');
   });
 }

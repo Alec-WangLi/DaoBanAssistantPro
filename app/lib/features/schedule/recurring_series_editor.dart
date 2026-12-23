@@ -135,6 +135,8 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
       return false;
     }
     final repo = ref.read(appRepositoryProvider);
+    // 容器在 await 之前取好：保存 / 重排期间弹窗可能已被关闭销毁。
+    final container = ProviderScope.containerOf(ref.context, listen: false);
     final id = widget.series.id!;
 
     if (_repeat == null) {
@@ -191,7 +193,7 @@ class _SeriesEditorState extends ConsumerState<_SeriesEditor> {
     }
 
     await AlarmService.rescheduleAll(repo);
-    ref.invalidate(recurringPanelProvider);
+    container.invalidate(recurringPanelProvider);
     return true;
   }
 

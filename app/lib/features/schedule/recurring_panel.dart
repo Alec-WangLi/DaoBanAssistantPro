@@ -170,15 +170,19 @@ class _RecurringList extends ConsumerWidget {
   /// 停用之后要把那一串提醒撤掉（不然它还会照响）。
   Future<void> _setEnabled(WidgetRef ref, RecurringTodo s, bool v) async {
     final repo = ref.read(appRepositoryProvider);
+    // 容器在 await 之前取好：重排期间面板可能已被关闭 / 销毁。
+    final container = ProviderScope.containerOf(ref.context, listen: false);
     await repo.setRecurringEnabled(s.id!, v);
     await repo.advanceRecurringTodos(today: dateOnly(appNow()));
     await AlarmService.rescheduleAll(repo);
-    ref.invalidate(recurringPanelProvider);
+    container.invalidate(recurringPanelProvider);
   }
 
   Future<void> _delete(
       BuildContext context, WidgetRef ref, RecurringTodo s) async {
-    final n = (await ref.read(appRepositoryProvider).listEvents())
+    final repo = ref.read(appRepositoryProvider);
+    final container = ProviderScope.containerOf(ref.context, listen: false);
+    final n = (await repo.listEvents())
         .where((e) => e.seriesId == s.id)
         .length;
     if (!context.mounted) return;
@@ -202,9 +206,8 @@ class _RecurringList extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
-    final repo = ref.read(appRepositoryProvider);
     await repo.deleteRecurringTodo(s.id!);
     await AlarmService.rescheduleAll(repo);
-    ref.invalidate(recurringPanelProvider);
+    container.invalidate(recurringPanelProvider);
   }
 }
