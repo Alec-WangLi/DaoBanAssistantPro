@@ -3,8 +3,11 @@ package com.daoban.shiftassistantpro
 import android.content.Context
 import android.os.Build
 import android.view.View
+import android.widget.ImageView
 import androidx.test.core.app.ApplicationProvider
+import kotlin.math.abs
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,15 +30,12 @@ abstract class WidgetJvmSdkCompatBase {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private var widgetId = 12000
 
-    /**
-     * 已知缺陷（API 26–30 月历卡崩溃）：`WidgetRenderer.monthCard` 对 `wg_mc_pill` 调
-     * `c.setFloat(id, "setAlpha", …)`；`View.setAlpha(float)` 直到 API 31 才标
-     * `@RemotableViewMethod`（API 31/37 的 android-all 已核对注解），API 26 上
-     * `RemoteViews.apply` 直接抛 `ActionException: ... setAlpha(float)`。
-     * 本批次不改生产渲染逻辑：把「仍按已知方式崩溃」登记成基线（修好后会红、提示删基线）。
-     */
-    private fun isKnownApi26MonthCrash(e: android.widget.RemoteViews.ActionException): Boolean =
-        expectedSdk < 31 && e.message?.contains("setAlpha(float)") == true
+    // P0 回归（API 26–30 月历 `setAlpha(float)` 崩溃）：
+    // `View.setAlpha(float)` 直到 API 31 才 `@RemotableViewMethod`，旧 API 上
+    // `RemoteViews.apply` 抛 `ActionException`。修复为 API<31 改调
+    // `ImageView.setImageAlpha(int)`（0..255，与 View alpha 逐档等价），API 31+ 保留
+    // `setFloat("setAlpha")`。原「已知缺陷基线/计数」已删除：三档（含新增 API 30）
+    // 一律按正常用例断言，不再吞异常。
 
     @Before
     fun lockClock() {
@@ -163,25 +163,12 @@ abstract class WidgetJvmSdkCompatBase {
             Triple(2.0f, 351, 320),
             Triple(0.85f, 412, 498),
         )
-        var knownMonthCrash = 0
         for ((f, w, h) in monthCases) {
             val label = "sdk=$expectedSdk month zh f=$f w=$w h=$h"
             WidgetJvmTestSupport.setEnv(f, true)
-            val root = try {
-                WidgetJvmTestSupport.renderAndLayout(
-                    context, monthSnap, WidgetVariant.MONTH, widgetId++, w, h,
-                )
-            } catch (e: android.widget.RemoteViews.ActionException) {
-                if (isKnownApi26MonthCrash(e)) {
-                    knownMonthCrash++
-                    continue
-                }
-                throw e
-            }
-            if (expectedSdk < 31) {
-                failures.add("[$label] KNOWN_DEFECT_FIXED API<31 月历不再因 setAlpha 崩溃，请删基线")
-                continue
-            }
+            val root = WidgetJvmTestSupport.renderAndLayout(
+                context, monthSnap, WidgetVariant.MONTH, widgetId++, w, h,
+            )
             val extra = ArrayList<String>()
             extra += WidgetJvmTestSupport.requireVisible(root, "title", R.id.wg_m_title)
             extra += WidgetJvmTestSupport.requireVisible(root, "today", R.id.wg_m_today)
@@ -200,12 +187,66 @@ abstract class WidgetJvmSdkCompatBase {
                 WidgetJvmTestSupport.boundsIssues(root) + extra
             if (issues.isNotEmpty()) failures.add("[$label] ${issues.take(10).joinToString("; ")}")
         }
-        if (expectedSdk < 31 && knownMonthCrash != monthCases.size) {
-            failures.add(
-                "[sdk=$expectedSdk] 预期 ${monthCases.size} 例已知月历 setAlpha 崩溃，实际只命中 $knownMonthCrash 例",
-            )
-        }
         assertTrue(failures.take(10).joinToString("\n"), failures.isEmpty())
+    }
+
+    /**
+     * 月历胶囊 alpha 语义（P0 的语义回归，不止「不抛异常」）：
+     *  - 相邻月 0.45 / 当月周末非今天 0.85 / 其余 1.0；
+     *  - API 31+：仍走 `setFloat("setAlpha")` → `view.alpha` 精确等于档位，`imageAlpha` 保持默认 255；
+     *  - API<31：走 `setImageAlpha(int)` → `imageAlpha == round(档位×255)`（115 / 217 / 255），
+     *    `view.alpha` 保持 1.0；换算误差 ≤ 0.5/255（8 位量化边界）。
+     */
+    @Test
+    fun monthPillAlphaSemanticsOnThisApi() {
+        val snap = WidgetTestFixtures.snapshot(context, zh = true, themeMode = "system")
+        WidgetJvmTestSupport.setEnv(1.0f, true)
+        val id = widgetId++
+        val root = WidgetJvmTestSupport.renderAndLayout(
+            context, snap, WidgetVariant.MONTH, id, 351, 498,
+        )
+        val first = WidgetRenderer.displayedMonth(context, id, snap)
+        val gridStart = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        val todayEpoch = WidgetTestFixtures.ANCHOR_TODAY.toEpochDay()
+        var adj = 0
+        var weekend = 0
+        var normal = 0
+        for (slot in 0 until 42) {
+            val slotId = context.resources.getIdentifier("wg_m_slot${slot + 1}", "id", context.packageName)
+            val slotView = root.findViewById<View?>(slotId) ?: continue
+            val pill = slotView.findViewById<ImageView?>(R.id.wg_mc_pill) ?: continue
+            if (!WidgetJvmTestSupport.isVisible(root, pill)) continue
+            val date = gridStart.plusDays(slot.toLong())
+            val inMonth = date.year == first.year && date.monthValue == first.monthValue
+            val isToday = date.toEpochDay() == todayEpoch
+            val isWeekend = date.dayOfWeek.value >= 6
+            val expected = when {
+                !inMonth -> 0.45f
+                isWeekend && !isToday -> 0.85f
+                else -> 1f
+            }
+            when {
+                !inMonth -> adj++
+                isWeekend && !isToday -> weekend++
+                else -> normal++
+            }
+            val label = "sdk=$expectedSdk slot=${slot + 1} date=$date expected=$expected"
+            if (Build.VERSION.SDK_INT >= 31) {
+                assertEquals("$label view.alpha", expected, pill.alpha, 0f)
+                assertEquals("$label API31+ 应保留 setFloat 路径（imageAlpha 默认 255）", 255, pill.imageAlpha)
+            } else {
+                val expectedInt = Math.round(expected * 255f)
+                assertEquals("$label imageAlpha", expectedInt, pill.imageAlpha)
+                assertEquals("$label API<31 不应改 view.alpha", 1f, pill.alpha, 0f)
+                assertTrue(
+                    "$label 8 位量化误差过大: imageAlpha=${pill.imageAlpha}",
+                    abs(pill.imageAlpha / 255f - expected) <= 0.5f / 255f + 1e-6f,
+                )
+            }
+        }
+        assertTrue("应覆盖相邻月格（实际 $adj）", adj > 0)
+        assertTrue("应覆盖当月周末非今天格（实际 $weekend）", weekend > 0)
+        assertTrue("应覆盖普通/今天格（实际 $normal）", normal > 0)
     }
 
     @Test
@@ -217,8 +258,6 @@ abstract class WidgetJvmSdkCompatBase {
             Triple(WidgetVariant.WEEK_STRIP, 351, 89),
             Triple(WidgetVariant.MONTH, 351, 498),
         )
-        var knownMonthCrash = 0
-        var monthAttempts = 0
         for (zh in listOf(true, false)) {
             val lang = if (zh) "zh" else "en"
             for (night in listOf(false, true)) {
@@ -237,22 +276,9 @@ abstract class WidgetJvmSdkCompatBase {
                     val snap = WidgetTestFixtures.snapshot(context, zh = zh, themeMode = theme)
                     for ((variant, w, h) in variants) {
                         val label = "sdk=$expectedSdk $lang theme=$theme night=$night ${variant.name} ${w}x$h"
-                        if (variant == WidgetVariant.MONTH) monthAttempts++
-                        val root = try {
-                            WidgetJvmTestSupport.renderAndLayout(
-                                context, snap, variant, widgetId++, w, h,
-                            )
-                        } catch (e: android.widget.RemoteViews.ActionException) {
-                            if (variant == WidgetVariant.MONTH && isKnownApi26MonthCrash(e)) {
-                                knownMonthCrash++
-                                continue
-                            }
-                            throw e
-                        }
-                        if (variant == WidgetVariant.MONTH && expectedSdk < 31) {
-                            failures.add("[$label] KNOWN_DEFECT_FIXED API<31 月历不再因 setAlpha 崩溃，请删基线")
-                            continue
-                        }
+                        val root = WidgetJvmTestSupport.renderAndLayout(
+                            context, snap, variant, widgetId++, w, h,
+                        )
                         val allow = if (variant == WidgetVariant.TODAY) setOf(R.id.wg_tc_note) else emptySet()
                         val issues = WidgetJvmTestSupport.textIssues(root, allow) +
                             WidgetJvmTestSupport.boundsIssues(root)
@@ -260,11 +286,6 @@ abstract class WidgetJvmSdkCompatBase {
                     }
                 }
             }
-        }
-        if (expectedSdk < 31 && knownMonthCrash != monthAttempts) {
-            failures.add(
-                "[sdk=$expectedSdk] 预期 $monthAttempts 例已知月历 setAlpha 崩溃，实际命中 $knownMonthCrash 例",
-            )
         }
         assertTrue(failures.take(10).joinToString("\n"), failures.isEmpty())
     }
@@ -280,6 +301,18 @@ abstract class WidgetJvmSdkCompatBase {
 )
 class WidgetSdk26CompatTest : WidgetJvmSdkCompatBase() {
     override val expectedSdk: Int = 26
+}
+
+@RunWith(org.robolectric.RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@org.robolectric.annotation.Config(
+    sdk = [30],
+    fontScale = 1.0f,
+    qualifiers = "w360dp-h640dp-xhdpi",
+    instrumentedPackages = ["com.daoban.shiftassistantpro"],
+)
+class WidgetSdk30CompatTest : WidgetJvmSdkCompatBase() {
+    override val expectedSdk: Int = 30
 }
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)

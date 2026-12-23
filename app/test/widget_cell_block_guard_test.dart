@@ -461,18 +461,32 @@ void main() {
         reason: '没截出 monthCard —— 护栏自己跟源码对不上了');
 
     // ① 胶囊位图的强度：本月 1f、相邻月压到 ADJACENT_PILL_ALPHA —— 写在同一个
-    //    `if (inMonth)` 里。必须**两个方向都设**：宿主 reapply 只重放新动作，
+    //    `when` 里。必须**两个方向都设**：宿主 reapply 只重放新动作，
     //    漏写某一支会把上一次的淡度留在需求翻转的格子上（与可见性同一条纪律）。
     // 批次 5 起同一处还叠了周末档（`isWeekend && !isToday -> 0.85f`），仍是
     // `when` 里三分支各自显式设满，不能漏掉本月 1f 那一支。
+    // 2026-12-23 P0 修正：API<31 的 `View.setAlpha(float)` 不是 @RemotableViewMethod，
+    // 31+ 仍 `setFloat("setAlpha", pillAlpha)`，26–30 改 `setInt("setImageAlpha", round(pillAlpha*255))`。
     expect(
-      RegExp(r'setFloat\(\s*R\.id\.wg_mc_pill,\s*"setAlpha",\s*'
-              r'when \{\s*!inMonth -> ADJACENT_PILL_ALPHA\s*'
-              r'isWeekend && !isToday -> ([0-9.]+)f\s*else -> 1f\s*\}?,?\s*\)')
+      RegExp(r'val pillAlpha = when \{\s*!inMonth -> ADJACENT_PILL_ALPHA\s*'
+              r'isWeekend && !isToday -> ([0-9.]+)f\s*else -> 1f\s*\}')
           .hasMatch(monthCard),
       true,
       reason: '相邻月胶囊没有压 alpha（或只压了一个方向）—— 它跟本月一样鲜，'
           '用户分不出上月 / 当月 / 下月（2026-12-18 反馈）；周末档与本月 1f 也须显式设满',
+    );
+    expect(
+      RegExp(r'c\.setFloat\(\s*R\.id\.wg_mc_pill,\s*"setAlpha",\s*pillAlpha,?\s*\)')
+          .hasMatch(monthCard),
+      true,
+      reason: 'API 31+ 应保留 setFloat("setAlpha") 路径',
+    );
+    expect(
+      RegExp(r'c\.setInt\(\s*R\.id\.wg_mc_pill,\s*"setImageAlpha",\s*'
+              r'Math\.round\(pillAlpha \* 255f\),?\s*\)')
+          .hasMatch(monthCard),
+      true,
+      reason: 'API 26–30 应走 setImageAlpha(int) 兼容路径（round(pillAlpha×255)）',
     );
     final wk = RegExp(r'isWeekend && !isToday -> ([0-9.]+)f').firstMatch(monthCard);
     expect(wk, isNotNull, reason: '找不到周末胶囊 alpha');

@@ -1338,15 +1338,23 @@ object WidgetRenderer {
             // 胶囊位图压视图 alpha、简称走 muted。**两个方向都要显式设满**：
             // 宿主 reapply 只重放新动作，漏设的一边会保留上一次的淡度。
             // 点 alpha 而不是另烤一张淡位图：位图缓存照旧只按 (颜色, 尺寸) 复用。
-            c.setFloat(
-                R.id.wg_mc_pill,
-                "setAlpha",
-                when {
-                    !inMonth -> ADJACENT_PILL_ALPHA
-                    isWeekend && !isToday -> 0.85f
-                    else -> 1f
-                },
-            )
+            val pillAlpha = when {
+                !inMonth -> ADJACENT_PILL_ALPHA
+                isWeekend && !isToday -> 0.85f
+                else -> 1f
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                c.setFloat(R.id.wg_mc_pill, "setAlpha", pillAlpha)
+            } else {
+                // P0（API 26–30）：`View.setAlpha(float)` 直到 API 31 才标
+                // `@RemotableViewMethod`，旧系统上 RemoteViews.apply 直接抛
+                // `ActionException: ... can't use method with RemoteViews: setAlpha(float)`。
+                // 改调 `ImageView.setImageAlpha(int)`（API 26–30 与 31+ 均为
+                // `@RemotableViewMethod`）：`wg_mc_pill` 是纯位图 ImageView（无背景、无子
+                // 视图），只改 drawable alpha 与 View alpha 视觉等价；0..255 与 0f..1f
+                // 四舍五入换算（0.45→115、0.85→217、1→255）。
+                c.setInt(R.id.wg_mc_pill, "setImageAlpha", Math.round(pillAlpha * 255f))
+            }
             // **不能**拿 `wg_empty_*` 顶上：`tintedChip` 里 `Paint.setAlpha` 会**覆盖**颜色
             // 字节自带的 alpha（fill 写死 36、stroke 写死 115），`#14000000` 会变成一条 45%
             // 的黑描边环，比 App 的长相响得多。正常排班里「休班」是一个**有颜色的班次定义**
