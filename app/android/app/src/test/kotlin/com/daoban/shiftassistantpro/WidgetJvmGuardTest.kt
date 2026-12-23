@@ -62,69 +62,23 @@ class WidgetJvmGuardTest {
     }
 
     /**
-     * 已知缺陷基线（burndown）：本批次只做探针/护栏，不改 `WidgetRenderer` 的业务排版
-     * 常量（批次 3 的真机校准值），所以真实 AOSP 字体下已存在的 29 个今日卡溢出用例先按
-     * 「带签名的已知缺陷」登记 —— 不删用例、不放宽断言：
-     *  - 新出现的失败（不在基线里）依然红；
-     *  - 已知用例变得更糟（签名集合变化）红；
-     *  - 已修复（不再失败）也红，提示把该条从基线删掉，防止回潮。
-     * 根因（详见 docs/decisions/widget.md「无真机 JVM 渲染测试」）：
-     *  ① 垂直两段模型对行盒高度的估值比 AOSP 字体实测低（NotoSans 行高约 1.45em）；
-     *     260–320dp 窄卡把农历/备注折成两行后，s≥1.15 会把底部工资行挤出卡片；
-     *     250dp 短卡（Android<12）在 MINIMAL 档同样顶出。
-     *  ② 260dp 卡「本月统计」单行未进宽度预算，s≥1.15（英文）/1.3（中文）时省略。
-     * 键 = checkToday 的 caseKey；值 = 期望的 (问题类型:控件 id) 集合。
+     * 已知缺陷基线（burndown）：**已清零**（2026-12-23 今日卡溢出修复，原 29 例）。
+     * 保留空容器与下方「带量级签名」的判定管线：以后若再有真实排版缺陷，仍按
+     * 「caseKey → (问题类型:控件 id:量级)」登记，而不是放宽断言或删用例 ——
+     * 新失败（不在基线里）依然红；基线里的缺陷修好但没删条目也会红（KNOWN_DEFECT_FIXED）。
+     * 原 29 例的根因与修法见 `docs/decisions/widget.md`「无真机 JVM 渲染测试」与
+     * `work/notes/widget-jvm/overflow-fix-report.md`：
+     *  ① 竖向模型按真实 AOSP/NotoSans 行盒（≈1.5em）重标 + 按实测行数（StaticLayout，
+     *    系统字号上限下量一次）建模，不再固定按 1 行/乐观 1.2em 估算；
+     *  ② 宽度模型补上「本月统计」单行预算 `TODAY_TALLY_TEXT_W`。
      */
-    private val knownTodayDefects: Map<String, Set<String>> = mapOf(
-        "zh f=1.15 w=260 h=396 todo=false" to setOf("ZERO_SIZE:wg_tc_work_payday:137x0", "ZERO_SIZE:wg_tc_work_salary:275x0"),
-        "zh f=1.15 w=275 h=396 todo=false" to setOf("ZERO_SIZE:wg_tc_work_payday:137x0", "ZERO_SIZE:wg_tc_work_salary:305x0"),
-        "zh f=1.15 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=5"),
-        "zh f=1.15 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=5"),
-        "zh f=1.3 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=3", "VERTICAL_CLIP_INK:wg_tc_work_hours:px=13", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:270x0"),
-        "zh f=1.3 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_hours:px=14", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:300x0"),
-        "zh f=1.3 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
-        "zh f=1.3 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
-        "zh f=2.0 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=3", "VERTICAL_CLIP_INK:wg_tc_work_hours:px=13", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:270x0"),
-        "zh f=2.0 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_hours:px=14", "ZERO_SIZE:wg_tc_work_payday:142x0", "ZERO_SIZE:wg_tc_work_salary:300x0"),
-        "zh f=2.0 w=320 h=396 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
-        "zh f=2.0 w=320 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=21", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=26"),
-        "zh f=1.15 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
-        "zh f=1.15 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
-        "zh f=1.3 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
-        "zh f=1.3 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
-        "zh f=2.0 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
-        "zh f=2.0 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_payday:px=23", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=28"),
-        "en f=1.15 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=3", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=14"),
-        "en f=1.3 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=4", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
-        "en f=1.3 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
-        "en f=2.0 w=260 h=396 todo=false" to setOf("ELLIPSIZED:wg_tc_tally:chars=4", "VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
-        "en f=2.0 w=275 h=396 todo=false" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=33"),
-        "en f=1.15 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
-        "en f=1.15 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
-        "en f=1.3 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
-        "en f=1.3 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
-        "en f=2.0 w=351 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
-        "en f=2.0 w=412 h=250 todo=true" to setOf("VERTICAL_CLIP_INK:wg_tc_work_salary:px=3"),
-    )
+    private val knownTodayDefects: Map<String, Set<String>> = emptyMap()
 
     /**
-     * 确定性夜班（长中英时间串）已知缺陷基线：与主矩阵同源、带量级签名，独立键名
-     * （`zh-night`/`en-night`）。新失败 / 签名变糟 / 修复未删基线都红。
+     * 确定性夜班（长中英时间串）已知缺陷基线：与主矩阵同源、同根因，**已清零**
+     * （原 3 条：`zh-night f=1.15|1.3|2.0 w=320 h=396` 底行裁切）。保留空容器与判定管线。
      */
-    private val knownTodayNightDefects: Map<String, Set<String>> = mapOf(
-        "zh-night f=1.15 w=320 h=396" to setOf(
-            "VERTICAL_CLIP_INK:wg_tc_work_payday:px=4",
-            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=8",
-        ),
-        "zh-night f=1.3 w=320 h=396" to setOf(
-            "VERTICAL_CLIP_INK:wg_tc_work_payday:px=25",
-            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=30",
-        ),
-        "zh-night f=2.0 w=320 h=396" to setOf(
-            "VERTICAL_CLIP_INK:wg_tc_work_payday:px=25",
-            "VERTICAL_CLIP_INK:wg_tc_work_salary:px=30",
-        ),
-    )
+    private val knownTodayNightDefects: Map<String, Set<String>> = emptyMap()
 
     /**
      * 缺陷签名 = 问题类型 + 控件 id + **量级**（省略字数 / 墨迹越界 px / 超行宽 px /
@@ -492,8 +446,12 @@ class WidgetJvmGuardTest {
         val root = WidgetJvmTestSupport.renderAndLayout(
             context, snap, WidgetVariant.TODAY, widgetId, widthDp, heightDp,
         )
+        val todayIdx = snap.days.indexOfFirst { it.day == WidgetTestFixtures.ANCHOR_TODAY.toEpochDay() }
+        val (lunarLines, noteLines) = WidgetRenderer.todayContentLines(
+            context, snap, todayIdx, fontScale, widthDp.toFloat(),
+        )
         val plan = WidgetRenderer.todayScalePlan(
-            fontScale, widthDp.toFloat(), heightDp.toFloat(), todo,
+            fontScale, widthDp.toFloat(), heightDp.toFloat(), todo, lunarLines, noteLines,
         )
         val extra = ArrayList<String>()
         // 每档都必须保留：日期、班次、时间、本月统计、工作块全部三行（状态/倒计时、工时、发薪/工资）

@@ -372,14 +372,26 @@ void main() {
         reason: 'TODAY_CARD_PAD_V 应引用 TODAY_PAD_V_DP');
     expect(
         RegExp(r'todayScalePlan\(\s*context\.resources\.configuration\.fontScale,\s*'
-                r'cardW,\s*cardH,\s*todoVisible,?\s*\)')
+                r'cardW,\s*cardH,\s*todoVisible,\s*lunarLines,\s*noteLines,?\s*\)')
             .hasMatch(kt),
         true,
-        reason: '今日卡必须走统一 todayScalePlan（宽高 + 受控系统字号 + todoVisible），不再单独 fitScale',
+        reason: '今日卡必须走统一 todayScalePlan（宽高 + 受控系统字号 + todoVisible + 实测行数），不再单独 fitScale',
+    );
+    // 2026-12-23 溢出修复：农历/备注行数必须由 todayContentLines（StaticLayout 实测）算出并传入
+    expect(
+        RegExp(r'val \(lunarLines, noteLines\) = todayContentLines\(\s*'
+                r'context, snap, todayIndex, context\.resources\.configuration\.fontScale, cardW,?\s*\)')
+            .hasMatch(kt),
+        true,
+        reason: '农历/备注行数必须由 todayContentLines 按实际宽与系统字号量出，不能写死',
     );
     final today = kt.substring(
         kt.indexOf('private fun renderTodayCard('),
         kt.indexOf('private fun todayStandalone('));
+    final linesAt = today.indexOf('todayContentLines(');
+    final planAt = today.indexOf('todayScalePlan(');
+    expect(linesAt >= 0 && linesAt < planAt, true,
+        reason: '农历/备注行数必须在 todayScalePlan 之前量好');
     // 审查阻塞：宽度模型的 todoVisible 必须与 wg_tc_todo_wrap 的 GONE/VISIBLE 同源
     expect(today.contains('val todoText = if (stale) null else tc.todoBadge'), true,
         reason: '待办徽章文案/可见性必须由 todoText 一处算出');

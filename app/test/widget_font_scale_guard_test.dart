@@ -351,9 +351,33 @@ void main() {
     final rowFixedW = c('TODAY_ROW_FIXED_W');
     final rowFixedNoTodoW = c('TODAY_ROW_FIXED_NO_TODO_W');
     final dateTextW = c('TODAY_DATE_TEXT_W');
-    final nFix = c('TODAY_NORMAL_FIXED_H'), nSca = c('TODAY_NORMAL_SCALABLE_H');
-    final cFix = c('TODAY_COMPACT_FIXED_H'), cSca = c('TODAY_COMPACT_SCALABLE_H');
-    final mFix = c('TODAY_MINIMAL_FIXED_H'), mSca = c('TODAY_MINIMAL_SCALABLE_H');
+    final nFix = c('TODAY_NORMAL_FIXED_H');
+    final cFix = c('TODAY_COMPACT_FIXED_H');
+    final mFix = c('TODAY_MINIMAL_FIXED_H');
+    // 2026-12-23 溢出修复：可缩放段按真实行盒（≈1.5em）拆成逐角色常量 + 实测行数。
+    final base = c('TODAY_SCALABLE_BASE_H');
+    final lunarLineH = c('TODAY_LUNAR_LINE_H');
+    final noteLineH = c('TODAY_NOTE_LINE_H');
+    final tallyTextW = c('TODAY_TALLY_TEXT_W');
+    // 自证：行盒常量不得回退到旧模型的乐观估值（AOSP/NotoSans 实测 CJK ≈1.5em）。
+    expect(base, greaterThanOrEqualTo(164.0),
+        reason: '可缩放基础段低估了真实行盒（日期 33.5 / 班次 27.2 / 时间 20.2 / '
+            '统计 18.5 / 工作块 20.2+24.5+20.2）');
+    expect(c('TODAY_DATE_LINE_H'), greaterThanOrEqualTo(33.0));
+    expect(lunarLineH, greaterThanOrEqualTo(21.0), reason: '14dp CJK 行盒实测 21dp');
+    expect(c('TODAY_SHIFT_LINE_H'), greaterThanOrEqualTo(27.0));
+    expect(c('TODAY_TIME_LINE_H'), greaterThanOrEqualTo(19.5));
+    expect(noteLineH, greaterThanOrEqualTo(19.5), reason: '13dp CJK 行盒实测 20dp');
+    expect(c('TODAY_TALLY_LINE_H'), greaterThanOrEqualTo(18.0));
+    expect(c('TODAY_WORK_STATUS_LINE_H'), greaterThanOrEqualTo(19.5));
+    expect(c('TODAY_WORK_HOURS_LINE_H'), greaterThanOrEqualTo(24.0));
+    expect(c('TODAY_WORK_PAY_LINE_H'), greaterThanOrEqualTo(19.5));
+    expect(tallyTextW, greaterThanOrEqualTo(196.5),
+        reason: '本月统计英文实测 196.5dp（中文 190dp），预算不得更窄');
+    final mSca = c('TODAY_MINIMAL_SCALABLE_H');
+    expect(mSca, closeTo(base, 1e-6), reason: 'MINIMAL 可缩放段应等于基础段');
+    expect(c('TODAY_COMPACT_SCALABLE_H'), closeTo(base + lunarLineH, 1e-6));
+    expect(c('TODAY_NORMAL_SCALABLE_H'), closeTo(base + lunarLineH + noteLineH, 1e-6));
     final wPadH = c('WEEK_STRIP_PAD_H'), wPadV = c('WEEK_STRIP_PAD_V');
     final wCol = c('WEEK_COL_DESIGN_W'), wFix = c('WEEK_STRIP_FIXED_H');
     final wTxt = c('WEEK_STRIP_TEXT_H'), wTight = c('WEEK_STRIP_TEXT_H_TIGHT');
@@ -368,16 +392,27 @@ void main() {
       return v < 0.01 ? 0.01 : v;
     }
 
+    // 与 Kotlin todayScalePlan 逐字同一套算式：宽度 fit 取日期行与本月统计单行预算的较小者；
+    // 竖向可缩放高 = base + 农历行数×21.5 + 备注行数×20.2（行数由运行时 StaticLayout 实测）。
     (double, int, double) todayPlan(double raw, double cw, double ch,
-        {bool todoVisible = true}) {
+        {required bool todoVisible,
+        required int lunarLines,
+        required int noteLines}) {
       final f = fontFactor(raw);
       final availW = cw - padH, availH = ch - 2 * padV;
       final fixedW = todoVisible ? rowFixedW : rowFixedNoTodoW;
-      final wFit = ((availW - fixedW) / dateTextW).clamp(0.01, double.infinity);
+      double floor01(double v) => v < 0.01 ? 0.01 : v;
+      final wFitDate = floor01((availW - fixedW) / dateTextW);
+      final wFitTally = floor01(availW / tallyTextW);
+      final wFit = wFitDate < wFitTally ? wFitDate : wFitTally;
+      final lu = lunarLines.clamp(0, 2).toDouble();
+      final no = noteLines.clamp(0, 2).toDouble();
+      final nSca = base + lunarLineH * lu + noteLineH * no;
+      final cSca = base + lunarLineH * lu;
       double pick(double fix, double sca) {
         final v = [f, heightFit(availH, fix, sca), wFit]
             .reduce((a, b) => a < b ? a : b);
-        return v < 0.01 ? 0.01 : v;
+        return floor01(v);
       }
       final nh = heightFit(availH, nFix, nSca);
       if (nh >= compactBelow) {
@@ -424,23 +459,32 @@ void main() {
     expect(fontFactor(1.3), 1.2);
     expect(fontFactor(2.0), 1.2);
 
-    // 今日卡：K90 4×4 实卡（342×394）font 1.0 → NORMAL、s=1（只缩不放）
-    final k90 = todayPlan(1.0, 342, 394);
+    // 今日卡：K90 4×4 实卡（342×394）font 1.0，351dp 宽下农历与备注各 1 行 → NORMAL、s=1（只缩不放）
+    final k90 = todayPlan(1.0, 342, 394, todoVisible: true, lunarLines: 1, noteLines: 1);
     expect(k90.$2, 0, reason: '4×4 默认字号不应降档');
     expect(k90.$1, 1.0, reason: '默认字号下空间 fit 不应放大（s 应恰为 1.0）');
+    expect(k90.$1, closeTo(1.0, 1e-6), reason: '正常档（351×396 f=1.0）观感不变：s 必须仍是 1.0');
     expect(k90.$3, lessThanOrEqualTo(394 - 2 * padV + 0.01));
-    // 2.0 字号 → 收到 1.2，且仍装得下（宽高任一先卡住都行）
-    final big = todayPlan(2.0, 342, 394);
+    // 351×396 f=1.15（1+1 行）仍 s=1.15 不被误缩：hFit=(362−124)/206=1.155 ≥ 1.15
+    final k90Big = todayPlan(1.15, 342, 394, todoVisible: true, lunarLines: 1, noteLines: 1);
+    expect(k90Big.$2, 0);
+    expect(k90Big.$1, closeTo(1.15, 1e-6),
+        reason: '宽卡 1.15 字号（1+1 行）应保持 s=1.15 不降');
+    // 2.0 字号 → 收到 ≤1.2，且仍装得下（宽高任一先卡住都行）
+    final big = todayPlan(2.0, 342, 394, todoVisible: true, lunarLines: 1, noteLines: 1);
     expect(big.$1, lessThanOrEqualTo(1.2));
     expect(big.$1, greaterThan(1.0), reason: '有空间时系统大字号应能放大到 >1.0');
     expect(big.$3, lessThanOrEqualTo(394 - 2 * padV + 0.01));
     // 0.85 字号 → 受控下限 0.9
-    expect(todayPlan(0.85, 342, 394).$1, closeTo(0.9, 1e-6));
+    expect(
+        todayPlan(0.85, 342, 394, todoVisible: true, lunarLines: 1, noteLines: 1).$1,
+        closeTo(0.9, 1e-6));
 
     // 批次 2 审查遗留：Android <12 / 小格设备按 4×4 minHeight=250dp → 可用高 218
     for (final cw in [250.0, 342.0]) {
       for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
-        final p = todayPlan(raw, cw, 250);
+        final p = todayPlan(raw, cw, 250,
+            todoVisible: true, lunarLines: 1, noteLines: 1);
         final availH = 250 - 2 * padV;
         expect(p.$2, 2,
             reason: '卡高 250dp 必须进 MINIMAL（宽 $cw / font $raw）—— 否则内容裁底');
@@ -450,59 +494,92 @@ void main() {
             reason: '进了 MINIMAL 仍应维持可读字号（宽 $cw / font $raw 得 ${p.$1}）');
       }
     }
-    // 旧 4×3 实例实高 291.3dp → COMPACT（隐藏班组行+用户备注，字保持原大）
-    final legacy = todayPlan(1.0, 342, 291.3);
+    // 旧 4×3 实例实高 291.3dp → COMPACT（隐藏班组行+用户备注；按真实行盒 fit 到 ≈0.976）
+    final legacy = todayPlan(1.0, 342, 291.3,
+        todoVisible: true, lunarLines: 1, noteLines: 1);
     expect(legacy.$2, 1);
-    expect(legacy.$1, closeTo(1.0, 1e-6));
+    expect(legacy.$1, closeTo(heightFit(291.3 - 2 * padV, cFix, base + lunarLineH), 1e-6));
     expect(legacy.$3, lessThanOrEqualTo(291.3 - 2 * padV + 0.01));
 
     // 审查阻塞 1：窄 4 列卡（260–275dp）宽度按 fixedW + textW×s 建模；降档只看高度。
-    // 日期行 = 固定宽徽章（待办显示 150 / 无待办 60）+ 日期文字预算 102×s ≤ availW。
+    // 日期行 = 固定宽徽章（待办显示 150 / 无待办 60）+ 日期文字预算 102×s ≤ availW；
+    // 2026-12-23 起再加「本月统计单行」200×s ≤ availW（原 260dp 无待办 ELLIPSIZED 根因）。
     expect(rowFixedNoTodoW, 60, reason: '无待办固定宽 = 今天徽章 52 + marginStart 8');
     for (final cw in [260.0, 265.0, 270.0, 275.0]) {
       final availW = cw - padH;
       for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
-        final p = todayPlan(raw, cw, 396);
-        expect(p.$2, 0,
-            reason: '卡宽 $cw（availW $availW）不得仅因宽度降档（font $raw）');
-        expect(rowFixedW, 150, reason: '固定宽徽章（有待办）= 52 + 8 + 84 + 6');
-        expect(rowFixedW + dateTextW * p.$1, lessThanOrEqualTo(availW + 0.01),
-            reason: '日期行溢出：cardW=$cw font=$raw s=${p.$1} → '
-                '${rowFixedW + dateTextW * p.$1} > $availW（日期会被省略）');
-        expect(p.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
-        // 高度仍满足
-        expect(nFix + nSca * p.$1,
-            lessThanOrEqualTo(396 - 2 * padV + 0.01));
-        // 无待办：固定宽只用 60，wFit 放宽且日期行同样不溢出
-        final pNo = todayPlan(raw, cw, 396, todoVisible: false);
-        expect(pNo.$2, 0);
-        expect(rowFixedNoTodoW + dateTextW * pNo.$1,
-            lessThanOrEqualTo(availW + 0.01),
-            reason: '无待办日期行溢出：cardW=$cw font=$raw s=${pNo.$1}');
-        expect(pNo.$1, greaterThanOrEqualTo(p.$1 - 1e-6),
-            reason: '无待办不应比有待办更小（固定宽更窄）');
+        // 最坏折算：窄卡上农历/备注按 2 行（实际行数由实测决定，≤2）
+        for (final lu in [1, 2]) {
+          for (final no in [1, 2]) {
+            final p = todayPlan(raw, cw, 396,
+                todoVisible: true, lunarLines: lu, noteLines: no);
+            expect(p.$2, 0,
+                reason: '卡宽 $cw（availW $availW）不得仅因宽度降档（font $raw）');
+            expect(rowFixedW, 150, reason: '固定宽徽章（有待办）= 52 + 8 + 84 + 6');
+            expect(rowFixedW + dateTextW * p.$1, lessThanOrEqualTo(availW + 0.01),
+                reason: '日期行溢出：cardW=$cw font=$raw s=${p.$1} → '
+                    '${rowFixedW + dateTextW * p.$1} > $availW（日期会被省略）');
+            expect(tallyTextW * p.$1, lessThanOrEqualTo(availW + 0.01),
+                reason: '本月统计溢出：cardW=$cw font=$raw s=${p.$1} → '
+                    '${tallyTextW * p.$1} > $availW（tally 会被省略）');
+            expect(p.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
+            // 高度仍满足
+            expect(nFix + (base + lunarLineH * lu + noteLineH * no) * p.$1,
+                lessThanOrEqualTo(396 - 2 * padV + 0.01),
+                reason: '高度溢出：cardW=$cw font=$raw lines=$lu/$no s=${p.$1}');
+            // 无待办：固定宽只用 60，wFit 放宽且日期行同样不溢出
+            final pNo = todayPlan(raw, cw, 396,
+                todoVisible: false, lunarLines: lu, noteLines: no);
+            expect(pNo.$2, 0);
+            expect(rowFixedNoTodoW + dateTextW * pNo.$1,
+                lessThanOrEqualTo(availW + 0.01),
+                reason: '无待办日期行溢出：cardW=$cw font=$raw s=${pNo.$1}');
+            expect(tallyTextW * pNo.$1, lessThanOrEqualTo(availW + 0.01),
+                reason: '无待办本月统计溢出：cardW=$cw font=$raw s=${pNo.$1}');
+            expect(pNo.$1, greaterThanOrEqualTo(p.$1 - 1e-6),
+                reason: '无待办不应比有待办更小（固定宽更窄）');
+          }
+        }
       }
       // 短卡仍按高度降档（与宽度无关）
-      expect(todayPlan(1.0, cw, 291.3).$2, 1,
+      expect(todayPlan(1.0, cw, 291.3, todoVisible: true, lunarLines: 2, noteLines: 1).$2, 1,
           reason: '卡宽 $cw × 4×3 高 291.3 应 COMPACT');
-      expect(todayPlan(1.0, cw, 250).$2, 2,
+      expect(todayPlan(1.0, cw, 250, todoVisible: true, lunarLines: 1, noteLines: 0).$2, 2,
           reason: '卡宽 $cw × 250 高应 MINIMAL');
     }
     // 窄卡有待办时 s 由宽度 fit 约束：260dp 默认字号 s=(218−150)/102≈0.667
-    expect(todayPlan(1.0, 260, 396).$1, closeTo((218 - 150) / 102, 1e-6));
-    expect(todayPlan(1.0, 275, 396).$1, closeTo((233 - 150) / 102, 1e-6));
-    // 无待办时不白占 90dp：260dp 无待办 wFit=(218−60)/102≈1.549 不约束 → s=1.0
-    // （高度 fit 1.194 与 f=1.0 取 min），绝不该缩成有待办那档的 0.667。
-    final normalHeight = heightFit(396 - 2 * padV, nFix, nSca);
-    expect(todayPlan(1.0, 260, 396, todoVisible: false).$1, closeTo(1.0, 1e-6));
-    expect(todayPlan(1.0, 260, 396, todoVisible: false).$1,
-        greaterThan(todayPlan(1.0, 260, 396).$1 + 0.3),
+    expect(
+        todayPlan(1.0, 260, 396, todoVisible: true, lunarLines: 2, noteLines: 1).$1,
+        closeTo((218 - 150) / 102, 1e-6));
+    expect(
+        todayPlan(1.0, 275, 396, todoVisible: true, lunarLines: 2, noteLines: 1).$1,
+        closeTo((233 - 150) / 102, 1e-6));
+    // 无待办时不白占 90dp：260dp 无待办 wFit=(218−60)/102≈1.549、tally 218/200≈1.09 不约束；
+    // 农历 2 行 + 备注 1 行时高度 fit=(364−124)/(164.3+21.5+20.2)=240/206 ≈1.165 ≥1.0 → s=1.0。
+    final normalHeight21 = heightFit(396 - 2 * padV, nFix, base + lunarLineH + noteLineH);
+    expect(normalHeight21, greaterThan(1.0));
+    expect(
+        todayPlan(1.0, 260, 396, todoVisible: false, lunarLines: 2, noteLines: 1).$1,
+        closeTo(1.0, 1e-6));
+    expect(
+        todayPlan(1.0, 260, 396, todoVisible: false, lunarLines: 2, noteLines: 1).$1,
+        greaterThan(
+            todayPlan(1.0, 260, 396, todoVisible: true, lunarLines: 2, noteLines: 1).$1 + 0.3),
         reason: '无待办时宽度模型仍在扣 84+6 的待办徽章');
-    expect(todayPlan(2.0, 260, 396, todoVisible: false).$1,
-        closeTo(normalHeight, 1e-6),
-        reason: '无待办窄卡 2.0 字号应只受高度 fit 约束');
-    // 宽卡（351 实测）宽度不约束：有待办 wFit=(309−150)/102=1.559
-    expect(todayPlan(1.0, 351, 396).$1, 1.0);
+    // 260dp 无待办、2.0 字号：系统字号上限 1.2 下农历与备注都折 2 行 → 受高度 fit 约束
+    final normalHeight22 =
+        heightFit(396 - 2 * padV, nFix, base + 2 * lunarLineH + 2 * noteLineH);
+    expect(
+        todayPlan(2.0, 260, 396, todoVisible: false, lunarLines: 2, noteLines: 2).$1,
+        closeTo(normalHeight22, 1e-6),
+        reason: '无待办窄卡 2.0 字号应受高度 fit（2 行农历 + 2 行备注）约束');
+    // 宽卡（351 实测）宽度不约束：日期 wFit=(309−150)/102=1.559、统计 309/200=1.545
+    expect(
+        todayPlan(1.0, 351, 396, todoVisible: true, lunarLines: 1, noteLines: 1).$1, 1.0);
+    // 320dp × 1.15（农历折 2 行）：高度 fit (364−124)/(164.3+43+20.2)≈1.055 < 1.15 → 缩 s 而不溢出
+    final w320 = todayPlan(1.15, 320, 396, todoVisible: true, lunarLines: 2, noteLines: 1);
+    expect(w320.$1, lessThan(1.15));
+    expect(w320.$3, lessThanOrEqualTo(364 + 0.01));
 
     // 周条：K90 4×1（342×87），font 1.0 → s=1 不隐藏；font 2.0 → ≤1.2 且装得下
     final w1 = weekPlan(1.0, 342, 87);
@@ -540,14 +617,24 @@ void main() {
           reason: '6 行月 $cellH dp 在 2.0 字号下余量不足 4dp（s=$sBig）');
     }
 
-    // 全区间不变量：渲染高 ≤ 可用高（不过裁）
+    // 全区间不变量：渲染高 ≤ 可用高（不过裁）、日期与统计行宽 ≤ 可用宽
     for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
       for (var ch = 250.0; ch <= 520.0; ch += 10) {
-        final p = todayPlan(raw, 342, ch);
-        final availH = ch - 2 * padV;
-        expect(p.$3, lessThanOrEqualTo(availH + 0.01),
-            reason: 'today 不变量破了：ch=$ch font=$raw → ${p.$3} > $availH');
-        expect(p.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
+        for (final lu in [0, 1, 2]) {
+          for (final no in [0, 2]) {
+            final p = todayPlan(raw, 342, ch,
+                todoVisible: true, lunarLines: lu, noteLines: no);
+            final availH = ch - 2 * padV;
+            expect(p.$3, lessThanOrEqualTo(availH + 0.01),
+                reason: 'today 不变量破了：ch=$ch font=$raw lines=$lu/$no → ${p.$3} > $availH');
+            expect(p.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
+            final availW = 342 - padH;
+            expect(rowFixedW + dateTextW * p.$1, lessThanOrEqualTo(availW + 0.01),
+                reason: 'today 日期行宽不变量破了：ch=$ch font=$raw s=${p.$1}');
+            expect(tallyTextW * p.$1, lessThanOrEqualTo(availW + 0.01),
+                reason: 'today 统计行宽不变量破了：ch=$ch font=$raw s=${p.$1}');
+          }
+        }
         final w = weekPlan(raw, 342, ch);
         expect(w.$3, lessThanOrEqualTo(ch - wPadV + 0.01),
             reason: 'week 不变量破了：ch=$ch font=$raw');
@@ -582,9 +669,17 @@ void main() {
     // 若有人改常量把 MINIMAL 设计高调到比 COMPACT 还大就红）
     final raw2 = raw;
     double c(String name) {
-      final m = RegExp('const val $name = ([0-9.]+)f').firstMatch(raw2);
+      final m = RegExp('const val $name = ([^\n]+)').firstMatch(raw2);
       expect(m, isNotNull, reason: '缺常量 $name');
-      return double.parse(m!.group(1)!);
+      double eval(String e) {
+        final plus = e.split('+');
+        if (plus.length > 1) return plus.fold(0.0, (a, b) => a + eval(b));
+        final mul = e.split('*');
+        if (mul.length > 1) return mul.fold(1.0, (a, b) => a * eval(b));
+        final t = e.trim().replaceAll('f', '');
+        return double.tryParse(t) ?? c(t);
+      }
+      return eval(m!.group(1)!);
     }
     expect(c('TODAY_MINIMAL_FIXED_H') + c('TODAY_MINIMAL_SCALABLE_H'),
         lessThan(c('TODAY_COMPACT_FIXED_H') + c('TODAY_COMPACT_SCALABLE_H')));

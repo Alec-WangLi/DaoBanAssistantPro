@@ -80,7 +80,13 @@ abstract class WidgetJvmSdkCompatBase {
                     context, snap, WidgetVariant.TODAY, widgetId++, w, h,
                 )
                 val todoVisible = snap.todayCard?.todoBadge != null
-                val plan = WidgetRenderer.todayScalePlan(f, w.toFloat(), h.toFloat(), todoVisible)
+                val todayIdx = snap.days.indexOfFirst { it.day == WidgetTestFixtures.ANCHOR_TODAY.toEpochDay() }
+                val (lunarLines, noteLines) = WidgetRenderer.todayContentLines(
+                    context, snap, todayIdx, f, w.toFloat(),
+                )
+                val plan = WidgetRenderer.todayScalePlan(
+                    f, w.toFloat(), h.toFloat(), todoVisible, lunarLines, noteLines,
+                )
                 val extra = ArrayList<String>()
                 extra += WidgetJvmTestSupport.requireVisible(root, "date", R.id.wg_tc_date)
                 extra += WidgetJvmTestSupport.requireVisible(root, "shift", R.id.wg_tc_shift)

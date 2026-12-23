@@ -1,14 +1,19 @@
 package com.daoban.shiftassistantpro
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Paint
+import android.graphics.text.LineBreaker
 import android.graphics.Typeface
 import android.os.Build
 import android.os.SystemClock
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.TypedValue
 import android.widget.RemoteViews
 
@@ -220,22 +225,49 @@ object WidgetRenderer {
     internal const val TODAY_ROW_FIXED_NO_TODO_W = 60f
     internal const val TODAY_DATE_TEXT_W = 102f
     /**
-     * 竖向两段模型（dp）。基准字号下最坏组合（2 行农历 + 2 行备注 + 4 班组 + 已调班 +
-     * 今天有班 + 工作块含本月工时/发薪/预计工资）实测自然高约 **321dp**：
-     *   固定段 120 = 行距 98（16+16+8+8+16+14+12+4+4）+ 班组行盒 22
-     *   可缩放段 201 = 日期行 24 + 农历 2 行 32.7 + 班次行 24 + 时间 14.7
-     *     + 用户备注 2 行 29.6 + 班组/统计行 22+14.7 + 工作块三行 24+21.3+15.9
-     *   另加 4dp 安全余量（计入 fixed）。
-     * COMPACT：隐藏「其他班组」整行（-16-22）与用户备注（-8-29.6）；
-     * MINIMAL：再隐藏农历（-16-32.7）。两者都保留：日期、班次、时间、本月统计、
-     * 工作块全部三行（状态/倒计时、本月工时、发薪+预计工资）。
+     * 「本月统计」单行宽度预算（dp，12dp 常规字重、s=1）。2026-12-23 Robolectric AOSP
+     * 实测夹具文案：中文「本月 白12 · 上夜13 · 下夜13 · 休班13」**190dp**、英文
+     * 「This month DAY 12 · NGT 13 · OFF 13」**196.5dp**；取 200 留 ≈3.5dp 余量。
+     * 260dp 窄卡（availW 218）无待办时宽度 fit `218/200≈1.09`，大于它的 s 会让统计行
+     * 被省略（原 29 例里 `ELLIPSIZED:wg_tc_tally` 的根因）。
+     */
+    internal const val TODAY_TALLY_TEXT_W = 200f
+    /**
+     * 竖向两段模型（dp，批次 3 起；2026-12-23 溢出修复按 AOSP/NotoSans 实测行盒重标）。
+     *
+     * **固定段**（不随字号 s 缩放）。注意 `heightFit` 的可用高是
+     * `availH = cardH − 2×TODAY_CARD_PAD_V`，所以 fixed **不含**上下 padding：
+     *   NORMAL 124 = 行距 98（16+16+8+8+16+14+12+4+4）+ 班组行盒 22 + 安全余量 4；
+     *   COMPACT 78 = 124 − 班组行盒 22 − 班组上距 16 − 备注上距 8；
+     *   MINIMAL 62 = 78 − 农历上距 16。
+     * **可缩放段**（s=1 时的行盒高，dp；Robolectric NATIVE xhdpi 实测 zh/en 取最坏）：
+     *   CJK 行盒约 **1.5em**（22dp→33.5、18dp→27、14dp→21、13dp→20、12dp→18、16dp粗→24.5），
+     *   批次 3 旧模型按 ≈1.2em 估计（例如农历每行 16.35、13dp 行 14.7）才把底部工资行
+     *   挤出卡外。这里逐角色取实测上界：
+     *   日期 33.5 / 农历每行 21.5 / 班次行 27.2 / 时间 20.2 / 备注每行 20.2 /
+     *   本月统计 18.5 / 工作块 状态 20.2 + 工时 24.5 + 发薪·工资 20.2。
+     *   农历与用户备注的**行数**由 `todayContentLines` 在系统字号上限下用 StaticLayout
+     *   实测（1 或 2 行，隐藏/空为 0）—— 351dp 宽默认字号下两者都是 1 行（实际内容高
+     *   约 322dp，与模型 124+206≈330 对齐、留余量），窄卡折成 2 行时按 2 行扣高，
+     *   不再用「全按 1 行」的乐观估算，也不让宽卡默认字号被「全按 2 行」误缩。
      */
     internal const val TODAY_NORMAL_FIXED_H = 124f
-    internal const val TODAY_NORMAL_SCALABLE_H = 201f
     internal const val TODAY_COMPACT_FIXED_H = 78f
-    internal const val TODAY_COMPACT_SCALABLE_H = 171.4f
     internal const val TODAY_MINIMAL_FIXED_H = 62f
-    internal const val TODAY_MINIMAL_SCALABLE_H = 138.7f
+    internal const val TODAY_DATE_LINE_H = 33.5f
+    internal const val TODAY_LUNAR_LINE_H = 21.5f
+    internal const val TODAY_SHIFT_LINE_H = 27.2f
+    internal const val TODAY_TIME_LINE_H = 20.2f
+    internal const val TODAY_NOTE_LINE_H = 20.2f
+    internal const val TODAY_TALLY_LINE_H = 18.5f
+    internal const val TODAY_WORK_STATUS_LINE_H = 20.2f
+    internal const val TODAY_WORK_HOURS_LINE_H = 24.5f
+    internal const val TODAY_WORK_PAY_LINE_H = 20.2f
+    internal const val TODAY_SCALABLE_BASE_H = TODAY_DATE_LINE_H + TODAY_SHIFT_LINE_H + TODAY_TIME_LINE_H + TODAY_TALLY_LINE_H + TODAY_WORK_STATUS_LINE_H + TODAY_WORK_HOURS_LINE_H + TODAY_WORK_PAY_LINE_H
+    /** 单行基准（MINIMAL 无农历/备注）；实际可缩放高按实测行数叠加（见 todayScalePlan）。 */
+    internal const val TODAY_MINIMAL_SCALABLE_H = TODAY_SCALABLE_BASE_H
+    internal const val TODAY_COMPACT_SCALABLE_H = TODAY_MINIMAL_SCALABLE_H + TODAY_LUNAR_LINE_H
+    internal const val TODAY_NORMAL_SCALABLE_H = TODAY_COMPACT_SCALABLE_H + TODAY_NOTE_LINE_H
 
     internal const val TODAY_MODE_NORMAL = 0
     internal const val TODAY_MODE_COMPACT = 1
@@ -330,32 +362,100 @@ object WidgetRenderer {
     /**
      * 今日卡统一 plan。
      * **降档只看高度**（NORMAL 高度 fit ≥ 0.85 → COMPACT ≥ 0.85 → MINIMAL），宽度绝不触发降档；
-     * 最终 `s = min(系统字号系数, 所选档位的高度 fit, 宽度 fit)`。宽度 fit 按日期行
-     * `fixedW + TODAY_DATE_TEXT_W × s ≤ availW` 解出，`fixedW` 取决于待办徽章是否显示
-     * （`todoVisible=false` → 60，`true` → 150，与 `wg_tc_todo_wrap` 的 GONE/VISIBLE 同源）。
-     * 返回的 s 同时保证竖向 `fixed + scalable×s ≤ availH` 与日期行不溢出（日期不省略）。
+     * 最终 `s = min(系统字号系数, 所选档位的高度 fit, 宽度 fit)`。宽度 fit 取两条预算的较小者：
+     *   · 日期行 `fixedW + TODAY_DATE_TEXT_W × s ≤ availW`（fixedW 按待办徽章是否显示
+     *     取 60 / 150，与 `wg_tc_todo_wrap` 的 GONE/VISIBLE 同源）；
+     *   · 本月统计单行 `TODAY_TALLY_TEXT_W × s ≤ availW`（260dp 无待办时约束 s≤1.09）。
+     * 竖向高度 fit 按真实行盒（~1.5em）与实测行数建模：
+     * `fixed + (BASE + LUNAR×lunarLines + NOTE×noteLines) × s ≤ availH`，
+     * [lunarLines] / [noteLines] 由 [todayContentLines] 在系统字号上限下实测（0–2；
+     * 编译期默认 2 是最坏情况）。返回的 s 同时保证竖向与两条横向预算都不溢出。
      */
     internal fun todayScalePlan(
         fontScaleRaw: Float,
         cardW: Float,
         cardH: Float,
         todoVisible: Boolean,
+        lunarLines: Int = 2,
+        noteLines: Int = 2,
     ): TodayPlan {
         val f = systemFontFactor(fontScaleRaw)
         val availW = cardW - TODAY_CARD_PAD_H
         val availH = cardH - 2f * TODAY_CARD_PAD_V
         val fixedW = if (todoVisible) TODAY_ROW_FIXED_W else TODAY_ROW_FIXED_NO_TODO_W
-        val wFit = ((availW - fixedW) / TODAY_DATE_TEXT_W).coerceAtLeast(0.01f)
-        val normalH = heightFit(availH, TODAY_NORMAL_FIXED_H, TODAY_NORMAL_SCALABLE_H)
+        val wFitDate = ((availW - fixedW) / TODAY_DATE_TEXT_W).coerceAtLeast(0.01f)
+        val wFitTally = (availW / TODAY_TALLY_TEXT_W).coerceAtLeast(0.01f)
+        val wFit = minOf(wFitDate, wFitTally)
+        val lu = lunarLines.coerceIn(0, 2)
+        val no = noteLines.coerceIn(0, 2)
+        val normalScalable = TODAY_SCALABLE_BASE_H + TODAY_LUNAR_LINE_H * lu +
+            TODAY_NOTE_LINE_H * no
+        val normalH = heightFit(availH, TODAY_NORMAL_FIXED_H, normalScalable)
         if (normalH >= WIDGET_COMPACT_BELOW) {
             return TodayPlan(minOf(f, normalH, wFit), TODAY_MODE_NORMAL)
         }
-        val compactH = heightFit(availH, TODAY_COMPACT_FIXED_H, TODAY_COMPACT_SCALABLE_H)
+        val compactScalable = TODAY_SCALABLE_BASE_H + TODAY_LUNAR_LINE_H * lu
+        val compactH = heightFit(availH, TODAY_COMPACT_FIXED_H, compactScalable)
         if (compactH >= WIDGET_COMPACT_BELOW) {
             return TodayPlan(minOf(f, compactH, wFit), TODAY_MODE_COMPACT)
         }
         val minimalH = heightFit(availH, TODAY_MINIMAL_FIXED_H, TODAY_MINIMAL_SCALABLE_H)
         return TodayPlan(minOf(f, minimalH, wFit), TODAY_MODE_MINIMAL)
+    }
+
+    /**
+     * 今日卡农历 / 用户备注的实际行数（0–2）。在**系统字号上限** `f = systemFontFactor(...)`
+     * 下用 StaticLayout 实测（s 永远 ≤ f，字号越小行数不增，取上限行数即保守上界）：
+     *   · 农历：跨天（stale）隐藏 → 0；否则按 14dp×f 量 `tc.lunarFull`（布局 maxLines=2）；
+     *   · 用户备注：空 / null → 0；否则按 13dp×f 量 `d.note`（布局 maxLines=2）。
+     * 量宽比内容列再让出 1dp，宁可多算一行也不漏算（防不同字体实现 1px 级差异）。
+     */
+    internal fun todayContentLines(
+        context: Context,
+        snap: WidgetStore.Snapshot,
+        todayIndex: Int,
+        fontScaleRaw: Float,
+        cardW: Float,
+    ): Pair<Int, Int> {
+        val tc = snap.todayCard
+        val stale = tc == null || tc.day != LocalDate.now().toEpochDay()
+        val d = snap.days.getOrNull(todayIndex)
+        val f = systemFontFactor(fontScaleRaw)
+        val density = context.resources.displayMetrics.density
+        val widthPx = ((cardW - TODAY_CARD_PAD_H - 1f) * density).toInt().coerceAtLeast(1)
+        val lunarLines = if (stale || tc == null) 0 else textLines(context, tc.lunarFull, 14f * f, widthPx, 2)
+        val note = d?.note
+        val noteLines = if (note.isNullOrEmpty()) 0 else textLines(context, note, 13f * f, widthPx, 2)
+        return lunarLines to noteLines
+    }
+
+    /**
+     * 在给定字号（dp）与可用宽（px）下文字会排成几行（夹在 1..maxLines）。
+     * `.setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)`：该字段是编译期内联的
+     * int 常量（值同 API 23 起的 `Layout.BREAK_STRATEGY_HIGH_QUALITY`），`setBreakStrategy`
+     * 本身 API 23+（minSdk 26）；用 `LineBreaker` 的常量名只为满足 lint 的 IntDef 注解，
+     * 运行期不引用 API 29 的类，故按压 `InlinedApi`。
+     */
+    @SuppressLint("InlinedApi")
+    private fun textLines(
+        context: Context,
+        text: String,
+        textSizeDp: Float,
+        maxWidthPx: Int,
+        maxLines: Int,
+    ): Int {
+        if (text.isEmpty() || maxWidthPx <= 0) return 0
+        val density = context.resources.displayMetrics.density
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textSizeDp * density
+        }
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidthPx)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setIncludePad(true)
+            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
+            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+            .build()
+        return layout.lineCount.coerceIn(1, maxLines)
     }
 
     /** 周条统一 plan：**只在高度极紧（< 0.7）时**隐藏周几单字，保日数字与胶囊；宽度只约束 s。 */
@@ -1497,8 +1597,12 @@ object WidgetRenderer {
         // 「本月统计 + 工作块（含发薪/预计工资）」不裁、不溢出。所有文字（含徽章、
         // 班组胶囊嵌套文字）共用同一个 s。
         val (cardW, cardH) = cardSizeDp(context, widgetId, DEFAULT_TODAY_H_DP)
+        val (lunarLines, noteLines) = todayContentLines(
+            context, snap, todayIndex, context.resources.configuration.fontScale, cardW,
+        )
         val todayPlan = todayScalePlan(
             context.resources.configuration.fontScale, cardW, cardH, todoVisible,
+            lunarLines, noteLines,
         )
         val s = todayPlan.scale
         val availW = cardW - TODAY_CARD_PAD_H
