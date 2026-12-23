@@ -827,7 +827,7 @@ void main() {
     final months = (s['months']! as List).cast<Map>();
     final oct = months.where((m) => m['y'] == 2026 && m['m'] == 10).toList();
     expect(oct, hasLength(1));
-    expect(oct.first['tally'], startsWith('${L10n.monthTally} '));
+    expect(oct.first['tally'], startsWith('${L10n.widgetMonthTally} '));
     // 窗口里的每一条都得有 tally 这个键（值可以是 null，但不能没有）
     for (final m in months) {
       expect(m.containsKey('tally'), true);
@@ -1228,10 +1228,13 @@ void main() {
         expect(r['extraLabel'], isNull);
       }
       for (final m in (s['months']! as List).cast<Map>()) {
+        // 批次 5：桌面口径标签改为「本月班次」（与工作块「本月工时」区分），
+        // 计数正文仍与旧 monthTallyFor 逐字一致。
+        final legacy = monthTallyFor(chain, DateTime(m['y'] as int, m['m'] as int))!;
         expect(
           m['tally'],
-          monthTallyFor(chain, DateTime(m['y'] as int, m['m'] as int)),
-          reason: '单轨排班的桌面本月统计必须与旧 monthTallyFor 逐字一致',
+          legacy.replaceFirst(L10n.monthTally, L10n.widgetMonthTally),
+          reason: '单轨排班的桌面本月统计正文必须与旧 monthTallyFor 逐字一致（仅标签区分）',
         );
       }
 
@@ -1424,8 +1427,9 @@ void main() {
           .fold<int>(0, (a, m) => a + int.parse(m.group(0)!));
 
       // 只计主班次 → 与单轨主排班逐字一致，附加轨的「中」不出现。
-      expect(tally, monthTallyFor(_chain(_schedule()), sep));
-      expect(tally, startsWith('${L10n.monthTally} '));
+      final appMainTally = monthTallyFor(_chain(_schedule()), sep)!;
+      expect(tally, appMainTally.replaceFirst(L10n.monthTally, L10n.widgetMonthTally));
+      expect(tally, startsWith('${L10n.widgetMonthTally} '));
       expect(tally.contains('中'), false);
       expect(sumOf(tally), 30, reason: '9 月主排班每天都有班，计数之和必须是 30');
 
@@ -1442,7 +1446,7 @@ void main() {
       final blankSep = (_snap(blankWithOverlay, now)['months']! as List)
           .cast<Map>()
           .firstWhere((m) => m['y'] == 2026 && m['m'] == 9);
-      expect(blankSep['tally'], '${L10n.monthTally} 中30');
+      expect(blankSep['tally'], '${L10n.widgetMonthTally} 中30');
     });
 
     test('⑧ todayCard.adjusted 按主班次判定（叠加轨覆盖不再拉高它）', () {
@@ -1530,6 +1534,81 @@ void main() {
       // 旧字段原样保留。
       expect(row['shiftName'], '白班 / 中班');
       expect(row['shiftAbbr'], '白 / 中');
+    });
+  });
+
+  group('桌面小组件整改 · 批次 5：空态标题 / 无障碍模板 / 本月班次命名', () {
+    test('emptyTitle 与 a11y 十个模板随快照下发，中英各自本地化且往返不丢', () {
+      final now = DateTime(2026, 9, 18, 10);
+      final old = L10n.locale;
+      try {
+        for (final loc in ['zh', 'en']) {
+          L10n.locale = loc;
+          final s = _snap(_chain(_schedule()), now);
+          expect(s['emptyTitle'], L10n.widgetEmptyTitle);
+          expect((s['emptyTitle']! as String).trim().isNotEmpty, true);
+          final a11y = (s['a11y']! as Map).cast<String, String>();
+          final expected = <String, String>{
+            'openApp': L10n.widgetA11yOpenApp,
+            'weekRoot': L10n.widgetA11yWeekRoot,
+            'weekCol': L10n.widgetA11yWeekCol,
+            'todayCard': L10n.widgetA11yTodayCard,
+            'monthRoot': L10n.widgetA11yMonthRoot,
+            'monthCell': L10n.widgetA11yMonthCell,
+            'monthPrev': L10n.widgetA11yMonthPrev,
+            'monthNext': L10n.widgetA11yMonthNext,
+            'monthToday': L10n.widgetA11yMonthToday,
+            'monthTitle': L10n.widgetA11yMonthTitle,
+          };
+          expect(a11y.keys.toSet(), expected.keys.toSet());
+          for (final e in expected.entries) {
+            expect(a11y[e.key], e.value, reason: '$loc a11y.${e.key}');
+            expect(e.value.trim().isNotEmpty, true);
+          }
+          final back = jsonDecode(jsonEncode(s)) as Map<String, dynamic>;
+          expect(back['v'], 2);
+          expect(back['emptyTitle'], L10n.widgetEmptyTitle);
+          expect((back['a11y'] as Map)['monthCell'], L10n.widgetA11yMonthCell);
+        }
+        // 中英确实不同（模板不是一份写死的串）。
+        L10n.locale = 'zh';
+        final zh = _snap(_chain(_schedule()), now)['a11y'] as Map;
+        L10n.locale = 'en';
+        final en = _snap(_chain(_schedule()), now)['a11y'] as Map;
+        expect(zh['monthPrev'], '上个月');
+        expect(en['monthPrev'], 'Previous month');
+        expect(zh['openApp'], isNot(en['openApp']));
+      } finally {
+        L10n.locale = old;
+      }
+    });
+
+    test('桌面月统计前缀为「本月班次」/「Shifts this month」，与 App 口径 monthTallyFor 区分', () {
+      final now = DateTime(2026, 9, 18, 10);
+      final old = L10n.locale;
+      try {
+        for (final loc in ['zh', 'en']) {
+          L10n.locale = loc;
+          final s = _snap(_chain(_schedule()), now);
+          final sep = (s['months']! as List)
+              .cast<Map>()
+              .firstWhere((m) => m['y'] == 2026 && m['m'] == 9);
+          final tally = sep['tally']! as String;
+          expect(tally, startsWith('${L10n.widgetMonthTally} '),
+              reason: '$loc 桌面月统计前缀应为「本月班次」/「Shifts this month」');
+          final shared = monthTallyFor(_chain(_schedule()), DateTime(2026, 9, 1))!;
+          expect(shared, startsWith('${L10n.monthTally} '),
+              reason: 'App 共享 monthTallyFor 文案不动');
+          expect(tally, isNot(shared));
+          expect(tally.substring(L10n.widgetMonthTally.length),
+              shared.substring(L10n.monthTally.length),
+              reason: '只换标签，计数正文与 App 口径逐字一致');
+          // 工作块标签仍是「本月工时」，不是同一个词。
+          expect(L10n.widgetWorkHoursLabel, isNot(L10n.widgetMonthTally));
+        }
+      } finally {
+        L10n.locale = old;
+      }
     });
   });
 }

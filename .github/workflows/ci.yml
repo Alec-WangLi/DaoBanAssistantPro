@@ -86,7 +86,8 @@ env:
   # 2026-12-23：桌面小组件整改批次 3 统一字阶 + 自适应缩放/受控系统字号 + 紧凑降级 —— +7（widget_font_scale_guard）→ 1951。
   # 2026-12-23：批次 3 二次审查修复 —— +1（widget_badge_width_test 增日期字宽用例；font_scale_guard 仅加断言）→ 1954。
   # 2026-12-23：批次 4 选择器短名/描述/彩色无字矢量/previewLayout 同源护栏 —— +4（widget_preview_guard_test 新文件）→ 1958。
-  EXPECTED_TESTS: '1958'
+  # 2026-12-23：批次 5 美观二梯队/无障碍护栏 —— +15（widget_beauty_a11y_guard_test 新文件 13 条 + widget_snapshot_test 增 a11y/emptyTitle 与本月班次 2 条）→ 1973。
+  EXPECTED_TESTS: '1973'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

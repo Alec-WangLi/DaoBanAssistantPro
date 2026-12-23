@@ -343,6 +343,21 @@ Map<String, Object?> buildWidgetSnapshot({
     // 写着「还没有排班，点一下去设置」（2026-09-30 用户反馈的同一类错）。
     'hasSchedule': chain?.hasAnySchedule ?? false,
     'emptyHint': L10n.widgetEmptyHint,
+    // 批次 5 空态两级层级（可选字段；旧快照没有时原生隐藏标题、退回只有提示）。
+    'emptyTitle': L10n.widgetEmptyTitle,
+    // 批次 5 无障碍语义模板（可选字段；旧快照没有时原生退回日期+最简拼串）。
+    'a11y': {
+      'openApp': L10n.widgetA11yOpenApp,
+      'weekRoot': L10n.widgetA11yWeekRoot,
+      'weekCol': L10n.widgetA11yWeekCol,
+      'todayCard': L10n.widgetA11yTodayCard,
+      'monthRoot': L10n.widgetA11yMonthRoot,
+      'monthCell': L10n.widgetA11yMonthCell,
+      'monthPrev': L10n.widgetA11yMonthPrev,
+      'monthNext': L10n.widgetA11yMonthNext,
+      'monthToday': L10n.widgetA11yMonthToday,
+      'monthTitle': L10n.widgetA11yMonthTitle,
+    },
     // 今日卡班组行前面那四个字。Kotlin 里不许有用户可见的中文字面量，所以这个
     // 「标签」也得由快照下发 —— 它看着是个常量，但它是**文案**。
     'otherCrews': L10n.otherCrews,
@@ -479,5 +494,7 @@ String? _widgetMonthTallyFor(ScheduleChain? chain, DateTime month) {
   }
   if (counts.isEmpty) return null;
   final parts = [for (final e in counts.entries) '${e.key}${e.value}'];
-  return '${L10n.monthTally} ${parts.join(' · ')}';
+  // 批次 5：桌面今日卡用「本月班次」区别于工作块的「本月工时」；App 日历信息卡的
+  // monthTallyFor 仍用「本月统计」，口径与文案都不动。
+  return '${L10n.widgetMonthTally} ${parts.join(' · ')}';
 }

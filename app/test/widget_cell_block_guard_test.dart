@@ -463,14 +463,21 @@ void main() {
     // ① 胶囊位图的强度：本月 1f、相邻月压到 ADJACENT_PILL_ALPHA —— 写在同一个
     //    `if (inMonth)` 里。必须**两个方向都设**：宿主 reapply 只重放新动作，
     //    漏写某一支会把上一次的淡度留在需求翻转的格子上（与可见性同一条纪律）。
+    // 批次 5 起同一处还叠了周末档（`isWeekend && !isToday -> 0.85f`），仍是
+    // `when` 里三分支各自显式设满，不能漏掉本月 1f 那一支。
     expect(
       RegExp(r'setFloat\(\s*R\.id\.wg_mc_pill,\s*"setAlpha",\s*'
-              r'if \(inMonth\) 1f else ADJACENT_PILL_ALPHA,?\s*\)')
+              r'when \{\s*!inMonth -> ADJACENT_PILL_ALPHA\s*'
+              r'isWeekend && !isToday -> ([0-9.]+)f\s*else -> 1f\s*\}?,?\s*\)')
           .hasMatch(monthCard),
       true,
       reason: '相邻月胶囊没有压 alpha（或只压了一个方向）—— 它跟本月一样鲜，'
-          '用户分不出上月 / 当月 / 下月（2026-12-18 反馈）',
+          '用户分不出上月 / 当月 / 下月（2026-12-18 反馈）；周末档与本月 1f 也须显式设满',
     );
+    final wk = RegExp(r'isWeekend && !isToday -> ([0-9.]+)f').firstMatch(monthCard);
+    expect(wk, isNotNull, reason: '找不到周末胶囊 alpha');
+    expect(double.parse(wk!.group(1)!), inInclusiveRange(0.75, 0.95),
+        reason: '周末胶囊 alpha 应只比本月淡一小档（0.75~0.95），不能和相邻月一样淡');
     final m = RegExp(r'ADJACENT_PILL_ALPHA\s*=\s*([0-9.]+)f').firstMatch(kt);
     expect(m, isNotNull, reason: '找不到 ADJACENT_PILL_ALPHA 常量');
     final v = double.parse(m!.group(1)!);
@@ -481,8 +488,8 @@ void main() {
     // ② 简称字色：本月 ink、相邻月 muted（两者压在白卡上都过 AA）。
     expect(
       RegExp(r'themedColor\(\s*c,\s*R\.id\.wg_mc_abbr,\s*system,\s*dark,\s*'
-              r'if \(inMonth\) inkLight else mutedLight,\s*'
-              r'if \(inMonth\) inkNight else mutedNight,?\s*\)')
+              r'if \(useInk\) inkLight else mutedLight,\s*'
+              r'if \(useInk\) inkNight else mutedNight,?\s*\)')
           .hasMatch(monthCard),
       true,
       reason: '相邻月的简称还走 ink —— 胶囊淡了字还亮着，整格退不到后景',

@@ -28,20 +28,20 @@
     android:background="@drawable/widget_card_light"
     android:padding="8dp">
 
-    <!-- 标题行：&#8249; 2026年9月 &#8250;。两枚箭头是 TextView（在 RemoteViews 白名单里，
-         也就没有「加一张矢量图」带来的、小米按资源 id 缓存 drawable 那类问题）；
-         &#8249; &#8250; 是符号不是文案，与语言无关，不违反「Kotlin 里不许有用户可见的
-         中文字面量」。写成实体而不是字面量：这两个字符长得太像 < >，实体不容易被
-         后来的人或工具改坏。
-         行高定 28dp：箭头要有像样的触摸目标，而这一行原先只有 ~18dp。 -->
+    <!-- 标题行：‹ 2026年9月 今 ›（批次 5：行高 28→44dp，四枚可点控件命中区均 ≥44×44dp，
+         互不重叠；「今」胶囊复用快照 labels.today 文案，点它 = 回本月）。
+         ‹ › 仍是符号不是文案；「今」的文字由渲染侧从快照 `today` 填入（Kotlin 不写文案）。
+         行高与 `WidgetRenderer.MONTH_HEADER_DP`、`monthCellPx` 的扣减是一组数，改一个要
+         一起改（由 widget_font_scale_guard_test / 批次 5 护栏盯着）。 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="28dp"
-        android:orientation="horizontal">
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/wg_m_prev"
-            android:layout_width="32dp"
+            android:layout_width="44dp"
             android:layout_height="match_parent"
             android:gravity="center"
             android:textSize="16dp"
@@ -59,9 +59,38 @@
             android:maxLines="1"
             android:ellipsize="end" />
 
+        <!-- 「今 / Today」胶囊：外层 44dp 宽 × 44dp 高命中区；内层是淡染胶囊位图 + 字。 -->
+        <FrameLayout
+            android:id="@+id/wg_m_today"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:minWidth="44dp">
+
+            <ImageView
+                android:id="@+id/wg_m_today_bg"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:layout_marginHorizontal="2dp"
+                android:scaleType="fitXY"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/wg_m_today_text"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:paddingHorizontal="10dp"
+                android:gravity="center"
+                android:textSize="12dp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </FrameLayout>
+
         <TextView
             android:id="@+id/wg_m_next"
-            android:layout_width="32dp"
+            android:layout_width="44dp"
             android:layout_height="match_parent"
             android:gravity="center"
             android:textSize="16dp"
@@ -69,10 +98,11 @@
             android:text="&#8250;" />
     </LinearLayout>
 
+    <!-- 周几行：标题行已有 44dp 自身留白，这里不再加顶距；周几行（12dp 字 ≈16dp）
+         + 网格顶距 2dp 合计 ≤20dp，与 `monthCellPx` 里扣的 20dp 是同一笔账（批次 5）。 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
     <TextView
@@ -144,7 +174,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:columnCount="7">
 
     <FrameLayout

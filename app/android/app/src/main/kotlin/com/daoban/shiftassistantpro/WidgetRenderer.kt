@@ -189,10 +189,19 @@ object WidgetRenderer {
     private const val DEFAULT_TODAY_H_DP = 396
     private const val DEFAULT_MONTH_H_DP = 498
 
+    // ── 批次 5：三卡间距 / 圆角基线（与 XML / drawable 同源，由 widget_beauty_guard_test 对账） ──
+    /** 外层卡片圆角（`widget_card_*` / `widget_page_*` 的 22dp）与内嵌块圆角（格子/玻璃块 12dp）。 */
+    internal const val CARD_CORNER_DP = 22f
+    internal const val BLOCK_CORNER_DP = 12f
+
     // ── 今日卡（4×4） ──
     /** 横向占用：竖条 6 + 内容列 marginStart 14 + 右内边距 22（与 widget_today_card.xml 同源）。 */
-    private const val TODAY_CARD_PAD_V = 16f
-    private const val TODAY_CARD_PAD_H = 42f
+    internal const val TODAY_BAR_W_DP = 6f
+    internal const val TODAY_BAR_GAP_DP = 14f
+    internal const val TODAY_PAD_RIGHT_DP = 22f
+    internal const val TODAY_PAD_V_DP = 16f
+    private const val TODAY_CARD_PAD_V = TODAY_PAD_V_DP
+    private const val TODAY_CARD_PAD_H = TODAY_BAR_W_DP + TODAY_BAR_GAP_DP + TODAY_PAD_RIGHT_DP
     /**
      * 横向两段模型（批次 3 审查修正）：日期行里**不随字号缩放**的固定宽 = 今天徽章 52 +
      * marginStart 8（= 60，无待办时只有这一枚）+ 待办徽章 84 + marginStart 6（= 150，
@@ -235,8 +244,12 @@ object WidgetRenderer {
     internal data class TodayPlan(val scale: Float, val mode: Int)
 
     // ── 周条（4×1） ──
-    private const val WEEK_STRIP_PAD_H = 16f
-    private const val WEEK_STRIP_PAD_V = 6f
+    internal const val WEEK_PAD_H_DP = 8f
+    internal const val WEEK_PAD_V_DP = 3f
+    private const val WEEK_STRIP_PAD_H = 2f * WEEK_PAD_H_DP
+    private const val WEEK_STRIP_PAD_V = 2f * WEEK_PAD_V_DP
+    /** 月历根 padding 8dp（`widget_month_card.xml`）。 */
+    internal const val MONTH_PAD_DP = 8f
     /** 单列可用宽 = (cardW-16)/7 − 4；最宽内容（2 字粗体简称胶囊 ≈33dp）。 */
     internal const val WEEK_COL_DESIGN_W = 33f
     /** 固定段：胶囊盒 18 + 上下外边距 5（2+3）+ 安全余量 2；可缩放段：周几 12 + 日 13 两行。 */
@@ -258,6 +271,20 @@ object WidgetRenderer {
      */
     internal const val MONTH_CELL_FIXED_H = 10f
     internal const val MONTH_CELL_SCALABLE_H = 50f
+    /**
+     * 月历标题行高（dp，批次 5 由 28 提到 44）：‹ / 月份 / 今 / › 都是可点控件，
+     * 命中区要求 ≥44×44dp；`monthCellPx` 用它反推格高、`widget_month_card.xml` 同源。
+     */
+    internal const val MONTH_HEADER_DP = 44f
+
+    // ── 批次 5：tinted 文字对比度（复刻 AppTokens.inkFor：按对比度把前景色朝黑/白调深或调浅） ──
+    /** 卡片近似底色（亮白 97% / surfaceDark 94~97%）：算 tinted 文字的对比底。 */
+    internal const val CARD_SURFACE_LIGHT = 0xFFFFFFFF.toInt()
+    internal const val CARD_SURFACE_DARK = 0xFF16161E.toInt()
+    /** WCAG AA 普通文字阈值（与 `AppTokens.inkFor` 默认 target 一致）。 */
+    internal const val TINT_INK_TARGET = 4.5
+    /** 淡染胶囊填充 alpha（与 `WidgetChip.tintedChip` 的 36 同源）。 */
+    internal const val TINT_FILL_ALPHA = 36
 
     /** 工资 / 工时卡（4×2）的**设计高度**（dp）：**已下线**（2026-12-23 批次 2 并入
      * 今日卡）。`workCard()` 与这个常量是未注册死代码，保留到主会话清理。 */
@@ -396,13 +423,64 @@ object WidgetRenderer {
         return if (contrastRatio(white, color) >= contrastRatio(black, color)) white else black
     }
 
+    /** sRGB 通道线性混合：`fg` 以 `alpha/255` 叠在 `bg` 上（整数向下取整，Dart 护栏镜像同一算式）。 */
+    internal fun compositeOver(fg: Int, bg: Int, alpha: Int): Int {
+        fun ch(shift: Int): Int {
+            val f = (fg shr shift) and 0xFF
+            val b = (bg shr shift) and 0xFF
+            return (f * alpha + b * (255 - alpha)) / 255
+        }
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    /**
+     * **tinted 徽章 / 胶囊 / 主色文字上的字色**（批次 5）：逐字复刻 App
+     * `AppTokens.inkFor(color, background, target = 4.5)` —— 底色是 `color` 以
+     * `tintAlpha/255` 叠在卡片 `surface` 上的合成色（tinted 徽章 = 14% 淡染底），
+     * 前景 `color` 若已达 4.5:1 原样返回，否则朝黑/白（由底色明暗定方向）按 4%
+     * 一档逼近、最多到 72%，**只动明度不动色相**（与 App 日历格 / 信息胶囊同一套）。
+     * `tintAlpha = 0` 用于直接压在卡片底上的主色字（如今日卡用户备注）。
+     *
+     * 只用于今日卡的 accent / 班次色文字三处（待办徽章、已调班徽章、用户备注）与
+     * 月历「今」胶囊；其他班组胶囊仍走中性 muted（批次 5 明确边界）。
+     */
+    internal fun tintInkFor(color: Int, surface: Int, tintAlpha: Int = TINT_FILL_ALPHA): Int {
+        val bg = compositeOver(color, surface, tintAlpha)
+        if (contrastRatio(color, bg) >= TINT_INK_TARGET) return color
+        val toward = if (relLuminance(bg) > 0.5) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        var t = 0.08
+        while (t < 0.72 - 1e-9) {
+            val cand = lerpArgb(color, toward, t)
+            if (contrastRatio(cand, bg) >= TINT_INK_TARGET) return cand
+            t += 0.04
+        }
+        return lerpArgb(color, toward, 0.72)
+    }
+
+    /** 与 Flutter `Color.lerp(a, b, t)` 同式：逐通道 `floor(a + (b − a) × t + 0.5)`，alpha 保留。 */
+    private fun lerpArgb(a: Int, b: Int, t: Double): Int {
+        fun ch(shift: Int): Int {
+            val av = (a shr shift) and 0xFF
+            val bv = (b shr shift) and 0xFF
+            return kotlin.math.floor(av + (bv - av) * t + 0.5).toInt().coerceIn(0, 255)
+        }
+        return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    /** 无障碍语义模板填充：模板为空时用 fallback；把 `{key}` 替换成值。 */
+    internal fun a11yFill(template: String, fallback: String, vars: Map<String, String>): String {
+        var out = template.ifEmpty { fallback }
+        for ((k, v) in vars) out = out.replace("{$k}", v)
+        return out
+    }
+
     /**
      * 月历一格的**真实像素尺寸**，用来烤「今天」那块实心块。
      *
      * 为什么非要贴近真实尺寸：宿主是 `fitXY` 拉伸位图的，宽高比对不上时圆角会被
      * 拉成椭圆。格子的尺寸是 `GridLayout` 的 `rowWeight` 在布局期算出来的，渲染这侧
      * 拿不到 —— 所以按 `AppWidgetOptions` 给的实际 dp 反推（卡 padding 8dp×2、
-     * 标题行 28dp、周几行约 20dp、格缝 2dp×2）。
+     * 标题行 `MONTH_HEADER_DP`（批次 5 起 44dp，原 28）、周几行约 20dp、格缝 2dp×2）。
      *
      * ⚠️ **行数必须按当月真实可见行数传进来**：5 行月每行约 77dp、6 行月约 65dp
      * （差约 18%），拿固定值去反推会让其中一档明显偏矮、四角露出白卡的角尖。
@@ -412,8 +490,8 @@ object WidgetRenderer {
         val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
         val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, DEFAULT_MONTH_H_DP)
         val density = context.resources.displayMetrics.density
-        val cellW = (((wDp - 16) / 7f) - 4f) * density
-        val cellH = (((hDp - 16 - 28 - 20) / rows.toFloat()) - 4f) * density
+        val cellW = (((wDp - 2f * MONTH_PAD_DP) / 7f) - 4f) * density
+        val cellH = (((hDp - 2f * MONTH_PAD_DP - MONTH_HEADER_DP - 20) / rows.toFloat()) - 4f) * density
         return cellW.toInt().coerceAtLeast(1) to cellH.toInt().coerceAtLeast(1)
     }
 
@@ -655,7 +733,12 @@ object WidgetRenderer {
         widgetId: Int,
     ): RemoteViews {
         if (snap == null) {
-            return placeholder(context, dark = isDark(context, "system"), widgetId = widgetId)
+            return placeholder(
+                context,
+                dark = isDark(context, "system"),
+                widgetId = widgetId,
+                variant = variant,
+            )
         }
         val todayIndex = snap.indexOfToday()
         if (todayIndex < 0) {
@@ -666,6 +749,7 @@ object WidgetRenderer {
                 isDark(context, snap.themeMode),
                 widgetId = widgetId,
                 system = snap.themeMode == "system",
+                variant = variant,
             )
         }
         if (!snap.hasSchedule) return empty(context, snap, widgetId)
@@ -679,6 +763,7 @@ object WidgetRenderer {
                 isDark(context, snap.themeMode),
                 widgetId = widgetId,
                 system = snap.themeMode == "system",
+                variant = variant,
             )
         }
     }
@@ -719,6 +804,9 @@ object WidgetRenderer {
             cardBackground(system, dark),
         )
         v.setOnClickPendingIntent(R.id.wg_ws_root, launchIntent(context, rootRequestCode(widgetId)))
+        // 批次 5 无障碍：根节点语义（模板来自快照 a11y，旧快照退回 openApp / 空）。
+        val weekRootDesc = snap.a11y.weekRoot.ifEmpty { snap.a11y.openApp }
+        if (weekRootDesc.isNotEmpty()) v.setContentDescription(R.id.wg_ws_root, weekRootDesc)
 
         val inkLight = context.getColor(R.color.wg_ink_light)
         val inkNight = context.getColor(R.color.wg_ink_dark)
@@ -780,7 +868,7 @@ object WidgetRenderer {
                     // 卡自己的近白底上 —— 与月历「白卡上压块」同一个观感。
                     WidgetChip.glassBlock(
                         snap.accent, colW, colH,
-                        dpToPx(context, 12).toFloat(), dpToPx(context, 2).toFloat(),
+                        dpToPx(context, BLOCK_CORNER_DP.toInt()).toFloat(), dpToPx(context, 2).toFloat(),
                     ),
                 )
             } else {
@@ -799,6 +887,7 @@ object WidgetRenderer {
             // 周条 7 列恰好是「本周一..本周日」，所以下标直接对得上。
             // ⚠️ 今日卡那边读的是 `days[].weekday`（完整「周几」），那是另一条路。
             c.setTextViewText(R.id.wg_sc_weekday, snap.weekdays.getOrNull(col) ?: d.weekday)
+            val weekdayText = snap.weekdays.getOrNull(col) ?: d.weekday
             // 字色一律走中性 —— 块是半透明的**浅底**，`onSolidInk` 在 teal / orange 上
             // 会给白字、读不出来（与月历 `monthCard` 同一条，2026-10-15 踩过）。
             themedColor(c, R.id.wg_sc_weekday, system, dark, mutedLight, mutedNight)
@@ -850,6 +939,24 @@ object WidgetRenderer {
             applyScale(c, R.id.wg_sc_weekday, 12f, s)
             applyScale(c, R.id.wg_sc_day, 13f, s)
             applyScale(c, R.id.wg_sc_abbr, 12f, s)
+
+            // 批次 5 无障碍：每列（可点）给出「周几 + 日期 + 班次」语义，模板来自快照 a11y；
+            // 旧快照没有模板时退回「周几 日期 班次」的最简拼串。
+            val colShiftTitle = if (d.hasShift && d.resolvedShiftName.isNotEmpty()) {
+                d.resolvedShiftName
+            } else {
+                d.weekday
+            }
+            val colDesc = a11yFill(
+                snap.a11y.weekCol,
+                "$weekdayText ${d.dateShort} $colShiftTitle",
+                mapOf(
+                    "weekday" to weekdayText,
+                    "date" to d.dateShort,
+                    "shift" to colShiftTitle,
+                ),
+            )
+            v.setContentDescription(columns[col], colDesc)
 
             v.addView(columns[col], c)
         }
@@ -934,6 +1041,9 @@ object WidgetRenderer {
             pageBackground(system, dark),
         )
         v.setOnClickPendingIntent(R.id.wg_m_root, launchIntent(context, rootRequestCode(widgetId)))
+        val monthRootDesc = snap.a11y.monthRoot.ifEmpty { snap.a11y.openApp }
+        if (monthRootDesc.isNotEmpty()) v.setContentDescription(R.id.wg_m_root, monthRootDesc)
+        val cardSurface = if (dark) CARD_SURFACE_DARK else CARD_SURFACE_LIGHT
 
         val inkLight = context.getColor(R.color.wg_ink_light)
         val inkNight = context.getColor(R.color.wg_ink_dark)
@@ -980,6 +1090,44 @@ object WidgetRenderer {
         applyScale(v, R.id.wg_m_title, 16f, monthScale)
         applyScale(v, R.id.wg_m_prev, 16f, monthScale)
         applyScale(v, R.id.wg_m_next, 16f, monthScale)
+        applyScale(v, R.id.wg_m_today_text, 12f, monthScale)
+
+        // 批次 5：标题行紧凑「今 / Today」胶囊（主色淡染 + tintInkFor 字色），
+        // 点它 = `monthStepIntent(delta 0)` 回本月；外层 44×44dp 命中区（见布局）。
+        val todayLabel = snap.today
+        if (todayLabel.isNotEmpty()) {
+            val todayPxW = maxOf(
+                dpToPx(context, 44),
+                textWidthPx(context, todayLabel, 12f * monthScale, true).toInt() +
+                    dpToPx(context, 20),
+            )
+            v.setViewVisibility(R.id.wg_m_today, android.view.View.VISIBLE)
+            v.setTextViewText(R.id.wg_m_today_text, todayLabel)
+            v.setImageViewBitmap(
+                R.id.wg_m_today_bg,
+                WidgetChip.tintedChip(snap.accent, todayPxW, dpToPx(context, 24)),
+            )
+            v.setTextColor(R.id.wg_m_today_text, tintInkFor(snap.accent, cardSurface))
+        } else {
+            // 旧快照 / 异常：没有今天文案时隐藏按钮（但仍设满可见性，reapply 纪律）。
+            v.setViewVisibility(R.id.wg_m_today, android.view.View.GONE)
+        }
+        v.setOnClickPendingIntent(R.id.wg_m_today, monthStepIntent(context, widgetId, 0))
+        // 批次 5 无障碍：标题行各可点控件语义（模板来自快照 a11y）。
+        if (snap.a11y.monthPrev.isNotEmpty()) {
+            v.setContentDescription(R.id.wg_m_prev, snap.a11y.monthPrev)
+        }
+        if (snap.a11y.monthNext.isNotEmpty()) {
+            v.setContentDescription(R.id.wg_m_next, snap.a11y.monthNext)
+        }
+        if (snap.a11y.monthToday.isNotEmpty()) {
+            v.setContentDescription(R.id.wg_m_today, snap.a11y.monthToday)
+        }
+        val titleText = title?.title ?: ""
+        v.setContentDescription(
+            R.id.wg_m_title,
+            a11yFill(snap.a11y.monthTitle, titleText, mapOf("title" to titleText)),
+        )
         // **箭头永远设点击**，哪怕那一侧没得翻：`RemoteViews` 的 `reapply` 只重放
         // **新的**动作串，**没有任何办法撤掉上一次设过的点击**（与 v0.9.9 那条
         // `removeAllViews` 同源：宿主会复用已在的那棵视图树）。所以「到头了」由
@@ -1060,6 +1208,24 @@ object WidgetRenderer {
             val inMonth = date.year == firstOfMonth.year &&
                 date.monthValue == firstOfMonth.monthValue
             val isToday = epoch == todayEpoch
+            // 批次 5：周末两列（周六/周日，原生按 LocalDate.dayOfWeek 算，不改协议）
+            // 用 muted/faint 区分：日数字 muted、非今日的胶囊压到 0.85 透明度；节假日红保留。
+            val isWeekend = date.dayOfWeek.value >= 6
+            // 批次 5 无障碍：整格（可点）语义 = 日期 + 主班次名，模板来自快照 a11y；
+            // 旧快照退回「日期 班次」最简拼串。
+            val cellShift = if (d.hasShift && d.resolvedShiftName.isNotEmpty()) {
+                d.resolvedShiftName
+            } else {
+                d.weekday
+            }
+            v.setContentDescription(
+                slotIds[slot],
+                a11yFill(
+                    snap.a11y.monthCell,
+                    "${d.dateShort} $cellShift",
+                    mapOf("date" to d.dateShort, "shift" to cellShift),
+                ),
+            )
             val c = RemoteViews(context.packageName, R.layout.widget_month_cell)
 
             // ── 格子卡底（贴齐 App：白卡垫在「页面」上）──
@@ -1093,7 +1259,7 @@ object WidgetRenderer {
                         snap.accent,
                         cellW,
                         cellH,
-                        dpToPx(context, 12).toFloat(),
+                        dpToPx(context, BLOCK_CORNER_DP.toInt()).toFloat(),
                         dpToPx(context, 2).toFloat(),
                     ),
                 )
@@ -1111,15 +1277,15 @@ object WidgetRenderer {
             applyScale(c, R.id.wg_mc_day, 13f, monthScale)
             applyScale(c, R.id.wg_mc_abbr, 12f, monthScale)
             applyScale(c, R.id.wg_mc_lunar, 11f, monthScale)
-            // 三种字色：今天**不再**走 `onSolidInk` —— 半透明块是**浅底**，
-            // 而 `onSolidInk` 对 teal / orange 会给白字，白压浅底读不出来
-            // （静默：默认那颗蓝是对的，只有换到浅主色才现形）。
+            // 三种字色（批次 5）：今天格保持中性 ink 压在 accent 玻璃块上（对比度足够，
+            // 不把字改成主色）；当月工作日 ink；相邻月与周末 muted（周末 faint 区分）。
             // 字重仍然只能靠布局里的 `textStyle`：`TextView` 没有 `setTypeface(int)`，
             // 反射会在宿主进程抛 `ActionException`。
+            val useInk = (inMonth && !isWeekend) || isToday
             themedColor(
                 c, R.id.wg_mc_day, system, dark,
-                if (inMonth) inkLight else mutedLight,
-                if (inMonth) inkNight else mutedNight,
+                if (useInk) inkLight else mutedLight,
+                if (useInk) inkNight else mutedNight,
             )
 
             // 没班次就不画胶囊 —— 与 App 日历格一致（`shift == null` 时那块根本不画）。
@@ -1131,7 +1297,11 @@ object WidgetRenderer {
             c.setFloat(
                 R.id.wg_mc_pill,
                 "setAlpha",
-                if (inMonth) 1f else ADJACENT_PILL_ALPHA,
+                when {
+                    !inMonth -> ADJACENT_PILL_ALPHA
+                    isWeekend && !isToday -> 0.85f
+                    else -> 1f
+                },
             )
             // **不能**拿 `wg_empty_*` 顶上：`tintedChip` 里 `Paint.setAlpha` 会**覆盖**颜色
             // 字节自带的 alpha（fill 写死 36、stroke 写死 115），`#14000000` 会变成一条 45%
@@ -1156,12 +1326,13 @@ object WidgetRenderer {
                     ),
                 )
                 c.setTextViewText(R.id.wg_mc_abbr, abbr)
-                // 字色走中性：本月 `ink`；相邻月跟日数字一样走 `muted`（都压在白卡上、
-                // 对比度过 AA），与胶囊的视图 alpha 一起把相邻月整格退到后景。
+                // 字色走中性：与日数字同一判据 `useInk`（当月工作日 `ink`；相邻月与
+                // 周末 `muted`，都压在白卡上、对比度过 AA），与胶囊的视图 alpha 一起
+                // 把相邻月整格退到后景、周末列也一档退后（批次 5）。
                 themedColor(
                     c, R.id.wg_mc_abbr, system, dark,
-                    if (inMonth) inkLight else mutedLight,
-                    if (inMonth) inkNight else mutedNight,
+                    if (useInk) inkLight else mutedLight,
+                    if (useInk) inkNight else mutedNight,
                 )
             } else {
                 c.setViewVisibility(R.id.wg_mc_pill, android.view.View.GONE)
@@ -1181,13 +1352,8 @@ object WidgetRenderer {
 
             c.setViewVisibility(R.id.wg_mc_lunar, android.view.View.VISIBLE)
             c.setTextViewText(R.id.wg_mc_lunar, d.lunarShort)
-            // ⚠️ **今天那格走块上字，不走 `holiday` 的红字** —— 红字压在实心主色块上
-            // 读不出来。代价是**这一天看不出「是节假日」**（一个月至多一次），
-            // 可读性优先。这一条在规格的「Review Focus」里点了名。
-            // 农历的字色：**今天那格不再吃掉节假日红字**。
-            // 原先 `isToday -> onSolidInk(...)` 是为了压在实心块上读得出来，代价是
-            // 「这一天看不出是节假日」。块改回半透明（浅底）之后那条理由没有了，
-            // 红字自然回来。
+            // 农历字色（批次 5 注释校正）：今天格用的是**半透明 accent 玻璃块 + 中性 ink**，
+            // 不再有「块上字」那回事；法定节假日红字全年保留（含今天格）。
             themedColor(
                 c, R.id.wg_mc_lunar, system, dark,
                 if (d.lunarIsHoliday) holiday else mutedLight,
@@ -1388,6 +1554,7 @@ object WidgetRenderer {
         val inkNight = context.getColor(R.color.wg_ink_dark)
         val mutedLight = context.getColor(R.color.wg_muted_light)
         val mutedNight = context.getColor(R.color.wg_muted_dark)
+        val cardSurface = if (dark) CARD_SURFACE_DARK else CARD_SURFACE_LIGHT
 
         // 日期/班次/时间/色点一律取 `days[todayIndex]` 而**不是** `todayCard` ——
         // `days[]` 会被原生对表右移、永远是对的；`todayCard` 不会。
@@ -1470,7 +1637,8 @@ object WidgetRenderer {
                 WidgetChip.tintedChip(snap.accent, dpToPx(context, 84), dpToPx(context, 24)),
             )
             v.setTextViewText(R.id.wg_tc_todo_text, todoText)
-            v.setTextColor(R.id.wg_tc_todo_text, snap.accent)
+            // 批次 5（P1-3）：tinted 徽章上的主色字改按对比度选深/浅 ink（复刻 App inkFor）。
+            v.setTextColor(R.id.wg_tc_todo_text, tintInkFor(snap.accent, cardSurface))
         }
 
         // ── 2. 农历：跨天就隐藏（它是生成那天的） ──
@@ -1561,16 +1729,18 @@ object WidgetRenderer {
             v.setViewVisibility(R.id.wg_tc_adj_wrap, android.view.View.GONE)
         } else {
             v.setViewVisibility(R.id.wg_tc_adj_wrap, android.view.View.VISIBLE)
+            val adjColor = if (d.hasShift) d.color else snap.accent
             v.setImageViewBitmap(
                 R.id.wg_tc_adj_bg,
                 WidgetChip.tintedChip(
-                    if (d.hasShift) d.color else snap.accent,
+                    adjColor,
                     dpToPx(context, 96),
                     dpToPx(context, 24),
                 ),
             )
             v.setTextViewText(R.id.wg_tc_adj_text, snap.adjustedBadge)
-            v.setTextColor(R.id.wg_tc_adj_text, if (d.hasShift) d.color else snap.accent)
+            // 批次 5（P1-3）：班次色 tinted 徽章上的字色按对比度选 ink（原直接写班次色）。
+            v.setTextColor(R.id.wg_tc_adj_text, tintInkFor(adjColor, cardSurface))
         }
 
         // ── 4. 时间 ──
@@ -1598,7 +1768,8 @@ object WidgetRenderer {
         } else {
             v.setViewVisibility(R.id.wg_tc_user_note, android.view.View.VISIBLE)
             v.setTextViewText(R.id.wg_tc_user_note, d.note)
-            v.setTextColor(R.id.wg_tc_user_note, snap.accent)
+            // 批次 5（P1-3）：主色字直接压在卡片底上（无淡染底，tintAlpha = 0）。
+            v.setTextColor(R.id.wg_tc_user_note, tintInkFor(snap.accent, cardSurface, 0))
         }
 
         // ── 5. 其他班组：跨天就整行隐藏（那是生成那天的） ──
@@ -1657,10 +1828,10 @@ object WidgetRenderer {
                 )
                 chip.setTextViewText(R.id.wg_cc_text, crewText)
                 applyScale(chip, R.id.wg_cc_text, 12f, s)
-                // 文字色固定走 muted：胶囊底是 14% 淡染、卡片底近不透明，两者都够对比度。
-                // 这里**有意偏离** App 的 `AppTokens.inkFor` —— 那套「按底色算可读色」要
-                // luminance 计算，为一行 12dp 的小字在原生复刻一份不值当，而快照里也没有
-                // 现成的对比色可拿。
+                // 文字色固定走 muted（批次 5 明确边界：只改今日卡三处 accent/班次色字，
+                // 其他班组胶囊保持 muted —— 14% 淡染 + 近不透明卡片底对比度足够；
+                // 早先「复刻 inkFor 不值当」的说法已由今日卡的 `tintInkFor` 取代，
+                // 这里仍保留 muted 是产品口径而非技术限制）。
                 themedColor(chip, R.id.wg_cc_text, system, dark, mutedLight, mutedNight)
                 v.addView(crewSlots[slot], chip)
             }
@@ -1903,6 +2074,22 @@ object WidgetRenderer {
         // 点击就有一圈「看得见但不响应」的死区（4×4 下余量更明显）。这条与
         // `weekStrip` / `monthCard` / `empty` / `placeholder` 一致，见那几处的 KDoc。
         v.setOnClickPendingIntent(R.id.wg_ts_root, launchIntent(context, rootRequestCode(widgetId)))
+        // 批次 5 无障碍：根节点语义 = 「今日卡：日期 班次，点按打开…」（模板来自快照
+        // a11y；旧快照退回「日期 班次」最简拼串）。
+        val d0 = snap.days[todayIndex]
+        val shift0 = if (d0.hasShift && d0.resolvedShiftName.isNotEmpty()) {
+            d0.resolvedShiftName
+        } else {
+            d0.weekday
+        }
+        v.setContentDescription(
+            R.id.wg_ts_root,
+            a11yFill(
+                snap.a11y.todayCard,
+                "${d0.dateShort} $shift0",
+                mapOf("date" to d0.dateShort, "shift" to shift0),
+            ),
+        )
         // 先清空再填 —— 这一处塞进去的是**整棵今日卡子树**，叠起来比一格重影严重得多：
         // 槽位是个竖向 LinearLayout，多余的副本会往下排、把卡片撑出外壳后被裁掉。
         // 完整的机制说明见 `weekStrip` 那处。
@@ -1930,12 +2117,29 @@ object WidgetRenderer {
             cardBackground(system, dark),
         )
         v.setOnClickPendingIntent(R.id.wg_e_root, launchIntent(context, rootRequestCode(widgetId)))
+        // 批次 5 空态两级层级：小图标 + 标题（emptyTitle，可选）+ 说明（emptyHint）。
+        // 旧快照没有 emptyTitle → 隐藏标题，只显示提示（与原版一致）。
+        v.setImageViewResource(R.id.wg_e_icon, R.mipmap.ic_launcher)
+        val emptyTitle = snap.emptyTitle
+        if (emptyTitle.isEmpty()) {
+            v.setViewVisibility(R.id.wg_e_title, android.view.View.GONE)
+        } else {
+            v.setViewVisibility(R.id.wg_e_title, android.view.View.VISIBLE)
+            v.setTextViewText(R.id.wg_e_title, emptyTitle)
+            themedColor(
+                v, R.id.wg_e_title, system, dark,
+                context.getColor(R.color.wg_ink_light),
+                context.getColor(R.color.wg_ink_dark),
+            )
+        }
         v.setTextViewText(R.id.wg_e_hint, snap.emptyHint)
         themedColor(
             v, R.id.wg_e_hint, system, dark,
-            context.getColor(R.color.wg_ink_light),
-            context.getColor(R.color.wg_ink_dark),
+            context.getColor(R.color.wg_muted_light),
+            context.getColor(R.color.wg_muted_dark),
         )
+        val emptyDesc = if (emptyTitle.isEmpty()) snap.emptyHint else "$emptyTitle ${snap.emptyHint}"
+        if (emptyDesc.isNotBlank()) v.setContentDescription(R.id.wg_e_root, emptyDesc)
         return v
     }
 
@@ -1944,6 +2148,7 @@ object WidgetRenderer {
         dark: Boolean,
         widgetId: Int,
         system: Boolean = true,
+        variant: WidgetVariant? = null,
     ): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_placeholder)
         v.setInt(
@@ -1955,10 +2160,18 @@ object WidgetRenderer {
         // App 让它推一份下来。
         v.setOnClickPendingIntent(R.id.wg_ph_root, launchIntent(context, rootRequestCode(widgetId)))
         v.setImageViewResource(R.id.wg_ph_icon, R.mipmap.ic_launcher)
-        v.setTextViewText(
-            R.id.wg_ph_label,
-            context.applicationInfo.loadLabel(context.packageManager).toString(),
-        )
+        // 批次 5：4×1 周条（与已下线 4×2）高度紧，按 variant 隐藏应用名一行，
+        // 只留图标 + 提示；4×4 今日 / 4×5 整月保留图标 + 应用名 + 提示三行。
+        val compact = variant == WidgetVariant.WEEK_STRIP || variant == WidgetVariant.WORK
+        if (compact) {
+            v.setViewVisibility(R.id.wg_ph_label, android.view.View.GONE)
+        } else {
+            v.setViewVisibility(R.id.wg_ph_label, android.view.View.VISIBLE)
+            v.setTextViewText(
+                R.id.wg_ph_label,
+                context.applicationInfo.loadLabel(context.packageManager).toString(),
+            )
+        }
         themedColor(
             v, R.id.wg_ph_label, system, dark,
             context.getColor(R.color.wg_muted_light),
@@ -1973,6 +2186,11 @@ object WidgetRenderer {
             v, R.id.wg_ph_hint, system, dark,
             context.getColor(R.color.wg_ink_light),
             context.getColor(R.color.wg_ink_dark),
+        )
+        // 批次 5 无障碍：占位态根节点语义 = 提示文案（资源按系统语言解析）。
+        v.setContentDescription(
+            R.id.wg_ph_root,
+            context.getString(R.string.widget_placeholder_hint),
         )
         return v
     }

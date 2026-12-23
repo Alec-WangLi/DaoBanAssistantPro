@@ -1811,8 +1811,12 @@ class L10n {
       ];
   static String get guideWidgetTitle => t('桌面小组件', 'Home-screen widgets');
   static List<String> get guideWidgetDesc => [
-        t('四张固定尺寸的卡：本周条（4×1）、今日卡（4×3，底栏那张信息卡的完整版）、整月（4×5，42 格月历，标题行两边的箭头能翻前后各三个月）、工资工时卡（4×2：今日工作倒计时、本月累计工时、发薪日倒计时与可选的预计工资）',
-            'Four fixed-size cards: a week strip (4×1), a today card (4×3 — the full version of the info card at the bottom of the app), a month view (4×5, a 42-cell calendar whose title arrows step three months either way) and a pay & hours card (4×2: countdown to the end of today shift, hours this month, a payday countdown and optional estimated pay)'),
+        t('三张固定尺寸的卡：本周（4×1，一周七天班次速览）、今日（4×4，底栏信息卡的完整版，底部并入本月工时 / 发薪 / 预计工资）、整月（4×5，42 格月历，标题行两边的箭头能翻前后各三个月，中间还有「今」按钮与点月份回本月）',
+            'Three fixed-size cards: This week (4×1, a week of shifts at a glance), Today (4×4 — the full version of the info card at the bottom of the app, with hours this month / payday / estimated pay merged into its bottom block) and Month (4×5, a 42-cell calendar whose title arrows step three months either way, with a Today button and tap-the-title-to-return in the header)'),
+        t('附加排班只显示主班次，其余用「另 N 班」提示（周条还有一枚小圆点）；字号随卡片尺寸与系统字号在受控范围内自适应',
+            'Additional schedules: only the main shift is shown, with a "+N shifts" hint for the rest (and a small dot on the week strip). Type scales with the card size and system font size within controlled limits'),
+        t('在选择器里，三张卡用短名（本周 / 今日 / 整月）与简短描述，并带彩色无字矢量示意图',
+            'In the widget picker the three cards use short names (This week / Today / Month), short descriptions and colourful text-free vector previews'),
         t('放上去之后不能拉伸', 'They cannot be resized once placed'),
         t('装完新版先打开一次 App —— 卡片上的班次是上次打开 App 时算好的，不打开就还是旧样子',
             'Open the app once after an update — the shifts on the card were worked out the last time the app ran, so until then they are the old ones'),
@@ -1915,6 +1919,33 @@ class L10n {
   static String get widgetDayAfter => t('后天', 'Day after');
   static String get widgetEmptyHint =>
       t('还没有排班，点一下去设置', 'No schedule yet — tap to set up');
+  static String get widgetEmptyTitle => t('还没有排班', 'No schedule yet');
+
+  /// 今日卡里「本月班次」统计行的前缀。与工作块里的「本月工时」区分语义；
+  /// App 日历信息卡仍用 [monthTally]（「本月」/「This month」），两者不改同一处。
+  static String get widgetMonthTally => t('本月班次', 'Shifts this month');
+
+  // ── 桌面小组件 · 无障碍语义模板（批次 5，API 通过 setContentDescription） ──
+  // Kotlin 侧不许有用户可见字面量；模板里的 `{date}` / `{shift}` / `{weekday}` /
+  // `{title}` 由原生从快照已有字段填充。旧快照没有 `a11y` 对象时原生退回
+  // 「日期 + 班次」的最简拼串（仍不是中文）。
+  static String get widgetA11yOpenApp => t('打开倒班助手', 'Open Shift Assistant');
+  static String get widgetA11yWeekRoot =>
+      t('本周班次，点按打开倒班助手', 'This week\'s shifts. Tap to open Shift Assistant');
+  static String get widgetA11yWeekCol => t('{weekday} {date} {shift}',
+      '{weekday} {date} {shift}');
+  static String get widgetA11yTodayCard => t(
+      '今日卡：{date} {shift}，点按打开倒班助手',
+      'Today card: {date} {shift}. Tap to open Shift Assistant');
+  static String get widgetA11yMonthRoot =>
+      t('整月排班，点按打开倒班助手', 'Month calendar. Tap to open Shift Assistant');
+  static String get widgetA11yMonthCell => t('{date} {shift}，点按打开日历',
+      '{date} {shift}. Tap to open calendar');
+  static String get widgetA11yMonthPrev => t('上个月', 'Previous month');
+  static String get widgetA11yMonthNext => t('下个月', 'Next month');
+  static String get widgetA11yMonthToday => t('回到本月', 'Back to this month');
+  static String get widgetA11yMonthTitle => t('{title}，点按回到本月',
+      '{title}. Tap to return to this month');
 
   /// 桌面小组件推送失败、重试用尽之后弹一次（每个进程一次）。
   ///
@@ -1948,7 +1979,7 @@ class L10n {
   static String widgetExtraShifts(int n) =>
       t('另 $n 班', n == 1 ? '+1 shift' : '+$n shifts');
 
-  /// 工资工时卡上的「预计工资」整行（金额经 `formatYuan` 格式化）。
+  /// 今日卡底部工作 / 工资块上的「预计工资」整行（金额经 `formatYuan` 格式化）。
   static String widgetSalaryEstimate(int cents) => t(
       '预计工资 ${formatYuan(cents)}', 'Est. pay ${formatYuan(cents)}');
 

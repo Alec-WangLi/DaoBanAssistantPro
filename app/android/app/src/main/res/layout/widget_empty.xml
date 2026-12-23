@@ -3,7 +3,13 @@
   空表态：没有排班（`hasSchedule == false`）。**三张卡共用这一张** —— 空表本来
   也没什么可说的，三档各写一张只会长成三个样。
 
-  提示文字来自快照的 emptyHint（Dart 侧 L10n 产出）：Kotlin 侧仍然一个字面量都没有。
+  批次 5（P1-6）两级层级：小图标 + 标题（`emptyTitle`，旧快照缺省时渲染侧隐藏）
+  + 说明（`emptyHint`）。两者都来自快照（Dart 侧 L10n 产出），Kotlin 侧没有字面量。
+
+  高度账（最小可用卡片是 4×1 周条，真机渲染高约 87dp；文案两行上限）：
+    上下 padding 8×2 + 图标 18 + 标题上距 2 + 标题行盒 13×1.2≈15.6
+    + 说明上距 1 + 说明两行 11×1.2×2≈26.4 = **79dp ≤ 87dp**（余 8dp）。
+  说明限两行（英文长句在窄卡上可折行）；标题/说明都 ellipsize=end 不再溢出。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wg_e_root"
@@ -12,14 +18,36 @@
     android:orientation="vertical"
     android:gravity="center"
     android:background="@drawable/widget_card_light"
-    android:padding="16dp">
+    android:paddingLeft="12dp"
+    android:paddingRight="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <ImageView
+        android:id="@+id/wg_e_icon"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:contentDescription="@null"
+        android:src="@mipmap/ic_launcher" />
+
+    <TextView
+        android:id="@+id/wg_e_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:textSize="13dp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
 
     <TextView
         android:id="@+id/wg_e_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
         android:gravity="center"
-        android:textSize="13dp"
-        android:maxLines="3"
+        android:textSize="11dp"
+        android:maxLines="2"
         android:ellipsize="end" />
 </LinearLayout>

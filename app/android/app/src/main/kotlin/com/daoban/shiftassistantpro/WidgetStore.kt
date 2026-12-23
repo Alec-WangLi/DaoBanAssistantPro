@@ -198,6 +198,23 @@ object WidgetStore {
     )
 
     /**
+     * 无障碍语义模板（批次 5，顶层 `a11y`，可选）。旧快照没有这个键时全部为空串，
+     * 渲染侧退回「日期 + 班次」的最简拼串。Kotlin 里不写任何用户可见字面量。
+     */
+    data class A11y(
+        val openApp: String = "",
+        val weekRoot: String = "",
+        val weekCol: String = "",
+        val todayCard: String = "",
+        val monthRoot: String = "",
+        val monthCell: String = "",
+        val monthPrev: String = "",
+        val monthNext: String = "",
+        val monthToday: String = "",
+        val monthTitle: String = "",
+    )
+
+    /**
      * 一份完整的快照。
      *
      * [themeMode] 是 `"system" | "light" | "dark"` —— **模式，不是解析结果**。
@@ -216,6 +233,10 @@ object WidgetStore {
         val accent: Int,
         val hasSchedule: Boolean,
         val emptyHint: String,
+        /** 空态标题（批次 5 可选字段；旧快照缺省为空串 → 空态只显示提示）。 */
+        val emptyTitle: String,
+        /** 无障碍语义模板（批次 5 可选字段；缺省全空 → 渲染侧退回最简拼串）。 */
+        val a11y: A11y,
         /**
          * 今日卡「其他班组」那四个字（顶层 `otherCrews`）。
          *
@@ -468,11 +489,29 @@ object WidgetStore {
             )
         }
 
+        val aObj = o.optJSONObject("a11y") ?: JSONObject()
+        // optString 遇 JSON null 会返回字面 "null"（AOSP issue 13830），先 isNull 判。
+        fun optA11y(k: String): String = if (aObj.isNull(k)) "" else aObj.optString(k, "")
+        val a11y = A11y(
+            openApp = optA11y("openApp"),
+            weekRoot = optA11y("weekRoot"),
+            weekCol = optA11y("weekCol"),
+            todayCard = optA11y("todayCard"),
+            monthRoot = optA11y("monthRoot"),
+            monthCell = optA11y("monthCell"),
+            monthPrev = optA11y("monthPrev"),
+            monthNext = optA11y("monthNext"),
+            monthToday = optA11y("monthToday"),
+            monthTitle = optA11y("monthTitle"),
+        )
+
         return Snapshot(
             themeMode = o.optString("themeMode", "system"),
             accent = o.optInt("accent", 0),
             hasSchedule = o.optBoolean("hasSchedule", false),
             emptyHint = o.optString("emptyHint", ""),
+            emptyTitle = if (o.isNull("emptyTitle")) "" else o.optString("emptyTitle", ""),
+            a11y = a11y,
             otherCrews = o.optString("otherCrews", ""),
             today = labels.optString("today", ""),
             tomorrow = labels.optString("tomorrow", ""),

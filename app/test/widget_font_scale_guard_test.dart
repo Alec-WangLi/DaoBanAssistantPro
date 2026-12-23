@@ -180,6 +180,7 @@ void main() {
     'wg_m_title': (16, true),
     'wg_m_prev': (16, false),
     'wg_m_next': (16, false),
+    'wg_m_today_text': (12, true),
     'wg_m_wd1': (12, false),
     'wg_m_wd2': (12, false),
     'wg_m_wd3': (12, false),
@@ -308,7 +309,7 @@ void main() {
     expect(today.contains('applyScale(chip, R.id.wg_cc_text, 12f, s)'), true);
     final month = kt.substring(kt.indexOf('private fun monthCard('),
         kt.indexOf('private fun stripCellPx('));
-    for (final id in ['wg_m_title', 'wg_m_prev', 'wg_m_next']) {
+    for (final id in ['wg_m_title', 'wg_m_prev', 'wg_m_next', 'wg_m_today_text']) {
       expect(month.contains('applyScale(v, R.id.$id,'), true,
           reason: '月历 $id 没接入统一缩放 monthScale');
     }
@@ -321,10 +322,21 @@ void main() {
   test('纯函数不变量：由源码常量重算，任意尺寸/字号组合都不溢出、不裁字', () {
     final raw = File(ktPath).readAsStringSync();
     final kt = _stripKotlinComments(raw);
+    // 批次 5 起部分常量改为引用式（TODAY_CARD_PAD_H = 三段相加、WEEK_STRIP_PAD_H = 2f * 单边），
+    // 这里按「数字 / 标识符递归 / + 与 *」求值，仍从源码实算。
     double c(String name) {
-      final m = RegExp('const val $name = ([0-9.]+)f').firstMatch(kt);
+      final m = RegExp('const val $name = ([^\n]+)').firstMatch(kt);
       expect(m, isNotNull, reason: 'WidgetRenderer.kt 里找不到常量 $name');
-      return double.parse(m!.group(1)!);
+      double eval(String e) {
+        final plus = e.split('+');
+        if (plus.length > 1) return plus.fold(0.0, (a, b) => a + eval(b));
+        final mul = e.split('*');
+        if (mul.length > 1) return mul.fold(1.0, (a, b) => a * eval(b));
+        final t = e.trim().replaceAll('f', '');
+        return double.tryParse(t) ?? c(t);
+      }
+
+      return eval(m!.group(1)!);
     }
 
     final fMin = c('WIDGET_FONT_SCALE_MIN');
@@ -509,9 +521,10 @@ void main() {
     expect(mBig, greaterThan(1.0));
     expect(mcFix + mcSca * mBig, lessThanOrEqualTo(67 + 0.01));
     expect(monthScale(0.85, 42.5, 67), closeTo(0.9, 1e-6));
-    // 审查 nit：6 行月真机格高（options 498 → 6 行 → cellH≈68.33dp；物理推算 67.97dp）
+    // 批次 5：月历标题行 28→44dp（命中区 ≥44dp），654→6 行月 cellH 重算为
+    // `((498 − 16 − 44 − 20) / 6) − 4 = 65.67dp`；物理下界按周几行 20dp 略保守取 65.0dp。
     // 在系统字号上限 1.2 下必须留出 ≥4dp 安全余量，不够就降 s（安全余量 5dp 已计入 fixed）。
-    for (final cellH in [68.33, 67.97]) {
+    for (final cellH in [65.67, 65.0]) {
       final sBig = monthScale(2.0, 131 / 3, cellH);
       expect(sBig, lessThanOrEqualTo(1.2 + 1e-6));
       expect(sBig, greaterThan(1.0));
@@ -534,7 +547,7 @@ void main() {
         final w = weekPlan(raw, 342, ch);
         expect(w.$3, lessThanOrEqualTo(ch - wPadV + 0.01),
             reason: 'week 不变量破了：ch=$ch font=$raw');
-        final cellH = ((ch - 16 - 28 - 20) / 6) - 4;
+        final cellH = ((ch - 16 - 44 - 20) / 6) - 4;
         if (cellH > mcFix + 2) {
           final ms = monthScale(raw, 42.5, cellH);
           expect(mcFix + mcSca * ms, lessThanOrEqualTo(cellH + 0.01),

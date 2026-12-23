@@ -149,8 +149,11 @@ void main() {
         RegExp(r'applyScale\(v, R\.id\.wg_tc_user_note, 13f, s\)').hasMatch(today),
         true,
         reason: '用户备注没跟今日卡其它字一样按统一缩放 s（基准 13）');
-    expect(today.contains('R.id.wg_tc_user_note, snap.accent'), true,
-        reason: '备注文字色跟 App 信息卡一致走主色（accent）');
+    // 批次 5（P1-3）：备注字色由直接写主色改为 `tintInkFor(snap.accent, cardSurface, 0)`
+    // —— 压在卡片底（无淡染）上时按对比度把主色朝黑/白调到 AA 4.5:1。
+    expect(today.contains('R.id.wg_tc_user_note, tintInkFor(snap.accent, cardSurface, 0)'),
+        true,
+        reason: '备注文字色应走 tintInkFor(主色, 卡片底, 0)：色相保留、对比度够 AA');
 
     // 解析侧：Dart 没备注时发的是 JSON null（或旧快照没这个键）。optString(k, "")
     // 遇 JSON null 会返回字面 "null"（AOSP issue 13830），必须先 isNull 判。
@@ -360,10 +363,13 @@ void main() {
 
     final kt = _stripComments(_read(
         'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt'));
-    final m = RegExp(r'TODAY_CARD_PAD_V\s*=\s*([0-9.]+)f').firstMatch(kt);
-    expect(m, isNotNull, reason: '找不到 TODAY_CARD_PAD_V');
+    // 批次 5 起 TODAY_CARD_PAD_V 引用 TODAY_PAD_V_DP（16f），仍与 XML 对账。
+    final m = RegExp(r'TODAY_PAD_V_DP\s*=\s*([0-9.]+)f').firstMatch(kt);
+    expect(m, isNotNull, reason: '找不到 TODAY_PAD_V_DP');
     expect(double.parse(m!.group(1)!), padTop,
-        reason: 'Kotlin 的 TODAY_CARD_PAD_V 与 XML 的 paddingTop/Bottom 分岔了');
+        reason: 'Kotlin 的 TODAY_PAD_V_DP 与 XML 的 paddingTop/Bottom 分岔了');
+    expect(RegExp(r'TODAY_CARD_PAD_V\s*=\s*TODAY_PAD_V_DP').hasMatch(kt), true,
+        reason: 'TODAY_CARD_PAD_V 应引用 TODAY_PAD_V_DP');
     expect(
         RegExp(r'todayScalePlan\(\s*context\.resources\.configuration\.fontScale,\s*'
                 r'cardW,\s*cardH,\s*todoVisible,?\s*\)')
@@ -415,8 +421,8 @@ void main() {
         reason: '还留着旧的 cardH - 44f —— 改了 padding 没同步缩放可用高');
     expect(kt.contains('fitScale(cardH - 2f * TODAY_CARD_PAD_V'), false,
         reason: 'renderTodayCard 还在用旧的只按高度 fitScale');
-    expect(RegExp(r'TODAY_CARD_PAD_V\s*=\s*16f').hasMatch(kt), true,
-        reason: 'TODAY_CARD_PAD_V 应为 16（与 XML 同源）');
+    expect(RegExp(r'TODAY_PAD_V_DP\s*=\s*16f').hasMatch(kt), true,
+        reason: 'TODAY_PAD_V_DP 应为 16（与 XML 同源）');
   });
 
   test('其他班组：槽位自然宽左排，不再四个等宽', () {
