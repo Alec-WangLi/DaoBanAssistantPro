@@ -51,6 +51,14 @@ bool _isChromatic(String hex) {
   return hi - lo >= 40;
 }
 
+/// 选择器短名谓词：与期望名完全一致、无 App 长前缀、无「 · 」分隔。
+/// 真实断言与自证反例共用它 —— 放宽判据时反例也会失效被检出。
+bool _isShortName(String s, String expected) =>
+    s == expected &&
+    !s.contains('倒班助手Pro') &&
+    !s.contains('Shift Assistant Pro') &&
+    !s.contains(' · ');
+
 List<String> _vectorColors(String xml) => RegExp(r'#[0-9A-Fa-f]{6,8}')
     .allMatches(xml)
     .map((m) => m.group(0)!)
@@ -114,16 +122,18 @@ void main() {
           reason: 'manifest 没有用 $key 作对应 provider 的 label');
       expect(_str(zh, key), c.zhName, reason: '中文短名应为「${c.zhName}」');
       expect(_str(en, key), c.enName, reason: '英文短名应为「${c.enName}」');
-      for (final s in [_str(zh, key), _str(en, key)]) {
-        expect(s.contains('倒班助手Pro'), false, reason: '短名里不该再有长前缀：$s');
-        expect(s.contains('Shift Assistant Pro'), false, reason: '短名里不该再有长前缀：$s');
-        expect(s.contains(' · '), false, reason: '短名里不该再有分隔点：$s');
-      }
+      expect(_isShortName(_str(zh, key), c.zhName), true,
+          reason: '中文短名不合格（带长前缀/分隔点）：${_str(zh, key)}');
+      expect(_isShortName(_str(en, key), c.enName), true,
+          reason: '英文短名不合格（带长前缀/分隔点）：${_str(en, key)}');
     }
-    // 自证：旧长名会被同一判据拒绝（不是恒真断言）。
-    const oldName = '倒班助手Pro · 今日';
-    expect(oldName.contains('倒班助手Pro') || oldName.contains(' · '), true,
-        reason: '短名反例自证失效');
+    // 自证：旧长名走同一个谓词必须被拒（不是恒真断言）。
+    expect(_isShortName('倒班助手Pro · 今日', '今日'), false,
+        reason: '短名反例自证失效：旧长名被谓词放行');
+    expect(_isShortName('Shift Assistant Pro · Today', 'Today'), false,
+        reason: '短名反例自证失效：英文旧长名被谓词放行');
+    expect(_isShortName('今天', '今日'), false,
+        reason: '短名反例自证失效：错名被谓词放行');
     // 已下线 4×2 的死资源保留不许删，只是不得再进 manifest / info。
     expect(zh.contains('widget_work_name'), true, reason: '死资源 widget_work_name 应保留（不删文件）');
     expect(manifest.contains('.WorkWidgetProvider'), false,
@@ -200,6 +210,38 @@ void main() {
       expect(RegExp(r'<text\b', caseSensitive: false).hasMatch(v), false);
       expect(RegExp(r'android:text[A-Za-z]*\s*=').hasMatch(v), false);
     }
+
+    // 整月示意图的格数必须是合法月份：7×6 = 42 格，当月 28–31 格 + 相邻月 = 42−当月。
+    // 由矢量本身数子路径（M 命令）：当月底 = #14FFFFFF（工作日）+ #1FFFFFFF（周末），
+    // 相邻月底 = #0AFFFFFF，日数字块 = #B3F2F2F7（只有当月格有）。防画成 38 格这类非法月份。
+    final monthVec = _stripXmlComments(_res('drawable/widget_preview_month_img.xml'));
+    int subpathsOf(String fillColor) {
+      final blocks = RegExp(
+        '<path\\b[^>]*android:fillColor="$fillColor"[^>]*/>',
+        dotAll: true,
+      ).allMatches(monthVec);
+      var n = 0;
+      for (final b in blocks) {
+        final pd = RegExp(r'android:pathData="([^"]*)"', dotAll: true)
+            .firstMatch(b.group(0)!);
+        if (pd != null) n += 'M'.allMatches(pd.group(1)!).length;
+      }
+      return n;
+    }
+
+    final workday = subpathsOf('#14FFFFFF');
+    final weekend = subpathsOf('#1FFFFFFF');
+    final adjacent = subpathsOf('#0AFFFFFF');
+    final current = workday + weekend;
+    final dayBlocks = subpathsOf('#B3F2F2F7');
+    expect(workday, greaterThan(0), reason: '整月图里找不到当月工作日格（#14FFFFFF）');
+    expect(adjacent, greaterThan(0), reason: '整月图里应有相邻月淡轮廓格（#0AFFFFFF）');
+    expect(current, inInclusiveRange(28, 31),
+        reason: '整月图当月格数为 $current，不是合法月份（28–31）');
+    expect(current + adjacent, 42,
+        reason: '7×6 网格应铺满 42 格，实际 $current + $adjacent = ${current + adjacent}');
+    expect(dayBlocks, current,
+        reason: '每个当月格都应有日数字块，实际日块 $dayBlocks ≠ 当月格 $current');
   });
 
   test('previewLayout 与矢量示意图同源：只含 ImageView 引用新矢量，无旧灰白骨架/文字', () {
@@ -207,6 +249,20 @@ void main() {
       final raw = _res('layout/${c.layout}');
       final layout = _stripXmlComments(raw);
       expect(layout.contains('<ImageView'), true, reason: '${c.layout} 应直接用 ImageView 承矢量');
+      expect(layout.contains('android:scaleType="fitCenter"'), true,
+          reason: '${c.layout} 必须 fitCenter（fitXY 会把示意图拉伸变形）');
+      expect(layout.contains('android:layout_width="match_parent"'), true,
+          reason: '${c.layout} 宽应 match_parent');
+      expect(layout.contains('android:layout_height="match_parent"'), true,
+          reason: '${c.layout} 高应 match_parent');
+      // 根节点只有一个 ImageView 且自闭合：不得套 LinearLayout / 额外子节点。
+      final body = layout
+          .replaceAll(RegExp(r'<\?xml[^>]*\?>'), '')
+          .trim();
+      expect(body.startsWith('<ImageView'), true, reason: '${c.layout} 根节点必须是 ImageView');
+      expect(body.endsWith('/>'), true, reason: '${c.layout} 根节点应自闭合');
+      expect('<'.allMatches(body).length, 1,
+          reason: '${c.layout} 只能有根 ImageView 一个节点，不得嵌套布局/额外节点');
       expect(layout.contains('android:src="@drawable/${c.vector.replaceFirst('.xml', '')}"'), true,
           reason: '${c.layout} 的 src 必须指向 ${c.vector}（与 previewImage 同源）');
       expect(layout.contains('TextView'), false, reason: '${c.layout} 不得含文字节点');
