@@ -114,7 +114,7 @@
 | **已由模拟层接管** | 5 | 不再单独真机点验 | I5 冷启动（模拟器 `app_smoke_test.dart`）、C1 底栏四页（同上 + `status_bar_style_test` + 视觉 `00_home_shell`）、C2 日历（视觉 `01_calendar` + `calendar_*`/`holiday_*`）、A8 跨日/24h（`alarm_plan_test`/`shift_rotation_test`/`schedule_editor_test`）、L3 字号四档（`app_font_size_test` + 视觉 13 档 × 4 字号） |
 
 - 归类原则：**只有确有模拟层测试文件/用例托底的才进「模拟层接管」；拿不准的留在真机集**。全量映射表（编号 ↔ 分层 ↔ 覆盖测试文件）在清单 §5。
-- 自动化层边界与 2026-12-24 现状：`flutter test` 2047 条（beta；main 仍是旧基线）+ 视觉三件套 + Robolectric JVM 203 条（API 26/30/31/37 小组件 + 原生闹钟/提醒/巡检/响铃/小组件刷新链 + AlarmLegacySweep，详见 widget.md 批次 3）+ 模拟器冒烟 1 条（API 26/30/36）。**模拟器矩阵 beta push 扩容**（业务 push 跑 API 30 单档、dispatch/schedule 全档）见 [emulator-testing.md](emulator-testing.md)；main 尚无 `android-emulator.yml` / `android-jvm-tests.yml`，夜间 schedule 要等下次正式版合并才生效。
+- 自动化层边界与 2026-12-25 现状：`flutter test` 2068 条（beta；main 仍是旧基线）+ 视觉三件套 + Robolectric JVM 203 条（API 26/30/31/37 小组件 + 原生闹钟/提醒/巡检/响铃/小组件刷新链 + AlarmLegacySweep，详见 widget.md 批次 3）+ 模拟器冒烟 1 条（API 26/30/36）。**模拟器矩阵 beta push 扩容**（业务 push 跑 API 30 单档、dispatch/schedule 全档）见 [emulator-testing.md](emulator-testing.md)；main 尚无 `android-emulator.yml` / `android-jvm-tests.yml`，夜间 schedule 要等下次正式版合并才生效。
 - 原文覆盖内容备查：前置闸门（设备/包名/版本、备份、权限、日志目录）、安装/升级保留数据、首启与四页、闹钟/通知/全屏 intent/锁屏/后台/划掉进程/重启/厂商权限、桌面三张小组件、语言/深浅/字号/玻璃/触觉、备份导出恢复、检查更新与发版后核对、还原与证据归档。
 
 执行记录建议落 `work/notes/device-testing/run-YYYYMMDD-vX.Y.Z.md`（不入库；正式版可按 `docs/release/vX.Y.Z/` 归档摘要）。操作坑对应 [alarm.md](alarm.md)、[widget.md](widget.md)、[release.md](release.md)、[perf-testing.md](perf-testing.md)。
