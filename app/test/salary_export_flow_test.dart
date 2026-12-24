@@ -109,9 +109,11 @@ void main() {
       (tester) async {
     final tmp = await setUpSalary(tester);
     String? sourcePath;
+    var existedWhenCalled = false;
     mockSaveBackupFile((call) async {
       sourcePath = _argsOf(call)['sourcePath'] as String;
-      expect(File(sourcePath!).existsSync(), isTrue);
+      // 不在 handler 里 expect：_openExport 的 catch 会把 TestFailure 吞成「导出失败」。
+      existedWhenCalled = File(sourcePath!).existsSync();
       return null;
     });
 
@@ -119,6 +121,7 @@ void main() {
     await settleExport(tester, find.text(L10n.exportCancelled));
 
     expect(sourcePath, isNotNull);
+    expect(existedWhenCalled, isTrue, reason: '原生复制阶段源文件还不能被删');
     expect(File(sourcePath!).existsSync(), isFalse);
     expect(tmp.listSync(), isEmpty);
     expect(find.text(L10n.exportCancelled), findsOneWidget);
@@ -130,9 +133,11 @@ void main() {
       (tester) async {
     final tmp = await setUpSalary(tester);
     String? sourcePath;
+    var existedWhenCalled = false;
     mockSaveBackupFile((call) async {
       sourcePath = _argsOf(call)['sourcePath'] as String;
-      expect(File(sourcePath!).existsSync(), isTrue);
+      // 不在 handler 里 expect：_openExport 的 catch 会把 TestFailure 吞成「导出失败」。
+      existedWhenCalled = File(sourcePath!).existsSync();
       throw PlatformException(code: 'SAVE_BACKUP_FAILED');
     });
 
@@ -142,6 +147,7 @@ void main() {
     expect(tester.takeException(), isNull,
         reason: '_openExport 自己 catch 掉并转成失败提示');
     expect(sourcePath, isNotNull);
+    expect(existedWhenCalled, isTrue, reason: '原生复制阶段源文件还不能被删');
     expect(File(sourcePath!).existsSync(), isFalse);
     expect(tmp.listSync(), isEmpty);
     expect(find.text(L10n.exportFailed), findsOneWidget);
