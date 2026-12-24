@@ -323,42 +323,43 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     final unemployment = _parseNum('unemployment');
     final housing = _parseNum('housing');
 
+    bool rel(String key) => _fieldVisibleInTemplate(key);
     final checks = <(num?, String)>[
-      (basic, L10n.salaryBasicSalary),
-      (fixed, L10n.salaryFixedAllowance),
-      (otherAllowance, L10n.salaryOtherAllowance),
-      (bonus, L10n.salaryDefaultBonusLabel),
-      (otherAdd, L10n.salaryOtherAdd),
-      (otherDeduct, L10n.salaryOtherDeduct),
-      (night, L10n.salaryNightAmountShift),
-      (hourly, L10n.salaryHourlyRateLabel),
-      (daily, L10n.salaryDailyRateLabel),
-      (otCustom, L10n.salaryOvertimeBaseCustomLabel),
-      (socialManual, L10n.salarySocialBaseManualLabel),
-      (housingManual, L10n.salaryHousingBaseManualLabel),
-      (housingMin, L10n.salaryHousingBaseMinLabel),
-      (housingMax, L10n.salaryHousingBaseMaxLabel),
-      (socialMin, L10n.salarySocialMinLabel),
-      (socialMax, L10n.salarySocialMaxLabel),
-      (taxSpecial, L10n.salaryTaxSpecialLabel),
-      (taxOther, L10n.salaryTaxOtherLabel),
-      (taxPrior, L10n.salaryTaxPriorLabel),
-      (annuity, L10n.salaryAnnuityLabel),
-      (rateWd, L10n.salaryRateWeekday),
-      (rateRest, L10n.salaryRateRest),
-      (rateHoliday, L10n.salaryRateHoliday),
-      (dailyStdHours, L10n.salaryDailyStandardLabel),
-      (monthDays, L10n.salaryMonthPaidDaysLabel),
-      (monthStdHours, L10n.salaryMonthlyStandardLabel),
-      (breakMin, L10n.salaryBreakMinutesLabel),
-      (leaveAnnual, L10n.salaryLeaveAnnual),
-      (leavePersonal, L10n.salaryLeavePersonal),
-      (leaveSick, L10n.salaryLeaveSick),
-      (leaveOther, L10n.salaryLeaveOther),
-      (pension, L10n.salaryPensionLabel),
-      (medical, L10n.salaryMedicalLabel),
-      (unemployment, L10n.salaryUnemploymentLabel),
-      (housing, L10n.salaryHousingFundLabel),
+      if (rel('basic')) (basic, L10n.salaryBasicSalary),
+      if (rel('fixed')) (fixed, L10n.salaryFixedAllowance),
+      if (rel('otherAllowance')) (otherAllowance, L10n.salaryOtherAllowance),
+      if (rel('bonus')) (bonus, L10n.salaryDefaultBonusLabel),
+      if (rel('otherAdd')) (otherAdd, L10n.salaryOtherAdd),
+      if (rel('otherDeduct')) (otherDeduct, L10n.salaryOtherDeduct),
+      if (rel('night')) (night, L10n.salaryNightAmountShift),
+      if (rel('hourly')) (hourly, L10n.salaryHourlyRateLabel),
+      if (rel('daily')) (daily, L10n.salaryDailyRateLabel),
+      if (rel('otCustom')) (otCustom, L10n.salaryOvertimeBaseCustomLabel),
+      if (rel('socialManual')) (socialManual, L10n.salarySocialBaseManualLabel),
+      if (rel('housingManual')) (housingManual, L10n.salaryHousingBaseManualLabel),
+      if (rel('housingMin')) (housingMin, L10n.salaryHousingBaseMinLabel),
+      if (rel('housingMax')) (housingMax, L10n.salaryHousingBaseMaxLabel),
+      if (rel('socialMin')) (socialMin, L10n.salarySocialMinLabel),
+      if (rel('socialMax')) (socialMax, L10n.salarySocialMaxLabel),
+      if (rel('taxSpecial')) (taxSpecial, L10n.salaryTaxSpecialLabel),
+      if (rel('taxOther')) (taxOther, L10n.salaryTaxOtherLabel),
+      if (rel('taxPrior')) (taxPrior, L10n.salaryTaxPriorLabel),
+      if (rel('annuity')) (annuity, L10n.salaryAnnuityLabel),
+      if (rel('rateWd')) (rateWd, L10n.salaryRateWeekday),
+      if (rel('rateRest')) (rateRest, L10n.salaryRateRest),
+      if (rel('rateHoliday')) (rateHoliday, L10n.salaryRateHoliday),
+      if (rel('dailyStdHours')) (dailyStdHours, L10n.salaryDailyStandardLabel),
+      if (rel('monthDays')) (monthDays, L10n.salaryMonthPaidDaysLabel),
+      if (rel('monthStdHours')) (monthStdHours, L10n.salaryMonthlyStandardLabel),
+      if (rel('breakMin')) (breakMin, L10n.salaryBreakMinutesLabel),
+      if (rel('leaveAnnual')) (leaveAnnual, L10n.salaryLeaveAnnual),
+      if (rel('leavePersonal')) (leavePersonal, L10n.salaryLeavePersonal),
+      if (rel('leaveSick')) (leaveSick, L10n.salaryLeaveSick),
+      if (rel('leaveOther')) (leaveOther, L10n.salaryLeaveOther),
+      if (rel('pension')) (pension, L10n.salaryPensionLabel),
+      if (rel('medical')) (medical, L10n.salaryMedicalLabel),
+      if (rel('unemployment')) (unemployment, L10n.salaryUnemploymentLabel),
+      if (rel('housing')) (housing, L10n.salaryHousingFundLabel),
     ];
     for (final (v, label) in checks) {
       if (v == null) {
@@ -368,53 +369,62 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       }
     }
     final payday = _parsePayday();
-    if (payday == null) {
+    if (payday == null && rel('payday')) {
       showGlassSnack(context, L10n.salaryInvalidNumber(L10n.salaryPaydayLabel),
           icon: Icons.error_outline);
       return;
     }
-    final dailyStd = (dailyStdHours! * 60).round().clamp(60, 1440);
-    final monthStd = (monthStdHours! * 60).round().clamp(60, 744 * 60);
-    final monthDaysCenti = (monthDays! * 100).round().clamp(100, 3100);
+    final dailyStd = dailyStdHours == null
+        ? _cfg.dailyStandardMinutes
+        : (dailyStdHours * 60).round().clamp(60, 1440);
+    final monthStd = monthStdHours == null
+        ? _cfg.monthlyStandardMinutes
+        : (monthStdHours * 60).round().clamp(60, 744 * 60);
+    final monthDaysCenti = monthDays == null
+        ? _cfg.monthPaidDaysCenti
+        : (monthDays * 100).round().clamp(100, 3100);
+    int bpOf(double? pct, int fallback) => pct == null
+        ? fallback
+        : (pct * 100).round().clamp(0, 10000);
     final next = _cfg.copyWith(
       mode: _mode,
       name: _nameCtrl.text.trim(),
-      basicCents: basic,
-      fixedCents: fixed,
-      otherAllowanceCents: otherAllowance,
-      bonusCents: bonus,
-      otherAddCents: otherAdd,
-      otherDeductCents: otherDeduct,
-      nightAllowanceCents: night,
-      hourlyRateCents: hourly,
-      dailyRateCents: daily,
-      overtimeBaseCustomCents: otCustom,
-      overtimeWorkdayPercent: rateWd,
-      overtimeRestPercent: rateRest,
-      overtimeHolidayPercent: rateHoliday,
+      basicCents: basic ?? _cfg.basicCents,
+      fixedCents: fixed ?? _cfg.fixedCents,
+      otherAllowanceCents: otherAllowance ?? _cfg.otherAllowanceCents,
+      bonusCents: bonus ?? _cfg.bonusCents,
+      otherAddCents: otherAdd ?? _cfg.otherAddCents,
+      otherDeductCents: otherDeduct ?? _cfg.otherDeductCents,
+      nightAllowanceCents: night ?? _cfg.nightAllowanceCents,
+      hourlyRateCents: hourly ?? _cfg.hourlyRateCents,
+      dailyRateCents: daily ?? _cfg.dailyRateCents,
+      overtimeBaseCustomCents: otCustom ?? _cfg.overtimeBaseCustomCents,
+      overtimeWorkdayPercent: rateWd ?? _cfg.overtimeWorkdayPercent,
+      overtimeRestPercent: rateRest ?? _cfg.overtimeRestPercent,
+      overtimeHolidayPercent: rateHoliday ?? _cfg.overtimeHolidayPercent,
       dailyStandardMinutes: dailyStd,
       monthPaidDaysCenti: monthDaysCenti,
       monthlyStandardMinutes: monthStd,
-      breakMinutesPerShift: breakMin,
-      leaveAnnualPercent: leaveAnnual,
-      leavePersonalPercent: leavePersonal,
-      leaveSickPercent: leaveSick,
-      leaveOtherPercent: leaveOther,
-      socialBaseManualCents: socialManual,
-      housingBaseManualCents: housingManual,
-      housingBaseMinCents: housingMin,
-      housingBaseMaxCents: housingMax,
-      socialBaseMinCents: socialMin,
-      socialBaseMaxCents: socialMax,
-      pensionBp: (pension! * 100).round().clamp(0, 10000),
-      medicalBp: (medical! * 100).round().clamp(0, 10000),
-      unemploymentBp: (unemployment! * 100).round().clamp(0, 10000),
-      housingFundBp: (housing! * 100).round().clamp(0, 10000),
-      taxSpecialMonthlyCents: taxSpecial,
-      taxOtherMonthlyCents: taxOther,
-      taxPriorWithheldCents: taxPrior,
-      annuityCents: annuity,
-      payday: payday,
+      breakMinutesPerShift: breakMin ?? _cfg.breakMinutesPerShift,
+      leaveAnnualPercent: leaveAnnual ?? _cfg.leaveAnnualPercent,
+      leavePersonalPercent: leavePersonal ?? _cfg.leavePersonalPercent,
+      leaveSickPercent: leaveSick ?? _cfg.leaveSickPercent,
+      leaveOtherPercent: leaveOther ?? _cfg.leaveOtherPercent,
+      socialBaseManualCents: socialManual ?? _cfg.socialBaseManualCents,
+      housingBaseManualCents: housingManual ?? _cfg.housingBaseManualCents,
+      housingBaseMinCents: housingMin ?? _cfg.housingBaseMinCents,
+      housingBaseMaxCents: housingMax ?? _cfg.housingBaseMaxCents,
+      socialBaseMinCents: socialMin ?? _cfg.socialBaseMinCents,
+      socialBaseMaxCents: socialMax ?? _cfg.socialBaseMaxCents,
+      pensionBp: bpOf(pension, _cfg.pensionBp),
+      medicalBp: bpOf(medical, _cfg.medicalBp),
+      unemploymentBp: bpOf(unemployment, _cfg.unemploymentBp),
+      housingFundBp: bpOf(housing, _cfg.housingFundBp),
+      taxSpecialMonthlyCents: taxSpecial ?? _cfg.taxSpecialMonthlyCents,
+      taxOtherMonthlyCents: taxOther ?? _cfg.taxOtherMonthlyCents,
+      taxPriorWithheldCents: taxPrior ?? _cfg.taxPriorWithheldCents,
+      annuityCents: annuity ?? _cfg.annuityCents,
+      payday: payday ?? _cfg.payday,
     );
     setState(() => _saving = true);
     try {

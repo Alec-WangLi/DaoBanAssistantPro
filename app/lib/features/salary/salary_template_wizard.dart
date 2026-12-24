@@ -150,9 +150,9 @@ class _SalaryTemplateWizardScreenState
             icon: Icons.error_outline);
         return;
       }
-      final hasAmount = _template == 'timed'
-          ? hourly > 0
-          : (basic > 0 || bonus > 0);
+      // 与 `SalaryConfig.isConfigured` 对齐：月薪 / 综合 / 绩效都要有基本工资
+      // （绩效单独有值不算已配置，否则保存后工资页仍回空态）；计时要有小时时薪。
+      final hasAmount = _template == 'timed' ? hourly > 0 : basic > 0;
       if (!hasAmount) {
         showGlassSnack(context, L10n.salaryWizardFillOne,
             icon: Icons.error_outline);
@@ -172,31 +172,42 @@ class _SalaryTemplateWizardScreenState
 
   /// 用当前输入与模板拼出草稿配置（金额字段之外的旧值原样保留）。
   SalaryConfig? _draft({bool reportErrors = false}) {
-    final base = applySalaryTemplate(_base, _template,
+    final applied = applySalaryTemplate(_base, _template,
         employment: _template == 'timed'
             ? _employment
             : SalaryEmploymentType.none);
+    // 「更换模板」里重选同一模板：保留用户自己勾出来的 shownItems（否则
+    // 取消过的项会回来、自定义项与按月补扣会被隐藏）；换别的模板才用模板默认。
+    final base = _template == _base.templateId
+        ? applied.copyWith(shownItems: _base.shownItems)
+        : applied;
     final basic = _parseOptional(_basicCtrl);
     final hourly = _parseOptional(_hourlyCtrl);
     final bonus = _parseOptional(_bonusCtrl);
-    final socialBase = _parseOptional(_socialBaseCtrl);
+    final socialBaseRaw = _socialBaseCtrl.text.trim();
+    // 缴费基数输入框只在标准月薪模板里展示；其它模板只有控制器非空（旧配置
+    // 带手动基数）时才读它，避免保存时把旧的手动基数清成 0 / 改成按应发。
+    final overrideSocialBase = _template == 'standard' || socialBaseRaw.isNotEmpty;
+    final socialBase = overrideSocialBase ? _parseOptional(_socialBaseCtrl) : null;
     if (basic == null ||
         hourly == null ||
         bonus == null ||
-        socialBase == null) {
+        (overrideSocialBase && socialBase == null)) {
       if (reportErrors) {
         showGlassSnack(context, L10n.salaryWizardInvalid,
             icon: Icons.error_outline);
       }
       return null;
     }
-    var next = base.copyWith(
-      basicCents: _template == 'timed' && basic == 0 ? base.basicCents : basic,
+    final next = base.copyWith(
+      basicCents: _template == 'timed' ? base.basicCents : basic,
       hourlyRateCents: _template == 'timed' ? hourly : base.hourlyRateCents,
       bonusCents: _template == 'performance' ? bonus : base.bonusCents,
-      socialBaseManualCents: socialBase,
-      socialBaseMode:
-          socialBase > 0 ? SocialBaseMode.manual : SocialBaseMode.gross,
+      socialBaseManualCents:
+          overrideSocialBase ? socialBase : base.socialBaseManualCents,
+      socialBaseMode: overrideSocialBase
+          ? (socialBase! > 0 ? SocialBaseMode.manual : SocialBaseMode.gross)
+          : base.socialBaseMode,
       socialEnabled: _template == 'standard' ? _socialTax : null,
       taxEnabled: _template == 'standard' ? _socialTax : null,
     );
@@ -411,7 +422,10 @@ class _SalaryTemplateWizardScreenState
     return [
       Text(L10n.salaryWizardStep2Title, style: AppTokens.titleStrong),
       const SizedBox(height: AppTokens.gapHair),
-      Text(L10n.salaryWizardStep2Hint,
+      Text(
+          _template == 'timed'
+              ? L10n.salaryWizardStep2HintTimed
+              : L10n.salaryWizardStep2Hint,
           style: AppTokens.microText.copyWith(color: muted)),
       const SizedBox(height: AppTokens.spaceSm),
       GlassTile(

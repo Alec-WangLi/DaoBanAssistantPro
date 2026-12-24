@@ -8,6 +8,8 @@
 
 import 'dart:convert' show jsonDecode, jsonEncode;
 
+import 'package:characters/characters.dart';
+
 /// 「对着工资条勾项」的 12 个合法 id（顺序即规范化顺序）。
 const List<String> kSalaryItemIds = [
   'fixed',
@@ -77,8 +79,10 @@ List<SalaryCustomItem> _normalizeCustomItems(Iterable<Object?> raw) {
     if (rawLabel is! String) continue;
     var label = rawLabel.trim();
     if (label.isEmpty) continue;
-    if (label.length > kMaxSalaryCustomItemLabelChars) {
-      label = label.substring(0, kMaxSalaryCustomItemLabelChars);
+    if (label.characters.length > kMaxSalaryCustomItemLabelChars) {
+      // 按字素簇截断，别从代理对中间劈开留下半个 emoji / 生僻字。
+      label =
+          label.characters.take(kMaxSalaryCustomItemLabelChars).toString();
     }
     final rawAmount = e['amountCents'];
     // 非有限数（JSON `1e999` → Infinity）与 NaN 直接丢弃，别让 round() 抛异常

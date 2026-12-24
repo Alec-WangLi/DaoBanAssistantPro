@@ -548,4 +548,72 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
     ]);
   }
 
+  /// 模板布局下某个输入框当前是否可见 / 生效：隐藏字段（未勾项 / 高级折叠收起 /
+  /// 当前计薪方式不用）保存时跳过校验并回退旧值 —— 避免在看不见的地方报错。
+  /// 旧配置（`templateId == ''`）一律按可见处理，保持原有校验不变。
+  bool _fieldVisibleInTemplate(String key) {
+    if (_cfg.templateId.isEmpty) return true;
+    bool item(String id) =>
+        _cfg.shownItems.isEmpty || _cfg.shownItems.contains(id);
+    switch (key) {
+      case 'basic':
+        return _mode == SalaryPayMode.monthly;
+      case 'hourly':
+        return _mode == SalaryPayMode.hourly;
+      case 'daily':
+        return _mode == SalaryPayMode.daily;
+      case 'fixed':
+        return item('fixed');
+      case 'bonus':
+        return item('bonus');
+      case 'otherAllowance':
+        return item('allowance');
+      case 'night':
+        return item('night');
+      case 'otCustom':
+        return _mode == SalaryPayMode.monthly &&
+            _cfg.overtimeBaseMode == OvertimeBaseMode.custom;
+      case 'rateWd':
+      case 'rateRest':
+      case 'rateHoliday':
+        return item('overtime');
+      case 'dailyStdHours':
+      case 'monthDays':
+      case 'breakMin':
+      case 'otherAdd':
+      case 'otherDeduct':
+      case 'payday':
+        return _showAdvanced;
+      case 'monthStdHours':
+        return _showAdvanced && item('hours') && _cfg.comprehensive;
+      case 'leaveAnnual':
+      case 'leavePersonal':
+      case 'leaveSick':
+      case 'leaveOther':
+        return _showAdvanced && item('leave');
+      case 'socialManual':
+        return item('social') &&
+            _cfg.socialEnabled &&
+            _cfg.socialBaseMode == SocialBaseMode.manual;
+      case 'housingManual':
+      case 'pension':
+      case 'medical':
+      case 'unemployment':
+      case 'housing':
+        return item('social') && _cfg.socialEnabled;
+      case 'socialMin':
+      case 'socialMax':
+      case 'housingMin':
+      case 'housingMax':
+      case 'annuity':
+        return _showAdvanced && item('social') && _cfg.socialEnabled;
+      case 'taxSpecial':
+      case 'taxOther':
+      case 'taxPrior':
+        return _showAdvanced && item('tax') && _cfg.taxEnabled;
+      default:
+        return true;
+    }
+  }
+
 }

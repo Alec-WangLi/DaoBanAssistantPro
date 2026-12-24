@@ -2538,6 +2538,8 @@ class L10n {
       t('填核心金额', 'Fill in the key amounts');
   static String get salaryWizardStep2Hint =>
       t('最少填 1 项（基本工资）即可开始算', 'Just one field (basic salary) is enough to start');
+  static String get salaryWizardStep2HintTimed =>
+      t('最少填 1 项（时薪）即可开始算', 'Just one field (hourly rate) is enough to start');
   static String get salaryWizardStep3Title => t('本月预览', 'This month preview');
   static String get salaryWizardStep3Hint =>
       t('按当前排班估算，之后可在工资页对照对账', 'Estimated from your current schedule; reconcile on the pay page later');
@@ -2550,8 +2552,6 @@ class L10n {
   static String get salaryWizardApprovedHint => t(
       '综合工时须经人社部门审批；未获批请改选「标准月薪」。',
       'Comprehensive hours require official approval; pick "Standard monthly" otherwise.');
-  static String get salaryWizardNeedApproved =>
-      t('请先确认单位已获批综合工时', 'Confirm your employer is approved for comprehensive hours first');
   static String get salaryWizardNeedTemplate =>
       t('请先选择一种模板', 'Choose a template first');
   static String get salaryWizardComprehensiveHint =>
@@ -2619,6 +2619,8 @@ class L10n {
       'After-tax deductions (lodging, utilities, uniforms, insurance…): come off net pay, not taxable income');
   static String get salaryCustomEmpty =>
       t('还没有自定义项', 'No custom items yet');
+  static String salaryCustomMaxItems(int max) =>
+      t('最多 $max 条自定义项', 'Up to $max custom items');
   static String get salaryCustomEdit => t('编辑', 'Edit');
   static String get salaryCustomNameLabel => t('名称', 'Name');
   static String get salaryCustomAmountLabel =>
@@ -2649,16 +2651,6 @@ class L10n {
   static String get salaryQuickHeat => t('高温津贴', 'Heat allowance');
   static String get salaryQuickMiddle => t('中班津贴', 'Mid shift pay');
   static String get salaryQuickNurse => t('护龄津贴', 'Nurse seniority');
-  static List<String> get salaryQuickAddLabels => <String>[
-        salaryQuickPosition,
-        salaryQuickSeniority,
-        salaryQuickAttendance,
-        salaryQuickMeal,
-        salaryQuickTransport,
-        salaryQuickHeat,
-        salaryQuickMiddle,
-        salaryQuickNurse,
-      ];
 
   static String get salaryHousingBaseManualLabel =>
       t('公积金基数（留空=同社保基数）', 'Housing fund base (blank = social base)');
@@ -2672,8 +2664,8 @@ class L10n {
   static String get salaryTaxModeLabor =>
       t('劳务报酬（预扣）', 'Labor remuneration');
   static String get salaryTaxModeLaborHint => t(
-      '单次 ≤800 元不扣；超过部分按 20%–40% 预扣（年度并入综合所得）',
-      'No withholding up to CNY 800; above that 20%–40% withholding (combined annually)');
+      '按单月应发估算：单次 ≤800 元不扣；800–4000 元按（收入−800）×20%；超过 4000 元按收入×80% 后适用 20% / 30% / 40% 税率；年度并入综合所得（实际以平台 / 单位预扣为准）',
+      'Estimated per month: no withholding up to CNY 800; CNY 800–4,000 at (income − 800) × 20%; above CNY 4,000 at income × 80% taxed at 20% / 30% / 40%; combined annually (actual withholding follows the platform / employer)');
   static String get salaryYearEndTaxLabel => t('年终奖计税', 'Year-end bonus tax');
   static String get salaryYearEndTaxCombined =>
       t('并入综合所得', 'Combined income');

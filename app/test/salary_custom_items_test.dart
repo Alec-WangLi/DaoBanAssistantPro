@@ -232,6 +232,19 @@ void main() {
     expect(deducts.single.isDeduction, isTrue);
   });
 
+  test('自定义项名称按字素簇截断：第 40 个是代理对也不劈开', () {
+    final label = '${'a' * 39}😀tail';
+    final fromJson = salaryCustomItemsFromJson([
+      {'id': 'x', 'label': label, 'amountCents': 100},
+    ]);
+    expect(fromJson.single.label, '${'a' * 39}😀');
+    expect(fromJson.single.label.runes.last, 0x1F600);
+    final normalized = normalizeSalaryCustomItems([
+      SalaryCustomItem(id: 'x', label: label, amountCents: 100),
+    ]);
+    expect(normalized.single.label, '${'a' * 39}😀');
+  });
+
   test('无自定义项时输出与旧行为逐字段一致（不新增明细行）', () {
     const cfg = SalaryConfig(basicCents: 435000);
     final r = _calc(config: cfg, from: _d(2026, 1, 1), to: _d(2026, 1, 31));

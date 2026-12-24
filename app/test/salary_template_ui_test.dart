@@ -664,6 +664,204 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('向导：绩效模板只填绩效不能下一步，必须填基本工资', (tester) async {
+    final db = await _emptyDb();
+    await _pumpSalary(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-template-start')));
+    await _tap(
+        tester, find.byKey(const Key('salary-wizard-template-performance')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _enter(tester, const Key('salary-wizard-bonus'), '800');
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    expect(find.text(L10n.salaryWizardStep(2)), findsOneWidget,
+        reason: '绩效有值但基本工资为空 → 与 isConfigured 对齐，不许下一步');
+    expect(find.text(L10n.salaryWizardFillOne), findsOneWidget);
+    expect(find.byKey(const Key('salary-wizard-save')), findsNothing);
+    // 补上基本工资后可以继续。
+    await _enter(tester, const Key('salary-wizard-basic'), '4000');
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    expect(find.text(L10n.salaryWizardStep(3)), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('向导：重选同一模板保留用户勾项（shownItems 不被模板默认重置）',
+      (tester) async {
+    final customShown = [
+      for (final id in defaultShownItemsFor('standard'))
+        if (id != 'night') id,
+      'customAdd',
+    ]..sort((a, b) {
+        const order = [
+          'fixed', 'bonus', 'allowance', 'night', 'overtime', 'hours',
+          'leave', 'social', 'tax', 'customAdd', 'customDeduct', 'monthAdjust',
+        ];
+        return order.indexOf(a).compareTo(order.indexOf(b));
+      });
+    final cfg = _templateConfig('standard').copyWith(shownItems: customShown);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-template-change')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-save')));
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.templateId, 'standard');
+    expect(saved.shownItems, customShown);
+    expect(saved.basicCents, 450000);
+    await _dispose(tester);
+  });
+
+  testWidgets('向导：换到别的模板时采用新模板默认勾项', (tester) async {
+    final cfg = _templateConfig('standard')
+        .copyWith(shownItems: const ['fixed', 'bonus']);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-template-change')));
+    await _tap(
+        tester, find.byKey(const Key('salary-wizard-template-performance')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-save')));
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.templateId, 'performance');
+    expect(saved.shownItems.toSet(),
+        defaultShownItemsFor('performance').toSet());
+    await _dispose(tester);
+  });
+
+  testWidgets('向导：非标准模板不覆盖旧的手动缴费基数金额', (tester) async {
+    final cfg = _templateConfig('performance').copyWith(
+      socialBaseManualCents: 500000,
+      socialBaseMode: SocialBaseMode.gross,
+      basicCents: 450000,
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-template-change')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-save')));
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.templateId, 'performance');
+    expect(saved.socialBaseManualCents, 500000,
+        reason: '绩效模板没有缴费基数输入框，不该把旧的手动基数清成 0');
+    expect(saved.basicCents, 450000);
+    await _dispose(tester);
+  });
+
+  testWidgets('设置页：隐藏字段里的非法输入不拦保存，回退旧值', (tester) async {
+    final cfg = _templateConfig('standard');
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _enter(tester, const Key('salary-field-night'), 'abc');
+    await _tap(tester, find.byKey(const Key('salary-item-night')));
+    expect(find.byKey(const Key('salary-field-night')), findsNothing);
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsNothing,
+        reason: '隐藏字段不参与校验，保存应成功');
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.nightAllowanceCents, 2000, reason: '隐藏字段回退旧值');
+    expect(saved.shownItems.contains('night'), isFalse);
+    await _dispose(tester);
+  });
+
+  testWidgets('自定义项：编辑已有项保存（原 id 不变，名称与金额更新）',
+      (tester) async {
+    const existing = SalaryCustomItem(
+        id: 'c1', label: '岗位工资', amountCents: 60000);
+    final cfg = _templateConfig('performance')
+        .copyWith(customAddItems: const [existing]);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-custom-add-edit-c1')));
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('salary-custom-name')))
+          .controller!
+          .text,
+      '岗位工资',
+    );
+    await _enter(tester, const Key('salary-custom-name'), '岗位津贴');
+    await _enter(tester, const Key('salary-custom-amount'), '750');
+    await _tap(tester, find.byKey(const Key('salary-custom-confirm')));
+    expect(find.byKey(const Key('salary-custom-add-row-c1')), findsOneWidget);
+    expect(find.text('岗位津贴'), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.customAddItems.length, 1);
+    expect(saved.customAddItems.single.id, 'c1');
+    expect(saved.customAddItems.single.label, '岗位津贴');
+    expect(saved.customAddItems.single.amountCents, 75000);
+    await _dispose(tester);
+  });
+
+  testWidgets('自定义项：30 条上限拦下第 31 条并提示（添加按钮与快加）',
+      (tester) async {
+    final items = [
+      for (var i = 1; i <= kMaxSalaryCustomItems; i++)
+        SalaryCustomItem(id: 'c$i', label: '项目$i', amountCents: 10000),
+    ];
+    final cfg = _templateConfig('performance')
+        .copyWith(customAddItems: items);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-custom-add-add')));
+    expect(find.text(L10n.salaryCustomMaxItems(kMaxSalaryCustomItems)),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-custom-name')), findsNothing);
+    // 快加按钮在自定义列表上方，先往回滚。
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('salary-quick-position')), -300,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('salary-quick-position')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('salary-custom-name')), findsNothing,
+        reason: '快加同样受 30 条上限限制');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.customAddItems.length, kMaxSalaryCustomItems);
+    await _dispose(tester);
+  });
+
   // ── 统计页入口卡空态文案 ────────────────────────────────────────────────
 
   testWidgets('统计页工资入口卡：未配置时多一行模板入口提示', (tester) async {

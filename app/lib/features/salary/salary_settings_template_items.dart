@@ -85,6 +85,12 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
     String? presetLabel,
   }) async {
     final list = add ? _cfg.customAddItems : _cfg.customDeductItems;
+    // 领域层最多保留 30 条，超过会被静默丢弃 —— 这里先拦下并给出提示。
+    if (existing == null && list.length >= kMaxSalaryCustomItems) {
+      showGlassSnack(context, L10n.salaryCustomMaxItems(kMaxSalaryCustomItems),
+          icon: Icons.info_outline);
+      return;
+    }
     final title = existing != null
         ? (add ? L10n.salaryCustomAddEditTitle : L10n.salaryCustomDeductEditTitle)
         : (add ? L10n.salaryCustomAddNewTitle : L10n.salaryCustomDeductNewTitle);
@@ -372,8 +378,9 @@ class _CustomItemDialogState extends State<_CustomItemDialog> {
       setState(() => _error = L10n.salaryCustomNameRequired);
       return;
     }
-    if (label.length > kMaxSalaryCustomItemLabelChars) {
-      label = label.substring(0, kMaxSalaryCustomItemLabelChars);
+    if (label.characters.length > kMaxSalaryCustomItemLabelChars) {
+      // 按字素簇截断（与领域层同一口径），别劈开代理对。
+      label = label.characters.take(kMaxSalaryCustomItemLabelChars).toString();
     }
     final cents = parseYuanToCents(_amountCtrl.text);
     if (cents == null || cents <= 0) {
