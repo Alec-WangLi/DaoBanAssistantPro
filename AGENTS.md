@@ -210,9 +210,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.18(+266) 测试版**：工资页明细行与工时卡按 `shownItems` 过滤显示（`visibleSalaryLines`，隐藏不删值、不改 `result` 合计与到手；年视图同名合并两侧 itemId 不一致置 null、空态按完整行判断）；年终奖录入弹层提示按 `taxEnabled` / `yearEndTaxMode` 选文案（中英成对）；无新表无迁移；另含四批自动化测试基建（模拟器 workflow 触发扩容、工资测试 +14、Robolectric 37→203、integration_test 6 流程与多文件冒烟脚本）；beta 用例 2047 → **2068**，视觉 `+4426`。
 - **v0.15.17(+265) 测试版**：工资通用模板——`salaryConfig` 新键 `templateId`/`employmentType`/`shownItems`/`customAddItems`/`customDeductItems`/`housingBase*`/`yearEndTaxMode`/`taxMode`（容错回落默认，无新表无迁移）；`salary_templates.dart` 四模板预设（不改金额）+ `salary_items.dart`；`salary_tax.dart` 自定义加减项、公积金分基数、年终奖单独计税（`yearEndBonusTaxCents`，不进综合所得累计）、劳务报酬预扣；`salary_template_wizard.dart` 三步向导、`salary_settings_template*.dart` 模板设置页（勾项显隐保值 / 快加 / 自定义项 / 高级折叠），旧配置 `templateId==''` 布局不变；视觉 123/124；用例 1976 → **2047**，视觉 `+4426`。
 - **v0.15.16(+264) 测试版**：今日卡溢出清零（`todayScalePlan` 按逐角色行盒 + StaticLayout 折行重标，JVM 基线 29+3→0；`WidgetClock` 锚点）；响铃页横屏（`_trackHeightFor` 轨道 [84,132] + 顶部块整体 scaleDown，780×360 溢出 0）；底栏英文标签 `FittedBox(scaleDown)` 单行（200×400 溢出 0）；Android 8–11 月历卡 `setImageAlpha`；`await` 后不碰 `ref`、全新安装跳过历史闹钟盲扫；无新表无迁移，协议仍 v2；用例 1974 → **1976**。
-- **v0.15.15(+263) 测试版**：桌面小组件整改收口——三卡统一字阶 + 宽高 / 系统字号受控自适应（`todayScalePlan` / `weekScalePlan` / `monthCellScale`，fontScale 夹 [0.9,1.2]）；附加排班时周条 / 今日卡只显主班次 +「另 N 班」、桌面本月统计只计主班次（快照 `main*` 烘焙，App 信息卡口径不动）；4×2「工资工时」卡下线，工作 / 发薪 / 预计工资块并入 4×4 今日卡，6 个死文件与 `WidgetVariant.WORK` / `workCard()` 等死代码已删（`65d39b3`、`5eb557c`）；选择器短名「本周 / 今日 / 整月」+ `description` + 三张彩色无字矢量示意图 + `previewLayout` 同源；月历 44dp 标题行与「今天」按钮、周末淡一档、空态二级标题、三卡读屏 `contentDescription`（快照 `a11y` / `emptyTitle` 可选字段）、`tintInkFor` AA 对比度、桌面统计前缀改「本月班次」；无新表无迁移，协议仍 v2 只加可选字段；用例 1903 → **1974**。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

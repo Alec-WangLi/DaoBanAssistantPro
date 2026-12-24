@@ -49,6 +49,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.18\n'
+    '· 工资页明细与工时卡现在也按「我的工资条有这些项目」的勾选显示：设置页里没勾的项目在工资页不再列出，只影响显示，不删除已填金额，应发合计与预计到手仍按完整配置计算；年视图的同名合并与明细空态提示同步对齐\n'
+    '· 年终奖录入弹层的提示改为按当前计税口径显示：已选「单独计税」时写明按单独计税估算（奖金 ÷ 12 定档，不并入综合所得累计），未开启个税估算时提示「只计入应发」，不再一律显示「未按单独计税」\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.17\n'
     '· 工资设置新增「用模板快速设置（约 30 秒）」：选一种最像您工资条的模板（标准月薪 / 工厂计时 / 综合工时 / 绩效+津贴），最少只填 1 项核心金额（如基本工资或时薪）就能下一步，预览本月预计应发与到手后保存；未配置时的空态与设置页顶部都能进入，取消不改原配置\n'
     '· 工厂计时模板先选用工性质（非全日制 / 劳务派遣 / 平台零工·日结），自动带出社保与个税口径（劳务派遣缴五险一金，平台零工按劳务报酬预扣）；综合工时模板须勾选「单位已获批综合计算工时」才能继续\n'
@@ -102,15 +107,14 @@ const String _changelogZh =
     '· 年终奖个税目前暂按并入综合所得估算，打开个税时会在工资页给出提示（单独计税留待后续版本）\n'
     '· 帮助页更新 AI 填写助手说明（先填工资资料，再复制提示词和资料），并新增「奖金每月不固定 / 年终奖怎么填」与「发薪后对账」两条常见问题\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
-    '\n'
-        'v0.15.8\n'
-    '· 「AI 填写助手」更省心：提示词重写，要求 AI 只写有把握的字段、不要照抄示例默认值，并补充夜班每班金额、综合工时、加班基数、专项附加扣除等易错字段的规则与自查\n'
-    '· 解析预览改为逐项勾选（默认全选），没勾的字段保持原值；会把已有数值改成 0 或关掉的行用红字提醒确认；AI 的说明 / 假设与「和当前设置相同」的字段分块折叠，不再混进「没认出的行」\n'
-    '· 设置页的夜班 / 加班说明与帮助页的 AI 助手常见问题同步更新（建议发提示词时一并说明排班方式、本月班数、夜班班数与每班时长）\n'
-    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
             ;
 
 const String _changelogEn =
+            'v0.15.18\n'
+    '· The pay page line items and hours card now follow the same My payslip includes ticks as settings: items you unticked no longer show on the pay page; this only hides them and never deletes amounts you entered, and estimated gross and net still use your full config; the year view merge and empty state follow the same rule\n'
+    '· The year-end bonus entry sheet hint now matches your current tax setting: when Separate taxation is selected it says the bonus is estimated separately (bonus ÷ 12 picks the bracket, outside comprehensive income withholding), and when tax estimation is off it says the bonus only counts toward gross, instead of always saying it is not taxed separately\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.17\n'
     '· Pay settings gains Quick setup with a template (~30 s): pick the template closest to your payslip (Standard monthly / Factory hourly / Comprehensive hours / Performance + allowances), enter just one key amount (basic salary or hourly rate) to continue, preview the estimated gross and net for this month, then save; available from the pay empty state and the top of settings, and cancelling leaves your config untouched\n'
     '· Factory hourly asks for the employment type first (part-time / dispatch / gig - daily) and sets social insurance and tax defaults accordingly (dispatch pays social insurance and housing fund; gig income is withheld as labor remuneration); Comprehensive hours requires ticking My employer is approved for comprehensive working hours to continue\n'
@@ -163,12 +167,6 @@ const String _changelogEn =
     '· The year view gains a Yearly reconcile card: full-year estimated gross, months entered and missing, difference on entered months, plus an optional tax-app full-year income to compare against the full-year gross\n'
     '· Year-end bonus tax is currently estimated as merged into comprehensive income, with a note on the pay page when income tax is on (separate taxation comes in a later version)\n'
     '· The help page updates the AI helper answer (fill in your pay details first, then copy the prompt and details) and adds two FAQs: variable monthly bonus / year-end bonus, and reconciling after payday\n'
-    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.8\n'
-    '· The AI setup helper is easier to trust: a rewritten prompt asks the AI to output only fields it is confident about, never copy placeholder defaults from the example, and spells out the tricky fields (night allowance per shift, comprehensive hours, overtime base, special deductions) plus a self-check\n'
-    '· The preview now has a tick box per field (all ticked by default) and unticked fields keep their current value; rows that would set an existing value to 0 or turn it off show a red warning; the AI notes and the fields already matching your settings fold into their own sections instead of mixing with unrecognised lines\n'
-    '· Night allowance and overtime hints plus the AI helper FAQ are updated (send your shift pattern, shifts this month, night shifts and shift length with the prompt)\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact\n'
                 ;
 
