@@ -102,19 +102,20 @@
 - **脚本边界**：`device-tool` 不执行 `uninstall`、`pm clear`、`restore` 等破坏性命令，也不在设备侧写文件（截图走 `adb exec-out`，失败会清理半成品并返回非 0）；装包/导入备份前按第 4 节与验收清单先备份。无真机时可跑 `bash scripts/device/test-device-tool.sh`（fake-adb 自测）。
 - **主力机禁区**：不要在主力机上装性能测量包（会按 manifest 包名卸载正式包，见 [perf-testing.md](perf-testing.md)）；发版前验收优先备用机，主力机仅在先导出备份后使用。
 
-## 4. 发版前真机验收
+## 4. 发版前真机验收（2026-12-24 批次 1 分层）
 
-完整可勾选清单见 **[docs/release/DEVICE-CHECKLIST.md](../release/DEVICE-CHECKLIST.md)**，覆盖：
+完整可勾选清单见 **[docs/release/DEVICE-CHECKLIST.md](../release/DEVICE-CHECKLIST.md)**，共 48 项，按分层重排：
 
-- 前置闸门：设备/包名/版本、备份、权限、日志目录；
-- 安装/升级保留数据（同签名升级，绝不先卸载）；
-- 首启、底栏四页、日历/排班/待办；
-- 闹钟/通知/全屏 intent/锁屏/后台/划掉进程/重启/厂商权限与自启动；
-- 桌面三张小组件（添加、内容、交互、刷新、深浅/字号、重启桌面或删卡重加）；
-- 语言/深浅/字号/液态玻璃/触觉；
-- 数据备份导出与导入恢复（含闹钟重排、不弹更新日志）；
-- 检查更新三通道与发完后 `latest.json` / README 核对；
-- 还原用户数据、清理测试痕迹、证据归档。
+| 分层 | 项数 | 什么时候做 | 内容 |
+|---|---|---|---|
+| **每版真机最小集** | 17（手动 7 步 + 脚本/前置/收尾/电脑侧 10） | 每个测试版；正式版也做 | 前置闸门 P0–P5、覆盖升级 I1（含 U1 一眼）、本版改动面 C6、测试闹钟 A1/A2/A3、还原与清理 Z1/Z2、归档 Z3/Z4、发版后 U4；约 20–25 分钟 |
+| **正式版 / 低频集** | 10 | 正式版（Z=0）整组过；测试版改动对应面时提前做 | I2 全新安装、I4 单实例、A4 划掉进程、A5 强停/重启、A9 厂商保活、W1 添加三卡、W3 周条/整月交互、B1/B2 备份导出导入、U3 下载安装更新 |
+| **条件（改动面）** | 16 | 本版改动碰到对应面才做 | I3、C3、C4、C5、A6、A7、W2、W4、W5、W6、W7、L1、L2、L4、B3、U2；每项在清单里注明了已有自动化覆盖 |
+| **已由模拟层接管** | 5 | 不再单独真机点验 | I5 冷启动（模拟器 `app_smoke_test.dart`）、C1 底栏四页（同上 + `status_bar_style_test` + 视觉 `00_home_shell`）、C2 日历（视觉 `01_calendar` + `calendar_*`/`holiday_*`）、A8 跨日/24h（`alarm_plan_test`/`shift_rotation_test`/`schedule_editor_test`）、L3 字号四档（`app_font_size_test` + 视觉 13 档 × 4 字号） |
+
+- 归类原则：**只有确有模拟层测试文件/用例托底的才进「模拟层接管」；拿不准的留在真机集**。全量映射表（编号 ↔ 分层 ↔ 覆盖测试文件）在清单 §5。
+- 自动化层边界与 2026-12-24 现状：`flutter test` 2047 条（beta；main 仍是旧基线）+ 视觉三件套 + Robolectric JVM 37 条（API 26/30/31/37 小组件 + AlarmLegacySweep）+ 模拟器冒烟 1 条（API 26/30/36）。**模拟器矩阵 beta push 扩容**（业务 push 跑 API 30 单档、dispatch/schedule 全档）见 [emulator-testing.md](emulator-testing.md)；main 尚无 `android-emulator.yml` / `android-jvm-tests.yml`，夜间 schedule 要等下次正式版合并才生效。
+- 原文覆盖内容备查：前置闸门（设备/包名/版本、备份、权限、日志目录）、安装/升级保留数据、首启与四页、闹钟/通知/全屏 intent/锁屏/后台/划掉进程/重启/厂商权限、桌面三张小组件、语言/深浅/字号/玻璃/触觉、备份导出恢复、检查更新与发版后核对、还原与证据归档。
 
 执行记录建议落 `work/notes/device-testing/run-YYYYMMDD-vX.Y.Z.md`（不入库；正式版可按 `docs/release/vX.Y.Z/` 归档摘要）。操作坑对应 [alarm.md](alarm.md)、[widget.md](widget.md)、[release.md](release.md)、[perf-testing.md](perf-testing.md)。
 

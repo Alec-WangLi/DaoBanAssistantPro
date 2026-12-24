@@ -218,8 +218,9 @@ Pages 单文件上限 25 MiB，当前 APK 约 23 MiB —— 再涨约 2 MiB 就�
 
 ## 9. 发版前真机验收（2026-12-23 批次 4）
 
-- 候选包发版前按 [发版前真机验收清单](../release/DEVICE-CHECKLIST.md) 逐项勾选；**正式版必须完整过一遍**，
-  测试版触及闹钟 / 小组件 / 权限 / 原生 / 备份时同样要过。验收记录落 `work/notes/device-testing/run-*.md`，
+- 候选包发版前按 [发版前真机验收清单](../release/DEVICE-CHECKLIST.md) 分层勾选（2026-12-24 批次 1 重排）：
+  **每版最小集**（手动 7 步 + 脚本核对，约 20–25 分钟）+ 本版**改动面条件集**；**正式版（Z=0）再加跑正式版/低频集**；
+  「已由模拟层接管」的 5 项不再单独真机点验。验收记录落 `work/notes/device-testing/run-*.md`，
   正式版可把摘要放进 `docs/release/vX.Y.Z/`。
 - 手机不在身边或没有真机时的链路与云平台梯队见 [device-testing.md](device-testing.md)
   （Redmi 无线 ADB + Tailscale + scrcpy；2026-12-23 核实的云真机推荐梯队）。

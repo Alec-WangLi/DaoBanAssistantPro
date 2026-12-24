@@ -3,8 +3,9 @@ name: android-jvm-tests
 # 桌面小组件是原生 RemoteViews（不经过 Flutter），`flutter test` / `tool/visual` 都照不到。
 # v0.15.15 批次 3 的 fontScale/窄卡证据当时只能等真机（手机离线后置）；这里用
 # Robolectric 4.18.1（NATIVE 图形）+ Roborazzi 1.82.0 在 JVM 上真实 inflate/apply
-# 三张小组件，跑结构不变量护栏（WidgetJvmGuardTest）、API 26/31/37 兼容矩阵
-# （WidgetSdk*CompatTest）与截图探针（WidgetProbeTest）。详见 docs/decisions/widget.md。
+# 三张小组件，跑结构不变量护栏（WidgetJvmGuardTest）、API 26/30/31/37 兼容矩阵
+# （WidgetSdk{26,30,31,37}CompatTest）、截图探针（WidgetProbeTest）与闹钟历史清扫
+# 判定（AlarmLegacySweepTest）。详见 docs/decisions/widget.md。
 #
 # 与 android-lint.yml 同样单开 workflow：要 Android SDK + Gradle 缓存 + 约 650MB
 # Robolectric android-all，和纯 Flutter 的 ci.yml 不是一个量级。
@@ -76,7 +77,7 @@ jobs:
           key: gradle-jvm-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-jvm-${{ runner.os }}-
 
-      # Robolectric 的 android-all-instrumented（SDK 26/31/37 共约 650MB）由测试 JVM
+      # Robolectric 的 android-all-instrumented（SDK 26/30/31/37 共约 650MB）由测试 JVM
       # 自己按 `maven.repo.local` 下到 build 目录（见 app/build.gradle.kts testOptions）；
       # 缓存它，镜像不重建时省掉 650MB 下载。
       - name: Robolectric 依赖缓存
@@ -95,7 +96,8 @@ jobs:
         working-directory: app
         run: flutter build apk --config-only --debug
 
-      # 本地实测 Windows + JDK 21：22 个 JVM 用例全绿（guard 7 + compat 12 + probe 3）。
+      # 执行 37 条 JVM 用例：WidgetJvmGuardTest 11 + WidgetSdk{26,30,31,37}CompatTest 5×4=20
+      # + WidgetProbeTest 3 + AlarmLegacySweepTest 3（compat 基类 5 条被 4 个 SDK 子类继承）。
       # --max-workers=1：本机沙箱网络下并发下载曾出现 Maven 截断，单 worker 稳定；
       # 测试本身单线程跑，不影响覆盖面。
       - name: 原生小组件 JVM 测试

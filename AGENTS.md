@@ -177,6 +177,7 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
   `analyze` / `test` 全绿也照样漏了。
 - 视觉矩阵不变量（PR 必过，`ci.yml` 的 `visual-invariants` job；不动 `EXPECTED_TESTS`）：`bash tools/flutter-test.sh --no-pub tool/visual/device_matrix_test.dart tool/visual/text_fit_guard_test.dart tool/visual/visual_invariant_test.dart`；矩阵唯一来源 `app/tool/visual/device_matrix.dart`，存量缺陷基线 `known_defects.json`，像素金样仅 Linux CI（见 `docs/decisions/ui-rules.md`）。
 - 原生小组件 JVM 护栏：`cd app/android && ./gradlew :app:testDebugUnitTest --console=plain`（测试 JVM 需 JDK 21；Windows 坑 / 覆盖 / 已知缺陷见 `docs/decisions/widget.md`「无真机 JVM 渲染测试」）。
+- **真机验收分层**：`docs/release/DEVICE-CHECKLIST.md` 每版手动 7 步（20–25 分钟）+ 正式版 10 项 + 改动面 16 项；模拟层接管 5 项见 §5 映射。beta 的 `android-emulator.yml` 每次业务 push 跑 API 30；main 尚无它。
 - 构建：`flutter build apk --release --target-platform android-arm64` →
   `app/build/app/outputs/flutter-apk/app-release.apk`（arm64 单 ABI，约 23MB，仅 64 位设备）。
   分发：复制到 `dist/倒班助手Pro-vX.Y.Z.apk`，`aapt2 dump badging` 核对 versionName / versionCode / 包名。

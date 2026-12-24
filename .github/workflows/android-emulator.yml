@@ -16,15 +16,18 @@ name: android-emulator
 # 前提（少这一步模拟器必起不来）：ubuntu-latest 的 /dev/kvm 默认 crw-rw---- root:kvm、
 # runner 不在 kvm 组，必须先加 udev 规则放开到 0666（android-emulator-runner README 的标准前置）。
 #
-# 触发：
-#   · schedule —— **只在默认分支（main）生效**；beta 上不会按点跑。
-#   · push（branches: beta/main，paths 仅限本 workflow / 冒烟脚本 / integration_test/**）——
-#     GitHub 不会注册「在非默认分支上从未产生过 run」的 workflow（REST dispatch 会 404），
-#     这条路径让 workflow 一旦改动/推送就被注册并立刻跑一遍；之后才能按文件名 dispatch。
-#     业务代码提交不匹配 paths，不会触发。
+# 触发（2026-12-24 批次 1 扩容）：
+#   · schedule —— 只在默认分支生效；**main 上尚无本文件**，要等下次正式版合并后才按点跑；
+#     beta 的覆盖现在靠 push 触发。
+#   · push（branches: beta/main，paths 含业务代码 app/lib/**、app/android/**、pubspec*.yaml、
+#     integration_test/**、冒烟脚本与本 workflow）—— 每次业务推送都跑**只跑 API 30 单档**
+#     （约 6 分钟）；也顺带保证 workflow 在 beta 上被注册（REST dispatch 才不 404）。
 #   · workflow_dispatch —— 手动（REST API 按文件名 + ref；`gh workflow run` 按默认分支解析 → 404）：
 #       gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.yml/dispatches -f ref=beta
 #       只跑某些档： -F 'inputs[api_levels]=30'  或  -F 'inputs[api_levels]=26,36'
+#     不传 inputs 时跑默认全档 26,30,36。
+#   · schedule 同样跑全档 26,30,36。
+# 分档落地在 matrix 表达式：push 事件固定 '30'；其余事件用 inputs.api_levels，空则回落 '26,30,36'。
 # 本地等价（先起好模拟器并 adb devices 可见）：API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 
 on:
@@ -34,9 +37,14 @@ on:
       - '.github/workflows/android-emulator.yml'
       - 'scripts/run-emulator-smoke.sh'
       - 'app/integration_test/**'
+      - 'app/lib/**'
+      - 'app/android/**'
+      - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
   schedule:
     # 03:00 北京时间 = 19:00 UTC（前一天）；与 visual.yml 的 18:00 UTC 错开。
-    # GitHub 的 schedule 只在默认分支生效 —— beta 上不按点跑，靠 push paths / 手动 dispatch。
+    # GitHub 的 schedule 只在默认分支生效 —— main 目前还没有本文件，合入正式版前不按点跑；
+    # beta 靠 push 触发 + 手动 dispatch。
     - cron: '0 19 * * *'
   workflow_dispatch:
     inputs:
@@ -70,7 +78,8 @@ jobs:
       matrix:
         # 26 = minSdk；30 = 探针验证档；36 = 较新 API（与 targetSdk 同代）。
         # system-images;android-{26,30,36};default;x86_64 在 Google sys-img 仓库里都存在。
-        api-level: ${{ fromJSON(format('[{0}]', inputs.api_levels || '26,30,36')) }}
+        # push 只跑 API 30 单档省时（约 6 分钟）；workflow_dispatch / schedule 跑 inputs 或默认全档。
+        api-level: ${{ fromJSON(format('[{0}]', (github.event_name == 'push' && '30') || inputs.api_levels || '26,30,36')) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 

@@ -40,15 +40,17 @@ sudo udevadm trigger --name-match=kvm
 
 ## 夜间矩阵怎么跑（`.github/workflows/android-emulator.yml`）
 
-- 触发：
-  - `schedule` 每天 19:00 UTC（03:00 北京时间）—— **只在默认分支 `main` 生效**，beta 上不会按点跑。
-  - `push`（`branches: [beta, main]`，`paths` 仅 `.github/workflows/android-emulator.yml`、`scripts/run-emulator-smoke.sh`、
-    `app/integration_test/**`）—— GitHub 不会注册「在非默认分支上从未产生过 run」的 workflow（REST dispatch
-    会 404、`gh run list` 找不到；2026-12-23 实测 `ea81735` 在 beta 上就是 404）；这条路径既在模拟器基础设施改动时
-    立刻验证，也让 workflow 在 beta 上被注册，之后才能按文件名 dispatch。业务代码提交不匹配 `paths`，不会触发。
-  - `workflow_dispatch` 手动（命令见下），默认 `api_levels=26,30,36`。push/schedule 下 `inputs.api_levels` 为空，
-    矩阵表达式 `inputs.api_levels || '26,30,36'` 回落到默认三档。
-- 矩阵：`ubuntu-latest`，`api-level` 取 `26,30,36`（26 = minSdk；30 = 探针已验证档；36 = 较新 API，与 targetSdk 同代）。
+- 触发（2026-12-24 批次 1 扩容）：
+  - `schedule` 每天 19:00 UTC（03:00 北京时间）—— **只在默认分支生效**；**main 尚无 `android-emulator.yml`（也没有 `android-jvm-tests.yml`），
+    夜间 schedule 要等下次正式版（Z=0）合并进 main 才生效**。beta 的覆盖现在靠 push 触发 + 手动 dispatch。
+  - `push`（`branches: [beta, main]`，`paths`：本 workflow、`scripts/run-emulator-smoke.sh`、`app/integration_test/**`、
+    `app/lib/**`、`app/android/**`、`app/pubspec.yaml`、`app/pubspec.lock`）—— 每次业务代码推送都会触发；**push 事件只跑 API 30 单档**
+    （约 6 分钟，省算力），`workflow_dispatch` / `schedule` 跑 26,30,36 全档。这条路径同时让 workflow 在 beta 上被注册
+    （GitHub 不会注册「在非默认分支上从未产生过 run」的 workflow，2026-12-23 实测 `ea81735` 在 beta 上 dispatch 曾 404）。
+  - `workflow_dispatch` 手动（命令见下），默认 `api_levels=26,30,36`。矩阵表达式按事件分档：
+    `(github.event_name == 'push' && '30') || inputs.api_levels || '26,30,36'` —— push 固定 `'30'`；dispatch 用输入值；
+    schedule 下 `inputs.api_levels` 为空，回落默认三档。
+- 矩阵：`ubuntu-latest`，push 为 `30` 单档，dispatch/schedule 默认 `26,30,36`（26 = minSdk；30 = 探针已验证档；36 = 较新 API，与 targetSdk 同代）。
   镜像 `system-images;android-{26,30,36};default;x86_64` 都已核在 Google sys-img 仓库里；每档一个 job，`fail-fast: false`。
 - 流程：checkout → JDK 17 → `sdkmanager` 补 `platforms;android-37.0` / `build-tools;36.0.0` → Flutter 3.47.2
   → pub / sqlite3 原生库 / gradle 缓存 → `flutter pub get` → **`python3 ../scripts/prefetch_sqlite3_native.py linux-x64 android-x64`**
@@ -59,7 +61,8 @@ sudo udevadm trigger --name-match=kvm
   `x86_64` / boot timeout 420 / `disable-linux-hw-accel: 'false'`）→ 其 `script` 调
   `bash scripts/run-emulator-smoke.sh`（脚本开头即 `mkdir -p "$out"`）→ `if: always()` 上传 artifact。
 - 一次 job 的典型耗时：环境 + 镜像下载 + 启动约 3–5 分钟，Gradle 构建（两次：预授权 APK + 集成测试入口 APK，
-  第二次增量）+ 装包 + 测试约 6–12 分钟；job `timeout-minutes: 40`，脚本里 `flutter test` 另有 `timeout 900`。
+  第二次增量）+ 装包 + 测试约 6–12 分钟（保守上界）；2026-12-23 实测一轮三档并行 **6 分 33 秒**（run 51360880457，
+  单档约 5m42s–6m10s，其中构建 APK 约 2.5 分钟、模拟器启动+测试约 2 分钟、测试本身 5 秒）。job `timeout-minutes: 40`，脚本里 `flutter test` 另有 `timeout 900`。
 - **x86_64 原生库开关**：仓库默认只打 `arm64-v8a`（`app/android/app/build.gradle.kts` 的 `ndk.abiFilters` +
   `packaging.jniLibs.excludes` 剔除 `x86_64`）。模拟器是 x86_64，所以 CI 只在本次工作区的 `gradle.properties`
   追加 `emulatorAbi=x86_64`（不提交），`build.gradle.kts` 读到后把 x86_64 加进 `ndk.abiFilters`、不再剔除
@@ -132,7 +135,10 @@ API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 ## 已知限制与未验证项
 
 - 本层只跑 **1 条冒烟**（冷启动 + 底栏切换）；闹钟真实响铃、通知权限弹窗交互、桌面小组件在真桌面的渲染、
-  排班/待办/工资页的深层交互都不在这里 —— 别把它当端到端全量回归。
+  排班/待办/工资页的深层交互都不在这里 —— 别把它当端到端全量回归。integration_test 扩容（约 5 条流程 + 脚本参数化）列为「减少真机依赖」批次 4，尚未落地。
+- **分支错位**：main 上目前没有 `android-emulator.yml` 与 `android-jvm-tests.yml`（main 只有 ci / visual / android-lint），
+  所以 schedule 尚未按点跑过；夜间 schedule 要等下次正式版合并才生效。beta 现在的自动覆盖靠**每次业务 push 触发 API 30 单档**；
+  合并进 main 后 push main 也会触发（paths 相同，API 30 单档）。2026-12-24 扩容后的 Actions 实跑尚未验证（本批不 push）。
 - 预授权方案依赖「`adb install -r` 更新安装保留运行时权限与 appops」这一 Android 更新语义（`flutter test`
   会自己再 `-r` 重装一次集成测试入口 APK）—— **2026-12-23 首跑验证**：API 36 `+1: All tests passed!`（5s），
   API 30 也过了预装/预授权阶段（失败在 App 自身两处，见下节），API 26 首跑卡在构建期 sqlite3 下载 403（非 App）。
