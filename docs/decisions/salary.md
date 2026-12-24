@@ -195,3 +195,15 @@
   - 归属：`fixed`→固定补贴；`bonus`→奖金行；`allowance`→其他月度补贴；`night`→夜班津贴；`overtime`→加班各明细行（综合 / 工作日 / 休息日 / 法定，时薪日薪制同）；`leave`→请假扣款；`social`→社保 / 公积金 / 企业年金；`tax`→个人所得税 / 年终奖个税；`customAdd`→自定义加项行；`customDeduct`→自定义减项行；`monthAdjust`→补发 / 补扣；`hours`→工时概览卡（卡内无明细行）。**不受勾项控制（`itemId` null）**：基本工资 / 时薪日薪主行 / 计件工序 / 年终奖收入行 / 其他加项 / 其他扣项 / 工时卡内各行（与设置页一致：这些不在 12 个勾项里）。`combineSalaryResults` 合并时两侧 `itemId` 一致才保留，不一致或一侧为 null 则置 null（同名自定义项与系统行合并后不被捆到某一勾项，年视图同样过滤）。导出、桌面小组件、计算口径未动。
   - 测试：`salary_template_ui_test` +3（隐藏 / 旧配置全显 / 重勾恢复且应发到手不变 / hours 卡显隐 / 过滤后零行显示空态文案且保留合计）、`salary_calc_test` +2（12 id 映射 + 过滤 + 年视图合并；同名自定义项合并 itemId 置 null）。
 - **年终奖弹层提示按配置选**：`l10n.dart` 新增 `salaryYearEndSheetHintSeparate`（单独计税：奖金 ÷ 12 定档）与 `salaryYearEndSheetHintNoTax`（未开个税只计入应发），`combined` 保留原 `salaryYearEndSheetHint`；`salary_bonus_sheets.dart` 的 `_hint` 按 `taxEnabled` / `yearEndTaxMode` 选。中英成对。测试：`salary_reconcile_sheet_test` +2（中英各覆盖并入 / 单独 / 未开个税）。
+
+## 2026-12-24 减少真机依赖 · 批次 2：工资自动化测试补缺
+
+- **缺口与新增用例（+14，单测 2054 → 2068）**：
+  - 向导第 2 步社保 / 个税开关与第 3 步到手预览（`salary_template_actions_test` +2）：默认开 → `salary-wizard-preview-net` 有数且不等于应发；关掉 → 无扣款不渲染到手行、保存 `socialEnabled=false` / `taxEnabled=false`。
+  - 常见项快加 8 项逐个点开 → 弹窗名称预填对应文案 → 填金额 → `salary-custom-add-row-cN` 出现 → 保存 `customAddItems` 长度 8 且名称 / id / 金额顺序一致（同文件 +1）。
+  - 模板布局切计薪方式与加班基数三选（同文件 +3）：月薪 ↔ 时薪字段互斥、回切恢复、时薪保存落盘；`salary-ot-base-plus` → `overtimeBaseMode=basicPlusFixed`；`salary-ot-base-custom` → 出现 `salary-field-otCustom` 并落 `custom` + 金额。
+  - 导出端到端 mock（`salary_export_flow_test` +3）：不经真系统保存面板，mock `plugins.flutter.io/path_provider` 与 `com.daoban.shiftassistantpro/settings` 的 `saveBackupFile`；断言入参 method / mime=`text/csv` / name / `sourcePath` 此刻存在且原始字节以 BOM 开头（Dart `utf8.decode` 会吞 BOM，须看字节）、CSV 含表头 / 姓名 / 基本工资 / 应发合计；返回 uri → 「已生成 CSV · 行数」、返回 null → 取消、抛 `PlatformException` → 失败；三态临时文件都被 `BackupIo.saveTempFile` 的 finally 删掉。**通道 handler 内不要放 `expect`**（`_openExport` 的 catch 会把 TestFailure 吞成导出失败提示），断言放在 handler 外。
+  - 软键盘 viewInsets（`salary_view_insets_test` +4）：`tester.view.viewInsets = FakeViewPadding(bottom: 300)`（DPR=1 → 300dp），覆盖补记工时 / 计件记一笔 / 本月奖金 / 发薪后对账四个底栏，0 与 300 两次 pump 断言输入框与确认按钮全局 rect 底边在键盘线（700）上下两侧。静态注入，覆盖不了真实 IME 动画 / 候选词 / 厂商差异。
+  - 组件级黄金链路（`salary_e2e_flow_test` +1）：内存 Drift + Mock SharedPreferences + 通道 mock：空态 → 向导保存 → 工资页应发 / 到手与预览一致且有基本工资明细 → 导出 mock 校验 CSV → 拆掉 ProviderScope 重 pump 后配置与数字不变。重 pump 代表界面冷启动，不是进程被杀后的平台层重启。
+- **helper 复用**：`app/test/support/salary_test_support.dart` 抽出 `emptyDb/blankDb/seededDb`、`pumpSalary/pumpSettings`、`tapSalary/enterSalary/disposeSalary`、`templateConfig/salaryPageConfig/inSalaryLines` 及导出 mock（`mockTempDirectory/mockSaveBackupFile/clearExportMocks/settleExport`）；`app/test/support/plugin_channels.dart` 的 `stubPluginChannels` 扩 `overrides` 并加 `stubPluginChannel`（页面 helper 会在 pump 时重置通道，导出 mock 须在其后注册）。原 `salary_template_ui_test` 改为复用同一份 helper，无产品代码改动、无新表无迁移、视觉工装未动。
+

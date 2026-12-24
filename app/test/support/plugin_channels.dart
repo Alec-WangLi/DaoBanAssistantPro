@@ -23,15 +23,39 @@ const List<String> kStubbedChannels = <String>[
   'com.daoban.shiftassistantpro/settings',
 ];
 
+/// 按通道覆盖的假实现：key = 通道名，value = 该通道的 handler。
+typedef PluginChannelHandler = Future<Object?> Function(MethodCall call);
+
 /// 装一次即可，登记在 `TestDefaultBinaryMessengerBinding` 上，整个用例有效。
 ///
 /// **必须在 `testWidgets` 体里调**（要 binding 已初始化）—— 放 `setUpAll` 里
 /// 有些顺序下 binding 还没起来。
-void stubPluginChannels() {
+///
+/// [overrides] 按通道名替换默认的恒 null 桩（例：导出用例要让
+/// `com.daoban.shiftassistantpro/settings` 的 `saveBackupFile` 返回结果）；
+/// 不在 [kStubbedChannels] 里的通道（如 `plugins.flutter.io/path_provider`）
+/// 只有显式给了 override 才挂桩。注意：页面 helper 内部会以无参方式再调一次
+/// 本函数把通道重置成恒 null —— 需要接管某通道的用例请在 pump 之后用
+/// [stubPluginChannel] 覆盖。
+void stubPluginChannels({
+  Map<String, PluginChannelHandler> overrides = const <String,
+      PluginChannelHandler>{},
+}) {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   for (final name in kStubbedChannels) {
     messenger.setMockMethodCallHandler(
-        MethodChannel(name), (call) async => null);
+        MethodChannel(name), overrides[name] ?? (call) async => null);
   }
+  for (final entry in overrides.entries) {
+    if (kStubbedChannels.contains(entry.key)) continue;
+    messenger.setMockMethodCallHandler(
+        MethodChannel(entry.key), entry.value);
+  }
+}
+
+/// 在页面已挂好空桩之后接管单个通道（或传 null 撤销 mock）。
+void stubPluginChannel(String name, PluginChannelHandler? handler) {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(MethodChannel(name), handler);
 }
