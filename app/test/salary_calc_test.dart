@@ -1502,4 +1502,54 @@ void main() {
     expect(visibleSalaryLines(merged.lines, const ['fixed'])
         .any((l) => l.label == L10n.salaryLineFixed), isTrue);
   });
+
+  test('年视图合并：同名自定义项与系统行 itemId 不一致时置 null（全显），相同则保留',
+      () {
+    final cfg = _base.copyWith(
+      bonusCents: 50000,
+      customAddItems: [
+        SalaryCustomItem(
+            id: 'c1', label: L10n.salaryLineBonus, amountCents: 60000),
+      ],
+    );
+    final withCustom = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work8())),
+    );
+    // 同月内两条同名「奖金」：系统 bonus 行 + 自定义 customAdd 行。
+    final sameMonth = withCustom.lines
+        .where((l) => l.label == L10n.salaryLineBonus)
+        .map((l) => l.itemId)
+        .toSet();
+    expect(sameMonth, {'bonus', 'customAdd'});
+
+    final merged = combineSalaryResults([withCustom, withCustom]);
+    final bonusLine =
+        merged.lines.singleWhere((l) => l.label == L10n.salaryLineBonus);
+    expect(bonusLine.itemId, isNull,
+        reason: '两侧归属不一致 → 不受任何勾项控制（全显），不把两行捆绑到一项');
+    expect(bonusLine.amountCents, 2 * (50000 + 60000),
+        reason: '合并金额照常相加');
+    expect(visibleSalaryLines(merged.lines, const ['bonus']),
+        contains(bonusLine));
+    expect(visibleSalaryLines(merged.lines, const ['customAdd']),
+        contains(bonusLine));
+
+    // 既有行为不回归：两侧 itemId 相同（普通奖金行）合并后仍保留归属。
+    final plain = _calc(
+      config: _base.copyWith(bonusCents: 50000),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work8())),
+    );
+    final mergedPlain = combineSalaryResults([plain, plain]);
+    final plainBonus = mergedPlain.lines
+        .singleWhere((l) => l.label == L10n.salaryLineBonus);
+    expect(plainBonus.itemId, 'bonus');
+    expect(plainBonus.amountCents, 100000);
+    expect(visibleSalaryLines(mergedPlain.lines, const ['tax']),
+        isNot(contains(plainBonus)));
+  });
 }

@@ -172,8 +172,8 @@ class SalaryWarningsCard extends StatelessWidget {
 
 /// 明细卡：逐项金额与说明 + 应发合计 / 预计到手。
 ///
-/// [shownItems] 只过滤显示哪些明细行（`visibleSalaryLines`）；合计与到手仍按
-/// 完整的 [result]，所以隐藏某项不会改变任何金额。
+/// [shownItems] 只过滤显示哪些明细行（`visibleSalaryLines`）；过滤后没有可显示
+/// 的行时显示空态文案。合计与到手仍按完整的 [result]，所以隐藏某项不会改变任何金额。
 class SalaryLinesCard extends StatelessWidget {
   const SalaryLinesCard({
     super.key,
@@ -190,8 +190,7 @@ class SalaryLinesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final muted = AppTokens.inkMuted(context);
-    final allLines = result.lines;
-    final lines = visibleSalaryLines(allLines, shownItems);
+    final lines = visibleSalaryLines(result.lines, shownItems);
     return GlassTile(
       padding: const EdgeInsets.all(AppTokens.spaceLg),
       child: Column(
@@ -203,7 +202,7 @@ class SalaryLinesCard extends StatelessWidget {
             iconColor: primary,
           ),
           const SizedBox(height: AppTokens.spaceSm),
-          if (allLines.isEmpty)
+          if (lines.isEmpty)
             Text(L10n.salaryEmptyPeriod,
                 style: AppTokens.microText.copyWith(color: muted))
           else

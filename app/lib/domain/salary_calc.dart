@@ -649,7 +649,9 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
           amountCents: cur.amountCents + l.amountCents,
           detail: cur.detail == l.detail ? cur.detail : null,
           isDeduction: l.isDeduction,
-          itemId: l.itemId ?? cur.itemId,
+          // 两侧归属一致才保留；不一致或一侧不受控 → null（全显）。
+          // 否则同名自定义项与系统行合并后会被捆到某一个勾项上。
+          itemId: cur.itemId == l.itemId ? cur.itemId : null,
         );
       }
     }

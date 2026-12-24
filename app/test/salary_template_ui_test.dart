@@ -572,6 +572,41 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('工资页勾项：过滤后零行时明细卡显示空态文案，合计行仍在',
+      (tester) async {
+    // 计件模式：只有一条奖金行（itemId bonus），没有计件记录；勾项里没勾 bonus
+    // → 过滤后没有任何明细行，应显示空态文案而不是「标题下零行」。
+    final cfg = const SalaryConfig(
+      mode: SalaryPayMode.piece,
+      name: '张三',
+      bonusCents: 50000,
+      templateId: 'standard',
+      shownItems: ['tax'],
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSalary(tester, db, size: const Size(420, 3400));
+    expect(find.byType(SalaryLinesCard), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(SalaryLinesCard),
+            matching: find.text(L10n.salaryEmptyPeriod)),
+        findsOneWidget);
+    expect(find.text(L10n.salaryLineBonus), findsNothing);
+    expect(find.byKey(const Key('salary-gross-row')), findsOneWidget);
+    // 过滤只影响显示：应发合计仍是奖金 500 元。
+    expect(
+        find.descendant(
+            of: find.byType(SalaryLinesCard),
+            matching: find.text(formatYuan(50000))),
+        findsWidgets);
+    await _dispose(tester);
+  });
+
   testWidgets('工资页勾项：只勾 hours 以外的项时工时卡隐藏，勾回 hours 恢复',
       (tester) async {
     final withoutHours = _salaryPageConfig(['social', 'tax', 'overtime']);
