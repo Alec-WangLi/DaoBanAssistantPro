@@ -274,7 +274,9 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
                   (v) => _setState(
                       () => _cfg = _cfg.copyWith(holidayTotalMode: v))),
             ],
-            if (_itemShown('social')) ...[
+            // 与旧设置页一致：社保 / 个税开关关掉时不渲染基数上下限、年金与
+            // 专项附加等字段，避免「看得见却拦不住保存」或「看不见却报错」。
+            if (_itemShown('social') && _cfg.socialEnabled) ...[
               const SizedBox(height: AppTokens.spaceSm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +302,7 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
               ),
               _yuanField('annuity', L10n.salaryAnnuityLabel),
             ],
-            if (_itemShown('tax')) ...[
+            if (_itemShown('tax') && _cfg.taxEnabled) ...[
               const SizedBox(height: AppTokens.spaceSm),
               _yuanField('taxSpecial', L10n.salaryTaxSpecialLabel),
               _yuanField('taxOther', L10n.salaryTaxOtherLabel),

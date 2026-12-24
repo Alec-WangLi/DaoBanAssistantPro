@@ -789,6 +789,118 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('高级设置：开关关掉不渲染对应字段，可见字段非法输入照常拦下',
+      (tester) async {
+    final cfg = applySalaryTemplate(const SalaryConfig(), 'timed',
+            employment: SalaryEmploymentType.partTime)
+        .copyWith(
+      name: '张三',
+      hourlyRateCents: 3000,
+      socialEnabled: false,
+      taxEnabled: true,
+    );
+    final initialJson = jsonEncode(cfg.toJson());
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: initialJson,
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-advanced-toggle')));
+    // 社保开关关着：基数上下限 / 年金不渲染；个税开着：专项附加可见。
+    expect(find.byKey(const Key('salary-field-socialMin')), findsNothing);
+    expect(find.byKey(const Key('salary-field-annuity')), findsNothing);
+    expect(find.byKey(const Key('salary-field-taxSpecial')), findsOneWidget);
+    await _enter(tester, const Key('salary-field-taxSpecial'), 'abc');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsOneWidget,
+        reason: '可见字段非法输入应拦下保存');
+    expect(find.text(L10n.salaryInvalidNumber(L10n.salaryTaxSpecialLabel)),
+        findsOneWidget);
+    final sp = await SharedPreferences.getInstance();
+    expect(sp.getString(kSalaryConfigKey), initialJson);
+    await _dispose(tester);
+  });
+
+  testWidgets('向导：timed 与 comprehensive 模板保留旧的手动缴费基数金额 / 口径',
+      (tester) async {
+    final timedCfg = applySalaryTemplate(const SalaryConfig(), 'timed',
+            employment: SalaryEmploymentType.dispatch)
+        .copyWith(
+      hourlyRateCents: 3000,
+      socialBaseManualCents: 500000,
+      socialBaseMode: SocialBaseMode.gross,
+    );
+    final comprehensiveCfg =
+        applySalaryTemplate(const SalaryConfig(), 'comprehensive').copyWith(
+      basicCents: 450000,
+      socialBaseManualCents: 500000,
+      socialBaseMode: SocialBaseMode.gross,
+    );
+    for (final (cfg, needsApproval) in [
+      (timedCfg, false),
+      (comprehensiveCfg, true),
+    ]) {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        kSupporterUnlockedKey: true,
+        kSalaryEnabledKey: true,
+        kSalaryConfigKey: jsonEncode(cfg.toJson()),
+      });
+      final db = await _emptyDb();
+      await _pumpSettings(tester, db);
+      await _tap(tester, find.byKey(const Key('salary-template-change')));
+      if (needsApproval) {
+        await _tap(tester, find.byKey(const Key('salary-wizard-approved')));
+      }
+      await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+      await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+      await _tap(tester, find.byKey(const Key('salary-wizard-save')));
+      final sp = await SharedPreferences.getInstance();
+      final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+      expect(saved.templateId, cfg.templateId);
+      expect(saved.socialBaseManualCents, 500000,
+          reason: '${cfg.templateId} 模板不覆盖旧的手动基数金额');
+      expect(saved.socialBaseMode, SocialBaseMode.manual,
+          reason: '模板结构性默认仍是手动基数');
+      await _dispose(tester);
+    }
+  });
+
+  testWidgets('向导：标准月薪的缴费基数输入框非空时按新值保存', (tester) async {
+    final cfg = _templateConfig('standard').copyWith(
+      socialBaseManualCents: 500000,
+      socialBaseMode: SocialBaseMode.manual,
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(cfg.toJson()),
+    });
+    final db = await _emptyDb();
+    await _pumpSettings(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-template-change')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const Key('salary-wizard-social-base')))
+          .controller!
+          .text,
+      '5000',
+      reason: '旧配置的手动基数要带进向导',
+    );
+    await _enter(tester, const Key('salary-wizard-social-base'), '6000');
+    await _tap(tester, find.byKey(const Key('salary-wizard-next')));
+    await _tap(tester, find.byKey(const Key('salary-wizard-save')));
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.templateId, 'standard');
+    expect(saved.socialBaseManualCents, 600000);
+    expect(saved.socialBaseMode, SocialBaseMode.manual);
+    await _dispose(tester);
+  });
+
   testWidgets('自定义项：编辑已有项保存（原 id 不变，名称与金额更新）',
       (tester) async {
     const existing = SalaryCustomItem(
