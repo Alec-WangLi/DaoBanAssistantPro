@@ -21,6 +21,7 @@ import 'package:shiftassistantpro/domain/salary_model.dart';
 import 'package:shiftassistantpro/domain/salary_templates.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/profile/supporter_store.dart';
+import 'package:shiftassistantpro/features/salary/salary_cards.dart';
 import 'package:shiftassistantpro/features/salary/salary_entry_card.dart';
 import 'package:shiftassistantpro/features/salary/salary_screen.dart';
 import 'package:shiftassistantpro/features/salary/salary_settings_screen.dart';
@@ -69,9 +70,10 @@ Future<AppDatabase> _seededDb() async {
   return db;
 }
 
-Future<void> _pumpSalary(WidgetTester tester, AppDatabase db) async {
+Future<void> _pumpSalary(WidgetTester tester, AppDatabase db,
+    {Size size = const Size(420, 2400)}) async {
   stubPluginChannels();
-  tester.view.physicalSize = const Size(420, 2400);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -165,6 +167,29 @@ SalaryConfig _templateConfig(
     taxEnabled: true,
   );
 }
+
+/// 工资页勾项显隐用的配置（金额全为虚构）：含 12 个勾项里的多数明细行 +
+/// 不受勾项控制的核心行（基本工资 / 年终奖收入 / 其他加项扣项）。
+SalaryConfig _salaryPageConfig(List<String> shownItems) =>
+    _templateConfig('standard').copyWith(
+      otherAllowanceCents: 10000,
+      otherAddCents: 5000,
+      otherDeductCents: 4000,
+      annuityCents: 5000,
+      monthAdjustments: const {202610: 20000},
+      yearEndBonuses: const {202610: 12000},
+      customAddItems: const [
+        SalaryCustomItem(id: 'c1', label: '岗位工资', amountCents: 60000),
+      ],
+      customDeductItems: const [
+        SalaryCustomItem(id: 'c1', label: '住宿费', amountCents: 15000),
+      ],
+      shownItems: shownItems,
+    );
+
+/// 只在「工资明细」卡里找文本（避免和同名卡片行如「年终奖」混淆）。
+Finder _inLines(String text) => find.descendant(
+    of: find.byType(SalaryLinesCard), matching: find.text(text));
 
 void main() {
   useFixedNow();
@@ -456,6 +481,120 @@ void main() {
     await _tap(tester, find.byKey(const Key('salary-item-fixed')));
     expect(find.text(L10n.salaryItemsKeepOne), findsOneWidget);
     expect(find.byKey(const Key('salary-field-fixed')), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  // ── 工资页按勾项显示明细（v0.15.18 修复真机缺陷 1）──────────────────────
+
+  testWidgets('工资页勾项：未勾的明细行 / 工时分区不渲染，应发到手不变且金额保值',
+      (tester) async {
+    // 勾了：奖金、夜班、加班、请假、社保、个税；没勾：固定补贴、月度补贴、工时、
+    // 自定义加 / 减项、按月补发补扣。
+    final hiddenShown = ['bonus', 'night', 'overtime', 'leave', 'social', 'tax'];
+    final hiddenCfg = _salaryPageConfig(hiddenShown);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(hiddenCfg.toJson()),
+    });
+    var db = await _seededDb();
+    await _pumpSalary(tester, db, size: const Size(420, 3400));
+
+    // 未勾项对应的明细行不出现。
+    expect(_inLines(L10n.salaryLineFixed), findsNothing);
+    expect(_inLines(L10n.salaryLineOtherAllowance), findsNothing);
+    expect(_inLines('岗位工资'), findsNothing);
+    expect(_inLines('住宿费'), findsNothing);
+    expect(_inLines(L10n.salaryLineBackPay), findsNothing);
+    // 工时概览分区随 hours 勾项隐藏。
+    expect(find.text(L10n.salaryHoursOverview), findsNothing);
+    // 已勾项与不受勾项控制的行照常显示。
+    expect(_inLines(L10n.salaryLineBasic), findsOneWidget);
+    expect(_inLines(L10n.salaryLineBonus), findsOneWidget);
+    expect(_inLines(L10n.salaryLineSocial), findsOneWidget);
+    expect(_inLines(L10n.salaryLineTax), findsOneWidget);
+    expect(_inLines(L10n.salaryLineYearEndBonus), findsOneWidget);
+    expect(_inLines(L10n.salaryLineOtherAdd), findsOneWidget);
+    expect(_inLines(L10n.salaryLineOtherDeduct), findsOneWidget);
+    final hiddenGross =
+        tester.widget<Text>(find.byKey(const Key('salary-gross'))).data!;
+    final hiddenNet =
+        tester.widget<Text>(find.byKey(const Key('salary-net'))).data!;
+    expect(hiddenGross, isNotEmpty);
+    expect(hiddenNet, isNotEmpty);
+    // 隐藏只影响显示：配置里的金额没被清掉。
+    var sp = await SharedPreferences.getInstance();
+    final afterView = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(afterView.fixedCents, 30000);
+    expect(afterView.otherAllowanceCents, 10000);
+    expect(afterView.customAddItems.single.amountCents, 60000);
+    expect(afterView.customDeductItems.single.amountCents, 15000);
+    expect(afterView.monthAdjustments, {202610: 20000});
+    await _dispose(tester);
+
+    // 旧配置（shownItems 空 = 全部显示）：同样的金额全部行都出现，应发 / 到手一致。
+    final allCfg = _salaryPageConfig(const []);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(allCfg.toJson()),
+    });
+    db = await _seededDb();
+    await _pumpSalary(tester, db, size: const Size(420, 3400));
+    expect(_inLines(L10n.salaryLineFixed), findsOneWidget);
+    expect(_inLines(L10n.salaryLineOtherAllowance), findsOneWidget);
+    expect(_inLines('岗位工资'), findsOneWidget);
+    expect(_inLines('住宿费'), findsOneWidget);
+    expect(_inLines(L10n.salaryLineBackPay), findsOneWidget);
+    expect(find.text(L10n.salaryHoursOverview), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('salary-gross'))).data,
+        hiddenGross, reason: '隐藏不改变应发');
+    expect(tester.widget<Text>(find.byKey(const Key('salary-net'))).data,
+        hiddenNet, reason: '隐藏不改变到手');
+    await _dispose(tester);
+
+    // 重勾「固定补贴」后恢复显示；其余未勾项仍隐藏，金额不变。
+    final reShownCfg = _salaryPageConfig([...hiddenShown, 'fixed']);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(reShownCfg.toJson()),
+    });
+    db = await _seededDb();
+    await _pumpSalary(tester, db, size: const Size(420, 3400));
+    expect(_inLines(L10n.salaryLineFixed), findsOneWidget);
+    expect(_inLines('岗位工资'), findsNothing);
+    expect(find.text(L10n.salaryHoursOverview), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const Key('salary-gross'))).data,
+        hiddenGross);
+    sp = await SharedPreferences.getInstance();
+    expect(parseSalaryConfig(sp.getString(kSalaryConfigKey)).fixedCents, 30000);
+    await _dispose(tester);
+  });
+
+  testWidgets('工资页勾项：只勾 hours 以外的项时工时卡隐藏，勾回 hours 恢复',
+      (tester) async {
+    final withoutHours = _salaryPageConfig(['social', 'tax', 'overtime']);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(withoutHours.toJson()),
+    });
+    var db = await _seededDb();
+    await _pumpSalary(tester, db, size: const Size(420, 3400));
+    expect(find.text(L10n.salaryHoursOverview), findsNothing);
+    expect(_inLines(L10n.salaryLineSocial), findsOneWidget);
+    await _dispose(tester);
+
+    final withHours = _salaryPageConfig(['social', 'tax', 'overtime', 'hours']);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(withHours.toJson()),
+    });
+    db = await _seededDb();
+    await _pumpSalary(tester, db, size: const Size(420, 3400));
+    expect(find.text(L10n.salaryHoursOverview), findsOneWidget);
     await _dispose(tester);
   });
 

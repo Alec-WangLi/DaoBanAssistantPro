@@ -28,6 +28,7 @@ class SalaryLine {
     required this.amountCents,
     this.detail,
     this.isDeduction = false,
+    this.itemId,
   });
 
   final String label;
@@ -37,20 +38,41 @@ class SalaryLine {
   /// 是否减项（界面用它决定符号与颜色）。
   final bool isDeduction;
 
+  /// 归属的工资条勾项 id（`kSalaryItemIds` 里的一项）；null = 不受勾项控制
+  /// （基本工资 / 时薪日薪主行 / 计件工序 / 年终奖收入 / 其他加项扣项 / 工时行）。
+  /// 只给工资页按 `shownItems` 过滤显示用，金额与合计不读它。
+  final String? itemId;
+
   @override
   bool operator ==(Object other) =>
       other is SalaryLine &&
       other.label == label &&
       other.amountCents == amountCents &&
       other.detail == detail &&
-      other.isDeduction == isDeduction;
+      other.isDeduction == isDeduction &&
+      other.itemId == itemId;
 
   @override
-  int get hashCode => Object.hash(label, amountCents, detail, isDeduction);
+  int get hashCode => Object.hash(label, amountCents, detail, isDeduction, itemId);
 
   @override
   String toString() => 'SalaryLine($label, $amountCents)';
 }
+
+/// 按勾项过滤工资页要显示的明细行：只影响显示，不改金额、应发 / 到手合计。
+/// `shownItems` 为空（旧配置 / 未设勾项）= 全部显示；`itemId == null` 的行始终显示。
+List<SalaryLine> visibleSalaryLines(
+    List<SalaryLine> lines, List<String> shownItems) {
+  if (shownItems.isEmpty) return lines;
+  return <SalaryLine>[
+    for (final l in lines)
+      if (l.itemId == null || shownItems.contains(l.itemId)) l,
+  ];
+}
+
+/// 该勾项在当前配置下是否显示（`shownItems` 空 = 旧配置全部显示）。
+bool salaryItemShown(List<String> shownItems, String id) =>
+    shownItems.isEmpty || shownItems.contains(id);
 
 /// 按天覆盖：用户手动指定某天的日期性质（键 = `dayNumber`）。
 typedef SalaryDayOverrides = Map<int, SalaryDayKind>;

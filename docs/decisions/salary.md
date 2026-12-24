@@ -186,3 +186,12 @@
 - **复核 nit 修复**：高级设置里的社保基数上下限 / 年金按 `_cfg.socialEnabled`、专项附加 / 其他税前扣除 / 此前已预扣按 `_cfg.taxEnabled` 渲染（与旧设置页及 `_fieldVisibleInTemplate` 对齐，不再出现「可见却不校验」）；补 timed / comprehensive / 标准月薪基数输入非空三条向导用例与「开关关掉不渲染、可见字段非法输入拦下」用例。
 - **测试**：新 `salary_template_ui_test.dart` 27 条（4 模板 + 工厂计时三用工性质配置 JSON、综合工时未获批拦下、最少 1 项、绩效不能只填绩效、取消 / 返回不改配置、预览与无排班提示、旧配置布局与入口卡、勾项显隐保值、至少留一项、重选同模板保值 / 换模板用默认、非标准模板及 timed / comprehensive 保留手动基数、标准月薪基数输入非空按新值、隐藏字段不拦保存、高级设置按开关渲染与可见字段校验、快加 + 自定义增删与编辑保存、空名 / 0 金额拦下、30 条上限、新字段保存、AI 应用保留新字段、恢复默认复位、更换模板取消、入口卡空态文案）；`salary_custom_items_test` +1（名称代理对 / 字素簇截断）；单测 2019 → 2036（批次 2）→ **2047**（审查修复 +8 + 复核 nit +3）；`ci.yml` 同步；既有 salary 用例全部原样通过。
 - **视觉工装**：新增 `123_salary_template_wizard`（向导选模板步，预选标准月薪）与 `124_salary_settings_template`（模板设置页；`screenExtraPrefs` 注入带 templateId / shownItems / 自定义项的虚构样本）；`visualScrollDown` 420 / 760。
+
+## 2026-12-24 真机补验修复：工资页勾项显隐 + 年终奖弹层提示
+
+真机报告 `work/notes/device-test-v0.15.17-report.md` §3 两条缺陷（v0.15.17 之后修复，未升版本）：
+
+- **工资页按 `shownItems` 过滤明细行**：`SalaryLine` 新增可选 `itemId`（`domain/salary_model.dart`），各行创建处标注归属的 12 个勾项 id 之一；`visibleSalaryLines(lines, shownItems)` 只过滤显示 —— `shownItems` 空（旧配置）全显示，`itemId == null` 的行不受控，金额 / 应发 / 到手仍按完整 `result`（隐藏不清值、不改数）。`SalaryLinesCard` 传 `config.shownItems`；`SalaryHoursCard` 整卡随 `hours` 勾项（`salaryItemShown`）。
+  - 归属：`fixed`→固定补贴；`bonus`→奖金行；`allowance`→其他月度补贴；`night`→夜班津贴；`overtime`→加班各明细行（综合 / 工作日 / 休息日 / 法定，时薪日薪制同）；`leave`→请假扣款；`social`→社保 / 公积金 / 企业年金；`tax`→个人所得税 / 年终奖个税；`customAdd`→自定义加项行；`customDeduct`→自定义减项行；`monthAdjust`→补发 / 补扣；`hours`→工时概览卡（卡内无明细行）。**不受勾项控制（`itemId` null）**：基本工资 / 时薪日薪主行 / 计件工序 / 年终奖收入行 / 其他加项 / 其他扣项 / 工时卡内各行（与设置页一致：这些不在 12 个勾项里）。`combineSalaryResults` 合并时保留 `itemId`（年视图同样过滤）。导出、桌面小组件、计算口径未动。
+  - 测试：`salary_template_ui_test` +2（隐藏 / 旧配置全显 / 重勾恢复且应发到手不变 / hours 卡显隐）、`salary_calc_test` +1（12 id 映射 + 过滤 + 年视图合并）。
+- **年终奖弹层提示按配置选**：`l10n.dart` 新增 `salaryYearEndSheetHintSeparate`（单独计税：奖金 ÷ 12 定档）与 `salaryYearEndSheetHintNoTax`（未开个税只计入应发），`combined` 保留原 `salaryYearEndSheetHint`；`salary_bonus_sheets.dart` 的 `_hint` 按 `taxEnabled` / `yearEndTaxMode` 选。中英成对。测试：`salary_reconcile_sheet_test` +2（中英各覆盖并入 / 单独 / 未开个税）。

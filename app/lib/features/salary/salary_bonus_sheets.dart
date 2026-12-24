@@ -231,6 +231,16 @@ class _SalaryYearEndBonusSheetState extends State<_SalaryYearEndBonusSheet> {
 
   int get _monthKey => widget.year * 100 + widget.month;
 
+  /// 提示按当前配置选：没开个税不估算个税；开了个税时随「年终奖计税」口径
+  /// （并入综合所得保留原提示、单独计税写明已按单独计税）。
+  String get _hint {
+    final cfg = widget.config;
+    if (!cfg.taxEnabled) return L10n.salaryYearEndSheetHintNoTax;
+    return cfg.yearEndTaxMode == YearEndBonusTaxMode.separate
+        ? L10n.salaryYearEndSheetHintSeparate
+        : L10n.salaryYearEndSheetHint;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -293,7 +303,7 @@ class _SalaryYearEndBonusSheetState extends State<_SalaryYearEndBonusSheet> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(L10n.salaryYearEndSheetHint,
+                      Text(_hint,
                           style: AppTokens.microText.copyWith(color: muted)),
                       const SizedBox(height: AppTokens.spaceMd),
                       GlassField(

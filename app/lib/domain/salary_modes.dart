@@ -26,6 +26,7 @@ void addBonusLine(SalaryConfig config, SalaryDraft draft) {
     label: L10n.salaryLineBonus,
     amountCents: bonus.cents,
     detail: bonus.overridden ? L10n.salaryLineBonusOverrideDetail : null,
+    itemId: 'bonus',
   ));
 }
 
@@ -44,13 +45,15 @@ void addNightAndAllowances(
               formatYuan(config.nightAllowanceCents))
           : L10n.salaryNightDetailShift(
               draft.nightShifts, formatYuan(config.nightAllowanceCents)),
+      itemId: 'night',
     ));
   }
   if (config.otherAllowanceCents > 0) {
     draft.allowanceCents += config.otherAllowanceCents;
     draft.lines.add(SalaryLine(
         label: L10n.salaryLineOtherAllowance,
-        amountCents: config.otherAllowanceCents));
+        amountCents: config.otherAllowanceCents,
+        itemId: 'allowance'));
   }
   if (config.otherAddCents > 0) {
     draft.lines.add(SalaryLine(
@@ -138,7 +141,9 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
   }
   if (config.fixedCents > 0) {
     draft.lines.add(SalaryLine(
-        label: L10n.salaryLineFixed, amountCents: config.fixedCents));
+        label: L10n.salaryLineFixed,
+        amountCents: config.fixedCents,
+        itemId: 'fixed'));
   }
   draft.workDays = workDays;
   draft.normalWorkedMinutes = normal;
@@ -166,6 +171,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
         amountCents: pay,
         detail: L10n.salaryOvertimeDetail(
             excess, formatYuan(hourly), wdPct),
+        itemId: 'overtime',
       ));
     }
     if (hdMin > 0 && holidayPct > 0) {
@@ -176,6 +182,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
         amountCents: hdPay,
         detail: L10n.salaryOvertimeDetail(
             hdMin, formatYuan(hourly), holidayPct),
+        itemId: 'overtime',
       ));
     }
     draft.variableCents = pay;
@@ -209,6 +216,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
         label: L10n.salaryLineOvertimeWorkday,
         amountCents: p,
         detail: L10n.salaryOvertimeDetail(wdMin, formatYuan(hourly), wdPct),
+        itemId: 'overtime',
       ));
     }
     if (rdMin > 0) {
@@ -218,6 +226,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
         label: L10n.salaryLineOvertimeRest,
         amountCents: p,
         detail: L10n.salaryOvertimeDetail(rdMin, formatYuan(hourly), rdPct),
+        itemId: 'overtime',
       ));
     }
     if (hdMin > 0 && holidayPct > 0) {
@@ -227,6 +236,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
         label: L10n.salaryLineOvertimeHoliday,
         amountCents: p,
         detail: L10n.salaryOvertimeDetail(hdMin, formatYuan(hourly), holidayPct),
+        itemId: 'overtime',
       ));
     }
     draft.variableCents = pay;
@@ -257,6 +267,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
       amountCents: leaveDeduct,
       detail: L10n.salaryLeaveDetail(draft.leaveMinutes),
       isDeduction: true,
+      itemId: 'leave',
     ));
   }
 
@@ -451,6 +462,7 @@ void fillDailySalary(
           rate * wdMin * config.overtimeWorkdayPercent, std * 100),
       detail: L10n.salaryOvertimeDetail(
           wdMin, formatYuan(hourly), config.overtimeWorkdayPercent),
+      itemId: 'overtime',
     ));
   }
   if (hdDays > 0) {
@@ -461,6 +473,7 @@ void fillDailySalary(
         amountCents: salaryRoundDiv(rate * hdDays * extraPct, 100),
         detail: L10n.salaryDailyHolidayDetail(
             hdDays, formatYuan(rate), holidayPct),
+        itemId: 'overtime',
       ));
     }
   }

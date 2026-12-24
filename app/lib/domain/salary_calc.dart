@@ -473,7 +473,8 @@ SalaryResult _salaryPiece({
     draft.allowanceCents += config.otherAllowanceCents;
     draft.lines.add(SalaryLine(
         label: L10n.salaryLineOtherAllowance,
-        amountCents: config.otherAllowanceCents));
+        amountCents: config.otherAllowanceCents,
+        itemId: 'allowance'));
   }
   if (config.otherAddCents > 0) {
     draft.lines.add(SalaryLine(
@@ -648,6 +649,7 @@ SalaryResult combineSalaryResults(List<SalaryResult> parts) {
           amountCents: cur.amountCents + l.amountCents,
           detail: cur.detail == l.detail ? cur.detail : null,
           isDeduction: l.isDeduction,
+          itemId: l.itemId ?? cur.itemId,
         );
       }
     }

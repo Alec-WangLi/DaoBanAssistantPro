@@ -341,6 +341,84 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('年终奖弹层提示：并入 / 单独 / 未开个税按当前配置显示，单独计税不再说「未按单独计税」',
+      (tester) async {
+    // 并入综合所得（默认，开个税）：原提示保留。
+    await _open(tester, (context) async {
+      await showSalaryYearEndBonusSheet(context,
+          year: 2026,
+          month: 10,
+          config: const SalaryConfig(taxEnabled: true));
+    });
+    expect(find.text(L10n.salaryYearEndSheetHint), findsOneWidget);
+    expect(find.textContaining('未按单独计税'), findsOneWidget);
+    await _dispose(tester);
+
+    // 开个税 + 单独计税：说明已按单独计税，不再出现「未按单独计税」。
+    await _open(tester, (context) async {
+      await showSalaryYearEndBonusSheet(context,
+          year: 2026,
+          month: 10,
+          config: const SalaryConfig(
+              taxEnabled: true, yearEndTaxMode: YearEndBonusTaxMode.separate));
+    });
+    expect(find.text(L10n.salaryYearEndSheetHintSeparate), findsOneWidget);
+    expect(find.text(L10n.salaryYearEndSheetHint), findsNothing);
+    expect(find.textContaining('未按单独计税'), findsNothing);
+    expect(find.textContaining('单独计税'), findsOneWidget);
+    await _dispose(tester);
+
+    // 单独计税但没开个税：单独计税不生效，提示如实说未开启个税估算。
+    await _open(tester, (context) async {
+      await showSalaryYearEndBonusSheet(context,
+          year: 2026,
+          month: 10,
+          config: const SalaryConfig(
+              taxEnabled: false, yearEndTaxMode: YearEndBonusTaxMode.separate));
+    });
+    expect(find.text(L10n.salaryYearEndSheetHintNoTax), findsOneWidget);
+    expect(find.textContaining('单独计税'), findsNothing);
+    await _dispose(tester);
+  });
+
+  testWidgets('年终奖弹层提示（英文）：并入 / 单独 / 未开个税各自准确',
+      (tester) async {
+    addTearDown(() => L10n.locale = 'zh');
+    L10n.locale = 'en';
+    await _open(tester, (context) async {
+      await showSalaryYearEndBonusSheet(context,
+          year: 2026,
+          month: 10,
+          config: const SalaryConfig(taxEnabled: true));
+    });
+    expect(find.text(L10n.salaryYearEndSheetHint), findsOneWidget);
+    expect(find.textContaining('not taxed separately'), findsOneWidget);
+    await _dispose(tester);
+
+    await _open(tester, (context) async {
+      await showSalaryYearEndBonusSheet(context,
+          year: 2026,
+          month: 10,
+          config: const SalaryConfig(
+              taxEnabled: true, yearEndTaxMode: YearEndBonusTaxMode.separate));
+    });
+    expect(find.text(L10n.salaryYearEndSheetHintSeparate), findsOneWidget);
+    expect(find.textContaining('not taxed separately'), findsNothing);
+    expect(find.textContaining('estimated separately'), findsOneWidget);
+    await _dispose(tester);
+
+    await _open(tester, (context) async {
+      await showSalaryYearEndBonusSheet(context,
+          year: 2026,
+          month: 10,
+          config: const SalaryConfig(
+              taxEnabled: false, yearEndTaxMode: YearEndBonusTaxMode.separate));
+    });
+    expect(find.text(L10n.salaryYearEndSheetHintNoTax), findsOneWidget);
+    expect(find.textContaining('separate'), findsNothing);
+    await _dispose(tester);
+  });
+
   testWidgets('全年收入弹层：录入 / 清除 / 非法拦下', (tester) async {
     AnnualBox box = AnnualBox();
     await _open(tester, (context) async {

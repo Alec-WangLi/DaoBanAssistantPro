@@ -297,17 +297,21 @@ SalaryResult finishSalary({
   var customAddTotal = 0;
   for (final item in customAdds) {
     customAddTotal += item.amountCents;
-    lines.add(SalaryLine(label: item.label, amountCents: item.amountCents));
+    lines.add(SalaryLine(
+        label: item.label, amountCents: item.amountCents, itemId: 'customAdd'));
   }
   final adjust = monthAdjustmentInRange(config, draft.fromDay, draft.toDay);
   if (adjust > 0) {
     lines.add(SalaryLine(
-        label: L10n.salaryLineBackPay, amountCents: adjust));
+        label: L10n.salaryLineBackPay,
+        amountCents: adjust,
+        itemId: 'monthAdjust'));
   } else if (adjust < 0) {
     lines.add(SalaryLine(
         label: L10n.salaryLineBackDeduct,
         amountCents: -adjust,
-        isDeduction: true));
+        isDeduction: true,
+        itemId: 'monthAdjust'));
   }
   // 年终奖按区间命中月份累加（只有 > 0 才加行），与月度奖金 / 补发补扣同一套
   // 「月份与区间有重叠即命中」口径；四种计薪方式都经过这里，计入应发与累计预扣。
@@ -344,6 +348,7 @@ SalaryResult finishSalary({
         amountCents: social,
         detail: L10n.salarySocialDetail(d.baseCents),
         isDeduction: true,
+        itemId: 'social',
       ));
     }
     if (housing > 0) {
@@ -352,6 +357,7 @@ SalaryResult finishSalary({
         amountCents: housing,
         detail: L10n.salarySocialDetail(d.housingBaseCents),
         isDeduction: true,
+        itemId: 'social',
       ));
     }
   }
@@ -362,6 +368,7 @@ SalaryResult finishSalary({
       label: L10n.salaryLineAnnuity,
       amountCents: annuity,
       isDeduction: true,
+      itemId: 'social',
     ));
   }
 
@@ -398,6 +405,7 @@ SalaryResult finishSalary({
         amountCents: wageTax,
         detail: detail,
         isDeduction: true,
+        itemId: 'tax',
       ));
     }
     // 年终奖单独计税：普通个税行之后紧随年终奖税行，两者合计进 taxCents。
@@ -408,6 +416,7 @@ SalaryResult finishSalary({
           label: L10n.salaryLineYearEndTax,
           amountCents: yearEndTax,
           isDeduction: true,
+          itemId: 'tax',
         ));
       }
     }
@@ -429,6 +438,7 @@ SalaryResult finishSalary({
       label: item.label,
       amountCents: item.amountCents,
       isDeduction: true,
+      itemId: 'customDeduct',
     ));
   }
   // 年终奖并入综合所得（默认）时提示可改选单独计税；单独计税不挂该警告。

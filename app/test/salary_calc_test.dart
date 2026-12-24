@@ -13,6 +13,7 @@ import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/piece_work.dart';
 import 'package:shiftassistantpro/domain/salary_calc.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_items.dart';
 import 'package:shiftassistantpro/domain/salary_tax.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
@@ -1417,5 +1418,88 @@ void main() {
     expect(r.overtimeWorkdayMinutes, 11520);
     expect(r.overtimeHolidayMinutes, 720);
     expect(r.overtimeCents, 720000 + 90000);
+  });
+
+  test('明细行归属勾项 itemId：12 个 id 各自映射，核心行 / 年终奖收入不受控',
+      () {
+    final cfg = _base.copyWith(
+      fixedCents: 30000,
+      bonusCents: 50000,
+      otherAllowanceCents: 10000,
+      otherAddCents: 5000,
+      otherDeductCents: 4000,
+      nightAllowanceCents: 3000,
+      annuityCents: 5000,
+      socialEnabled: true,
+      taxEnabled: true,
+      monthAdjustments: const {202611: 20000},
+      yearEndBonuses: const {202611: 120000},
+      customAddItems: const [
+        SalaryCustomItem(id: 'c1', label: '岗位工资', amountCents: 60000),
+      ],
+      customDeductItems: const [
+        SalaryCustomItem(id: 'c1', label: '住宿费', amountCents: 15000),
+      ],
+    );
+    final r = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work12(night: true))),
+      extras: {
+        _n(2026, 11, 2): {
+          1: const DayExtra(leaveMinutes: 60, leaveKind: 'personal'),
+        },
+      },
+    );
+    String? idOf(String label) =>
+        r.lines.firstWhere((l) => l.label == label).itemId;
+    // 不受勾项控制的行（核心收入 / 年终奖收入 / 其他加项扣项）。
+    expect(idOf(L10n.salaryLineBasic), isNull);
+    expect(idOf(L10n.salaryLineYearEndBonus), isNull);
+    expect(idOf(L10n.salaryLineOtherAdd), isNull);
+    expect(idOf(L10n.salaryLineOtherDeduct), isNull);
+    // 12 个勾项 id 的归属。
+    expect(idOf(L10n.salaryLineFixed), 'fixed');
+    expect(idOf(L10n.salaryLineBonus), 'bonus');
+    expect(idOf(L10n.salaryLineOtherAllowance), 'allowance');
+    expect(idOf(L10n.salaryLineNightAllowance), 'night');
+    expect(idOf(L10n.salaryLineOvertimeWorkday), 'overtime');
+    expect(idOf(L10n.salaryLineLeaveDeduct), 'leave');
+    expect(idOf(L10n.salaryLineSocial), 'social');
+    expect(idOf(L10n.salaryLineHousingFund), 'social');
+    expect(idOf(L10n.salaryLineAnnuity), 'social');
+    expect(idOf(L10n.salaryLineTax), 'tax');
+    expect(idOf('岗位工资'), 'customAdd');
+    expect(idOf('住宿费'), 'customDeduct');
+    expect(idOf(L10n.salaryLineBackPay), 'monthAdjust');
+    // 年终奖个税行归 tax（单独计税时出现）。
+    final separate = _calc(
+      config: cfg.copyWith(yearEndTaxMode: YearEndBonusTaxMode.separate),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work12(night: true))),
+    );
+    expect(
+        separate.lines
+            .firstWhere((l) => l.label == L10n.salaryLineYearEndTax)
+            .itemId,
+        'tax');
+
+    // 过滤只影响显示：空 shownItems = 全部；itemId 为 null 的行始终保留。
+    expect(visibleSalaryLines(r.lines, const []), same(r.lines));
+    final onlyBonus = visibleSalaryLines(r.lines, const ['bonus']);
+    expect(onlyBonus.every((l) => l.itemId == null || l.itemId == 'bonus'),
+        isTrue);
+    expect(onlyBonus.any((l) => l.label == L10n.salaryLineFixed), isFalse);
+    expect(onlyBonus.any((l) => l.label == L10n.salaryLineBonus), isTrue);
+    expect(onlyBonus.any((l) => l.label == L10n.salaryLineBasic), isTrue);
+    expect(onlyBonus.any((l) => l.label == L10n.salaryLineYearEndBonus), isTrue);
+    // 年视图合并后 itemId 保留，隐藏规则与月视图一致。
+    final merged = combineSalaryResults([r, r]);
+    expect(visibleSalaryLines(merged.lines, const ['bonus'])
+        .any((l) => l.label == L10n.salaryLineFixed), isFalse);
+    expect(visibleSalaryLines(merged.lines, const ['fixed'])
+        .any((l) => l.label == L10n.salaryLineFixed), isTrue);
   });
 }

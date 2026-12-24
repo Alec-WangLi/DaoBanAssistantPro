@@ -242,9 +242,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                         estimatedGrossCents: result.grossBeforeTaxCents,
                       ),
                     const SizedBox(height: AppTokens.spaceMd),
-                    SalaryLinesCard(result: result),
+                    SalaryLinesCard(
+                        result: result, shownItems: config.shownItems),
                     if (config.mode != SalaryPayMode.piece &&
-                        result.hoursLines.isNotEmpty) ...[
+                        result.hoursLines.isNotEmpty &&
+                        salaryItemShown(config.shownItems, 'hours')) ...[
                       const SizedBox(height: AppTokens.spaceMd),
                       SalaryHoursCard(result: result),
                     ],

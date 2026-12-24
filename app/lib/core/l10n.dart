@@ -2926,6 +2926,13 @@ class L10n {
   static String get salaryYearEndSheetHint => t(
       '只记在这个月；填 0 表示清零。年终奖个税暂按并入综合所得估算，未按单独计税。',
       'Applies to this month only; 0 clears it. Year-end bonus tax is estimated as part of comprehensive income, not taxed separately.');
+  // 弹层提示随当前配置选一条（v0.15.18）：单独计税 / 未开个税时不能说「未按单独计税」。
+  static String get salaryYearEndSheetHintSeparate => t(
+      '只记在这个月；填 0 表示清零。年终奖个税已按单独计税估算：奖金 ÷ 12 定档，不并入综合所得累计。',
+      'Applies to this month only; 0 clears it. Year-end bonus tax is estimated separately: bonus ÷ 12 picks the bracket, outside comprehensive income withholding.');
+  static String get salaryYearEndSheetHintNoTax => t(
+      '只记在这个月；填 0 表示清零。未开启个税估算，年终奖只计入应发。',
+      'Applies to this month only; 0 clears it. Tax estimation is off, so the bonus only counts toward gross.');
   static String get salaryYearEndAmountLabel =>
       t('本月年终奖（元）', 'Year-end bonus this month (CNY)');
   static String get salaryYearEndClear => t('清零', 'Clear');
