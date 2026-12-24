@@ -49,6 +49,14 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.17\n'
+    '· 工资设置新增「用模板快速设置（约 30 秒）」：选一种最像您工资条的模板（标准月薪 / 工厂计时 / 综合工时 / 绩效+津贴），最少只填 1 项核心金额（如基本工资或时薪）就能下一步，预览本月预计应发与到手后保存；未配置时的空态与设置页顶部都能进入，取消不改原配置\n'
+    '· 工厂计时模板先选用工性质（非全日制 / 劳务派遣 / 平台零工·日结），自动带出社保与个税口径（劳务派遣缴五险一金，平台零工按劳务报酬预扣）；综合工时模板须勾选「单位已获批综合计算工时」才能继续\n'
+    '· 用模板后设置页按「我的工资条有这些项目」勾选显示：12 个常见项目（固定补贴、月度奖金 / 绩效、月度补贴、夜班津贴、加班费、工时 / 综合工时、请假扣款、社保公积金、个税、自定义加项、自定义减项、按月补发 / 扣）只显示勾选的，取消勾选不删已填金额；低频字段收进默认折叠的「高级设置」\n'
+    '· 新增自定义加项 / 减项列表（名称 + 每月金额，最多 30 条）与 8 个「常见项快加」（岗位工资、工龄工资、全勤奖、餐补、交通补贴、高温津贴、中班津贴、护龄津贴）：加项进应发并参与计税与社保基数，减项税后从到手扣\n'
+    '· 社保与公积金可分开填基数（公积金基数留空 = 同社保基数，可另设上下限）；个税口径可选工资薪金累计预扣或劳务报酬预扣（单次 800 元以内不扣，详见设置页说明）；年终奖计税可选并入综合所得或单独计税，单独计税时另列「年终奖个税」扣款行\n'
+    '· 旧工资配置保持原布局与原有计算，不做迁移；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.16\n'
     '· 桌面「今日」小组件不再溢出：窄卡片、矮卡片和系统大字号下会按实际文字行高与折行数缩放，本月班次、农历、当天备注与工作信息完整显示，不裁字也不越出卡片\n'
     '· 响铃界面适配横屏：按可用高度调整上滑轨道，顶部时钟、标签与「上滑关闭」整块自适应缩放，横屏（含带说明的联动闹钟和特大字号）下都完整可见、可上滑关闭\n'
@@ -100,17 +108,17 @@ const String _changelogZh =
     '· 解析预览改为逐项勾选（默认全选），没勾的字段保持原值；会把已有数值改成 0 或关掉的行用红字提醒确认；AI 的说明 / 假设与「和当前设置相同」的字段分块折叠，不再混进「没认出的行」\n'
     '· 设置页的夜班 / 加班说明与帮助页的 AI 助手常见问题同步更新（建议发提示词时一并说明排班方式、本月班数、夜班班数与每班时长）\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
-    '\n'
-        'v0.15.7\n'
-    '· 工资设置更好填了：每个分组下面多了一句「对照工资条」的说明，顶部新增可展开的虚构「示例对照」，帮助页也多了「工资计算」一节与四条常见问题\n'
-    '· 新增「AI 填写助手」：复制提示词发给豆包等 AI，把它的回答整段粘回来，解析预览要改的字段后一键应用到设置（App 本身不联网，提示词里不含您的工资数字；应用后仍需点保存）\n'
-    '· 工资字段更全：新增奖金、按月补发 / 补扣、企业年金、其他税前扣除；月薪制新增「加班费次月发放」开关；综合工时的月标准工时可改为「当月法定工作日 × 日标准工时」自动计算\n'
-    '· 小时工资改用整数分子一次算完再取整，修复按小时加班 / 请假扣款偶尔多算几分钱（如 1 小时 150% 由 43.11 元变回 43.10 元）\n'
-    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.17\n'
+    '· Pay settings gains Quick setup with a template (~30 s): pick the template closest to your payslip (Standard monthly / Factory hourly / Comprehensive hours / Performance + allowances), enter just one key amount (basic salary or hourly rate) to continue, preview the estimated gross and net for this month, then save; available from the pay empty state and the top of settings, and cancelling leaves your config untouched\n'
+    '· Factory hourly asks for the employment type first (part-time / dispatch / gig - daily) and sets social insurance and tax defaults accordingly (dispatch pays social insurance and housing fund; gig income is withheld as labor remuneration); Comprehensive hours requires ticking My employer is approved for comprehensive working hours to continue\n'
+    '· With a template, settings shows sections according to My payslip includes: of 12 common items (fixed allowance, monthly bonus / performance, monthly allowance, night pay, overtime, hours / comprehensive hours, leave deduction, social insurance & housing fund, income tax, custom additions, custom deductions, monthly back pay / deduction) only the ticked ones appear, and unticking hides a section without deleting amounts you entered; rarely used fields move into the collapsed Advanced section\n'
+    '· New custom addition / deduction lists (name + monthly amount, up to 30 items) and 8 Quick add presets (post pay, seniority pay, attendance bonus, meal allowance, transport allowance, heat allowance, mid-shift pay, nurse seniority): additions count toward gross, tax and social base, deductions come off net pay after tax\n'
+    '· Social insurance and housing fund can use separate bases (leave the housing fund base empty to match the social base; it has its own floor and cap); income tax method can be salary (cumulative withholding) or labor remuneration withholding (no withholding up to 800 CNY per payment, see the note in settings); year-end bonus tax can be combined with comprehensive income or taxed separately, with a separate Year-end bonus tax deduction line\n'
+    '· Existing pay configs keep the old layout and calculations with no migration; no new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.16\n'
     '· The Today home-screen widget no longer overflows: on narrow or short cards and with large system fonts it scales by the measured text line height and wrap count, so shifts this month, lunar date, the day note and work info all stay complete inside the card\n'
     '· The ringing screen now fits landscape: the swipe track adjusts to the available height and the top clock, labels and Swipe up to dismiss scale as one block, so everything stays visible and swipeable in landscape (including linked alarms with a detail line and extra-large fonts)\n'
@@ -162,14 +170,6 @@ const String _changelogEn =
     '· The preview now has a tick box per field (all ticked by default) and unticked fields keep their current value; rows that would set an existing value to 0 or turn it off show a red warning; the AI notes and the fields already matching your settings fold into their own sections instead of mixing with unrecognised lines\n'
     '· Night allowance and overtime hints plus the AI helper FAQ are updated (send your shift pattern, shifts this month, night shifts and shift length with the prompt)\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.7\n'
-    '· Pay settings are easier to fill in: each group now has a payslip-matching hint under its title, a collapsible fictional worked example sits at the top, and the help page gains a Pay calculator section with four common questions\n'
-    '· New AI setup helper: copy the prompt and send it to an AI such as Doubao, paste the whole reply back, preview the fields to change and apply them to the settings in one tap (the app stays offline, the prompt contains no salary figures, and you still tap Save afterwards)\n'
-    '· More pay fields: bonus, monthly back pay / deduction, enterprise annuity and other pre-tax deductions; monthly pay gains an Overtime paid next month switch; comprehensive hours can use the month statutory workdays x daily hours as the monthly standard\n'
-    '· Hourly pay is now computed from the exact integer ratio and rounded once, fixing a few cents of drift in hourly overtime and leave deductions (e.g. 1 h at 150% now gives 43.10 instead of 43.11)\n'
-    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
                 ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
