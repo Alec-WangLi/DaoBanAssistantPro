@@ -1,10 +1,13 @@
 name: android-emulator
 
-# 夜间模拟器矩阵（批次 3，无真机时的第三层）—— 在 GitHub-hosted 的 **ubuntu-latest** 上
-# 用 KVM 启动真实 Android 模拟器（x86_64，AOSP default 镜像），跑 app/integration_test 的
-# 冷启动 + 底栏四页切换冒烟。它兜的是 `flutter test`（不碰 Android 运行时）与 Robolectric
-# JVM 探针（不碰真实 Android 框架/进程）都照不到的那一层：装得上、起得来、首屏画得出、
-# 导航没断。业务正确性仍靠 `flutter test` 与 `tool/visual`。
+# 夜间模拟器矩阵（批次 3，无真机时的第三层；2026-12-25 批次 4 扩成多流程）—— 在
+# GitHub-hosted 的 **ubuntu-latest** 上用 KVM 启动真实 Android 模拟器（x86_64，AOSP
+# default 镜像），跑 app/integration_test 的全部 *_test.dart（每个文件独立进程：
+# app_smoke / launch_getting_started / launch_changelog / salary_flow /
+# todo_calendar / supporter_unlock；脚本见 scripts/run-emulator-smoke.sh）。它兜的是
+# `flutter test`（不碰 Android 运行时）与 Robolectric JVM 探针（不碰真实 Android
+# 框架/进程）都照不到的那一层：装得上、起得来、首屏画得出、导航没断、真实 DB/prefs
+# 的几条核心流程走得通。业务正确性仍靠 `flutter test` 与 `tool/visual`。
 #
 # 平台选择来自探针（.github/workflows/emulator-probe.yml；run 51342584543，数据见
 # docs/decisions/emulator-testing.md）：
@@ -52,6 +55,11 @@ on:
         description: '逗号分隔的 API 档（默认 26,30,36；每档一个 job；例：30 或 26,36）'
         required: false
         default: '26,30,36'
+        type: string
+      test_files:
+        description: '可选：只跑这些 integration_test 文件（空格分隔，相对 app/，如 integration_test/app_smoke_test.dart）；留空跑全部 *_test.dart'
+        required: false
+        default: ''
         type: string
 
 concurrency:
@@ -187,12 +195,14 @@ jobs:
           ls -l /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
 
-      - name: API ${{ matrix.api-level }} 模拟器上跑 integration_test 冒烟
+      - name: API ${{ matrix.api-level }} 模拟器上跑 integration_test 流程
         id: emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           # action 的 script 逐行 sh -c 执行且继承 step env —— 脚本靠这个命名输出目录。
           API_LEVEL: ${{ matrix.api-level }}
+          # 可选：dispatch 时只跑指定文件；push/schedule 为空 → 脚本默认发现全部 *_test.dart。
+          TEST_FILES: ${{ github.event_name == 'workflow_dispatch' && inputs.test_files || '' }}
         with:
           api-level: ${{ matrix.api-level }}
           target: default
@@ -200,10 +210,14 @@ jobs:
           emulator-boot-timeout: 420
           # 禁止回退纯软件模拟：KVM 不可用时立刻失败（信号明确），不软模拟耗到超时。
           disable-linux-hw-accel: 'false'
-          # 单行；日志 / logcat / 截图与断言细节在仓库脚本里（scripts/run-emulator-smoke.sh）。
+          # 单行；多文件循环、每文件 pm clear + 预授权、日志 / 失败截图在仓库脚本里
+          # （scripts/run-emulator-smoke.sh）。
           script: bash scripts/run-emulator-smoke.sh
 
       # 失败也要把测试日志 / logcat / 截图带出来 —— 恰恰是失败那天最需要它们。
+      # 目录递归上传：每个测试文件一份子目录（integration-test.log / result.txt /
+      # grants.txt，失败时另有 logcat.txt / screen.png / screencap.err），顶层是
+      # device.txt / install-apk.txt / grants.txt / summary.txt / logcat.txt / screen.png。
       - name: 上传测试日志 / logcat / 截图
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

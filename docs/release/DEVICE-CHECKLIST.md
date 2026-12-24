@@ -50,7 +50,7 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 
 - [ ] **I1 覆盖升级保留数据** `每版`（有基线版本时）：信号 `adb install -r <apk>` 或应用内更新后首启。通过：安装 Success；排班、按天改班、待办、模板、自定义闹钟、外观、自选铃声、支持者状态都在；版本号变为新版。失败：**不要卸载**；保留屏幕与 logcat，用备份恢复并按决定处置。
 - [ ] **U1 版本显示** `每版`（并入 I1，一眼）：信号 我的 → 关于倒班助手Pro / 关于卡显示版本。通过：与 APK `versionName` 一致（E1）。失败：查 `app_info.dart` / `pubspec.yaml`，不可带病发版。
-- [ ] **C6 统计 / 工资** `每版`（支持者功能开启时；按本轮改动面挑点）：信号 统计页切月、导出 CSV；工资设置保存、月视图、计件/请假/加班。通过：数值与排班一致、CSV 可打开、无崩溃。失败：记口径与截图，查 [salary.md](../decisions/salary.md)。
+- [ ] **C6 统计 / 工资** `每版`（支持者功能开启时；按本轮改动面挑点）：信号 统计页切月、导出 CSV；工资设置保存、月视图、计件/请假/加班。通过：数值与排班一致、CSV 可打开、无崩溃。失败：记口径与截图，查 [salary.md](../decisions/salary.md)。自动化：`salary_*_test.dart` + 模拟器 `salary_flow_test.dart`（统计入口→模板向导→出数→模板设置保存，批次 4，待 CI 实跑）。
 - [ ] **A1 测试闹钟（前台）** `每版`：信号 闹钟页 →「测试闹钟」（10 秒后响）。通过：全屏响铃页弹出 + 声音/震动 + 通知；时钟 24 小时制；点停止后彻底停止不再响。失败：抓 logcat `AlarmReceiver`/`AlarmRingService`/`AlarmSound` 与「我的 → 关于 → 查看日志」。
 - [ ] **A2 退后台弹出** `每版`：信号 按 Home 后在后台排测试闹钟。通过：自动拉起响铃页（小米需「后台弹出界面」已开）。失败：若只响不弹，查 `MIUILOG- Permission Denied Activity`，按 [alarm.md](../decisions/alarm.md) 开权限复测。
 - [ ] **A3 锁屏响铃** `每版`：信号 锁屏后排测试闹钟。通过：点亮屏幕、顶掉 keyguard 显示响铃页；停止后回到锁屏，不能直接看到 App 内容（`setShowWhenLocked` 已撤）。失败：查全屏通知权限与 `exitLockScreenMode` 日志。
@@ -89,7 +89,7 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 - [ ] **I3 签名冲突边界** `条件（改动签名/构建环境）`：信号 若出现 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` / `Couldn't install (-7)`。通过：不出现（正确修法是换正确签名 APK，不是卸载）。失败：停，检查是否在 worktree 构建或证书不对。自动化：P1 电脑侧签名校验 + `scripts/release.ps1` 签名 SHA-256 硬闸。
 - [ ] **C3 排班编辑与闹钟重排** `条件（改动排班/闹钟重排）`：信号 我的 → 排班管理：新建/编辑班次时间、周期、保存；日历改班 → 调整班次 → 恢复轮转（**备注保留**）；`dumpsys alarm` 查本包闹钟。通过：日历立刻变化、系统旧闹钟被替换/重排，恢复轮转只撤班次不清备注。失败：查 `reconcileNativeAlarms` / [alarm.md](../decisions/alarm.md)（改「今天归哪套」必重排）。自动化：`schedule_management_test` / `schedule_editor_test` / `alarm_plan_test` / `alarm_reschedule_budget_test`（页面级钉 `reconcileNativeAlarms`；真机 `dumpsys alarm` 尚未进模拟器）。
 - [ ] **C4 按天改班 / 请假 / 叠加排班** `条件（改动按天改班/请假/叠加）`：信号 某天改为休班、整日请假、给主排班叠加附加排班，检查闹钟页各轨开关与「下一次响铃」。通过：按轨抑制互不串轨；叠加日只显主班次 +「另 N 班」；不产生已抑制的“下一次响铃”。失败：按 alarm.md 按轨覆盖表与 leaveMinutes 排查。自动化：`alarm_leave_suppression_test` / `overlay_alarm_test` / `overlay_management_test` / `overlay_schedule_test`。
-- [ ] **C5 待办** `条件（改动待办/重复待办）`：信号 新增、编辑、勾选/取消、删除、重复待办系列编辑、归档；重启后回看。通过：勾选/取消那一行不先消失再回来；数据持久化；系列编辑可进可改不崩（`live.last`）。失败：查 [todo.md](../decisions/todo.md)。自动化：`recurring_todo_test` / `recurring_repository_test` / `recurring_uncheck_test` / `recurring_unlink_test` / `recurring_dialog_test` / `todo_dialog_test` / `todo_archive_test`；「重启后回看」未自动化。
+- [ ] **C5 待办** `条件（改动待办/重复待办）`：信号 新增、编辑、勾选/取消、删除、重复待办系列编辑、归档；重启后回看。通过：勾选/取消那一行不先消失再回来；数据持久化；系列编辑可进可改不崩（`live.last`）。失败：查 [todo.md](../decisions/todo.md)。自动化：`recurring_todo_test` / `recurring_repository_test` / `recurring_uncheck_test` / `recurring_unlink_test` / `recurring_dialog_test` / `todo_dialog_test` / `todo_archive_test`；模拟器 `app/integration_test/todo_calendar_test.dart`（新增/勾选不跳走 + 日历信息卡徽章联动，批次 4，待 CI 实跑）；「重启后回看」未自动化。
 - [ ] **A6 自定义闹钟** `条件（改动自定义闹钟）`：信号 一次性/每天/每周/按班次规则各建一条，等到点；贪睡「再睡一会」；点通知进入响铃页。通过：响铃/贪睡/停止正常；一次性响后自动删除；通知进入的响铃页带标题/说明。失败：查 repeatType 3、通知 Intent extra 与 `upcomingFireTimes`。自动化：`custom_alarm_rule_test` / `custom_alarm_dialog_test` / `recurring_alarm_plan_test`（规则与弹窗；真机到点响铃仍归 A1–A5）。
 - [ ] **A7 铃声与渐响** `条件（改动铃声/渐响）`：信号 依次选内置、系统铃声（应复制为 `file://`）、从文件选择、仅震动、自定义文件；开/关渐响；试听。通过：到点出声/仅震动符合预期；日志无意外“回落到内置铃声”；`ringtoneUri` 只允许无键 / `vibrateOnly` / `file://`。失败：查 `ringtone pick:` 与 `AlarmSound` 日志，按 alarm.md 排查。自动化：`ringtone_pick_result_test` / `ringtone_vibrate_only_test` / `alarm_fade_in_test`（规则；OEM 铃声提供方/真实出声要真机）。
 - [ ] **W2 今日卡内容** `条件（改动小组件/快照）`：信号 日期、今天徽章、待办徽章、农历、主班次、时间、用户备注、其他班组、本月班次、工作块（状态/倒计时、本月工时、发薪/预计工资）。通过：4×4 默认字号下关键行完整可见、不裁切；多轨时显示主班次 +「另 N 班」。失败：截图 + logcat 里 `WidgetRenderer ... card=... s=...` 行。自动化（JVM）：`WidgetJvmGuardTest`（今日卡 290 + 夜班 70 矩阵）、`WidgetJvmSdkCompatTest`（API 26/30/31/37 × 5）、`widget_font_scale_guard_test`。
@@ -112,7 +112,7 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 - [x] ~~**I5 冷启动稳定**~~ `已由模拟层覆盖`：信号 冷启动至主壳；`adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime'`。通过：无本包崩溃，数秒内可交互。失败：提交 logcat + 截图，停发。
   - 覆盖：`.github/workflows/android-emulator.yml`（API 26/30/36 真模拟器冷启动 `main()`）+ `app/integration_test/app_smoke_test.dart`「冷启动进主壳，底栏四页都能切到」（真实 DB/prefs/插件，框架错误为空）+ `app/test/home_shell_nav_test.dart`。注：模拟器跑 debug x86_64；release 包冷启动由正式版 I1/I2 兜底。
 - [x] ~~**C1 底栏四页**~~ `已由模拟层覆盖`：信号 日历 ↔ 闹钟 ↔ 待办 ↔ 我的 连续切换与滑动，反复返回。通过：无白屏/闪烁/错位；状态栏图标与文字颜色正确（`statusBarStyleFor`）；返回后状态正常。失败：截图 + logcat，按 ui-rules 排查。
-  - 覆盖：`app/integration_test/app_smoke_test.dart`（模拟器上按坐标切换四页并断言高亮滑块跟随）+ `app/test/status_bar_style_test.dart` + 视觉工装 `tool/visual/visual_invariant_test.dart`（`00_home_shell` 核心屏，13 档 × 4 字号 × 中英）。注：真机状态栏图标恢复观感在 §3 L2 里看一眼。
+  - 覆盖：`app/integration_test/app_smoke_test.dart`（模拟器上按坐标切换四页并断言高亮滑块跟随）+ `todo_calendar_test.dart`（选日与今日信息卡待办徽章随待办出现/消失）+ `app/test/status_bar_style_test.dart` + 视觉工装 `tool/visual/visual_invariant_test.dart`（`00_home_shell` 核心屏，13 档 × 4 字号 × 中英）。注：真机状态栏图标恢复观感在 §3 L2 里看一眼。
 - [x] ~~**C2 日历**~~ `已由模拟层覆盖`：信号 今天、农历/节气/法定节假日、跨月滑动、今日信息卡、日期格与班次胶囊。通过：今日高亮正确、信息卡与班次对齐、无文字截断。失败：记机型/字号/主题，对照 D12/D13 与视觉矩阵。
   - 覆盖：视觉工装 `visual_invariant_test.dart`（`01_calendar`）+ `text_fit_guard_test.dart`（全屏 29 档）+ `app/test/calendar_day_cell_test.dart` / `calendar_info_card_test.dart` / `calendar_grid_layout_test.dart` / `calendar_header_fit_test.dart` / `calendar_lane_view_test.dart` / `calendar_month_stats_test.dart` / `holiday_table_test.dart` / `holiday_cn_test.dart` / `statutory_holiday_test.dart` / `shift_rotation_test.dart`。
 - [x] ~~**A8 跨日落点与 24 小时制**~~ `已由模拟层覆盖`：信号 跨午夜班次配上班前/班中/下班后钟点；看闹钟列表与日历信息卡标记。通过：显示 24h（含 24:00 口径），前一天/次日标记正确；改班后旧时刻不再响。失败：按 `alarmDayAnchor` 与 alarm.md 复算。
@@ -134,7 +134,7 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 | P5 | 每版·脚本 | — |
 | I1 | 每版·手动 | — |
 | U1 | 每版·手动（并入 I1） | `app/test/app_info_test.dart`（版本常量一致性） |
-| C6 | 每版·手动（改动面） | 工资/统计：`salary_*_test.dart` 17 文件 224 条 + 视觉 `123/124` 等 |
+| C6 | 每版·手动（改动面） | 工资/统计：`salary_*_test.dart` 17 文件 224 条 + 视觉 `123/124` 等 + 模拟器 `salary_flow_test.dart`（待 CI 实跑） |
 | A1 | 每版·手动 | — |
 | A2 | 每版·手动 | — |
 | A3 | 每版·手动 | — |
@@ -156,7 +156,7 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 | I3 | 条件·签名/构建环境 | P1 + `scripts/release.ps1` 签名闸 |
 | C3 | 条件·排班/闹钟重排 | `schedule_management_test` / `schedule_editor_test` / `alarm_plan_test` / `alarm_reschedule_budget_test` |
 | C4 | 条件·按天改班/请假/叠加 | `alarm_leave_suppression_test` / `overlay_alarm_test` / `overlay_management_test` / `overlay_schedule_test` |
-| C5 | 条件·待办/重复待办 | `recurring_todo_test` / `recurring_repository_test` / `recurring_uncheck_test` / `recurring_unlink_test` / `recurring_dialog_test` / `todo_dialog_test` / `todo_archive_test` |
+| C5 | 条件·待办/重复待办 | `recurring_todo_test` / `recurring_repository_test` / `recurring_uncheck_test` / `recurring_unlink_test` / `recurring_dialog_test` / `todo_dialog_test` / `todo_archive_test` + 模拟器 `todo_calendar_test.dart`（待 CI 实跑） |
 | A6 | 条件·自定义闹钟 | `custom_alarm_rule_test` / `custom_alarm_dialog_test` / `recurring_alarm_plan_test` |
 | A7 | 条件·铃声/渐响 | `ringtone_pick_result_test` / `ringtone_vibrate_only_test` / `alarm_fade_in_test` |
 | W2 | 条件·小组件/快照 | JVM `WidgetJvmGuardTest` / `WidgetJvmSdkCompatTest` / `widget_font_scale_guard_test` |
@@ -192,3 +192,4 @@ adb -s <serial> logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntim
 > 说明：`scripts/device/device-tool.*` 提供状态检查、无线连接提示、备份提醒、截图（`adb exec-out`，不写设备文件）/logcat 抓取与版本核对，**不执行卸载、清数据或恢复**；无真机时可跑 `bash scripts/device/test-device-tool.sh` 自测。
 > 本清单与脚本在 2026-12-23 批次 4 落地时**未在真机上实跑**（仅静态检查 + fake-adb 自测）；第一次真机执行后请把实际偏差回写本文件。
 > 2026-12-24 批次 1 分层重排：48 项全部按「模拟层真实已有的测试文件/用例」逐条核对后才归入 §4；模拟器矩阵 2026-12-24 扩容后，beta 每次业务 push 跑 API 30 单档，`workflow_dispatch` / schedule 跑 26,30,36 全档（main 尚无 workflow 文件，schedule 待下次正式版合并生效）。
+> 2026-12-25 批次 4：integration_test 从 1 个文件扩成 6 个流程（首启/更新弹窗、工资向导、待办+日历信息卡、支持者解锁），只给 C2/C5/C6 的「自动化」列补了模拟器覆盖注记，**分层未改**（新流程尚未在 CI 实跑，拿不准是否被覆盖的继续留在真机集）。

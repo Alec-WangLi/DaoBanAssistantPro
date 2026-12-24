@@ -1,8 +1,10 @@
 # 决策与坑 · 模拟器集成测试矩阵（夜间 CI，无真机时的第三层）
 
-> 2026-12-23 批次 3 落地。面向**要改模拟器矩阵 / 写 integration_test / 查夜间红的人**。
+> 2026-12-23 批次 3 落地；2026-12-25 批次 4 扩成多流程 + 脚本参数化（本文件已同步）。
+> 面向**要改模拟器矩阵 / 写 integration_test / 查夜间红的人**。
 > 文件：`.github/workflows/android-emulator.yml`（夜间矩阵）、`.github/workflows/emulator-probe.yml`（平台探针）、
-> `app/integration_test/app_smoke_test.dart`、`scripts/run-emulator-smoke.sh`。
+> `app/integration_test/helpers.dart`（共用夹具）+ 6 个 `*_test.dart`（`app_smoke_test` / `launch_getting_started_test` /
+> `launch_changelog_test` / `salary_flow_test` / `todo_calendar_test` / `supporter_unlock_test`）、`scripts/run-emulator-smoke.sh`。
 
 ## 为什么要这一层（与其他守卫的边界）
 
@@ -10,7 +12,7 @@
 |---|---|---|---|
 | `flutter test`（ci.yml，条数认 `EXPECTED_TESTS`） | flutter_tester 宿主 VM | 业务逻辑 / 界面组件 / 视觉工装 | 真实 Android 运行时、安装启动、插件注册 |
 | 原生小组件 JVM 探针（android-jvm-tests.yml） | JVM（Robolectric） | RemoteViews 渲染结构 / API 26–37 兼容 | 完整 App 进程、真模拟器 |
-| **本层：模拟器冒烟（android-emulator.yml）** | GitHub-hosted `ubuntu-latest` + KVM 模拟器 | 装得上、冷启动进主壳、底栏四页切得到 | OEM 桌面/字体/后台限制/GPU 性能、闹钟实响、通知样式、桌面小组件真机表现 |
+| **本层：模拟器流程（android-emulator.yml）** | GitHub-hosted `ubuntu-latest` + KVM 模拟器 | 装得上、冷启动进主壳、底栏四页切得到；首启/更新弹窗；真实 DB/prefs 下的工资模板向导、待办+日历信息卡、支持者自报解锁 | OEM 桌面/字体/后台限制/GPU 性能、闹钟实响、通知样式、桌面小组件真机表现 |
 | 真机 / 云真机（批次 4，见 [device-testing.md](device-testing.md)） | 实体设备 / 云真机 | 上述所有真机行为 | — |
 
 **模拟器 ≠ 真机**：AOSP `default` 镜像没有 OEM 的省电/自启限制、字体缩放实现、桌面启动器行为，也没有 Google Play 服务；
@@ -60,9 +62,14 @@ sudo udevadm trigger --name-match=kvm
   → udev 放开 `/dev/kvm` → `reactivecircus/android-emulator-runner@v2.38.0`（API 档 / `default` /
   `x86_64` / boot timeout 420 / `disable-linux-hw-accel: 'false'`）→ 其 `script` 调
   `bash scripts/run-emulator-smoke.sh`（脚本开头即 `mkdir -p "$out"`）→ `if: always()` 上传 artifact。
+  `workflow_dispatch` 另有可选输入 `test_files`（空格分隔、相对 `app/`；留空跑全部 `*_test.dart`），
+  经 step env `TEST_FILES` 传给脚本，用于手动只复跑某几个流程。
 - 一次 job 的典型耗时：环境 + 镜像下载 + 启动约 3–5 分钟，Gradle 构建（两次：预授权 APK + 集成测试入口 APK，
   第二次增量）+ 装包 + 测试约 6–12 分钟（保守上界）；2026-12-23 实测一轮三档并行 **6 分 33 秒**（run 51360880457，
-  单档约 5m42s–6m10s，其中构建 APK 约 2.5 分钟、模拟器启动+测试约 2 分钟、测试本身 5 秒）。job `timeout-minutes: 40`，脚本里 `flutter test` 另有 `timeout 900`。
+  单档约 5m42s–6m10s，其中构建 APK 约 2.5 分钟、模拟器启动+测试约 2 分钟、测试本身 5 秒）。job `timeout-minutes: 40`。
+  批次 4 起 6 个文件逐个跑（每个文件独立进程、前面先 `pm clear` + 重新授权 + 重装入口 APK），**实测耗时尚未取得**
+  （预期每文件约 20–60s，合计仍在 40 分钟内）；脚本内单文件 `FILE_TIMEOUT` 默认 360s、总预算 `OVERALL_TIMEOUT`
+  默认 1500s（超预算的剩余文件记 SKIP 且整体非零退出），防止个别挂死把 job 耗到 40 分钟硬杀。
 - **x86_64 原生库开关**：仓库默认只打 `arm64-v8a`（`app/android/app/build.gradle.kts` 的 `ndk.abiFilters` +
   `packaging.jniLibs.excludes` 剔除 `x86_64`）。模拟器是 x86_64，所以 CI 只在本次工作区的 `gradle.properties`
   追加 `emulatorAbi=x86_64`（不提交），`build.gradle.kts` 读到后把 x86_64 加进 `ndk.abiFilters`、不再剔除
@@ -76,39 +83,70 @@ sudo udevadm trigger --name-match=kvm
   - API 31+ `alarmManager.canScheduleExactAlarms()` 为假 → `startActivityForResult(ACTION_REQUEST_SCHEDULE_EXACT_ALARM)`；
   - API 34+ `notificationManager.canUseFullScreenIntent()` 为假 → `startActivityForResult(ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)`。
   后两者会拉起系统设置页，把宿主 Activity 压到后台、Flutter 停帧；权限框也会挡住交互。
-  所以 `scripts/run-emulator-smoke.sh` 在跑测试前：`adb install -r -t <app-debug.apk>` →
-  按 SDK 档 `pm grant <pkg> android.permission.POST_NOTIFICATIONS`（≥33）、
+  所以 `scripts/run-emulator-smoke.sh` 在跑**每个测试文件前**：`adb shell pm clear <pkg>`（清掉上一文件残留的
+  sqlite DB、已授权限与 appops）→ 按 SDK 档 `pm grant <pkg> android.permission.POST_NOTIFICATIONS`（≥33）、
   `appops set <pkg> SCHEDULE_EXACT_ALARM allow`（≥31）、`appops set <pkg> USE_FULL_SCREEN_INTENT allow`（≥34）
-  → 回读写入 `grants.txt`；然后 `flutter test integration_test/...` 自己再 `adb install -t -r` 重装集成测试入口的
-  APK（同包名同签名，按 Android 更新语义保留已授运行时权限与 appops）再启动。manifest 同时声明了
-  `USE_EXACT_ALARM`（33+ 自动授予的精确闹钟权限）。
-- artifact（保留 7 天）：`emulator-smoke-api<API>-run<run_number>/` 下有 `device.txt`（SDK/ABI/型号）、
-  `prefetch-sqlite3.log`、`build-apk.log`、`install-apk.txt`、`grants.txt`（授权命令与回读状态）、
-  `integration-test.log`（`flutter test --reporter expanded` 原文）、`logcat.txt`、`screen.png`、`screencap.err`
-  （截图命令 stderr 单独落盘）。测试失败也会先落盘再退出；预取/构建步骤失败时目录里已有对应 log。
-- 脚本 `scripts/run-emulator-smoke.sh` 做的事：设备信息 → 预装+预授权 → `logcat -c` →
-  `timeout 900 flutter test integration_test/app_smoke_test.dart -d <serial> --reporter expanded | tee integration-test.log`
-  （退出码即脚本退出码）→ 收尾写 `logcat -d` 与 `screencap`；本地找不到 `app-debug.apk` 时会先自行
-  `flutter build apk --debug --no-pub --target-platform android-x64`。
+  → 回读写入该文件的 `grants.txt`；然后 `flutter test integration_test/<file> -d <serial>` 自己再
+  `adb install -t -r` 重装集成测试入口的 APK（同包名同签名，按 Android 更新语义保留刚授的运行时权限与 appops）
+  再启动。循环前先 `adb install -r -t <app-debug.apk>` 一次（让 `pm clear` / `pm grant` 有包可操作）。
+  manifest 同时声明了 `USE_EXACT_ALARM`（33+ 自动授予的精确闹钟权限）。
+- artifact（保留 7 天）：`emulator-smoke-api<API>-run<run_number>/` 下顶层有 `device.txt`（SDK/ABI/型号）、
+  `prefetch-sqlite3.log`、`build-apk.log`、`install-apk.txt`、`grants.txt`（所有文件的授权命令与回读状态拼接）、
+  `summary.txt`（每文件一行 `STATUS=PASS|FAIL|TIMEOUT|SKIP RC=… FILE=…` + 合计）、`logcat.txt`、`screen.png`、
+  `screencap.err`（收尾时的顶层现场，兼容旧路径）；**每个测试文件一个子目录** `emulator-smoke-api<API>-run<n>/<stem>/`
+  （`stem` = 文件名去掉 `_test.dart`，如 `app_smoke`、`salary_flow`）：`integration-test.log`
+  （`flutter test --reporter expanded` 原文）、`result.txt`、`data-isolation.txt`（`pm clear` 输出）、`grants.txt`；
+  失败 / 超时时另落 `logcat.txt`、`screen.png`、`screencap.err`。测试失败也会先落盘再退出；预取/构建步骤失败时
+  目录里已有对应 log。
+- 脚本 `scripts/run-emulator-smoke.sh` 做的事：设备信息 → 预装 debug APK → 逐个测试文件（`pm clear` → 预授权 →
+  `logcat -c` → `timeout $FILE_TIMEOUT flutter test <file> -d <serial> --reporter expanded | tee <fdir>/integration-test.log`
+  → 失败落 logcat / 截图 → 写 `result.txt`）→ 顶层收尾抓 logcat / 截图 → 写 `summary.txt` 并打印
+  `EMULATOR_SMOKE_API=<n> EXIT=<rc> OUT=... FILES=… PASSED=… FAILED=… SKIPPED=…`；退出码 0 仅当全部文件通过。
+  单文件失败 / 超时不影响后续文件继续跑。测试文件选择：命令行位置参数 > 环境变量 `TEST_FILES`（空格或逗号分隔）
+  > 默认发现 `app/integration_test/*_test.dart`（按文件名排序，`helpers.dart` 不匹配）。
+  本地找不到 `app-debug.apk` 时会先自行 `flutter build apk --debug --no-pub --target-platform android-x64`。
 
-## integration_test 冒烟的范围（`app/integration_test/app_smoke_test.dart`）
+## integration_test 流程清单（`app/integration_test/`，批次 4 扩成 6 文件）
 
-- 走**真实 `main()`**（真实数据库 / SharedPreferences / 原生插件），不 mock 插件；只在启动前用
-  `SharedPreferences.setMockInitialValues` 预置 `language=zh`、`onboarded=true`、`lastSeenVersion=appVersion`
-  —— 否则首启引导 / 版本更新弹窗会盖住主壳（键名与 `home_shell.dart` 的 `_maybeShowLaunchDialogs` 一致）。
-- 断言：主壳 `HomeShell` + 日历首屏出现、默认停在第 0 页；按 `nav-capsule`（底栏胶囊本体，不含 `glass-nav-bar`
-  外层边距）四等分坐标依次点 闹钟→待办→我的→日历，每步等 `PageView` 页码到位、对应 `*Screen` 在场、
-  `nav-highlight` 滑块位置跟着变。
-- **框架错误必须让用例失败**：`app.main()` 把 `FlutterError.onError` 换成了「presentError + 写日志」，
+每个 `*_test.dart` 是独立文件 = 独立进程（一次 `flutter test <file>` 只启动一个 App 实例，
+**一个文件内不重跑 `app.main()`**）；需要不同 prefs 预置的分支直接分成不同文件。
+
+**共用夹具 `helpers.dart`**（6 个文件都经它启动）：
+- `baselinePrefs`：`language=zh`、`onboarded=true`、`lastSeenVersion=appVersion`、
+  `lastUpdateCheckDay` 与 `holidayTableCheckedDay` 置为 `appNow()` 的 `yyyyMMdd` 整数 —— 冷启动不弹首启 /
+  更新弹窗、也不发检查更新 / 节假日网络请求；各用例再覆写需要的键。
+- `launchApp`：先 `SharedPreferences.setMockInitialValues` 再走真实 `app.main()`（真实数据库 / 原生插件）。
+  **框架错误必须让用例失败**：`app.main()` 把 `FlutterError.onError` 换成「presentError + 写日志」，
   框架错误不会自己让用例红，且 `flutter_test` 绑定此后收不到错误（未捕获异步错误会退化成
-  `_pendingExceptionDetails != null` 二次断言、原始错误被吞）。用例在 `app.main()` **之前**记住绑定原处理器、
-  **之后**取 `app.main()` 装的处理器，包一层时**两个都转发**（app：presentError + 日志；绑定：记入
-  `_pendingExceptionDetails` 供 `takeException()` / 完整栈报出），每阶段断言 `errors` 为空并
-  `tester.takeException()` 为 null；`addTearDown` 还原绑定的原处理器。
-- **不依赖 `pumpAndSettle`**：主壳一直有动画在调度下一帧（背景光晕 / 圣诞落雪 / 过场），会等到超时。
-  用有界循环 `tester.pump(Duration)` + `appNow()` 截止时间；切页后额外推 12×50ms 等滑块 120ms 吸附动画收完。
-- **不用图标 finder 点 tab**：日历信息卡的待办徽章与「待办」tab 是同一颗 `event_note_outlined`，只能按坐标点。
+  `_pendingExceptionDetails != null` 二次断言、原始错误被吞）。所以启动前记住绑定原处理器、之后取
+  `app.main()` 装的处理器，包一层时**两个都转发**（app：presentError + 日志；绑定：记入
+  `_pendingExceptionDetails` 供 `takeException()` / 完整栈报出）；每阶段用 `session.expectNoErrors(tester, stage)`
+  断言 `errors` 为空且 `tester.takeException()` 为 null；`addTearDown` 还原绑定处理器。
+- `pumpUntil` / `waitFor` / `waitGone` / `pumpFrames`：**不依赖 `pumpAndSettle`**（主壳一直有动画调度下一帧：
+  背景光晕 / 圣诞落雪 / 过场，会等到超时）；有界循环 `tester.pump(Duration)` + `appNow()` 截止时间。
+- `tapNavPage`：按 `nav-capsule` 四等分坐标点底栏 tab（**不用图标 finder** —— 日历信息卡的待办徽章与
+  「待办」tab 是同一颗 `event_note_outlined`）。
+- `reveal` / `revealAndTap`：有界把目标滚进可见区（默认在最后一个 `ListView` 上拖，弹层传 `scrollable`），
+  已构建但在视口外时用 `ensureVisible`。
+- `dismissKeyboard`：integration_test 绑定 `registerTestTextInput => false`，`tester.enterText` 走真实输入通道
+  会弹系统输入法；输入后先 `FocusManager.instance.primaryFocus?.unfocus()` 收起再点按钮。
+
+| 文件 | 预置 / 覆盖 | 断言与覆盖 |
+|---|---|---|
+| `app_smoke_test.dart` | baseline | 冷启动进主壳 `HomeShell` + 日历首屏、默认停第 0 页；底栏四页（闹钟→待办→我的→日历）切换、`nav-highlight` 滑块跟随；全程无框架异常（清单 I5 / C1） |
+| `launch_getting_started_test.dart` | `onboarded:false` | 首启弹「开始使用」（`showGettingStartedDialog`，标题 `L10n.gettingStarted` + 「知道了」）→ 点击关闭 → 主壳/日历仍在；`onboarded=true`、`lastSeenVersion=appVersion` 落盘 |
+| `launch_changelog_test.dart` | `lastSeenVersion:'0.0.0'` | 更新后弹「版本更新」（`showChangelogDialog`，标题 `L10n.changelog` + 「知道了」）→ 关闭 → 主壳/日历仍在；`lastSeenVersion` 写成 `appVersion` |
+| `salary_flow_test.dart` | `supporterUnlocked:true`、`salaryEnabled:true`、`salaryConfig:''` | 日历顶栏「统计」→ 统计页工资入口卡 → 工资页空态 → 向导 3 步（标准月薪 / 基本工资 8000 / 社保个税开关关→开 / 预览应发与到手）→ 保存回工资页且 `salary-gross`、`salary-net` 与预览一致、明细 `salary-gross-row`/`salary-net-row` 在场 → 设置页（模板布局）勾项取消并恢复、展开高级设置 → 保存回工资页 → prefs 配置核对（templateId/basicCents/socialEnabled/taxEnabled） |
+| `todo_calendar_test.dart` | baseline | 日历选日（选中块跟随）、点回今天 → 待办页新建「集成测试待办」→ 回日历今日信息卡出现 `info-card-todo-hint` → 回待办页勾选：那一行留在主列表（乐观写）、`GlassCheck.value` 变 true、出现完成提示条 → 再回日历徽章消失（日期全部取 `appNow()` 今天 / 同月另一天，不写死） |
+| `supporter_unlock_test.dart` | baseline（未解锁） | 底栏「我的」→ 滚到「请我喝杯奶茶」→ 打赏弹层 → 「我已完成支付」→ 确认弹窗「已完成」→ `supporterUnlocked=true` 落盘并自动进入支持者专属页 → 打开「工资计算」开关（默认关）→ `salaryEnabled=true` 落盘、工资入口行出现（全程离线，不触网络 / GMS / 支付） |
+
+约定：
+- 全部预置走 `SharedPreferences.setMockInitialValues`（键名与正式 prefs 一致、**无 `flutter.` 前缀**；
+  与 `home_shell.dart` 的 `_maybeShowLaunchDialogs` / `HomeShell._maybeAutoCheckUpdate`、`HolidaySync.refreshIfStale`
+  一致），真实 Drift DB 由脚本层 `pm clear` 隔离。
 - 只在此处（以及脚本/文档）出现；默认 `flutter test` 不扫描 `app/integration_test/`，`EXPECTED_TESTS` 不变。
+- 新文件只需继承这套约定：引入 `helpers.dart`、`launchApp(prefs: …)`、用 `pumpUntil`/`reveal` 等有界 helper，
+  文件头注明覆盖的 DEVICE-CHECKLIST 编号。
 
 ## 怎么手动跑 / 看哪些信号
 
@@ -122,20 +160,33 @@ gh api repos/Alec-WangLi/DaoBanAssistantPro/actions/workflows/android-emulator.y
 本地（仓外等价，需要自己起好 x86_64 模拟器并 `adb devices` 可见，且 `app/android/gradle.properties` 已设 `emulatorAbi=x86_64`）：
 
 ```bash
-API_LEVEL=30 bash scripts/run-emulator-smoke.sh
+API_LEVEL=30 bash scripts/run-emulator-smoke.sh                       # 全部 *_test.dart
+API_LEVEL=30 bash scripts/run-emulator-smoke.sh integration_test/app_smoke_test.dart
+TEST_FILES="integration_test/salary_flow_test.dart integration_test/todo_calendar_test.dart" API_LEVEL=30 bash scripts/run-emulator-smoke.sh
 ```
 
 日志里要看：
 - udev 步：`ls -l /dev/kvm` 应是 `crw-rw-rw-`；`test -r && test -w` 失败则 job 立刻红（KVM 权限没放开）。
 - 模拟器步开头：`CPU architecture: x86_64`、`target: default`、`API level: 26/30/36`；启动失败会看到
   `This user doesn't have permissions to use KVM`（udev 没生效）或 `x86_64 emulation currently requires hardware acceleration!`（`disable-linux-hw-accel` 被改回 auto/true 的征兆）。
-- 测试尾行：`All tests passed!`（1 条用例）或具体失败；随后 `EMULATOR_SMOKE_API=<n> EXIT=<rc> OUT=...`。
-- 失败先看 artifact 的 `integration-test.log`，再看 `logcat.txt` 里的 `FATAL EXCEPTION` / 插件异常、`screen.png` 看当时画面。
+- 每个文件：`=== [i/N] integration_test/xxx_test.dart ===`、`pm clear com.daoban.shiftassistantpro -> Success`、
+  `flutter test` 尾行 `+1: All tests passed!`（或具体失败）、`STATUS=PASS|FAIL|TIMEOUT RC=<rc> FILE=...`。
+- 收尾：`summary.txt` 逐文件一行 + `FILES=… PASSED=… FAILED=… SKIPPED=… ELAPSED=…s`，最后一行
+  `EMULATOR_SMOKE_API=<n> EXIT=<rc> OUT=... FILES=… PASSED=… FAILED=… SKIPPED=…`。
+- 失败先看 artifact 里对应子目录的 `integration-test.log`，再看同目录 `logcat.txt` 里的 `FATAL EXCEPTION` /
+  插件异常、`screen.png` 看当时画面；若是 `pm clear` 后权限被系统挡住，看同目录 `grants.txt` 的回读状态。
 
 ## 已知限制与未验证项
 
-- 本层只跑 **1 条冒烟**（冷启动 + 底栏切换）；闹钟真实响铃、通知权限弹窗交互、桌面小组件在真桌面的渲染、
-  排班/待办/工资页的深层交互都不在这里 —— 别把它当端到端全量回归。integration_test 扩容（约 5 条流程 + 脚本参数化）列为「减少真机依赖」批次 4，尚未落地。
+- 本层现在跑 **6 条流程**（冷启动+底栏四页、首启弹窗、更新弹窗、工资模板向导+模板设置保存、待办+日历信息卡联动、
+  支持者自报解锁+工资开关）；闹钟真实响铃、通知权限弹窗交互、桌面小组件在真桌面的渲染、排班编辑/按天改班、
+  备份导入导出、真实更新下载都不在这里 —— 别把它当端到端全量回归。批次 4 的 6 个流程文件 **尚未在 CI 实跑**
+  （本批不 push、本地不跑模拟器）：要等下一次 beta push（自动跑 API 30 单档）或手动
+  `workflow_dispatch`（可带 `test_files` 只跑某个文件）确认；首次实跑可能翻出的点：真实输入法 / 键盘动画与
+  `dismissKeyboard` 时序、`ensureVisible` 在 BouncingScrollPhysics 上的落位、`pm clear` 后重新授权是否被
+  `flutter test` 的 `adb install -r` 保留（`grants.txt` 有回读）、各文件耗时是否落在 `FILE_TIMEOUT`/`OVERALL_TIMEOUT` 内。
+- **脚本参数化未在模拟器上实跑**：`bash -n`、默认发现顺序、单文件/`TEST_FILES` 选择与 YAML 解析已静态核对；
+  本机模拟器实跑待 CI 首次触发（本地无设备）。
 - **分支错位**：main 上目前没有 `android-emulator.yml` 与 `android-jvm-tests.yml`（main 只有 ci / visual / android-lint），
   所以 schedule 尚未按点跑过；夜间 schedule 要等下次正式版合并才生效。beta 现在的自动覆盖靠**每次业务 push 触发 API 30 单档**；
   合并进 main 后 push main 也会触发（paths 相同，API 30 单档）。2026-12-24 扩容后的 Actions 实跑尚未验证（本批不 push）。
