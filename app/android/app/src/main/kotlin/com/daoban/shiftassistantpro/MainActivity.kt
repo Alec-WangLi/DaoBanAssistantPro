@@ -1460,13 +1460,13 @@ class RingtoneTooLargeException(val bytes: Long) : Exception("ringtone too large
  * `Integer`（放得下 32 位时）或 `Long`，不一定是哪个。
  * 字段缺失（老版本 Dart 不传）→ 空数组，语义就是「一次性」。
  */
-private fun longArrayArg(call: MethodCall, key: String): LongArray {
+internal fun longArrayArg(call: MethodCall, key: String): LongArray {
     val raw = call.argument<List<*>>(key) ?: return LongArray(0)
     return raw.mapNotNull { (it as? Number)?.toLong() }.toLongArray()
 }
 
 /** Dart 侧 `[from, to, ...]` 的 int 列表 → `IntArray`（空 / 错类型一律给空）。 */
-private fun intArrayArg(call: MethodCall, key: String): IntArray {
+internal fun intArrayArg(call: MethodCall, key: String): IntArray {
     val raw = call.argument<List<*>>(key) ?: return IntArray(0)
     return raw.mapNotNull { (it as? Number)?.toInt() }.toIntArray()
 }
@@ -1477,7 +1477,7 @@ private fun intArrayArg(call: MethodCall, key: String): IntArray {
  * 缺 `id` / `millis` 的条目直接跳过：这两样缺了没法排，排一个 id=0 的闹钟出去
  * 反而会顶掉别人的槽位。
  */
-private fun alarmSpecs(raw: List<*>?): List<AlarmScheduler.AlarmSpec> =
+internal fun alarmSpecs(raw: List<*>?): List<AlarmScheduler.AlarmSpec> =
     (raw ?: emptyList<Any>()).mapNotNull { item ->
         val m = item as? Map<*, *> ?: return@mapNotNull null
         val id = (m["id"] as? Number)?.toInt() ?: return@mapNotNull null
@@ -1498,7 +1498,7 @@ private fun alarmSpecs(raw: List<*>?): List<AlarmScheduler.AlarmSpec> =
     }
 
 /** Dart 侧 `NativeQuiet` 的 Map → [AlarmScheduler.QuietSpec]（缺参同样跳过）。 */
-private fun quietSpecs(raw: List<*>?): List<AlarmScheduler.QuietSpec> =
+internal fun quietSpecs(raw: List<*>?): List<AlarmScheduler.QuietSpec> =
     (raw ?: emptyList<Any>()).mapNotNull { item ->
         val m = item as? Map<*, *> ?: return@mapNotNull null
         val id = (m["id"] as? Number)?.toInt() ?: return@mapNotNull null
@@ -1515,7 +1515,7 @@ private fun quietSpecs(raw: List<*>?): List<AlarmScheduler.QuietSpec> =
     }
 
 /** Dart 侧 `[[from, to], ...]` → 号段列表。格式不对的整条丢掉（宁可少一段）。 */
-private fun rangesArg(raw: List<*>?): List<IntArray> =
+internal fun rangesArg(raw: List<*>?): List<IntArray> =
     (raw ?: emptyList<Any>()).mapNotNull { item ->
         val pair = item as? List<*> ?: return@mapNotNull null
         if (pair.size < 2) return@mapNotNull null

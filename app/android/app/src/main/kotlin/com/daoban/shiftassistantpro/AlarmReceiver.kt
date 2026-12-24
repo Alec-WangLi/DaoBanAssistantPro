@@ -13,6 +13,14 @@ import android.content.Intent
  */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        handle(context, intent, System.currentTimeMillis())
+    }
+
+    /**
+     * 接收器主体。`now` 抽成参数只为 JVM 测试能注入固定时钟（生产走上面
+     * `onReceive` 的系统墙钟，行为不变）；日志里的「下一跳」也用同一个 `now`。
+     */
+    internal fun handle(context: Context, intent: Intent, now: Long) {
         val label = intent.getStringExtra("label") ?: "闹钟"
         val detail = intent.getStringExtra("detail")
         val uri = intent.getStringExtra("uri")
@@ -74,9 +82,7 @@ class AlarmReceiver : BroadcastReceiver() {
             )
         }
 
-        // 3) 续排下一次
-        val now = System.currentTimeMillis()
-
+        // 3) 续排下一次（`now` 由 onReceive 在入口取一次，全程同一时刻）
         // **时刻表驱动（重复待办）优先。** 队首是 Dart 侧按规则算好的下一个触发
         // 时刻 —— 与下面自定义闹钟的 `nextDaily` / `nextWeekly` 是两套，不能混：
         // 重复待办的月末特例、多选星期几、提前提醒的偏移都只在 Dart 侧算得对
@@ -97,7 +103,7 @@ class AlarmReceiver : BroadcastReceiver() {
             AlarmLog.diagnostic(
                 context,
                 "AlarmReceiver: 续排完成，下一跳 " +
-                    AlarmScheduler.nextDigest(context, System.currentTimeMillis())
+                    AlarmScheduler.nextDigest(context, now)
             )
             return
         }
@@ -126,7 +132,7 @@ class AlarmReceiver : BroadcastReceiver() {
         AlarmLog.diagnostic(
             context,
             "AlarmReceiver: 处理完毕，下一跳 " +
-                AlarmScheduler.nextDigest(context, System.currentTimeMillis())
+                AlarmScheduler.nextDigest(context, now)
         )
     }
 }

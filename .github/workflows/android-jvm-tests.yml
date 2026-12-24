@@ -1,11 +1,14 @@
 name: android-jvm-tests
 
-# 桌面小组件是原生 RemoteViews（不经过 Flutter），`flutter test` / `tool/visual` 都照不到。
-# v0.15.15 批次 3 的 fontScale/窄卡证据当时只能等真机（手机离线后置）；这里用
-# Robolectric 4.18.1（NATIVE 图形）+ Roborazzi 1.82.0 在 JVM 上真实 inflate/apply
-# 三张小组件，跑结构不变量护栏（WidgetJvmGuardTest）、API 26/30/31/37 兼容矩阵
-# （WidgetSdk{26,30,31,37}CompatTest）、截图探针（WidgetProbeTest）与闹钟历史清扫
-# 判定（AlarmLegacySweepTest）。详见 docs/decisions/widget.md。
+# 桌面小组件是原生 RemoteViews（不经过 Flutter），`flutter test` / `tool/visual` 都照不到；
+# 原生闹钟 / 待办提醒 / 巡检 / 响铃服务 / 小组件刷新链路同样只在 Android 侧跑。
+# 这里用 Robolectric 4.18.1（小组件 NATIVE 图形）+ Roborazzi 1.82.0 在 JVM 上真实
+# inflate/apply 三张小组件并跑结构不变量护栏（WidgetJvmGuardTest）、API 26/30/31/37
+# 兼容矩阵（WidgetSdk{26,30,31,37}CompatTest）、截图探针（WidgetProbeTest）、小组件
+# 刷新/Provider（WidgetRefreshSchedulerJvmTest / WidgetProviderJvmTest）、闹钟历史清扫
+# （AlarmLegacySweepTest）以及原生闹钟链（AlarmScheduler/AlarmRestorer/AlarmWatchdog/
+# AlarmReceiver/TodoReminderReceiver/AlarmRingService/MainActivityArgs 的 JVM 用例）。
+# 详见 docs/decisions/widget.md「无真机 JVM 渲染测试」与 2026-12-25 批次 3。
 #
 # 与 android-lint.yml 同样单开 workflow：要 Android SDK + Gradle 缓存 + 约 650MB
 # Robolectric android-all，和纯 Flutter 的 ci.yml 不是一个量级。
@@ -96,8 +99,13 @@ jobs:
         working-directory: app
         run: flutter build apk --config-only --debug
 
-      # 执行 37 条 JVM 用例：WidgetJvmGuardTest 11 + WidgetSdk{26,30,31,37}CompatTest 5×4=20
-      # + WidgetProbeTest 3 + AlarmLegacySweepTest 3（compat 基类 5 条被 4 个 SDK 子类继承）。
+      # 执行 203 条 JVM 用例（2026-12-25 批次 3 扩测：37 → 203）：
+      # 小组件/渲染：WidgetJvmGuardTest 11 + WidgetSdk{26,30,31,37}CompatTest 5×4=20
+      #   + WidgetProbeTest 3 + WidgetProviderJvmTest 16 + WidgetRefreshSchedulerJvmTest 8
+      #   + AlarmLegacySweepTest 3（compat 基类 5 条被 4 个 SDK 子类继承）；
+      # 原生闹钟链：AlarmSchedulerJvmTest 48 + AlarmRestorerJvmTest 18 + AlarmWatchdogJvmTest 16
+      #   + AlarmReceiverJvmTest 14 + TodoReminderReceiverJvmTest 15
+      #   + MainActivityArgsJvmTest 19 + AlarmRingServiceJvmTest 12。
       # --max-workers=1：本机沙箱网络下并发下载曾出现 Maven 截断，单 worker 稳定；
       # 测试本身单线程跑，不影响覆盖面。
       - name: 原生小组件 JVM 测试

@@ -53,6 +53,14 @@ class TodoReminderReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        handle(context, intent, System.currentTimeMillis())
+    }
+
+    /**
+     * 接收器主体。`now` 抽成参数只为 JVM 测试能注入固定时钟（生产走上面
+     * `onReceive` 的系统墙钟，行为不变）。
+     */
+    internal fun handle(context: Context, intent: Intent, now: Long) {
         val title = intent.getStringExtra("title") ?: return
         val body = intent.getStringExtra("body") ?: ""
         val id = intent.getIntExtra("id", 0)
@@ -70,7 +78,7 @@ class TodoReminderReceiver : BroadcastReceiver() {
         // **App 长期不开也不会漏**。队空了（或本来就是一次性）就把这条删掉，
         // 与从前的行为一致。
         val pending =
-            AlarmScheduler.nextPending(0L, queue, System.currentTimeMillis())
+            AlarmScheduler.nextPending(0L, queue, now)
         if (pending == null) {
             AlarmStore.removeQuiet(context, id)
         } else {

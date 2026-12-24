@@ -146,7 +146,7 @@ class AlarmRingService : Service() {
         }
     }
 
-    private fun buildNotification(label: String, detail: String?): Notification {
+    internal fun buildNotification(label: String, detail: String?): Notification {
         val channelId = "alarm_ring"
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
