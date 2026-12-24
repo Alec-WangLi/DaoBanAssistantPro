@@ -27,14 +27,17 @@
 #         `result.txt`、`grants.txt`、`data-isolation.txt`；失败时另落 `logcat.txt`、
 #         `screen.png`、`screencap.err`；
 #      e. 单个文件失败 / 超时不影响后面的文件继续跑；整体有总预算 `OVERALL_TIMEOUT`
-#         （默认 1500s，超预算的剩余文件记为 SKIP）。
+#         （默认 2100s = 35 分钟，超预算的剩余文件记为 SKIP，整体非零退出）。
+#         预算与 workflow job `timeout-minutes: 60` 自洽：模拟器启动 + 预取 + 构建
+#         约 10–12 分钟（冷 runner 上界）+ 本脚本预算 35 分钟 ≈ 47 分钟 < 60 分钟。
 #   4. 顶层的 `summary.txt` 汇总每个文件的结果；另落顶层 logcat.txt / screen.png
 #      （兼容旧 artifact 文件名）；退出码 = 0 仅当全部文件通过。
 #
 # 测试文件选择：
 #   · 默认：`integration_test/*_test.dart` 全部（helpers.dart 不匹配）；
-#   · 环境变量 `TEST_FILES`（空格或逗号分隔）或命令行位置参数（优先）覆盖，路径
-#     相对 `app/`（如 `integration_test/app_smoke_test.dart`）或相对仓库根
+#   · 命令行位置参数（优先；逐个保留路径边界，含空格路径也能用）或环境变量
+#     `TEST_FILES`（按空白 / 逗号分隔，文件名不含空白 / 逗号）覆盖，路径相对
+#     `app/`（如 `integration_test/app_smoke_test.dart`）或相对仓库根
 #     （`app/integration_test/...`）均可。
 #   · 例（只跑一个文件）：
 #       API_LEVEL=30 bash scripts/run-emulator-smoke.sh integration_test/app_smoke_test.dart
@@ -42,7 +45,7 @@
 # 可调环境变量：
 #   API_LEVEL（输出目录命名，默认 unknown）、ANDROID_SERIAL（默认 emulator-5554）、
 #   SMOKE_APK（默认 app/build/.../app-debug.apk）、TEST_FILES、
-#   FILE_TIMEOUT（单文件秒数，默认 360）、OVERALL_TIMEOUT（总预算秒数，默认 1500，
+#   FILE_TIMEOUT（单文件秒数，默认 480）、OVERALL_TIMEOUT（总预算秒数，默认 2100，
 #   <=0 表示不限）。
 #
 # 本地等价（先起好 x86_64 模拟器，adb devices 能看到它；APK 不存在时本脚本会先构建）：
@@ -56,8 +59,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${RUNNER_TEMP:-$root/work/tmp}/emulator-smoke-${API_LEVEL}"
 mkdir -p "$out"
 apk="${SMOKE_APK:-$root/app/build/app/outputs/flutter-apk/app-debug.apk}"
-FILE_TIMEOUT="${FILE_TIMEOUT:-360}"
-OVERALL_TIMEOUT="${OVERALL_TIMEOUT:-1500}"
+FILE_TIMEOUT="${FILE_TIMEOUT:-480}"
+OVERALL_TIMEOUT="${OVERALL_TIMEOUT:-2100}"
 
 adb_s() { adb -s "$SERIAL" "$@"; }
 
@@ -77,7 +80,19 @@ if [ ! -f "$apk" ]; then
     exit "$rc"
   fi
 fi
+if [ ! -f "$apk" ]; then
+  echo "EMULATOR_SMOKE_API=${API_LEVEL} EXIT=1 OUT=${out} (apk missing after build: $apk)"
+  exit 1
+fi
+# 预装失败（签名冲突 / 空间不足 / 包管理器拒绝等）就没有可预授权的包，后续每个文件都会
+# 被系统权限框 / 设置页挡住而挂到超时 —— 这里立刻失败，保留 install-apk.txt 原文与退出码。
 adb_s install -r -t "$apk" 2>&1 | tee "$out/install-apk.txt"
+install_rc=${PIPESTATUS[0]}
+if [ "$install_rc" -ne 0 ] || ! grep -q "Success" "$out/install-apk.txt"; then
+  [ "$install_rc" -eq 0 ] && install_rc=1
+  echo "EMULATOR_SMOKE_API=${API_LEVEL} EXIT=${install_rc} OUT=${out} (install apk failed, see install-apk.txt)"
+  exit "$install_rc"
+fi
 
 # --- 3. 测试文件列表 ---------------------------------------------------------
 # 归一化成相对 `$root/app` 的路径（如 integration_test/app_smoke_test.dart）。
@@ -89,20 +104,24 @@ normalize_rel() {
   printf '%s' "$f"
 }
 
-raw_files=""
+files=()
 if [ "$#" -gt 0 ]; then
-  raw_files="$*"
+  # 位置参数逐个入数组，保留含空格路径的边界。
+  for f in "$@"; do
+    files+=("$(normalize_rel "$f")")
+  done
 elif [ -n "${TEST_FILES:-}" ]; then
-  raw_files="${TEST_FILES//,/ }"
+  # 环境变量按空白 / 逗号切成数组（文件名不含空白 / 逗号；含空格路径请用位置参数）。
+  IFS=$' \t\n,' read -r -a env_files <<< "$TEST_FILES"
+  for f in "${env_files[@]}"; do
+    [ -n "$f" ] && files+=("$(normalize_rel "$f")")
+  done
 else
   # 默认发现：glob 展开后按文件名排序（稳定顺序）。
-  raw_files="$(cd "$root/app" && for f in integration_test/*_test.dart; do [ -f "$f" ] && printf '%s\n' "$f"; done | LC_ALL=C sort | tr '\n' ' ')"
+  while IFS= read -r f; do
+    [ -n "$f" ] && files+=("$(normalize_rel "$f")")
+  done < <(cd "$root/app" && for f in integration_test/*_test.dart; do [ -f "$f" ] && printf '%s\n' "$f"; done | LC_ALL=C sort)
 fi
-
-files=()
-for f in $raw_files; do
-  files+=("$(normalize_rel "$f")")
-done
 if [ "${#files[@]}" -eq 0 ]; then
   echo "EMULATOR_SMOKE_API=${API_LEVEL} EXIT=1 OUT=${out} (no integration_test files found)"
   exit 1
@@ -177,6 +196,8 @@ for rel in "${files[@]}"; do
   fi
 
   echo "=== [$total/${#files[@]}] $rel ==="
+  # 本文件耗时从「清数据」起算到测试与失败现场落盘完（不含之前文件累计）。
+  file_start=$SECONDS
   # a) 清数据（sqlite DB 跨文件持久；同时清掉旧授权 / appops）。
   adb_s shell pm clear "$PKG" > "$fdir/data-isolation.txt" 2>&1 || true
   echo "pm clear $PKG -> $(tr -d '\r\n' < "$fdir/data-isolation.txt")"
@@ -203,7 +224,8 @@ for rel in "${files[@]}"; do
     adb_s logcat -d > "$fdir/logcat.txt" 2>&1 || true
     adb_s exec-out screencap -p > "$fdir/screen.png" 2> "$fdir/screencap.err" || true
   fi
-  echo "STATUS=$status RC=$rc FILE=$rel (${elapsed}s)" > "$fres"
+  file_elapsed=$((SECONDS - file_start))
+  echo "STATUS=$status RC=$rc FILE=$rel (${file_elapsed}s)" > "$fres"
   cat "$fres" >> "$out/summary.txt"
   echo "$(cat "$fres")"
 

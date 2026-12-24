@@ -66,10 +66,13 @@ sudo udevadm trigger --name-match=kvm
   经 step env `TEST_FILES` 传给脚本，用于手动只复跑某几个流程。
 - 一次 job 的典型耗时：环境 + 镜像下载 + 启动约 3–5 分钟，Gradle 构建（两次：预授权 APK + 集成测试入口 APK，
   第二次增量）+ 装包 + 测试约 6–12 分钟（保守上界）；2026-12-23 实测一轮三档并行 **6 分 33 秒**（run 51360880457，
-  单档约 5m42s–6m10s，其中构建 APK 约 2.5 分钟、模拟器启动+测试约 2 分钟、测试本身 5 秒）。job `timeout-minutes: 40`。
+  单档约 5m42s–6m10s，其中构建 APK 约 2.5 分钟、模拟器启动+测试约 2 分钟、测试本身 5 秒）。
   批次 4 起 6 个文件逐个跑（每个文件独立进程、前面先 `pm clear` + 重新授权 + 重装入口 APK），**实测耗时尚未取得**
-  （预期每文件约 20–60s，合计仍在 40 分钟内）；脚本内单文件 `FILE_TIMEOUT` 默认 360s、总预算 `OVERALL_TIMEOUT`
-  默认 1500s（超预算的剩余文件记 SKIP 且整体非零退出），防止个别挂死把 job 耗到 40 分钟硬杀。
+  （预期每文件约 20–90s，冷 runner 首文件还要组装集成测试入口 APK）。预算按「预算 ≤ job 时限 − 前置上界」取：
+  job `timeout-minutes: 60`；脚本单文件 `FILE_TIMEOUT` 默认 480s（8 分钟）、总预算 `OVERALL_TIMEOUT` 默认 2100s
+  （35 分钟，超预算的剩余文件记 SKIP 且整体非零退出）—— 模拟器启动 + 预取 + 构建约 10–12 分钟（冷 runner 上界）
+  + 35 分钟 ≈ 47 分钟 < 60 分钟，既给冷 runner 的 6 个文件留够余量、又保证个别挂死不会把 job 耗到硬杀。
+  （2026-12-25 审查修复：初版 1500/360 + job 40 偏紧，已放宽为上述取值。）
 - **x86_64 原生库开关**：仓库默认只打 `arm64-v8a`（`app/android/app/build.gradle.kts` 的 `ndk.abiFilters` +
   `packaging.jniLibs.excludes` 剔除 `x86_64`）。模拟器是 x86_64，所以 CI 只在本次工作区的 `gradle.properties`
   追加 `emulatorAbi=x86_64`（不提交），`build.gradle.kts` 读到后把 x86_64 加进 `ndk.abiFilters`、不再剔除

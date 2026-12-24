@@ -79,8 +79,9 @@ jobs:
   emulator-smoke:
     name: 模拟器冒烟（API ${{ matrix.api-level }}）
     runs-on: ubuntu-latest
-    # 拆开算：环境 + 镜像下载 + 启动约 3–5 分钟，首次 Gradle 构建 + 装包 + 测试约 5–10 分钟。
-    timeout-minutes: 40
+    # 拆开算：环境 + 镜像下载 + 启动约 3–5 分钟，预取/构建 + 装包约 5–9 分钟；
+    # 脚本内总预算 OVERALL_TIMEOUT 默认 2100s（35 分钟）+ 冷 runner 前置上界约 12 分钟 ≈ 47 分钟。
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
