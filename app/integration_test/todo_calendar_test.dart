@@ -29,11 +29,12 @@ void main() {
 
     await pumpUntil(
       tester,
-      '主壳、日历首屏、网格与今日信息卡',
+      '主壳、日历首屏、网格选中块与今日信息卡',
       () =>
           find.byType(HomeShell).evaluate().isNotEmpty &&
           find.byType(CalendarScreen).evaluate().isNotEmpty &&
           find.byKey(const Key('calendar-grid')).evaluate().isNotEmpty &&
+          find.byKey(const Key('calendar-selection-block')).evaluate().isNotEmpty &&
           find.byKey(const Key('info-card-box')).evaluate().isNotEmpty,
     );
     await pumpFrames(tester, frames: 10);
