@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/domain/salary_ai_assistant.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
+import 'package:shiftassistantpro/domain/salary_items.dart';
 import 'package:shiftassistantpro/domain/salary_model.dart' show formatYuan;
 
 void main() {
@@ -60,6 +61,17 @@ void main() {
       'taxPriorWithheld',
       'monthAdjust',
       'yearEndBonus',
+      // v0.15.17 工资通用模板新键
+      'templateId',
+      'employmentType',
+      'shownItems',
+      'customAddItems',
+      'customDeductItems',
+      'housingBase',
+      'housingMin',
+      'housingMax',
+      'yearEndTaxMode',
+      'taxMode',
     ];
     L10n.locale = 'zh';
     final zh = buildSalaryAiPrompt();
@@ -616,5 +628,209 @@ yearEndBonus=2024-01:0
     expect(r.ignored, isEmpty);
     expect(r.config.monthlyBonusOverrides, {202611: 80000, 202612: 0});
     expect(r.config.yearEndBonuses, {202612: 500000});
+  });
+
+  test('v0.15.17 新键：templateId / employmentType / housingBase* / 个税口径都能解析', () {
+    const base = SalaryConfig(
+      basicCents: 500000,
+      fixedCents: 30000,
+      mode: SalaryPayMode.monthly,
+    );
+    const reply = '''
+templateId=standard
+employmentType=partTime
+housingBase=3500
+housingMin=2000
+housingMax=30000
+yearEndTaxMode=separate
+taxMode=labor
+''';
+    final r = parseSalaryAiReply(reply, base: base);
+    expect(r.ignored, isEmpty);
+    final c = r.config;
+    expect(c.templateId, 'standard');
+    expect(c.employmentType, SalaryEmploymentType.partTime);
+    expect(c.housingBaseManualCents, 350000);
+    expect(c.housingBaseMinCents, 200000);
+    expect(c.housingBaseMaxCents, 3000000);
+    expect(c.yearEndTaxMode, YearEndBonusTaxMode.separate);
+    expect(c.taxMode, SalaryIncomeTaxMode.labor);
+    // 只给 templateId 时只设模板标记，不按模板默认值覆盖已有金额与其他字段。
+    expect(c.basicCents, 500000);
+    expect(c.fixedCents, 30000);
+    expect(c.mode, SalaryPayMode.monthly);
+    expect(c.shownItems, isEmpty, reason: '不套用模板默认勾项');
+    expect(c.socialEnabled, isFalse);
+    expect(c.taxEnabled, isFalse);
+    expect(
+      r.changes.map((x) => x.key),
+      containsAll([
+        'templateid',
+        'employmenttype',
+        'housingbase',
+        'housingmin',
+        'housingmax',
+        'yearendtaxmode',
+        'taxmode',
+      ]),
+    );
+    final tpl = r.changes.firstWhere((x) => x.key == 'templateid');
+    expect(tpl.label, L10n.salaryTemplateLabel);
+    expect(tpl.oldValue, L10n.salaryAiTemplateNone);
+    expect(tpl.newValue, L10n.salaryTemplateName('standard'));
+  });
+
+  test('v0.15.17 新键：中文枚举值也能认；非法值进 ignored', () {
+    final zh = parseSalaryAiReply(
+      'templateId=工厂计时\nemploymentType=劳务派遣\n'
+      'yearEndTaxMode=单独计税\ntaxMode=劳务报酬\n',
+      base: const SalaryConfig(),
+    );
+    expect(zh.ignored, isEmpty);
+    expect(zh.config.templateId, 'timed');
+    expect(zh.config.employmentType, SalaryEmploymentType.dispatch);
+    expect(zh.config.yearEndTaxMode, YearEndBonusTaxMode.separate);
+    expect(zh.config.taxMode, SalaryIncomeTaxMode.labor);
+
+    final bad = parseSalaryAiReply(
+      'templateId=unknown\nemploymentType=weird\nhousingBase=-1\n'
+      'yearEndTaxMode=maybe\ntaxMode=nope\n',
+      base: const SalaryConfig(),
+    );
+    expect(bad.changes, isEmpty);
+    expect(bad.ignored, hasLength(5));
+    expect(bad.config, const SalaryConfig());
+  });
+
+  test('v0.15.17 列表键：key=value 行里的 JSON 数组 / 逗号分隔都能展开', () {
+    const base = SalaryConfig(basicCents: 500000);
+    const reply = '''
+shownItems=["bonus","fixed","night"]
+customAddItems=[{"label":"岗位工资","amount":300},{"label":"全勤奖","amount":100}]
+customDeductItems=[{"label":"住宿费","amountCents":15000}]
+''';
+    final r = parseSalaryAiReply(reply, base: base);
+    expect(r.ignored, isEmpty);
+    final c = r.config;
+    expect(c.shownItems, ['fixed', 'bonus', 'night'],
+        reason: '按 kSalaryItemIds 规范化顺序');
+    expect(c.customAddItems, hasLength(2));
+    expect(c.customAddItems[0].label, '岗位工资');
+    expect(c.customAddItems[0].amountCents, 30000);
+    expect(c.customAddItems[1].label, '全勤奖');
+    expect(c.customAddItems[1].amountCents, 10000);
+    expect(c.customDeductItems.single.label, '住宿费');
+    expect(c.customDeductItems.single.amountCents, 15000);
+    final keys = r.changes.map((x) => x.key).toList();
+    expect(keys, containsAll(['shownitems', 'customadditems', 'customdeductitems']));
+    expect(r.changes.firstWhere((x) => x.key == 'customadditems').newValue,
+        contains('岗位工资'));
+
+    // 只勾选自定义加项：其余列表保持 base。
+    final picked = r.applySelected(base, {'customadditems'});
+    expect(picked.customAddItems, hasLength(2));
+    expect(picked.shownItems, isEmpty);
+    expect(picked.customDeductItems, isEmpty);
+
+    // 逗号 / 顿号分隔的 shownItems 也认。
+    final plain = parseSalaryAiReply('shownItems=fixed, bonus、monthAdjust\n',
+        base: base);
+    expect(plain.ignored, isEmpty);
+    expect(plain.config.shownItems, ['fixed', 'bonus', 'monthAdjust']);
+  });
+
+  test('v0.15.17 列表键：整段 JSON 回复里的数组形态也能解析', () {
+    const reply = '''
+{
+  "templateId": "timed",
+  "employmentType": "gig",
+  "shownItems": ["tax", "social"],
+  "customAddItems": [{"label": "岗位工资", "amount": 300}],
+  "customDeductItems": [{"label": "住宿费", "amount": 100}],
+  "housingBase": 3000,
+  "housingMin": 1000,
+  "housingMax": 30000,
+  "yearEndTaxMode": "separate",
+  "taxMode": "labor"
+}
+''';
+    final r = parseSalaryAiReply(reply, base: const SalaryConfig());
+    expect(r.ignored, isEmpty);
+    final c = r.config;
+    expect(c.templateId, 'timed');
+    expect(c.employmentType, SalaryEmploymentType.gig);
+    expect(c.shownItems, ['social', 'tax']);
+    expect(c.customAddItems.single.amountCents, 30000);
+    expect(c.customDeductItems.single.amountCents, 10000);
+    expect(c.housingBaseManualCents, 300000);
+    expect(c.housingBaseMinCents, 100000);
+    expect(c.housingBaseMaxCents, 3000000);
+    expect(c.yearEndTaxMode, YearEndBonusTaxMode.separate);
+    expect(c.taxMode, SalaryIncomeTaxMode.labor);
+  });
+
+  test('v0.15.17 列表键：非法结构 / 未知勾项 / 非正金额进 ignored，其余照常', () {
+    const base = SalaryConfig(fixedCents: 30000);
+    const reply = '''
+shownItems=["fixed","nope"]
+shownItems=garbage
+customAddItems=[{"label":"岗位工资","amount":0}]
+customAddItems=notjson
+customDeductItems=[{"amount":100}]
+basic=5000
+''';
+    final r = parseSalaryAiReply(reply, base: base);
+    expect(r.config.basicCents, 500000);
+    expect(r.config.shownItems, isEmpty);
+    expect(r.config.customAddItems, isEmpty);
+    expect(r.config.customDeductItems, isEmpty);
+    expect(r.ignored, hasLength(5));
+    expect(r.changes.single.key, 'basic');
+  });
+
+  test('v0.15.17 列表键与枚举：相同进 unchanged；清空自定义项标 needsConfirm', () {
+    const base = SalaryConfig(
+      templateId: 'standard',
+      employmentType: SalaryEmploymentType.partTime,
+      yearEndTaxMode: YearEndBonusTaxMode.separate,
+      taxMode: SalaryIncomeTaxMode.labor,
+      shownItems: ['fixed'],
+      customAddItems: [
+        SalaryCustomItem(id: 'a', label: '岗位工资', amountCents: 30000),
+      ],
+    );
+    final r = parseSalaryAiReply(
+      'templateId=standard\nemploymentType=partTime\n'
+      'yearEndTaxMode=separate\ntaxMode=labor\n'
+      'shownItems=["fixed"]\ncustomAddItems=[]\n',
+      base: base,
+    );
+    expect(r.changes.single.key, 'customadditems');
+    expect(r.changes.single.needsConfirm, isTrue, reason: '清空已有自定义加项');
+    expect(r.unchanged.map((x) => x.key), containsAll([
+      'templateid',
+      'employmenttype',
+      'yearendtaxmode',
+      'taxmode',
+      'shownitems',
+    ]));
+    expect(r.applySelected(base, <String>{}).customAddItems, base.customAddItems);
+    expect(r.applySelected(base, {'customadditems'}).customAddItems, isEmpty);
+  });
+
+  test('v0.15.17 提示词：中英都说明新键与新口径（公积金分基数 / 年终奖单独计税 / 劳务报酬）', () {
+    L10n.locale = 'zh';
+    final zh = buildSalaryAiPrompt();
+    expect(zh, contains('customAddItems=[{"label"'));
+    expect(zh, contains('housingBase'));
+    expect(zh, contains('单独计税'));
+    expect(zh, contains('劳务报酬'));
+    expect(zh, isNot(contains('公积金常按同一基数')));
+    L10n.locale = 'en';
+    final en = buildSalaryAiPrompt();
+    expect(en, contains('customAddItems=[{"label"'));
+    expect(en, contains('housingBase'));
+    expect(en, contains('separate'));
+    expect(en, contains('labor remuneration'));
   });
 }

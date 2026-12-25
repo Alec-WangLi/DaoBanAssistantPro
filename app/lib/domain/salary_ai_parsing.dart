@@ -305,6 +305,148 @@ MonthlyStandardMode? _parseStdMode(Object? raw) {
   return null;
 }
 
+String? _parseTemplateId(Object? raw) {
+  final s = _parseText(raw);
+  if (s == null) return null;
+  final t = s.trim().toLowerCase();
+  if (kSalaryTemplateIds.contains(t)) return t;
+  if (s.contains('标准月薪')) return 'standard';
+  if (s.contains('工厂计时') || s.contains('计时')) return 'timed';
+  if (s.contains('综合工时')) return 'comprehensive';
+  if (s.contains('绩效')) return 'performance';
+  return null;
+}
+
+SalaryEmploymentType? _parseEmploymentType(Object? raw) {
+  final s = _parseText(raw);
+  if (s == null) return null;
+  final t = s.trim().toLowerCase();
+  for (final m in SalaryEmploymentType.values) {
+    if (m.name.toLowerCase() == t) return m;
+  }
+  final n = t.replaceAll(RegExp(r'[\s\-_]+'), '');
+  if (n == 'parttime' || s.contains('非全日制')) {
+    return SalaryEmploymentType.partTime;
+  }
+  if (n == 'dispatch' || s.contains('劳务派遣') || s.contains('派遣')) {
+    return SalaryEmploymentType.dispatch;
+  }
+  if (n == 'gig' ||
+      s.contains('零工') ||
+      s.contains('日结') ||
+      s.contains('劳务关系')) {
+    return SalaryEmploymentType.gig;
+  }
+  if (s.contains('未指定') || t == '无') return SalaryEmploymentType.none;
+  return null;
+}
+
+YearEndBonusTaxMode? _parseYearEndTaxMode(Object? raw) {
+  final s = _parseText(raw);
+  if (s == null) return null;
+  final t = s.trim().toLowerCase();
+  if (t == 'separate' || s.contains('单独')) return YearEndBonusTaxMode.separate;
+  if (t == 'combined' || s.contains('并入') || s.contains('综合所得')) {
+    return YearEndBonusTaxMode.combined;
+  }
+  return null;
+}
+
+SalaryIncomeTaxMode? _parseTaxMode(Object? raw) {
+  final s = _parseText(raw);
+  if (s == null) return null;
+  final t = s.trim().toLowerCase();
+  if (t == 'labor' || s.contains('劳务')) return SalaryIncomeTaxMode.labor;
+  if (t == 'wage' ||
+      t == 'salary' ||
+      s.contains('工资薪金') ||
+      s.contains('薪金') ||
+      s.contains('累计预扣')) {
+    return SalaryIncomeTaxMode.wage;
+  }
+  return null;
+}
+
+/// 把 JSON 原生 List 或字符串里的 JSON 数组统一成 `List<Object?>`；不是数组返回 null。
+List<Object?>? _asJsonList(Object? raw) {
+  if (raw is List) return List<Object?>.from(raw);
+  final s = _parseText(raw);
+  if (s == null) return null;
+  try {
+    final decoded = jsonDecode(s);
+    return decoded is List ? List<Object?>.from(decoded) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// shownItems：JSON 数组（`["fixed","bonus"]`）或逗号 / 顿号 / 空白分隔的 id 列表。
+/// 出现任何不在 [kSalaryItemIds] 里的 id / 非字符串元素整行判非法返回 null。
+List<String>? _parseShownItems(Object? raw) {
+  List<Object?>? list;
+  if (raw is List) {
+    list = List<Object?>.from(raw);
+  } else {
+    final s = _parseText(raw);
+    if (s == null) return null;
+    if (s.trimLeft().startsWith('[')) {
+      list = _asJsonList(s);
+      if (list == null) return null;
+    } else {
+      list = s
+          .split(RegExp(r'[,，、;；\s]+'))
+          .map((e) => _stripQuotes(e).trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+  }
+  final ids = <String>[];
+  for (final e in list) {
+    if (e is! String) return null;
+    final id = e.trim();
+    if (!kSalaryItemIds.contains(id)) return null;
+    ids.add(id);
+  }
+  return shownItemsFromJson(ids);
+}
+
+/// 自定义加减项：JSON 数组，元素为对象 `{label, amount}`（元）或配置原生
+/// `{label, amountCents}`（分）；`name` 可作 `label` 的别名，`id` 可选。
+/// 名称缺失 / 金额非正 / 非对象 / 超过上限整行判非法返回 null。
+List<SalaryCustomItem>? _parseCustomItems(Object? raw) {
+  final list = _asJsonList(raw);
+  if (list == null) return null;
+  final out = <SalaryCustomItem>[];
+  for (final e in list) {
+    if (e is! Map) return null;
+    final rawLabel = e['label'] ?? e['name'];
+    if (rawLabel is! String || rawLabel.trim().isEmpty) return null;
+    int? cents;
+    if (e.containsKey('amountCents')) {
+      final v = e['amountCents'];
+      if (v is num && v.isFinite) {
+        cents = v.round();
+      } else if (v is String) {
+        final n = double.tryParse(v.trim());
+        if (n != null && n.isFinite) cents = n.round();
+      }
+    } else if (e.containsKey('amount')) {
+      cents = _parseYuan(e['amount']);
+    }
+    if (cents == null || cents <= 0 || cents > kMaxSalaryCustomItemCents) {
+      return null;
+    }
+    final rawId = e['id'];
+    out.add(SalaryCustomItem(
+      id: rawId is String ? rawId.trim() : '',
+      label: rawLabel.trim(),
+      amountCents: cents,
+    ));
+  }
+  if (out.length > kMaxSalaryCustomItems) return null;
+  return normalizeSalaryCustomItems(out);
+}
+
 /// `2026-11:80` / `2026-11 = -40` / `2026-11 80元` → (202611, 分)。
 /// [allowNegative] 为 false 时负数（含 `-0`）视为非法返回 null。
 (int, int)? _parseMonthAdjust(Object? raw, {bool allowNegative = true}) {
@@ -367,6 +509,28 @@ String _monthBonusText(Map<int, int> m, {required bool showZero}) {
   return parts.isEmpty ? '—' : parts.join(L10n.isEn ? ', ' : '、');
 }
 
+String _shownItemsText(List<String> items) {
+  if (items.isEmpty) return L10n.salaryAiShownAll;
+  return items.map(L10n.salaryItemLabel).join(L10n.isEn ? ', ' : '、');
+}
+
+String _customItemsText(List<SalaryCustomItem> items) {
+  if (items.isEmpty) return '—';
+  return items
+      .map((e) => '${e.label} ${formatYuan(e.amountCents)}')
+      .join(L10n.isEn ? ', ' : '、');
+}
+
+String _yearEndTaxName(YearEndBonusTaxMode m) =>
+    m == YearEndBonusTaxMode.separate
+        ? L10n.salaryYearEndTaxSeparate
+        : L10n.salaryYearEndTaxCombined;
+
+String _taxModeName(SalaryIncomeTaxMode m) =>
+    m == SalaryIncomeTaxMode.labor
+        ? L10n.salaryTaxModeLabor
+        : L10n.salaryTaxModeWage;
+
 int _moneyCentsOf(SalaryConfig c, String key) => switch (key) {
       'basic' => c.basicCents,
       'fixed' => c.fixedCents,
@@ -385,6 +549,9 @@ int _moneyCentsOf(SalaryConfig c, String key) => switch (key) {
       'taxother' => c.taxOtherMonthlyCents,
       'annuity' => c.annuityCents,
       'taxpriorwithheld' => c.taxPriorWithheldCents,
+      'housingbase' => c.housingBaseManualCents,
+      'housingmin' => c.housingBaseMinCents,
+      'housingmax' => c.housingBaseMaxCents,
       _ => 0,
     };
 
@@ -409,6 +576,9 @@ String _moneyOf(SalaryConfig c, String key) =>
       'taxother' => (L10n.salaryTaxOtherLabel, 0),
       'annuity' => (L10n.salaryAnnuityLabel, 0),
       'taxpriorwithheld' => (L10n.salaryTaxPriorLabel, 0),
+      'housingbase' => (L10n.salaryHousingBaseManualLabel, 0),
+      'housingmin' => (L10n.salaryHousingBaseMinLabel, 0),
+      'housingmax' => (L10n.salaryHousingBaseMaxLabel, 0),
       _ => ('', 0),
     };
 
@@ -431,6 +601,9 @@ SalaryConfig _copyMoney(SalaryConfig c, String key, int cents) =>
       'taxother' => c.copyWith(taxOtherMonthlyCents: cents),
       'annuity' => c.copyWith(annuityCents: cents),
       'taxpriorwithheld' => c.copyWith(taxPriorWithheldCents: cents),
+      'housingbase' => c.copyWith(housingBaseManualCents: cents),
+      'housingmin' => c.copyWith(housingBaseMinCents: cents),
+      'housingmax' => c.copyWith(housingBaseMaxCents: cents),
       _ => c,
     };
 

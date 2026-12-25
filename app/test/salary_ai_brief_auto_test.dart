@@ -281,4 +281,49 @@ void main() {
         'Four-shift: Day / Night / Rest / Rest'
         ' (cycle 4 days; Day 08:00–20:00, Night 20:00–08:00)');
   });
+
+  test('v0.15.17 口径：公积金基数优先用单独手填值；模板 / 用工性质 / 个税口径带入',
+      () {
+    const cfg = SalaryConfig(
+      socialEnabled: true,
+      socialBaseMode: SocialBaseMode.manual,
+      socialBaseManualCents: 500000,
+      housingBaseManualCents: 600000,
+      templateId: 'timed',
+      employmentType: SalaryEmploymentType.dispatch,
+      taxMode: SalaryIncomeTaxMode.labor,
+      yearEndTaxMode: YearEndBonusTaxMode.separate,
+    );
+    final auto = deriveSalaryBriefAuto(
+      config: cfg,
+      month: DateTime(2026, 9, 1),
+    );
+    expect(auto.socialBaseYuan, 5000);
+    expect(auto.housingFundBaseYuan, 6000, reason: '读 housingBaseManualCents');
+    expect(auto.templateId, 'timed');
+    expect(auto.employmentType, SalaryEmploymentType.dispatch);
+    expect(auto.taxMode, SalaryIncomeTaxMode.labor);
+    expect(auto.yearEndTaxMode, YearEndBonusTaxMode.separate);
+
+    // 公积金未单独填 → 跟随社保手填基数；默认配置不写模板与用工性质。
+    final plain = deriveSalaryBriefAuto(
+      config: const SalaryConfig(),
+      month: DateTime(2026, 9, 1),
+    );
+    expect(plain.housingFundBaseYuan, isNull);
+    expect(plain.templateId, isNull);
+    expect(plain.employmentType, isNull);
+    expect(plain.taxMode, SalaryIncomeTaxMode.wage);
+    expect(plain.yearEndTaxMode, YearEndBonusTaxMode.combined);
+
+    final follow = deriveSalaryBriefAuto(
+      config: const SalaryConfig(
+        socialEnabled: true,
+        socialBaseMode: SocialBaseMode.manual,
+        socialBaseManualCents: 500000,
+      ),
+      month: DateTime(2026, 9, 1),
+    );
+    expect(follow.housingFundBaseYuan, 5000);
+  });
 }

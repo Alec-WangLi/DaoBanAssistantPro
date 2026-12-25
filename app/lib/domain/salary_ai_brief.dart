@@ -8,7 +8,9 @@
 // `L10n` 中英双语。纯 Dart，不依赖 Flutter。
 
 import '../core/l10n.dart';
-import 'salary_config.dart' show MonthlyStandardMode;
+import 'salary_config.dart'
+    show MonthlyStandardMode, SalaryEmploymentType, SalaryIncomeTaxMode,
+        YearEndBonusTaxMode;
 
 /// 加班基数选项（资料模板用；与 `OvertimeBaseMode` 的区别是有「不确定」）。
 enum SalaryBriefOvertimeBase {
@@ -53,6 +55,10 @@ class SalaryAiBrief {
     this.bonusPattern,
     this.socialBaseYuan,
     this.housingFundBaseYuan,
+    this.templateId,
+    this.employmentType,
+    this.taxMode,
+    this.yearEndTaxMode,
     this.otherNotes = '',
   });
 
@@ -94,6 +100,12 @@ class SalaryAiBrief {
   final SalaryBriefBonusPattern? bonusPattern;
   final double? socialBaseYuan;
   final double? housingFundBaseYuan;
+
+  /// v0.15.17 模板 / 用工性质 / 个税口径 / 年终奖计税（null = 不写入资料）。
+  final String? templateId;
+  final SalaryEmploymentType? employmentType;
+  final SalaryIncomeTaxMode? taxMode;
+  final YearEndBonusTaxMode? yearEndTaxMode;
   final String otherNotes;
 
   bool get hasPayslipContent =>
@@ -121,6 +133,10 @@ class SalaryAiBrief {
       bonusPattern != null ||
       socialBaseYuan != null ||
       housingFundBaseYuan != null ||
+      (templateId != null && templateId!.trim().isNotEmpty) ||
+      employmentType != null ||
+      taxMode != null ||
+      yearEndTaxMode != null ||
       otherNotes.trim().isNotEmpty;
 
   /// 整份资料是否什么都没填。
@@ -266,6 +282,33 @@ String buildSalaryAiBriefText(SalaryAiBrief b) {
         SalaryBriefBonusPattern.unsure => L10n.salaryBriefBonusUnsure,
       };
       lines.add(L10n.salaryBriefTextLine(L10n.salaryBriefBonusPattern, value));
+    }
+    if (b.taxMode != null) {
+      lines.add(L10n.salaryBriefTextLine(
+        L10n.salaryTaxModeLabel,
+        b.taxMode == SalaryIncomeTaxMode.labor
+            ? L10n.salaryTaxModeLabor
+            : L10n.salaryTaxModeWage,
+      ));
+    }
+    if (b.yearEndTaxMode != null) {
+      lines.add(L10n.salaryBriefTextLine(
+        L10n.salaryYearEndTaxLabel,
+        b.yearEndTaxMode == YearEndBonusTaxMode.separate
+            ? L10n.salaryYearEndTaxSeparate
+            : L10n.salaryYearEndTaxCombined,
+      ));
+    }
+    if (b.employmentType != null) {
+      lines.add(L10n.salaryBriefTextLine(L10n.salaryEmploymentLabel,
+          L10n.salaryEmploymentName(b.employmentType!.name)));
+    }
+    if (b.templateId != null) {
+      final templateName = L10n.salaryTemplateName(b.templateId!.trim());
+      if (templateName.isNotEmpty) {
+        lines.add(
+            L10n.salaryBriefTextLine(L10n.salaryTemplateLabel, templateName));
+      }
     }
     final baseParts = <String>[
       if (b.socialBaseYuan != null)

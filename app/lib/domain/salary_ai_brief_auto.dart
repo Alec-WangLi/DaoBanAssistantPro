@@ -37,6 +37,10 @@ class SalaryBriefAuto {
     this.overtimeBaseCustomYuan,
     this.socialBaseYuan,
     this.housingFundBaseYuan,
+    this.templateId,
+    this.employmentType,
+    this.taxMode,
+    this.yearEndTaxMode,
   });
 
   final String shiftPattern;
@@ -52,6 +56,12 @@ class SalaryBriefAuto {
   final double? overtimeBaseCustomYuan;
   final double? socialBaseYuan;
   final double? housingFundBaseYuan;
+
+  /// v0.15.17：模板（未选为空）/ 用工性质（未指定为空）/ 个税口径 / 年终奖计税。
+  final String? templateId;
+  final SalaryEmploymentType? employmentType;
+  final SalaryIncomeTaxMode? taxMode;
+  final YearEndBonusTaxMode? yearEndTaxMode;
 }
 
 /// 按当前排班、逐日记录与工资配置推导第三组的预填值。
@@ -89,6 +99,11 @@ SalaryBriefAuto deriveSalaryBriefAuto({
           config.socialBaseManualCents > 0
       ? config.socialBaseManualCents / 100
       : null;
+  // 公积金单独手填的基数（housingBaseManualCents > 0 才生效；否则跟随社保基数）。
+  final manualHousingBase = config.socialEnabled &&
+          config.housingBaseManualCents > 0
+      ? config.housingBaseManualCents / 100
+      : null;
   final overtimeBase = switch (config.overtimeBaseMode) {
     OvertimeBaseMode.basic => SalaryBriefOvertimeBase.basic,
     OvertimeBaseMode.basicPlusFixed => SalaryBriefOvertimeBase.basicPlusFixed,
@@ -119,7 +134,13 @@ SalaryBriefAuto deriveSalaryBriefAuto({
     overtimeBase: overtimeBase,
     overtimeBaseCustomYuan: customYuan,
     socialBaseYuan: manualBase,
-    housingFundBaseYuan: manualBase,
+    housingFundBaseYuan: manualHousingBase ?? manualBase,
+    templateId: config.templateId.isEmpty ? null : config.templateId,
+    employmentType: config.employmentType == SalaryEmploymentType.none
+        ? null
+        : config.employmentType,
+    taxMode: config.taxMode,
+    yearEndTaxMode: config.yearEndTaxMode,
   );
 }
 

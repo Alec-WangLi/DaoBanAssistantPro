@@ -419,6 +419,10 @@ void main() {
       bonusPattern: SalaryBriefBonusPattern.oneOffThisMonth,
       socialBaseYuan: 4500,
       housingFundBaseYuan: 4500,
+      templateId: 'standard',
+      employmentType: SalaryEmploymentType.dispatch,
+      taxMode: SalaryIncomeTaxMode.labor,
+      yearEndTaxMode: YearEndBonusTaxMode.separate,
       otherNotes: '备注',
     );
     final box = await _pumpHost(tester, initialBrief: original);
@@ -451,6 +455,10 @@ void main() {
     expect(b.overtimeBaseCustomYuan, 4500);
     expect(b.overtimeNextMonth, isFalse);
     expect(b.bonusPattern, SalaryBriefBonusPattern.oneOffThisMonth);
+    expect(b.templateId, 'standard');
+    expect(b.employmentType, SalaryEmploymentType.dispatch);
+    expect(b.taxMode, SalaryIncomeTaxMode.labor);
+    expect(b.yearEndTaxMode, YearEndBonusTaxMode.separate);
     expect(buildSalaryAiBriefText(b), buildSalaryAiBriefText(original));
     await _dispose(tester);
   });

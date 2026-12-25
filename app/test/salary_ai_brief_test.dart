@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/domain/salary_ai_brief.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart'
-    show MonthlyStandardMode;
+    show MonthlyStandardMode, SalaryEmploymentType, SalaryIncomeTaxMode,
+        YearEndBonusTaxMode;
 
 void main() {
   setUp(() => L10n.locale = 'zh');
@@ -171,6 +172,32 @@ void main() {
     const b = SalaryAiBrief(payslipItems: '   \n  ', otherNotes: '\n');
     expect(buildSalaryAiBriefText(b), '');
     expect(b.isEmpty, isTrue);
+  });
+
+  test('v0.15.17 口径字段：模板 / 用工性质 / 个税口径 / 年终奖计税按填写输出（中英）',
+      () {
+    const b = SalaryAiBrief(
+      templateId: 'timed',
+      employmentType: SalaryEmploymentType.dispatch,
+      taxMode: SalaryIncomeTaxMode.labor,
+      yearEndTaxMode: YearEndBonusTaxMode.separate,
+    );
+    final zh = buildSalaryAiBriefText(b);
+    expect(zh, contains('模板：工厂计时'));
+    expect(zh, contains('用工性质：劳务派遣'));
+    expect(zh, contains('个税口径：劳务报酬（预扣）'));
+    expect(zh, contains('年终奖计税：单独计税'));
+    expect(const SalaryAiBrief(templateId: '').isEmpty, isTrue,
+        reason: '空模板串不算填了内容');
+
+    L10n.locale = 'en';
+    final en = buildSalaryAiBriefText(b);
+    expect(en, contains('Template: Factory hourly'));
+    expect(en, contains('Employment type: Dispatch'));
+    expect(en, contains('Income tax method: Labor remuneration'));
+    expect(en, contains('Year-end bonus tax: Separate'));
+    expect(en, isNot(contains('模板')));
+    L10n.locale = 'zh';
   });
 
   test('复制给 AI 的完整内容：有资料时提示词 + 分隔线 + 资料，无资料时只有提示词', () {

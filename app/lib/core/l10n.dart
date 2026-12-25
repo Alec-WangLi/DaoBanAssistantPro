@@ -2471,6 +2471,8 @@ class L10n {
       '$selected of $total selected; unchecked fields keep their current values');
   static String get salaryAiShowMore => t('展开查看', 'Show');
   static String get salaryAiShowLess => t('收起', 'Hide');
+  static String get salaryAiShownAll => t('全部显示（旧配置）', 'All items (shown)');
+  static String get salaryAiTemplateNone => t('未选模板', 'No template');
   static String get salaryMonthAdjustMonthLabel =>
       t('补发 / 补扣月份', 'Back pay / deduction month');
   static String get salaryMonthAdjustAddTitle =>
@@ -2507,6 +2509,7 @@ class L10n {
   static String get salaryTemplateChange => t('更换模板', 'Change template');
   static String get salaryTemplateCurrent =>
       t('当前模板', 'Current template');
+  static String get salaryTemplateLabel => t('模板', 'Template');
 
   static String get salaryEmploymentLabel => t('用工性质', 'Employment type');
   static String salaryEmploymentName(String name) => switch (name) {
@@ -3075,22 +3078,29 @@ class L10n {
 - 社保 / 公积金比例：可由「个人扣款 ÷ 缴费基数」反推；基数不确定就不要写 socialBase，比例不能反推就不要写。
 - 专项附加扣除、其他税前扣除、企业年金是三个不同的东西：taxSpecial=个税 App 专项附加扣除；taxOther=个税 App「本期其他扣除」里不含企业年金的部分（公务交通、通讯等，不扣现金）；annuity=企业年金个人部分（既扣现金也减税）。taxOther 与工资条里的某笔补贴金额相同是可能的，前提是工资条计入应税收入、个税 App 又把它列为其他扣除。
 - monthAdjust=YYYY-MM:金额（正补发、负数补扣），可写多行；补发 / 补扣的月份要具体到工资条所属月份。
+- templateId：只有我明确说用某套模板时才写（standard 标准月薪 / timed 工厂计时 / comprehensive 综合工时 / performance 绩效+津贴）；它只标记选中的模板，不会替我改金额或其他设置；拿不准就省略。
+- employmentType：工厂计时模板的用工性质，none 未指定 / partTime 非全日制 / dispatch 劳务派遣 / gig 平台零工（劳务关系，个税按劳务报酬预扣）；不确定就不要写。
+- shownItems：对照工资条勾选要显示的项，写成一行 JSON 数组，元素只能是 fixed 固定补贴 / bonus 月度奖金绩效 / allowance 月度补贴 / night 夜班津贴 / overtime 加班费 / hours 工时综合工时 / leave 请假扣款 / social 社保公积金 / tax 个税 / customAdd 自定义加项 / customDeduct 自定义减项 / monthAdjust 按月补发补扣；只在我说明了工资条有哪些项目或让你勾项时才写，不要猜。
+- customAddItems / customDeductItems：每月固定的自定义加项 / 减项，写成一行 JSON 数组，如 customAddItems=[{"label":"岗位工资","amount":300}]；label 是名称、amount 单位元且必须大于 0；加项进应发并计税与社保基数，减项税后从到手扣、不减税；能归入 basic / fixed / allowance / otherAdd / otherDeduct 的项目不要放进自定义项。
+- housingBase：单独手填的公积金基数（元）；与社保基数相同就不写。housingMin / housingMax 是公积金基数下限 / 上限（元），不确定就不写。
+- yearEndTaxMode：年终奖个税口径，combined 并入综合所得 / separate 单独计税；只有我明确说明年终奖怎么计税时才写。
+- taxMode：个税口径，wage 工资薪金累计预扣 / labor 劳务报酬预扣（平台零工 / 日结 / 劳务关系）；不确定就不要写。
 
 App 的计算口径：
 - 计薪方式 mode：monthly 月薪（按排班自动算）、hourly 时薪、daily 日薪、piece 计件。
-- 月薪应发 = basic + fixed + 奖金（monthlyBonus 覆盖优先，否则默认 bonus）+ 年终奖 yearEndBonus + otherAllowance + otherAdd + 夜班津贴 + 加班费 + 补发 / 补扣 − 请假扣款；otherDeduct 在税后扣。
+- 月薪应发 = basic + fixed + 奖金（monthlyBonus 覆盖优先，否则默认 bonus）+ 年终奖 yearEndBonus + otherAllowance + otherAdd + 夜班津贴 + 加班费 + 补发 / 补扣 − 请假扣款 + 自定义加项 customAddItems 合计；otherDeduct 与自定义减项 customDeductItems 合计在税后扣。
 - 小时工资 = 加班基数 ÷ monthPaidDays ÷ dailyStandardHours（默认 21.75 天、8 小时）。overtimeBaseMode：basic 只算 basic、basicPlusFixed 基本 + 固定补贴、custom 自定义 overtimeBaseCustom。
 - 加班倍率：工作日超出日标准 rateWorkday（默认 150）、休息日 rateRest（默认 200）、法定节假日 rateHoliday（默认 300）；holidayTotalMode=false 表示法定当天另付 3 倍（当天工资照发），true 表示合计 3 倍（只补 200%）。
 - 综合工时制 comprehensive=true：工作日与休息日工时合并，超过月标准工时的部分按工作日倍率；月标准工时用 monthStandardHours（默认 165.33 小时），或 monthStandardMode=statutoryWorkdays 按当月法定工作日 × dailyStandardHours 自动算。
 - 每班扣休息 breakMinutes：从每个上班班次时长里先扣掉的用餐 / 休息分钟（12 小时班常见 30–90；工资条按满 12 小时计薪就填 0）。
 - 夜班津贴 nightMode=perShift 按班（每班 night 元）或 perHour 按小时（每小时 night 元）。
 - 请假扣款比例（百分数）：leaveAnnual 年假、leavePersonal 事假、leaveSick 病假、leaveOther 其他假；调休不扣工资。
-- 社保公积金：socialEnabled=true 才扣个人部分；缴费基数 socialBaseMode=gross 按当月应发，或 manual 手动填 socialBase（工资条上养老、医疗、失业、公积金常按同一基数，可用「养老扣款 ÷ 养老比例」反推）；比例 pension 养老、medical 医疗、unemployment 失业、housingFund 公积金（默认 8 / 2 / 0.5 / 12）；socialMin / socialMax 是基数上下限，不填为 0。
-- 个税 taxEnabled=true 时按累计预扣估算：累计应纳税所得额 = 累计应发 − 5000 × 月数 − 社保公积金个人部分 −（专项附加扣除 taxSpecial + 其他税前扣除 taxOther + 企业年金 annuity）× 月数。taxPriorWithheld 是年初到开始用 App 之前已预扣的个税（不确定就省略）。
+- 社保公积金：socialEnabled=true 才扣个人部分；缴费基数 socialBaseMode=gross 按当月应发，或 manual 手动填 socialBase（工资条上养老、医疗、失业常按同一基数，可用「养老扣款 ÷ 养老比例」反推）；公积金基数默认跟随社保基数，与社保不同时用 housingBase 单独填（再夹 housingMin / housingMax）；比例 pension 养老、medical 医疗、unemployment 失业、housingFund 公积金（默认 8 / 2 / 0.5 / 12）；socialMin / socialMax 是社保基数上下限，不填为 0。
+- 个税 taxEnabled=true 时按累计预扣估算：累计应纳税所得额 = 累计应发 − 5000 × 月数 − 社保公积金个人部分 −（专项附加扣除 taxSpecial + 其他税前扣除 taxOther + 企业年金 annuity）× 月数。taxPriorWithheld 是年初到开始用 App 之前已预扣的个税（不确定就省略）。taxMode=labor 时改按劳务报酬预扣（单月应发估算：≤800 元不扣、800–4000 元按（收入 − 800）× 20%、超过 4000 元按收入 × 80% 后适用 20% / 30% / 40%，不跨月累计）。yearEndTaxMode=separate 时年终奖 ÷ 12 定档单独计税、不并入综合所得累计；combined 时并入综合所得（默认）。
 - 加班费次月发放 overtimeNextMonth=true：本月工资条里的加班费其实是上个月排班产生的（本月排班的加班下月发）。
 
 可用的字段键（只输出有把握的）：
-mode, basic, fixed, otherAllowance, bonus, monthlyBonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust, yearEndBonus。
+mode, basic, fixed, otherAllowance, bonus, monthlyBonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust, yearEndBonus, templateId, employmentType, shownItems, customAddItems, customDeductItems, housingBase, housingMin, housingMax, yearEndTaxMode, taxMode。
 
 输出示例（数字为虚构，不要照抄）：
 说明：假设岗位工资归入 basic；工龄津贴归入 fixed；通讯补贴归入 otherAllowance；……
@@ -3101,6 +3111,7 @@ night=70
 monthStandardMode=statutoryWorkdays
 comprehensive=true
 taxSpecial=1500
+customAddItems=[{"label":"岗位津贴","amount":300}]
 monthAdjust=2026-11:40
 monthlyBonus=2026-11:800
 
@@ -3126,22 +3137,29 @@ Be especially careful with these fields (omit the line if unsure):
 - Social insurance / housing fund rates: derive from employee deduction / contribution base; omit socialBase if the base is unknown and omit a rate you cannot derive.
 - taxSpecial, taxOther and annuity are different: taxSpecial = special additional deductions from the tax app; taxOther = the part of the tax app's "other deductions" excluding the enterprise annuity (business transport, phone allowance, etc. - not deducted in cash); annuity = the employee's enterprise annuity (deducted in cash and pre-tax). taxOther may equal a payslip allowance when that allowance is taxable income and also listed as other deduction in the tax app.
 - monthAdjust=YYYY-MM:amount (positive back pay, negative deduction); can repeat for several months; use the month the payslip belongs to.
+- templateId: write only when I explicitly say which template I use (standard / timed / comprehensive / performance); it only marks the chosen template and does not change my amounts or other settings; omit if unsure.
+- employmentType: employment type for the factory hourly template - none / partTime / dispatch / gig (gig = platform/service relationship, tax withheld as labor remuneration); omit if unsure.
+- shownItems: payslip items to show, as a one-line JSON array using only these ids: fixed (fixed add), bonus (monthly bonus/performance), allowance (monthly allowance), night (night pay), overtime (overtime), hours (hours / comprehensive hours), leave (leave deduction), social (social & housing fund), tax (income tax), customAdd (custom addition), customDeduct (custom deduction), monthAdjust (back pay/deduction); write only when I said what my payslip includes or asked to tick items; never guess.
+- customAddItems / customDeductItems: fixed monthly custom additions / deductions, as a one-line JSON array such as customAddItems=[{"label":"post allowance","amount":300}]; label is the name and amount is in CNY and must be greater than 0; additions count toward gross, tax and the social base, while deductions come off net pay after tax and do not reduce taxable income; do not put items that fit basic / fixed / allowance / otherAdd / otherDeduct into custom items.
+- housingBase: a separately entered housing fund base (CNY); omit if it equals the social insurance base. housingMin / housingMax are the housing fund base floor / cap (CNY); omit if unsure.
+- yearEndTaxMode: how the year-end bonus is taxed - combined (default) or separate; write only when I clearly say how it is taxed.
+- taxMode: income tax method - wage (cumulative salary withholding, default) or labor (labor remuneration withholding for gig / daily / service work); omit if unsure.
 
 How the app calculates:
 - Pay mode mode: monthly, hourly, daily, piece.
-- Monthly gross = basic + fixed + bonus (or the month's monthlyBonus override) + year-end bonus (yearEndBonus) + otherAllowance + otherAdd + night allowance + overtime + back pay/deduction - leave deduction; otherDeduct is deducted after tax.
+- Monthly gross = basic + fixed + bonus (or the month's monthlyBonus override) + year-end bonus (yearEndBonus) + otherAllowance + otherAdd + night allowance + overtime + back pay/deduction - leave deduction + customAddItems total; otherDeduct and customDeductItems total are deducted after tax.
 - Hourly wage = overtime base / monthPaidDays / dailyStandardHours (default 21.75 days, 8 hours). overtimeBaseMode: basic = basic salary only, basicPlusFixed = basic + fixed allowance, custom = overtimeBaseCustom.
 - Overtime multipliers: weekday hours beyond the daily standard rateWorkday (default 150), rest days rateRest (default 200), statutory holidays rateHoliday (default 300); holidayTotalMode=false pays 3x on top of the day's pay, true means 3x in total (only 2x extra).
 - Comprehensive working hours comprehensive=true: weekday and rest-day hours are pooled; hours above the monthly standard use the weekday rate. Monthly standard is monthStandardHours (default 165.33 h), or monthStandardMode=statutoryWorkdays to use the month's statutory workdays x dailyStandardHours.
 - breakMinutes: unpaid meal/rest minutes deducted from each working shift first (12-hour shifts often 30-90; use 0 if the payslip pays the full 12 h).
 - Night allowance nightMode=perShift (night per shift) or perHour (night per hour).
 - Leave deduction percentages: leaveAnnual, leavePersonal, leaveSick, leaveOther; time off in lieu does not deduct pay.
-- Social insurance and housing fund: socialEnabled=true deducts the employee part; socialBaseMode=gross uses monthly gross or manual uses socialBase (pension, medical, unemployment and housing fund often share one base; derive it as pension deduction / pension rate); rates pension, medical, unemployment, housingFund (defaults 8 / 2 / 0.5 / 12); socialMin / socialMax floor and cap, omit or 0 if unknown.
-- Income tax is estimated with cumulative withholding when taxEnabled=true: cumulative taxable = cumulative gross - 5000 x months - social/housing fund - (taxSpecial + taxOther + annuity) x months. taxPriorWithheld is tax already withheld earlier this year before using the app (omit if unsure).
+- Social insurance and housing fund: socialEnabled=true deducts the employee part; socialBaseMode=gross uses monthly gross or manual uses socialBase (pension, medical and unemployment often share one base; derive it as pension deduction / pension rate); the housing fund base follows the social base by default - when it differs, enter housingBase separately (then clamped by housingMin / housingMax); rates pension, medical, unemployment, housingFund (defaults 8 / 2 / 0.5 / 12); socialMin / socialMax floor and cap, omit or 0 if unknown.
+- Income tax is estimated with cumulative withholding when taxEnabled=true: cumulative taxable = cumulative gross - 5000 x months - social/housing fund - (taxSpecial + taxOther + annuity) x months. taxPriorWithheld is tax already withheld earlier this year before using the app (omit if unsure). taxMode=labor switches to labor remuneration withholding (monthly gross: no withholding up to CNY 800; CNY 800-4,000 at (income - 800) x 20%; above CNY 4,000 at income x 80% taxed at 20% / 30% / 40%; no cross-month accumulation). yearEndTaxMode=separate taxes the year-end bonus separately using bonus / 12 to pick the bracket, outside comprehensive income; combined (default) includes it in comprehensive income.
 - overtimeNextMonth=true: the overtime on this month's payslip comes from last month's schedule (this month's overtime is paid next month).
 
 Accepted field keys (output only those you are sure about):
-mode, basic, fixed, otherAllowance, bonus, monthlyBonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust, yearEndBonus.
+mode, basic, fixed, otherAllowance, bonus, monthlyBonus, otherAdd, otherDeduct, nightMode, night, hourly, daily, overtimeBaseMode, overtimeBaseCustom, rateWorkday, rateRest, rateHoliday, holidayTotalMode, dailyStandardHours, monthPaidDays, monthStandardHours, monthStandardMode, comprehensive, overtimeNextMonth, breakMinutes, leaveAnnual, leavePersonal, leaveSick, leaveOther, socialEnabled, socialBaseMode, socialBase, pension, medical, unemployment, housingFund, socialMin, socialMax, taxEnabled, taxSpecial, taxOther, annuity, taxPriorWithheld, monthAdjust, yearEndBonus, templateId, employmentType, shownItems, customAddItems, customDeductItems, housingBase, housingMin, housingMax, yearEndTaxMode, taxMode.
 
 Example output (fictional numbers - never copy them):
 Notes: assuming position salary goes to basic; seniority allowance goes to fixed; phone allowance goes to otherAllowance; ...
@@ -3152,6 +3170,7 @@ night=70
 monthStandardMode=statutoryWorkdays
 comprehensive=true
 taxSpecial=1500
+customAddItems=[{"label":"post allowance","amount":300}]
 monthAdjust=2026-11:40
 monthlyBonus=2026-11:800
 

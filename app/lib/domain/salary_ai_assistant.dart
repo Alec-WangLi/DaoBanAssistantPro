@@ -17,6 +17,7 @@ import 'dart:convert';
 
 import '../core/l10n.dart';
 import 'salary_config.dart';
+import 'salary_items.dart';
 import 'salary_model.dart' show formatYuan, parseYuanToCents;
 
 part 'salary_ai_parsing.dart';
@@ -128,6 +129,13 @@ SalaryAiImportResult parseSalaryAiReply(
   var monthlyBonusSeen = false;
   final yearEnd = Map<int, int>.of(base.yearEndBonuses);
   var yearEndSeen = false;
+  // v0.15.17 列表键：AI 给出的列表整组替换 base（多行时合并去重 / 追加）。
+  final shown = <String>[];
+  var shownSeen = false;
+  final customAdd = <SalaryCustomItem>[];
+  var customAddSeen = false;
+  final customDeduct = <SalaryCustomItem>[];
+  var customDeductSeen = false;
 
   void track(
     String key,
@@ -185,6 +193,9 @@ SalaryAiImportResult parseSalaryAiReply(
       case 'taxother':
       case 'annuity':
       case 'taxpriorwithheld':
+      case 'housingbase':
+      case 'housingmin':
+      case 'housingmax':
         final cents = _parseYuan(raw);
         if (cents == null || cents < 0) {
           ignored.add('$key=$display');
@@ -464,6 +475,78 @@ SalaryAiImportResult parseSalaryAiReply(
               (c) => c.copyWith(taxEnabled: v),
               zeroing: base.taxEnabled && !v);
         }
+      case 'templateid':
+        final v = _parseTemplateId(raw);
+        if (v == null) {
+          ignored.add('$key=$display');
+        } else {
+          // 口径（2026-12-25 用户确认）：只设模板标记，不按模板默认值覆盖
+          // 用户已填的金额 / 其他字段。
+          track(
+              key,
+              L10n.salaryTemplateLabel,
+              base.templateId.isEmpty
+                  ? L10n.salaryAiTemplateNone
+                  : L10n.salaryTemplateName(base.templateId),
+              L10n.salaryTemplateName(v),
+              (c) => c.copyWith(templateId: v));
+        }
+      case 'employmenttype':
+        final v = _parseEmploymentType(raw);
+        if (v == null) {
+          ignored.add('$key=$display');
+        } else {
+          track(
+              key,
+              L10n.salaryEmploymentLabel,
+              L10n.salaryEmploymentName(base.employmentType.name),
+              L10n.salaryEmploymentName(v.name),
+              (c) => c.copyWith(employmentType: v));
+        }
+      case 'yearendtaxmode':
+        final v = _parseYearEndTaxMode(raw);
+        if (v == null) {
+          ignored.add('$key=$display');
+        } else {
+          track(
+              key,
+              L10n.salaryYearEndTaxLabel,
+              _yearEndTaxName(base.yearEndTaxMode),
+              _yearEndTaxName(v),
+              (c) => c.copyWith(yearEndTaxMode: v));
+        }
+      case 'taxmode':
+        final v = _parseTaxMode(raw);
+        if (v == null) {
+          ignored.add('$key=$display');
+        } else {
+          track(
+              key,
+              L10n.salaryTaxModeLabel,
+              _taxModeName(base.taxMode),
+              _taxModeName(v),
+              (c) => c.copyWith(taxMode: v));
+        }
+      case 'shownitems':
+        final v = _parseShownItems(raw);
+        if (v == null) {
+          ignored.add('$key=$display');
+        } else {
+          shownSeen = true;
+          shown.addAll(v);
+        }
+      case 'customadditems':
+      case 'customdeductitems':
+        final v = _parseCustomItems(raw);
+        if (v == null) {
+          ignored.add('$key=$display');
+        } else if (key == 'customadditems') {
+          customAddSeen = true;
+          customAdd.addAll(v);
+        } else {
+          customDeductSeen = true;
+          customDeduct.addAll(v);
+        }
       default:
         ignored.add('$key=$display');
     }
@@ -509,6 +592,38 @@ SalaryAiImportResult parseSalaryAiReply(
       _monthBonusText(finalMap, showZero: false),
       (c) => c.copyWith(yearEndBonuses: finalMap),
       zeroing: zeroing,
+    );
+  }
+  if (shownSeen) {
+    final finalList = shownItemsFromJson(shown);
+    track(
+      'shownitems',
+      L10n.salaryItemsTitle,
+      _shownItemsText(base.shownItems),
+      _shownItemsText(finalList),
+      (c) => c.copyWith(shownItems: finalList),
+    );
+  }
+  if (customAddSeen) {
+    final finalList = normalizeSalaryCustomItems(customAdd);
+    track(
+      'customadditems',
+      L10n.salaryCustomAddTitle,
+      _customItemsText(base.customAddItems),
+      _customItemsText(finalList),
+      (c) => c.copyWith(customAddItems: finalList),
+      zeroing: base.customAddItems.isNotEmpty && finalList.isEmpty,
+    );
+  }
+  if (customDeductSeen) {
+    final finalList = normalizeSalaryCustomItems(customDeduct);
+    track(
+      'customdeductitems',
+      L10n.salaryCustomDeductTitle,
+      _customItemsText(base.customDeductItems),
+      _customItemsText(finalList),
+      (c) => c.copyWith(customDeductItems: finalList),
+      zeroing: base.customDeductItems.isNotEmpty && finalList.isEmpty,
     );
   }
 

@@ -33,7 +33,13 @@ import '../../data/app_repository.dart';
 import '../../domain/salary_ai_brief.dart';
 import '../../domain/salary_ai_brief_auto.dart';
 import '../../domain/salary_config.dart'
-    show MonthlyStandardMode, SalaryConfig, parseSalaryConfig;
+    show
+        MonthlyStandardMode,
+        SalaryConfig,
+        SalaryEmploymentType,
+        SalaryIncomeTaxMode,
+        YearEndBonusTaxMode,
+        parseSalaryConfig;
 import '../../domain/salary_model.dart'
     show parseYuanToCents, salaryDayOverridesFromJson;
 import '../../state/app_settings.dart';
@@ -62,6 +68,11 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
   MonthlyStandardMode? _stdMode;
   SalaryBriefOvertimeBase? _otBase;
   SalaryBriefBonusPattern? _bonusPattern;
+  // v0.15.17：随配置自动带入、生成时原样写回（非输入框，换月 / 手改不覆盖）。
+  String? _templateId;
+  SalaryEmploymentType? _employmentType;
+  SalaryIncomeTaxMode? _taxMode;
+  YearEndBonusTaxMode? _yearEndTaxMode;
 
   @override
   void initState() {
@@ -104,6 +115,10 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
     _stdMode = b?.monthlyStandardMode;
     _otBase = b?.overtimeBase;
     _bonusPattern = b?.bonusPattern;
+    _templateId = b?.templateId;
+    _employmentType = b?.employmentType;
+    _taxMode = b?.taxMode;
+    _yearEndTaxMode = b?.yearEndTaxMode;
     // 首次打开（没有旧资料）按当前排班 / 统计 / 设置自动带入第三组；
     // 「再编辑」保留上次的值，不覆盖。
     if (widget.initialBrief == null) {
@@ -148,6 +163,10 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
       _comprehensive = a.comprehensive;
       _stdMode = a.monthlyStandardMode;
       _otBase = a.overtimeBase;
+      _templateId = a.templateId;
+      _employmentType = a.employmentType;
+      _taxMode = a.taxMode;
+      _yearEndTaxMode = a.yearEndTaxMode;
     });
   }
 
@@ -281,6 +300,10 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
       bonusPattern: _bonusPattern,
       socialBaseYuan: socialBase,
       housingFundBaseYuan: housingBase,
+      templateId: _templateId,
+      employmentType: _employmentType,
+      taxMode: _taxMode,
+      yearEndTaxMode: _yearEndTaxMode,
       otherNotes: _ctrl['notes']!.text,
     );
     if (brief.isEmpty) {
