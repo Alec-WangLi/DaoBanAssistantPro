@@ -194,14 +194,39 @@ void main() {
     );
     expect(withoutLeave.workDays, 14);
     expect(withoutLeave.nightShifts, 7);
-    // 年假扣款比例（默认 0 不扣）只在留了年假的 11/4 那一天生效。
+    // 年假扣款比例 100%：只按当天班次时长（上夜 720 分钟）扣 1 天，不是 1440 分钟。
+    // 日标准工时 720 分钟下 1 天 = 1 天标准工资：
+    // 500000 × 720 × 100 ÷ (2175 × 720) = 229.89 元 → 22989 分。
     final deducted = salaryForCalendarMonth(
       config: cfg.copyWith(leaveAnnualPercent: 100),
       month: DateTime.utc(2026, 11, 1),
       chain: chain,
       extras: extras,
     );
-    expect(deducted.grossBeforeTaxCents, lessThan(res.grossBeforeTaxCents));
+    expect(deducted.leaveDeductCents, 22989);
+    expect(deducted.grossBeforeTaxCents,
+        withoutLeave.grossBeforeTaxCents - 22989);
+    final leaveLine = deducted.lines
+        .firstWhere((l) => l.label == L10n.salaryLineLeaveDeduct);
+    expect(leaveLine.detail, '年假 1 天');
+    L10n.locale = 'en';
+    final enDeducted = salaryForCalendarMonth(
+      config: cfg.copyWith(leaveAnnualPercent: 100),
+      month: DateTime.utc(2026, 11, 1),
+      chain: chain,
+      extras: extras,
+    );
+    expect(
+      enDeducted.lines
+          .firstWhere((l) => l.label == L10n.salaryLineLeaveDeduct)
+          .detail,
+      'Annual leave 1 day',
+    );
+    expect(L10n.salaryLeaveDetail(720), 'Leave 12h');
+    L10n.locale = 'zh';
+    expect(L10n.salaryLeaveDetail(720), '请假 12小时');
+    expect(L10n.salaryLeaveDetail(720, annualDays: 1), '年假 1 天');
+    expect(L10n.salaryLeaveDetail(1440, annualDays: 2), '年假 2 天');
   });
 
   test('闹钟抑制：10/3 上夜休年假（1440 分钟）→ 10/4 早间延续段闹钟也不排', () {

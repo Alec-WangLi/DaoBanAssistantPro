@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shiftassistantpro/core/clock.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
@@ -104,6 +105,53 @@ void main() {
     expect(find.byKey(const Key('info-card-extra-note')), findsOneWidget);
     expect(find.textContaining('家里有事'), findsWidgets);
 
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('多选一段含休班日的区间选年假：每天（含下夜休班日）都落库 1 天，每格都显「年」',
+      (tester) async {
+    final db = await pumpCalendar(tester, 'day_night_rest_rest');
+    final now = appNow();
+
+    // 长按 8 日往下拖一格 → 圈住 8…15 共 8 天（含白班 / 夜班 / 休班日）。
+    await longPressDragCell(tester, rangeFirstDay, 1);
+    expect(find.textContaining('$rangeSpan 天'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shift-override-leave')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L10n.leaveKindLabel('annual')!));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.annualLeaveDaysText(rangeSpan)), findsOneWidget);
+    await tester.tap(find.text(L10n.confirm));
+    await tester.pumpAndSettle();
+
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    final extras = await repo.listDayExtras();
+    for (var d = rangeFirstDay; d <= rangeLastDay; d++) {
+      final n = dayNumber(DateTime(now.year, now.month, d));
+      final e = extras[n]?[sid];
+      expect(e, isNotNull, reason: '$d 日（含休班日下夜）也要有年假记录');
+      expect(e!.leaveKind, 'annual');
+      expect(e.leaveMinutes, 1440);
+      expect(e.leaveDays, 1);
+    }
+
+    // 每一格农历行都带「年」标记（休班日那一格同样显示）。
+    // 用 contains 而不是 startsWith：调休上班日前面还会排「班 」。
+    bool cellShowsAnnual(int day) {
+      final mark = '${L10n.leaveKindShort(kAnnualLeaveKind)} ';
+      final texts = tester.widgetList<Text>(find.descendant(
+          of: find.byKey(ValueKey('day-card-$day')),
+          matching: find.byType(Text)));
+      return texts.any((t) {
+        final s = t.textSpan?.toPlainText() ?? t.data ?? '';
+        return s.contains(mark);
+      });
+    }
+
+    for (var d = rangeFirstDay; d <= rangeLastDay; d++) {
+      expect(cellShowsAnnual(d), isTrue, reason: '$d 日格子应显示「年」');
+    }
     await disposeCalendar(tester);
   });
 }

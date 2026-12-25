@@ -216,5 +216,5 @@
 
 ## 2026-12-25：年假按天计（工资 / 统计联动，未升版本）
 
-- 年假记录每个选中日期存 `leaveMinutes = 1440`、`days = 1`（`shift_day_extras.days`，schema v25）；其他假别不变。`salaryDayFactsFor` 把请假分钟夹到当天班次时长，所以 10/3 上夜休年假按整天请假处理（不算出勤、不计夜班）、10/4 下夜班（休班）本身的年假不重复扣工资；`salaryLeavePercentFor('annual')` 仍读 `leaveAnnualPercent`（默认 0 = 不扣款）。统计页 `leaveMinutesByKind['annual']` 仍是分钟合计（2880 = 2 天），界面按 1440 向上取整显示「N 天」。口径与坑详见 `docs/decisions/schedule.md` 末条。
+- 年假记录每个选中日期存 `leaveMinutes = 1440`、`days = 1`（`shift_day_extras.days`，schema v25）；其他假别不变。`salaryDayFactsFor` 两条分支都把请假分钟夹到当天班次时长（有出勤轨时逐轨 `min(leaveMinutes, shiftDurationMinutes(lane.shift))`），所以 10/3 上夜休年假按 720 分钟整天请假处理（不算出勤、不计夜班）、10/4 下夜班（休班）本身的年假不重复扣工资；扣款 `salaryPayCentsForMinutes` 仍按分钟 × 比例 ÷（月计薪天数 × 日标准工时）算，12h 班 + 8h 日标准时扣 1.5 天标准工资、日标准 12h 时扣 1 天，不会按 1440 分钟扣成 3 天。`salaryLeavePercentFor('annual')` 仍读 `leaveAnnualPercent`（默认 0 = 不扣款）。明细行请假 detail 由 `salaryLeaveDetail(leaveMinutes, annualDays: …)` 生成（年假显示「年假 N 天」，与其他假别同为工作日扣款时才计入），统计导出 CSV 请假列对年假显示「N 天」；统计页 `leaveMinutesByKind['annual']` 仍是分钟合计（2880 = 2 天），界面用 `annualLeaveDaysFromMinutes` 向上取整显示「N 天」。口径与坑详见 `docs/decisions/schedule.md` 末条。
 

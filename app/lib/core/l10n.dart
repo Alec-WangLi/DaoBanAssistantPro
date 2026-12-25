@@ -1444,10 +1444,10 @@ class L10n {
   /// 信息卡上的请假片段：年假按天（「年假 N 天」），其他假别仍按分钟。
   static String extraLeaveLine(int minutes, {String? kind, int? days}) {
     final name = leaveKindLabel(kind) ?? leave;
-    if (kind == 'annual' && minutes > 0) {
+    if (isAnnualLeaveKind(kind) && minutes > 0) {
       final d = (days != null && days > 0)
           ? days
-          : (minutes + 1439) ~/ 1440;
+          : annualLeaveDaysFromMinutes(minutes);
       return '$name ${annualLeaveDaysText(d)}';
     }
     return '$name ${durationText(minutes)}';
@@ -2043,8 +2043,23 @@ class L10n {
   static String get salaryLineOtherAllowance => t('其他月度补贴', 'Other allowance');
   static String get salaryLineOtherAdd => t('其他加项', 'Other additions');
   static String get salaryLineLeaveDeduct => t('请假扣款', 'Leave deduction');
-  static String salaryLeaveDetail(int leaveMinutes) =>
-      t('请假 ${durationText(leaveMinutes)}', 'Leave ${durationText(leaveMinutes)}');
+  /// 工资明细「请假扣款」行的说明：年假按天（「年假 N 天」），其他假别仍按
+  /// 分钟；同月既有年假又有其他假时两段并列。 [annualDays] = 0 走旧口径。
+  static String salaryLeaveDetail(int leaveMinutes, {int annualDays = 0}) {
+    if (annualDays > 0) {
+      final annual = isEn
+          ? 'Annual leave ${annualLeaveDaysText(annualDays)}'
+          : '年假 ${annualLeaveDaysText(annualDays)}';
+      final annualMinutes = annualDays * kMinutesPerAnnualLeaveDay;
+      final rest = leaveMinutes - annualMinutes;
+      if (rest <= 0) return annual;
+      return isEn
+          ? '$annual · Leave ${durationText(rest)}'
+          : '$annual · 请假 ${durationText(rest)}';
+    }
+    return t('请假 ${durationText(leaveMinutes)}',
+        'Leave ${durationText(leaveMinutes)}');
+  }
   static String get salaryLineCompOffset => t('调休抵扣', 'Time off in lieu');
   static String salaryCompDetail(int mins) =>
       t('抵掉加班 ${durationText(mins)}', 'Offset ${durationText(mins)} of overtime');

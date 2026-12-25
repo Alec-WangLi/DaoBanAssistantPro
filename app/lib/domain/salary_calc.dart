@@ -264,9 +264,14 @@ List<SalaryDayFact> salaryDayFactsFor({
         if (lane.isManual || lane.scheduleId == null) continue;
         final e = dayExtraOn(extras, n, lane.scheduleId);
         if (e == null) continue;
-        leaveMinutes += _positive(e.leaveMinutes);
+        // 请假分钟夹到当天班次时长（与上面算工时时的 `leave` 同一口径）：
+        // 年假按天存 1440 分钟，12h 班只能按 12h 扣，不能按 24h 扣成 3 天。
+        final rawDur = shiftDurationMinutes(lane.shift);
+        final laneLeave = _positive(e.leaveMinutes);
+        final capped = rawDur == null || laneLeave <= rawDur ? laneLeave : rawDur;
+        leaveMinutes += capped;
         if (e.leaveKind == 'compensatory') {
-          compLeave += _positive(e.leaveMinutes);
+          compLeave += capped;
         }
       }
       if (leaveMinutes > 0) {
@@ -291,6 +296,7 @@ List<SalaryDayFact> salaryDayFactsFor({
       extraOvertimeMinutes: overtimeExtra,
       leaveMinutes: leaveMinutes,
       leavePercent: leavePercent,
+      leaveKind: extra?.leaveKind,
       compLeaveMinutes: compLeave,
       nightMinutes: night && dayWorked > 0 ? dayWorked : 0,
       nightShift: night && dayWorked > 0,

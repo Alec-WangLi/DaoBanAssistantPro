@@ -125,6 +125,7 @@ class SalaryDayFact {
     this.extraOvertimeMinutes = 0,
     this.leaveMinutes = 0,
     this.leavePercent = 0,
+    this.leaveKind,
     this.compLeaveMinutes = 0,
     this.nightMinutes = 0,
     this.nightShift = false,
@@ -150,6 +151,10 @@ class SalaryDayFact {
   /// 当天请假按类型对应的扣款比例（百分数）。
   final int leavePercent;
 
+  /// 当天请假的类型键（年假 `annual` / 事假等；没填为 null）。明细行据此
+  /// 把年假显示成天数。
+  final String? leaveKind;
+
   /// 其中「调休」类型的请假分钟 —— 用来抵扣加班时长（法定节假日不可抵扣）。
   final int compLeaveMinutes;
 
@@ -172,6 +177,7 @@ class SalaryDayFact {
         extraOvertimeMinutes: extraOvertimeMinutes,
         leaveMinutes: leaveMinutes,
         leavePercent: leavePercent,
+        leaveKind: leaveKind,
         compLeaveMinutes: compLeaveMinutes,
         nightMinutes: nightMinutes,
         nightShift: nightShift,

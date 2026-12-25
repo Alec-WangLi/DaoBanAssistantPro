@@ -138,7 +138,11 @@ StatsCsvResult buildStatsCsv({
       StatsExportField.hours: worked == null ? '' : _hours(worked),
       StatsExportField.leaveKind:
           leave > 0 ? (L10n.leaveKindLabel(extra?.leaveKind) ?? '') : '',
-      StatsExportField.leave: leave > 0 ? _hours(leave) : '',
+      StatsExportField.leave: leave > 0
+          ? (isAnnualLeaveKind(extra?.leaveKind)
+              ? L10n.annualLeaveDaysText(annualLeaveDaysFromMinutes(leave))
+              : _hours(leave))
+          : '',
       StatsExportField.overtime: overtime > 0 ? _hours(overtime) : '',
       StatsExportField.night: nightText,
       StatsExportField.holiday: holidayNameOf(date) ?? '',

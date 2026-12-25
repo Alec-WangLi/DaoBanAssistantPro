@@ -8,6 +8,7 @@
 // 从 `salary_calc.dart` 拆出来是 E14 的要求（那个文件超了 800 行）。
 
 import '../core/l10n.dart';
+import 'day_extra.dart';
 import 'salary_config.dart';
 import 'salary_model.dart';
 import 'salary_tax.dart';
@@ -117,6 +118,9 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
   var wdMin = ot.wd, rdMin = ot.rd, hdMin = ot.hd;
   var workDays = 0;
   var leaveDeduct = 0;
+  // 扣款明细只统计真正参与扣款的请假（工作日且比例 > 0）；年假按天显示。
+  var deductLeaveMinutes = 0;
+  var annualLeaveDays = 0;
   final paidFacts = <SalaryDayFact>[];
 
   for (final f in facts) {
@@ -128,6 +132,10 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
         f.leavePercent > 0) {
       leaveDeduct +=
           salaryPayCentsForMinutes(config, f.leaveMinutes, f.leavePercent);
+      deductLeaveMinutes += f.leaveMinutes;
+      if (f.leaveKind == kAnnualLeaveKind) {
+        annualLeaveDays += annualLeaveDaysFromMinutes(f.leaveMinutes);
+      }
     }
     paidFacts.add(f);
   }
@@ -265,7 +273,8 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
     draft.lines.add(SalaryLine(
       label: L10n.salaryLineLeaveDeduct,
       amountCents: leaveDeduct,
-      detail: L10n.salaryLeaveDetail(draft.leaveMinutes),
+      detail: L10n.salaryLeaveDetail(deductLeaveMinutes,
+          annualDays: annualLeaveDays),
       isDeduction: true,
       itemId: 'leave',
     ));

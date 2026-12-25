@@ -74,6 +74,8 @@ void main() {
         reason: '逗号必须进引号，否则 Excel 会多拆一列');
     expect(byDate['2026-11-03'], contains(',${L10n.exportStatusFullLeave},'));
     expect(byDate['2026-11-03'], contains(L10n.leaveKindLabel('annual')!));
+    expect(byDate['2026-11-03'], contains(',${L10n.annualLeaveDaysText(1)},'),
+        reason: '年假按天口径：输出「1 天」而不是 12 小时');
     expect(byDate['2026-11-03'], contains('"请假备注：说""好""的假"'),
         reason: '引号按 CSV 规矩双写');
     expect(byDate['2026-11-04'], contains(',${L10n.exportStatusRest},'));
