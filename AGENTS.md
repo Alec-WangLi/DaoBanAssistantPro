@@ -210,9 +210,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.19(+267) 测试版**：工资 AI 填写助手提示词与解析同步 v0.15.17 通用模板新键（`templateId` 先判综合工时再判计时）；年假按天计——每个选中日期 `(leaveMinutes:1440, days:1)`（`shift_day_extras.days`，schema 24→25），下夜休班日也能记年假，弹层隐藏分钟档并给提示，格子「年」/ 信息卡 / 统计页 / 工资明细与 CSV 按天显示；`salaryDayFactsFor` 两条分支把请假分钟夹到当天班次时长（12h 班 1 天年假按 720 分钟扣），混假明细按封顶后实际分钟并列；beta 用例 2068 → **2089**，视觉 `+4426`。
 - **v0.15.18(+266) 测试版**：工资页明细行与工时卡按 `shownItems` 过滤显示（`visibleSalaryLines`，隐藏不删值、不改 `result` 合计与到手；年视图同名合并两侧 itemId 不一致置 null、空态按完整行判断）；年终奖录入弹层提示按 `taxEnabled` / `yearEndTaxMode` 选文案（中英成对）；无新表无迁移；另含四批自动化测试基建（模拟器 workflow 触发扩容、工资测试 +14、Robolectric 37→203、integration_test 6 流程与多文件冒烟脚本）；beta 用例 2047 → **2068**，视觉 `+4426`。
 - **v0.15.17(+265) 测试版**：工资通用模板——`salaryConfig` 新键 `templateId`/`employmentType`/`shownItems`/`customAddItems`/`customDeductItems`/`housingBase*`/`yearEndTaxMode`/`taxMode`（容错回落默认，无新表无迁移）；`salary_templates.dart` 四模板预设（不改金额）+ `salary_items.dart`；`salary_tax.dart` 自定义加减项、公积金分基数、年终奖单独计税（`yearEndBonusTaxCents`，不进综合所得累计）、劳务报酬预扣；`salary_template_wizard.dart` 三步向导、`salary_settings_template*.dart` 模板设置页（勾项显隐保值 / 快加 / 自定义项 / 高级折叠），旧配置 `templateId==''` 布局不变；视觉 123/124；用例 1976 → **2047**，视觉 `+4426`。
-- **v0.15.16(+264) 测试版**：今日卡溢出清零（`todayScalePlan` 按逐角色行盒 + StaticLayout 折行重标，JVM 基线 29+3→0；`WidgetClock` 锚点）；响铃页横屏（`_trackHeightFor` 轨道 [84,132] + 顶部块整体 scaleDown，780×360 溢出 0）；底栏英文标签 `FittedBox(scaleDown)` 单行（200×400 溢出 0）；Android 8–11 月历卡 `setImageAlpha`；`await` 后不碰 `ref`、全新安装跳过历史闹钟盲扫；无新表无迁移，协议仍 v2；用例 1974 → **1976**。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

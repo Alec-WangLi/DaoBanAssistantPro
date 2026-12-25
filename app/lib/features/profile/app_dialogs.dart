@@ -49,6 +49,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.19\n'
+    '· 年假改为按「天」计：选「年假」后不再调小时数，按您勾选的日期每天记 1 天（最少 1 天、不可拆）；跨天夜班请把班次开始日和次日一起勾上，下夜休班那天也能记年假并显示「年」标记；弹层有提示，信息卡显示「年假 N 天」，统计页、工资明细的请假扣款行与导出的 CSV 里年假也都按天显示\n'
+    '· 工资里的年假扣款更准：按当天班次时长封顶（12 小时班休 1 天年假只扣 12 小时，不再按 24 小时扣）；同月既有年假又有事假等其他假时，明细行两段并列显示，不再漏掉其他假\n'
+    '· AI 填写助手的提示词与解析同步支持工资通用模板的新设置（模板、用工性质、工资条勾项、自定义加减项、公积金基数、个税口径、年终奖计税），粘回回答即可应用；「综合工时（按计时算）」这类说法不再被误认成计时模板\n'
+    '· 请假记录新增「天数」一列，覆盖安装会自动迁移，原有排班、请假与工资数据全部保留\n'
+    '\n'
         'v0.15.18\n'
     '· 工资页明细与工时卡现在也按「我的工资条有这些项目」的勾选显示：设置页里没勾的项目在工资页不再列出，只影响显示，不删除已填金额，应发合计与预计到手仍按完整配置计算；年视图的同名合并与明细空态提示同步对齐\n'
     '· 年终奖录入弹层的提示改为按当前计税口径显示：已选「单独计税」时写明按单独计税估算（奖金 ÷ 12 定档，不并入综合所得累计），未开启个税估算时提示「只计入应发」，不再一律显示「未按单独计税」\n'
@@ -100,16 +106,15 @@ const String _changelogZh =
         'v0.15.10\n'
     '· 修了工资页月视图的一处提示：「年终奖个税暂按并入综合所得估算」这行小字在没填年终奖时也会一直显示，填了年终奖后又会和上方警告卡重复；现在只在开了个税且本月年终奖大于 0 时，由警告卡提示一次\n'
     '\n'
-        'v0.15.9\n'
-    '· 「AI 填写助手」新增「我的工资资料」填写页：按工资条、个税 App、排班与口径三组填写（带「示例对照」提示），一键生成固定格式的资料文本，再复制「提示词和我的资料」发给豆包等 AI；资料只保存在填写页内存与剪贴板里，不写入手机、不上传，返回即清空\n'
-    '· 月度奖金 / 绩效可以按月单独设置（不影响默认值），年终奖按月单列；工资页月视图新增「本月变动与对账」卡片，可改本月奖金 / 绩效、年终奖，并发薪后对账——填入工资条应发合计（或个税 App 本期收入），与 App 估算对比，差额可一键记入本月奖金 / 绩效或补发 / 补扣，也可只记实际收入、不改计算\n'
-    '· 年视图新增「年度对账」卡片：显示全年应发、已录与未录月份、已录月份差额，还可填个税 App 全年收入与全年应发对比\n'
-    '· 年终奖个税目前暂按并入综合所得估算，打开个税时会在工资页给出提示（单独计税留待后续版本）\n'
-    '· 帮助页更新 AI 填写助手说明（先填工资资料，再复制提示词和资料），并新增「奖金每月不固定 / 年终奖怎么填」与「发薪后对账」两条常见问题\n'
-    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
             ;
 
 const String _changelogEn =
+            'v0.15.19\n'
+    '· Annual leave is now counted in whole days: after choosing Annual leave there are no hour controls - each date you select gets 1 day (at least 1 day, not splittable); for overnight shifts select both the shift start day and the next day, and the night-off rest day also takes annual leave and shows the Y marker; the sheet has a hint, the info card shows Annual leave N days, and annual leave is shown in days on Statistics, in the leave deduction line of the pay details and in exported CSV files\n'
+    '· Annual leave deduction in pay is more accurate: it is capped at that day shift length (a 12-hour shift with 1 day of annual leave deducts 12 hours, not 24); when a month has both annual leave and other leave such as personal leave, the detail line shows both parts and no longer drops the other leave\n'
+    '· The AI setup helper prompt and parser now cover all new pay template settings (template, employment type, payslip item ticks, custom additions / deductions, housing fund base, tax method, year-end bonus tax), so a pasted answer applies directly; wording such as Comprehensive hours (calculated as hourly) is no longer mistaken for the hourly template\n'
+    '· Leave records gain a Days column; installing over the previous version migrates automatically and keeps all your schedules, leave and pay data\n'
+    '\n'
             'v0.15.18\n'
     '· The pay page line items and hours card now follow the same My payslip includes ticks as settings: items you unticked no longer show on the pay page; this only hides them and never deletes amounts you entered, and estimated gross and net still use your full config; the year view merge and empty state follow the same rule\n'
     '· The year-end bonus entry sheet hint now matches your current tax setting: when Separate taxation is selected it says the bonus is estimated separately (bonus ÷ 12 picks the bracket, outside comprehensive income withholding), and when tax estimation is off it says the bonus only counts toward gross, instead of always saying it is not taxed separately\n'
@@ -161,13 +166,6 @@ const String _changelogEn =
             'v0.15.10\n'
     '· Fixed a hint on the pay page month view: the note that year-end bonus tax is estimated as part of comprehensive income used to stay visible even with no year-end bonus and appeared twice once a bonus was set; it now shows once in the warnings card only when income tax is on and this month year-end bonus is above 0\n'
     '\n'
-            'v0.15.9\n'
-    '· The AI setup helper gains a My pay details page: fill in three groups (payslip, tax app, schedule and conventions with example hints) and generate a fixed-format text, then copy Prompt + my details for an AI such as Doubao; the details stay only in the page memory and clipboard - never saved to the phone or uploaded, and cleared when you leave\n'
-    '· Monthly bonus / performance can now be set per month without changing the default, and year-end bonus is listed per month; the month view of the pay page gains a This month changes & reconcile card to edit this month bonus / year-end bonus and reconcile after payday - enter the payslip gross (or the tax app current income), compare with the app estimate, and put the difference into this month bonus / performance or back pay / deduction in one tap, or just record the actual income without changing the calculation\n'
-    '· The year view gains a Yearly reconcile card: full-year estimated gross, months entered and missing, difference on entered months, plus an optional tax-app full-year income to compare against the full-year gross\n'
-    '· Year-end bonus tax is currently estimated as merged into comprehensive income, with a note on the pay page when income tax is on (separate taxation comes in a later version)\n'
-    '· The help page updates the AI helper answer (fill in your pay details first, then copy the prompt and details) and adds two FAQs: variable monthly bonus / year-end bonus, and reconciling after payday\n'
-    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
                 ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
