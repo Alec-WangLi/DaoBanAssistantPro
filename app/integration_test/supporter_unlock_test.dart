@@ -78,6 +78,8 @@ void main() {
     await waitFor(tester, '解锁后进入支持者专属页', find.byType(SupporterScreen));
     await pumpFrames(tester, frames: 12);
     session.expectNoErrors(tester, '解锁后进入支持者页');
+    // 解锁会弹 2s 浮动提示条，会盖住页面底部的「工资计算」开关，点之前先等它收掉。
+    await waitSnackGone(tester, what: '解锁提示条消失');
     final sp = await SharedPreferences.getInstance();
     await pumpUntil(tester, 'supporterUnlocked 已落盘',
         () => sp.getBool('supporterUnlocked') == true);

@@ -115,6 +115,21 @@ Future<void> waitGone(
 }) =>
     pumpUntil(tester, what, () => finder.evaluate().isEmpty, timeout: timeout);
 
+/// 等浮动提示条（`SnackBar`）收掉，再推 [frames] 帧让退场动画完整收尾。
+///
+/// 解锁等操作会弹一条约 2s 的 floating `SnackBar`，它浮在页面底部、盖住底部
+/// 附近的开关 / 按钮：直接 tap 会命中提示条、点不到目标控件。要点底部可点
+/// 控件之前，先 `await waitSnackGone(tester, what: '… 消失')`。
+Future<void> waitSnackGone(
+  WidgetTester tester, {
+  String what = '提示条消失',
+  Duration timeout = const Duration(seconds: 10),
+  int frames = 4,
+}) async {
+  await waitGone(tester, what, find.byType(SnackBar), timeout: timeout);
+  await pumpFrames(tester, frames: frames);
+}
+
 /// 有界推进若干帧，让切页 / 弹窗 / 滑块动画收完（durMed 220ms、durFast 120ms）。
 Future<void> pumpFrames(WidgetTester tester, {int frames = 12}) async {
   for (var i = 0; i < frames; i++) {
