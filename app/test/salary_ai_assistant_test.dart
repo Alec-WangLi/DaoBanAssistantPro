@@ -702,6 +702,16 @@ taxMode=labor
     expect(bad.config, const SalaryConfig());
   });
 
+  test('v0.15.17 新键：templateId 混合短语「综合工时（按计时算）」判综合工时而非计时',
+      () {
+    final r = parseSalaryAiReply(
+      'templateId=综合工时（按计时算）\n',
+      base: const SalaryConfig(),
+    );
+    expect(r.ignored, isEmpty);
+    expect(r.config.templateId, 'comprehensive');
+  });
+
   test('v0.15.17 列表键：key=value 行里的 JSON 数组 / 逗号分隔都能展开', () {
     const base = SalaryConfig(basicCents: 500000);
     const reply = '''

@@ -311,8 +311,9 @@ String? _parseTemplateId(Object? raw) {
   final t = s.trim().toLowerCase();
   if (kSalaryTemplateIds.contains(t)) return t;
   if (s.contains('标准月薪')) return 'standard';
-  if (s.contains('工厂计时') || s.contains('计时')) return 'timed';
+  // 「综合工时」要先于「计时」判：「综合工时（按计时算）」这类短语属于综合工时。
   if (s.contains('综合工时')) return 'comprehensive';
+  if (s.contains('工厂计时') || s.contains('计时')) return 'timed';
   if (s.contains('绩效')) return 'performance';
   return null;
 }
