@@ -229,6 +229,64 @@ void main() {
     expect(L10n.salaryLeaveDetail(1440, annualDays: 2), '年假 2 天');
   });
 
+  test('混合假别明细：8h 白班年假（事实 480 分钟）+ 8h 事假 → 两段并列显示（中英）',
+      () {
+    // 八小时白班：11/2、11/3 白班，11/4 休（loop [0,0,1]）。
+    final sched = ShiftSchedule(
+      name: '八小时',
+      anchorDate: DateTime.utc(2026, 11, 2),
+      classes: const [
+        ShiftClass(
+            id: 1,
+            name: '白班',
+            abbr: '白',
+            startMinute: 8 * 60,
+            endMinute: 16 * 60),
+        ShiftClass(id: 2, name: '休', abbr: '休', isRest: true),
+      ],
+      cycle: const [0, 0, 1],
+      teamCount: 1,
+      teamNames: const ['我'],
+      teamOffsets: const [0],
+    );
+    final chain = ScheduleChain(fallbackId: _sid, fallback: sched);
+    final extras = <int, Map<int, DayExtra>>{
+      dayNumber(DateTime.utc(2026, 11, 2)): {
+        _sid: const DayExtra(
+            leaveMinutes: 1440, leaveKind: 'annual', leaveDays: 1),
+      },
+      dayNumber(DateTime.utc(2026, 11, 3)): {
+        _sid: const DayExtra(leaveMinutes: 480, leaveKind: 'personal'),
+      },
+    };
+    const cfg = SalaryConfig(
+        basicCents: 500000,
+        dailyStandardMinutes: 480,
+        leaveAnnualPercent: 100);
+    final res = salaryForCalendarMonth(
+      config: cfg,
+      month: DateTime.utc(2026, 11, 1),
+      chain: chain,
+      extras: extras,
+    );
+    final line =
+        res.lines.firstWhere((l) => l.label == L10n.salaryLineLeaveDeduct);
+    // 年假封顶后只占 480 分钟，剩下的 480 分钟是事假，不能被吞掉。
+    expect(line.detail, '年假 1 天 · 请假 8小时');
+    // 两段各按 480 分钟 × 100% 计：500000×480×100÷(2175×480) = 22988.5 → 22989 分。
+    expect(res.leaveDeductCents, 22989 * 2);
+
+    L10n.locale = 'en';
+    final en = salaryForCalendarMonth(
+      config: cfg,
+      month: DateTime.utc(2026, 11, 1),
+      chain: chain,
+      extras: extras,
+    );
+    expect(en.lines.firstWhere((l) => l.label == L10n.salaryLineLeaveDeduct).detail,
+        'Annual leave 1 day · Leave 8h');
+  });
+
   test('闹钟抑制：10/3 上夜休年假（1440 分钟）→ 10/4 早间延续段闹钟也不排', () {
     final chain = ScheduleChain(fallbackId: _sid, fallback: _fourShift());
     List<ShiftAlarmPlan> plan(Map<int, Map<int, int>> leave) =>

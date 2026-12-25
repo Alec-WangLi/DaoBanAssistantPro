@@ -102,7 +102,8 @@ env:
   # 2026-12-25：审查 nit —— +1（salary_ai_assistant_test「综合工时（按计时算）」不误判成计时模板）→ 2079。
   # 2026-12-25：年假按天计 + 跨天夜班两天覆盖 —— +8（annual_leave_day_test 新文件 6 + migration_v24_to_v25_test 新文件 1 + day_extra_sheet_test 年假弹层 1）→ 2087。
   # 2026-12-25：年假审查修复 —— +1（calendar_day_extra_test 多选含休班日区间整链路 UI 级用例）→ 2088。
-  EXPECTED_TESTS: '2088'
+  # 2026-12-25：复审 nit —— +1（annual_leave_day_test 8h 年假 + 8h 事假混合明细中英文案）→ 2089。
+  EXPECTED_TESTS: '2089'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

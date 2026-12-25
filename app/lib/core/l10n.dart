@@ -2045,13 +2045,16 @@ class L10n {
   static String get salaryLineLeaveDeduct => t('请假扣款', 'Leave deduction');
   /// 工资明细「请假扣款」行的说明：年假按天（「年假 N 天」），其他假别仍按
   /// 分钟；同月既有年假又有其他假时两段并列。 [annualDays] = 0 走旧口径。
-  static String salaryLeaveDetail(int leaveMinutes, {int annualDays = 0}) {
+  /// [annualMinutes] = 年假在扣款合计里实际占的分钟（封顶后的班次时长，
+  /// 8h 班 1 天年假只占 480 而不是 1440）；不传时退回 `annualDays × 1440`。
+  static String salaryLeaveDetail(int leaveMinutes,
+      {int annualDays = 0, int? annualMinutes}) {
     if (annualDays > 0) {
       final annual = isEn
           ? 'Annual leave ${annualLeaveDaysText(annualDays)}'
           : '年假 ${annualLeaveDaysText(annualDays)}';
-      final annualMinutes = annualDays * kMinutesPerAnnualLeaveDay;
-      final rest = leaveMinutes - annualMinutes;
+      final annualPart = annualMinutes ?? annualDays * kMinutesPerAnnualLeaveDay;
+      final rest = leaveMinutes - annualPart;
       if (rest <= 0) return annual;
       return isEn
           ? '$annual · Leave ${durationText(rest)}'

@@ -121,6 +121,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
   // 扣款明细只统计真正参与扣款的请假（工作日且比例 > 0）；年假按天显示。
   var deductLeaveMinutes = 0;
   var annualLeaveDays = 0;
+  var annualLeaveMinutes = 0;
   final paidFacts = <SalaryDayFact>[];
 
   for (final f in facts) {
@@ -135,6 +136,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
       deductLeaveMinutes += f.leaveMinutes;
       if (f.leaveKind == kAnnualLeaveKind) {
         annualLeaveDays += annualLeaveDaysFromMinutes(f.leaveMinutes);
+        annualLeaveMinutes += f.leaveMinutes;
       }
     }
     paidFacts.add(f);
@@ -274,7 +276,7 @@ void fillMonthlySalary(SalaryConfig config, SalaryDraft draft,
       label: L10n.salaryLineLeaveDeduct,
       amountCents: leaveDeduct,
       detail: L10n.salaryLeaveDetail(deductLeaveMinutes,
-          annualDays: annualLeaveDays),
+          annualDays: annualLeaveDays, annualMinutes: annualLeaveMinutes),
       isDeduction: true,
       itemId: 'leave',
     ));
