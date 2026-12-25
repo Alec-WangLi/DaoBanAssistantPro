@@ -14,7 +14,11 @@
 #   3. 逐个测试文件（各自独立进程）：
 #      a. `pm clear` 清应用数据 —— 同一安装内 sqlite DB 会跨文件持久（SharedPreferences
 #         虽被 setMockInitialValues 换成内存 mock，DB 不会），清一次才能保证每个文件
-#         从干净库开始；pm clear 同时会清掉已授权限与 appops；
+#         从干净库开始；pm clear 同时会清掉已授权限与 appops。注意：flutter test 收尾
+#         会卸载包（logcat: `pkg removed`），所以第 2 个文件起包通常已不存在、
+#         `pm clear` 返回 `Failed` —— 这是预期，记为 `not-installed`（下一个
+#         flutter test 会 `adb install -t -r` 全新安装，库本来就是空的）；只有包在而
+#         pm clear 仍失败才记 `Failed (...)`（见 `data-isolation.txt`）；
 #      b. 按 SDK 档重新预授权（API 33+ POST_NOTIFICATIONS、API 31+ 精确闹钟、
 #         API 34+ 全屏通知）：冷启动首帧后 HomeShell 调 AlarmService.requestPermissions()
 #         → flutter_local_notifications 23.2.0 在未授权时会弹系统权限框 / 拉起
@@ -199,8 +203,27 @@ for rel in "${files[@]}"; do
   # 本文件耗时从「清数据」起算到测试与失败现场落盘完（不含之前文件累计）。
   file_start=$SECONDS
   # a) 清数据（sqlite DB 跨文件持久；同时清掉旧授权 / appops）。
-  adb_s shell pm clear "$PKG" > "$fdir/data-isolation.txt" 2>&1 || true
-  echo "pm clear $PKG -> $(tr -d '\r\n' < "$fdir/data-isolation.txt")"
+  #    实际语义不变：总是先尝试 pm clear。结果分三类写入 data-isolation.txt：
+  #      Success                        — 包在、已清干净；
+  #      not-installed (...)            — 包不在（上一轮 flutter test 结束已卸载），本次
+  #                                       pm clear 失败属预期，下一个 flutter test 全新安装；
+  #      Failed (pm clear -> ...)       — 包在但 pm clear 失败（真异常，保留原始输出）。
+  pm_out="$(adb_s shell pm clear "$PKG" 2>&1)"
+  pm_rc=$?
+  pm_raw="$(printf '%s' "$pm_out" | tr -d '\r\n')"
+  if [ "$pm_rc" -eq 0 ] && [ "$pm_raw" = "Success" ]; then
+    iso_status="Success"
+  else
+    list_out="$(adb_s shell pm list packages "$PKG" 2>/dev/null | tr -d '\r')"
+    list_rc=${PIPESTATUS[0]}
+    if [ "$list_rc" -eq 0 ] && ! printf '%s\n' "$list_out" | grep -qx "package:$PKG"; then
+      iso_status="not-installed (pm clear -> ${pm_raw:-rc=$pm_rc}; package absent, next flutter test fresh-installs)"
+    else
+      iso_status="Failed (pm clear -> ${pm_raw:-rc=$pm_rc})"
+    fi
+  fi
+  echo "$iso_status" > "$fdir/data-isolation.txt"
+  echo "pm clear $PKG -> $iso_status"
   # b) 重新预授权。
   : > "$fdir/grants.txt"
   grant_permissions "$fdir/grants.txt"

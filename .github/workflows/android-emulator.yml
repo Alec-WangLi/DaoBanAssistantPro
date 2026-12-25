@@ -208,6 +208,15 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
+          # 硬件 profile 必须给：不传时 avdmanager 建出的 AVD 是默认 320×640 mdpi（≈320dp 宽），
+          # AppLayout.isNarrow（w < 360，app/lib/core/layout.dart）为真 → 日历今日信息卡的
+          # 待办徽章按设计隐藏（calendar_screen.dart 的 `!AppLayout.of(context).isNarrow` 分支），
+          # todo_calendar_test 永远等不到 `info-card-todo-hint` 而超时
+          # （2026-12-25 run 51688322839：6 流程 5 过 1 挂，`screen.png` 实测 320×640）。
+          # medium_phone = 1080×2400 @420dpi ≈ 411dp 宽（非窄、非宽、竖屏），徽章正常显示；
+          # 不用 pixel_5：本仓 cmdline-tools 12.0 的 devices.xml 只有 medium_phone / small_phone /
+          # resizable 等通用 id（没有 pixel_5），传了 `--device` 会找不到。
+          profile: medium_phone
           emulator-boot-timeout: 420
           # 禁止回退纯软件模拟：KVM 不可用时立刻失败（信号明确），不软模拟耗到超时。
           disable-linux-hw-accel: 'false'

@@ -60,10 +60,18 @@ sudo udevadm trigger --name-match=kvm
   → **向 CI 工作区的 `app/android/gradle.properties` 追加 `emulatorAbi=x86_64`** → **`flutter build apk --debug --no-pub --target-platform android-x64`**
   （预授权用，输出 `tee` 到 `build-apk.log`；目录在预取前就 `mkdir -p`，构建失败也有日志可上传）
   → udev 放开 `/dev/kvm` → `reactivecircus/android-emulator-runner@v2.38.0`（API 档 / `default` /
-  `x86_64` / boot timeout 420 / `disable-linux-hw-accel: 'false'`）→ 其 `script` 调
+  `x86_64` / **`profile: medium_phone`** / boot timeout 420 / `disable-linux-hw-accel: 'false'`）→ 其 `script` 调
   `bash scripts/run-emulator-smoke.sh`（脚本开头即 `mkdir -p "$out"`）→ `if: always()` 上传 artifact。
   `workflow_dispatch` 另有可选输入 `test_files`（空格分隔、相对 `app/`；留空跑全部 `*_test.dart`），
   经 step env `TEST_FILES` 传给脚本，用于手动只复跑某几个流程。
+- **AVD 硬件 profile（2026-12-25 补）**：action 的 `profile` 输入拼进 `avdmanager create avd --device '<profile>'`
+  （`lib/emulator-manager.js`）；不传时建出默认 320×640 mdpi AVD（≈320dp 宽），`AppLayout.isNarrow`（w < 360）为真，
+  日历今日信息卡的待办徽章按设计隐藏（`calendar_screen.dart` 的 `!isNarrow` 分支），`todo_calendar_test`
+  永远等不到 `info-card-todo-hint` → 90s 超时（2026-12-25 run 51688322839：6 流程 5 过 1 挂，`screen.png` 实测 320×640；
+  非产品回归，真机 1200×2608 上同链路已 PASS）。现固定 `profile: medium_phone`（1080×2400 @420dpi ≈ 411dp 宽，非窄非宽）。
+  不用 `pixel_5`：本仓 cmdline-tools 12.0 的 `devices.xml` 只有 `medium_phone` / `small_phone` / `resizable` 等通用 id，
+  没有 `pixel_5`；日后若 runner 的 cmdline-tools 变动导致 profile 不被识别，先看日志 `Create AVD` 段的 `avdmanager`
+  报错，再用 `avdmanager list device` 里的现有 id 替换。
 - 一次 job 的典型耗时：环境 + 镜像下载 + 启动约 3–5 分钟，Gradle 构建（两次：预授权 APK + 集成测试入口 APK，
   第二次增量）+ 装包 + 测试约 6–12 分钟（保守上界）；2026-12-23 实测一轮三档并行 **6 分 33 秒**（run 51360880457，
   单档约 5m42s–6m10s，其中构建 APK 约 2.5 分钟、模拟器启动+测试约 2 分钟、测试本身 5 秒）。
@@ -93,12 +101,19 @@ sudo udevadm trigger --name-match=kvm
   `adb install -t -r` 重装集成测试入口的 APK（同包名同签名，按 Android 更新语义保留刚授的运行时权限与 appops）
   再启动。循环前先 `adb install -r -t <app-debug.apk>` 一次（让 `pm clear` / `pm grant` 有包可操作）。
   manifest 同时声明了 `USE_EXACT_ALARM`（33+ 自动授予的精确闹钟权限）。
+- **数据隔离记录三类（2026-12-25 改进）**：`flutter test` 收尾会卸载包（logcat `pkg removed`），所以第 2 个文件起
+  `pm clear` 面对的是未安装包、系统回 `Failed` —— 这在旧 artifact 里被原样写成 `Failed`，容易误读成数据没清干净。
+  脚本实际语义不变（总是先尝试 `pm clear`），只按结果归类写进 `data-isolation.txt` 与日志：
+  `Success`（包在、已清）/ `not-installed (pm clear -> Failed; package absent, next flutter test fresh-installs)`
+  （包不在，需再 `pm list packages <pkg>` 确认查无此包；下一个 `flutter test` 全新安装，库本来就是空的）/
+  `Failed (pm clear -> ...)`（包在但 `pm clear` 失败，保留原始输出，才是真异常）。
 - artifact（保留 7 天）：`emulator-smoke-api<API>-run<run_number>/` 下顶层有 `device.txt`（SDK/ABI/型号）、
   `prefetch-sqlite3.log`、`build-apk.log`、`install-apk.txt`、`grants.txt`（所有文件的授权命令与回读状态拼接）、
   `summary.txt`（每文件一行 `STATUS=PASS|FAIL|TIMEOUT|SKIP RC=… FILE=…` + 合计）、`logcat.txt`、`screen.png`、
   `screencap.err`（收尾时的顶层现场，兼容旧路径）；**每个测试文件一个子目录** `emulator-smoke-api<API>-run<n>/<stem>/`
   （`stem` = 文件名去掉 `_test.dart`，如 `app_smoke`、`salary_flow`）：`integration-test.log`
-  （`flutter test --reporter expanded` 原文）、`result.txt`、`data-isolation.txt`（`pm clear` 输出）、`grants.txt`；
+  （`flutter test --reporter expanded` 原文）、`result.txt`、`data-isolation.txt`（数据隔离记录：`Success` /
+  `not-installed (...)` / `Failed (...)`，见上）、`grants.txt`；
   失败 / 超时时另落 `logcat.txt`、`screen.png`、`screencap.err`。测试失败也会先落盘再退出；预取/构建步骤失败时
   目录里已有对应 log。
 - 脚本 `scripts/run-emulator-smoke.sh` 做的事：设备信息 → 预装 debug APK → 逐个测试文件（`pm clear` → 预授权 →
@@ -172,7 +187,7 @@ TEST_FILES="integration_test/salary_flow_test.dart integration_test/todo_calenda
 - udev 步：`ls -l /dev/kvm` 应是 `crw-rw-rw-`；`test -r && test -w` 失败则 job 立刻红（KVM 权限没放开）。
 - 模拟器步开头：`CPU architecture: x86_64`、`target: default`、`API level: 26/30/36`；启动失败会看到
   `This user doesn't have permissions to use KVM`（udev 没生效）或 `x86_64 emulation currently requires hardware acceleration!`（`disable-linux-hw-accel` 被改回 auto/true 的征兆）。
-- 每个文件：`=== [i/N] integration_test/xxx_test.dart ===`、`pm clear com.daoban.shiftassistantpro -> Success`、
+- 每个文件：`=== [i/N] integration_test/xxx_test.dart ===`、`pm clear com.daoban.shiftassistantpro -> Success`（首文件；之后文件多为 `-> not-installed (...)`，属预期）、
   `flutter test` 尾行 `+1: All tests passed!`（或具体失败）、`STATUS=PASS|FAIL|TIMEOUT RC=<rc> FILE=...`。
 - 收尾：`summary.txt` 逐文件一行 + `FILES=… PASSED=… FAILED=… SKIPPED=… ELAPSED=…s`，最后一行
   `EMULATOR_SMOKE_API=<n> EXIT=<rc> OUT=... FILES=… PASSED=… FAILED=… SKIPPED=…`。
@@ -183,11 +198,14 @@ TEST_FILES="integration_test/salary_flow_test.dart integration_test/todo_calenda
 
 - 本层现在跑 **6 条流程**（冷启动+底栏四页、首启弹窗、更新弹窗、工资模板向导+模板设置保存、待办+日历信息卡联动、
   支持者自报解锁+工资开关）；闹钟真实响铃、通知权限弹窗交互、桌面小组件在真桌面的渲染、排班编辑/按天改班、
-  备份导入导出、真实更新下载都不在这里 —— 别把它当端到端全量回归。批次 4 的 6 个流程文件 **尚未在 CI 实跑**
-  （本批不 push、本地不跑模拟器）：要等下一次 beta push（自动跑 API 30 单档）或手动
-  `workflow_dispatch`（可带 `test_files` 只跑某个文件）确认；首次实跑可能翻出的点：真实输入法 / 键盘动画与
-  `dismissKeyboard` 时序、`ensureVisible` 在 BouncingScrollPhysics 上的落位、`pm clear` 后重新授权是否被
-  `flutter test` 的 `adb install -r` 保留（`grants.txt` 有回读）、各文件耗时是否落在 `FILE_TIMEOUT`/`OVERALL_TIMEOUT` 内。
+  备份导入导出、真实更新下载都不在这里 —— 别把它当端到端全量回归。批次 4 的 6 个流程文件 **首次 CI 实跑**
+  （2026-12-25 run 51688322839，API 30 单档）：5 过 1 挂，挂的是 `todo_calendar_test`（默认 AVD 320×640 窄屏 →
+  待办徽章按设计隐藏，已用 `profile: medium_phone` 修复，见「AVD 硬件 profile」；非产品回归）。真实输入法 / 键盘动画与
+  `dismissKeyboard` 时序、`ensureVisible` 在 BouncingScrollPhysics 上的落位、`flutter test` 的 `adb install -r` 是否保留
+  重新授权（`grants.txt` 有回读）、各文件耗时是否落在 `FILE_TIMEOUT`/`OVERALL_TIMEOUT` 内：其中 5 个文件已实跑通过
+  （43–59s/文件，总计 379s），`profile: medium_phone` 后的 `todo_calendar_test` 整链路与更高分辨率下的耗时**待 push 重跑确认**。
+  `todo_calendar_test` 本身不做窄屏防御（保持不动）：它验证的是标准竖屏手机上的徽章链路，窄屏隐藏是产品设计；
+  若要在窄屏 AVD 上跑，应改 workflow 的 profile 而不是改测试。
 - **脚本参数化未在模拟器上实跑**：`bash -n`、默认发现顺序、单文件/`TEST_FILES` 选择与 YAML 解析已静态核对；
   本机模拟器实跑待 CI 首次触发（本地无设备）。
 - **分支错位**：main 上目前没有 `android-emulator.yml` 与 `android-jvm-tests.yml`（main 只有 ci / visual / android-lint），
