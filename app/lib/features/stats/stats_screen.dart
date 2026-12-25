@@ -445,7 +445,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         ),
                       ),
                       Text(
-                        L10n.durationText(e.value),
+                        e.key == 'annual'
+                            ? L10n.annualLeaveDaysText(
+                                (e.value + 1439) ~/ 1440)
+                            : L10n.durationText(e.value),
                         style: AppTokens.labelSecondary
                             .copyWith(fontFeatures: AppTokens.tabularFigures),
                       ),

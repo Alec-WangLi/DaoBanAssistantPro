@@ -57,6 +57,7 @@ DayExtrasByDay dayExtrasFromRows(List<ShiftDayExtra> rows) {
         leaveKind: r.leaveKind,
         leaveNote: r.note,
         overtimeNote: cur.overtimeNote,
+        leaveDays: r.days,
       );
     } else if (r.kind == DayExtraKind.overtime.index) {
       bySchedule[r.scheduleId] = DayExtra(
@@ -1797,6 +1798,7 @@ class AppRepository {
     required int scheduleId,
     String? leaveKind,
     String? note,
+    int days = 0,
   }) async {
     if (minutes <= 0) return clearDayExtra(day, kind, scheduleId: scheduleId);
     await db.into(db.shiftDayExtras).insertOnConflictUpdate(
@@ -1807,6 +1809,7 @@ class AppRepository {
             minutes: minutes,
             leaveKind: Value(kind == DayExtraKind.leave ? leaveKind : null),
             note: Value(note),
+            days: Value(kind == DayExtraKind.leave ? days : 0),
           ),
         );
   }

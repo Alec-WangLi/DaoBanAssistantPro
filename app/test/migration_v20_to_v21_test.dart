@@ -33,7 +33,7 @@ void main() {
     final db = await _openV20();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 24);
+    expect(db.schemaVersion, 25);
     final repo = AppRepository(db);
     final day = DateTime(2026, 1, 5);
     final dayNo = dayNumber(day);

@@ -49,11 +49,12 @@ Map<int, Map<int, int>> leaveMinutesByLane(DayExtrasByDay extras) {
 /// [DayExtra.leaveKind] 取第一条有类型的记录。给日历格子角标这类「只问有没有」
 /// 的场景用；信息卡逐轨各自显示，不合并。
 DayExtra mergeDayExtras(Iterable<DayExtra> items) {
-  var leave = 0, overtime = 0;
+  var leave = 0, overtime = 0, days = 0;
   String? kind, leaveNote, overtimeNote;
   for (final e in items) {
     leave += e.leaveMinutes;
     overtime += e.overtimeMinutes;
+    days += e.effectiveLeaveDays;
     kind ??= e.leaveKind;
     if (leaveNote == null && (e.leaveNote?.isNotEmpty ?? false)) {
       leaveNote = e.leaveNote;
@@ -68,6 +69,7 @@ DayExtra mergeDayExtras(Iterable<DayExtra> items) {
     leaveKind: kind,
     leaveNote: leaveNote,
     overtimeNote: overtimeNote,
+    leaveDays: days,
   );
 }
 
@@ -102,6 +104,38 @@ String? customLeaveKindName(String? key) {
 bool isBuiltInLeaveKind(String? key) =>
     key != null && kBuiltInLeaveKindKeys.contains(key);
 
+/// 一天年假的分钟数：24 小时（用户口径：年假最少休 24h，一天年假不能拆）。
+const int kMinutesPerAnnualLeaveDay = 1440;
+
+/// 年假的请假类型键。
+const String kAnnualLeaveKind = 'annual';
+
+/// 年假按「天」计：每个被勾选的日期记 1 天，跨天夜班需同时勾选班次开始日与次日。
+bool isAnnualLeaveKind(String? kind) => kind == kAnnualLeaveKind;
+
+/// 年假分钟数 → 天数（向上取整，最少 1 天）。旧记录 720 / 1440 分钟都算 1 天。
+int annualLeaveDaysFromMinutes(int minutes) => minutes <= 0
+    ? 0
+    : (minutes + kMinutesPerAnnualLeaveDay - 1) ~/ kMinutesPerAnnualLeaveDay;
+
+/// 一次请假写入的（分钟数, 年假天数）。null = 这天没有可写的分钟数（跳过）。
+///
+/// 年假一律按天：不管当天是不是休班 / 有没有班次，都写 1 天 = 1440 分钟
+/// （跨天夜班的次日「下夜班」是休班，没有时长，但年假额度照扣）。
+/// 其他假别保持原分钟口径：整天 = 当天班次时长，算不出（休班 / 无班次）跳过。
+({int minutes, int days})? leaveWriteValues({
+  required String? leaveKind,
+  required bool isFullDay,
+  required int minutes,
+  int? shiftMinutes,
+}) {
+  if (isAnnualLeaveKind(leaveKind)) {
+    return (minutes: kMinutesPerAnnualLeaveDay, days: 1);
+  }
+  final m = isFullDay ? (shiftMinutes ?? 0) : minutes;
+  return m > 0 ? (minutes: m, days: 0) : null;
+}
+
 class DayExtra {
   const DayExtra({
     this.leaveMinutes = 0,
@@ -109,10 +143,14 @@ class DayExtra {
     this.leaveKind,
     this.leaveNote,
     this.overtimeNote,
+    this.leaveDays = 0,
   });
 
-  /// 请假分钟数；<= 0 视为没有。
+  /// 请假分钟数；<= 0 视为没有。年假按天存 1440 / 天。
   final int leaveMinutes;
+
+  /// 年假天数（v25 新增列 `days`；0 = 旧记录 / 非年假）。
+  final int leaveDays;
 
   /// 加班分钟数；<= 0 视为没有。
   final int overtimeMinutes;
@@ -129,6 +167,13 @@ class DayExtra {
   /// 两样都没有 —— 界面据此不画「假 / 加」标记。
   bool get isEmpty => leaveMinutes <= 0 && overtimeMinutes <= 0;
 
+  /// 年假有效天数：年假记录按 `leaveDays`（旧记录没有则按分钟向上取整、最少
+  /// 1 天）；非年假 / 没有请假返回 0。
+  int get effectiveLeaveDays {
+    if (!isAnnualLeaveKind(leaveKind) || leaveMinutes <= 0) return 0;
+    return leaveDays > 0 ? leaveDays : annualLeaveDaysFromMinutes(leaveMinutes);
+  }
+
   /// 这一天有没有任何备注 —— 信息卡据此决定要不要多留一行（见 `info_card_metrics`）。
   bool get hasNote =>
       (leaveNote != null && leaveNote!.isNotEmpty) ||
@@ -141,14 +186,17 @@ class DayExtra {
       other.overtimeMinutes == overtimeMinutes &&
       other.leaveKind == leaveKind &&
       other.leaveNote == leaveNote &&
-      other.overtimeNote == overtimeNote;
+      other.overtimeNote == overtimeNote &&
+      other.leaveDays == leaveDays;
 
   @override
   int get hashCode => Object.hash(
-      leaveMinutes, overtimeMinutes, leaveKind, leaveNote, overtimeNote);
+      leaveMinutes, overtimeMinutes, leaveKind, leaveNote, overtimeNote,
+      leaveDays);
 
   @override
   String toString() =>
       'DayExtra(leave=$leaveMinutes, overtime=$overtimeMinutes, '
-      'kind=$leaveKind, leaveNote=$leaveNote, overtimeNote=$overtimeNote)';
+      'kind=$leaveKind, days=$leaveDays, leaveNote=$leaveNote, '
+      'overtimeNote=$overtimeNote)';
 }

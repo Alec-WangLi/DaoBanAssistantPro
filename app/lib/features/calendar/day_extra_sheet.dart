@@ -137,6 +137,9 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
 
   bool get _isLeave => widget.kind == DayExtraKind.leave;
 
+  /// 选了年假：整天口径（每个选中日期 1 天），不再显示分钟档 / 加减。
+  bool get _isAnnual => _isLeave && _leaveKind == kAnnualLeaveKind;
+
   /// 「整天」要有得算：单日需要知道班次时长；多日按每天各自的时长算。
   /// 单日的休息日 / 空白表没有时长 —— 那时候不显示「整天」，免得选了等于没记。
   bool get _canFullDay => widget.fullDayMinutes != null || widget.dayCount > 1;
@@ -237,6 +240,11 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
   DayExtraSelection _result() {
     final note = _noteCtrl.text.trim();
     final noteOrNull = note.isEmpty ? null : note;
+    // 年假按天：写库侧按每个选中日期 1 天（1440 分钟）处理，不读分钟值。
+    if (_isAnnual) {
+      return DayExtraSelection.fullDay(
+          leaveKind: _leaveKind, note: noteOrNull);
+    }
     if (_fullDay) {
       return DayExtraSelection.fullDay(
           leaveKind: _leaveKind, note: noteOrNull);
@@ -305,68 +313,86 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
                         ),
                       ],
                       const SizedBox(height: AppTokens.spaceMd),
-                      Wrap(
-                        spacing: AppTokens.spaceSm,
-                        runSpacing: AppTokens.spaceSm,
-                        children: [
-                          if (_isLeave && _canFullDay)
-                            GlassChoiceChip(
-                              label: L10n.fullDay,
-                              color: primary,
-                              selected: _fullDay,
-                              onTap: _selectFullDay,
+                      if (_isAnnual) ...[
+                        Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              L10n.annualLeaveDaysText(widget.dayCount),
+                              style: AppTokens.sectionTitle,
                             ),
-                          if (_isLeave)
-                            GlassChoiceChip(
-                              label: L10n.halfDay,
-                              color: primary,
-                              selected: _halfDay,
-                              onTap: _selectHalfDay,
-                            ),
-                          for (final m in quick)
-                            GlassChoiceChip(
-                              label: L10n.durationText(m),
-                              color: primary,
-                              selected: !_fullDay && !_halfDay && _minutes == m,
-                              onTap: () => _selectMinutes(m),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppTokens.spaceLg),
-                      Row(
-                        children: [
-                          GlassPill(
-                            onTap: () => _step(-30),
-                            child: const AppIcon(Icons.remove_outlined),
                           ),
-                          Expanded(
-                            child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  _fullDay
-                                      ? L10n.fullDay
-                                      : L10n.durationText(_minutes),
-                                  style: AppTokens.sectionTitle,
+                        ),
+                        const SizedBox(height: AppTokens.spaceXs),
+                        Text(
+                          L10n.annualLeaveHint,
+                          textAlign: TextAlign.center,
+                          style: AppTokens.microText.copyWith(color: muted),
+                        ),
+                      ] else ...[
+                        Wrap(
+                          spacing: AppTokens.spaceSm,
+                          runSpacing: AppTokens.spaceSm,
+                          children: [
+                            if (_isLeave && _canFullDay)
+                              GlassChoiceChip(
+                                label: L10n.fullDay,
+                                color: primary,
+                                selected: _fullDay,
+                                onTap: _selectFullDay,
+                              ),
+                            if (_isLeave)
+                              GlassChoiceChip(
+                                label: L10n.halfDay,
+                                color: primary,
+                                selected: _halfDay,
+                                onTap: _selectHalfDay,
+                              ),
+                            for (final m in quick)
+                              GlassChoiceChip(
+                                label: L10n.durationText(m),
+                                color: primary,
+                                selected: !_fullDay && !_halfDay && _minutes == m,
+                                onTap: () => _selectMinutes(m),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppTokens.spaceLg),
+                        Row(
+                          children: [
+                            GlassPill(
+                              onTap: () => _step(-30),
+                              child: const AppIcon(Icons.remove_outlined),
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _fullDay
+                                        ? L10n.fullDay
+                                        : L10n.durationText(_minutes),
+                                    style: AppTokens.sectionTitle,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          GlassPill(
-                            onTap: () => _step(30),
-                            child: const AppIcon(Icons.add_outlined),
-                          ),
-                        ],
-                      ),
-                      if (widget.dayCount > 1)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppTokens.spaceSm),
-                          child: Text(
-                            L10n.statsDays(widget.dayCount),
-                            textAlign: TextAlign.center,
-                            style: AppTokens.microText.copyWith(color: muted),
-                          ),
+                            GlassPill(
+                              onTap: () => _step(30),
+                              child: const AppIcon(Icons.add_outlined),
+                            ),
+                          ],
                         ),
+                        if (widget.dayCount > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppTokens.spaceSm),
+                            child: Text(
+                              L10n.statsDays(widget.dayCount),
+                              textAlign: TextAlign.center,
+                              style: AppTokens.microText.copyWith(color: muted),
+                            ),
+                          ),
+                      ],
                       const SizedBox(height: AppTokens.spaceLg),
                       GlassField(
                         label: L10n.note,

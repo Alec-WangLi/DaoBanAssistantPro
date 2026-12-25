@@ -1735,18 +1735,35 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         continue;
       }
       final dayShift = schedule.shiftOn(d) ?? current;
-      final minutes = selection.isFullDay
-          ? (dayShift == null ? 0 : (shiftDurationMinutes(dayShift) ?? 0))
-          : selection.minutes;
-      if (minutes > 0) {
+      // 年假按天：每个选中日期 1 天（1440 分钟），休班 / 下夜延续日 / 无班次照写；
+      // 其他假别保持原分钟口径（整天 = 当天班次时长，算不出跳过）。
+      final w = kind == DayExtraKind.leave
+          ? leaveWriteValues(
+              leaveKind: selection.leaveKind,
+              isFullDay: selection.isFullDay,
+              minutes: selection.minutes,
+              shiftMinutes: dayShift == null
+                  ? null
+                  : shiftDurationMinutes(dayShift),
+            )
+          : leaveWriteValues(
+              leaveKind: null,
+              isFullDay: selection.isFullDay,
+              minutes: selection.minutes,
+              shiftMinutes: dayShift == null
+                  ? null
+                  : shiftDurationMinutes(dayShift),
+            );
+      if (w != null) {
         await repo.setDayExtra(
           n,
           kind,
-          minutes,
+          w.minutes,
           scheduleId: sid,
           leaveKind:
               kind == DayExtraKind.leave ? selection.leaveKind : null,
           note: selection.note,
+          days: kind == DayExtraKind.leave ? w.days : 0,
         );
       }
     }
@@ -1768,9 +1785,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           : L10n.dayExtraSaved(
               range,
               kindLabel,
-              selection.isFullDay
-                  ? L10n.fullDay
-                  : L10n.durationText(selection.minutes),
+              kind == DayExtraKind.leave &&
+                      isAnnualLeaveKind(selection.leaveKind)
+                  ? L10n.annualLeaveDaysText(days.length)
+                  : selection.isFullDay
+                      ? L10n.fullDay
+                      : L10n.durationText(selection.minutes),
             ),
     );
   }
@@ -2900,7 +2920,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                         if (extra != null && extra.leaveMinutes > 0)
                           TextSpan(
                             text:
-                                '   ${L10n.extraLeaveLine(extra.leaveMinutes, kind: extra.leaveKind)}',
+                                '   ${L10n.extraLeaveLine(extra.leaveMinutes, kind: extra.leaveKind, days: extra.effectiveLeaveDays)}',
                             style: AppTokens.rowSecondary
                                 .copyWith(color: primary),
                           ),

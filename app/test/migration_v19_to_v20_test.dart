@@ -34,7 +34,7 @@ void main() {
     final db = await _openV19();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 24);
+    expect(db.schemaVersion, 25);
     final alarms = await db.select(db.shiftClassAlarms).get();
     expect(alarms, hasLength(1));
     expect(alarms.single.minute, 450);

@@ -214,3 +214,7 @@
 - **解析 / 提示词 / 资料**：`salary_ai_assistant.dart` + part `salary_ai_parsing.dart` 增新键解析与展示文本；`l10n.dart` 中英提示词成对补充新键规则、公积金分基数、年终奖单独计税、劳务报酬预扣与 `customAddItems` 虚构示例行（仍不含任何真实数字）；`salary_ai_brief.dart` / `salary_ai_brief_auto.dart` / `salary_ai_brief_screen.dart` 第三组自动带入模板 / 用工性质 / 个税口径 / 年终奖计税（未选模板 / 未指定用工性质不写），**公积金基数优先读 `housingBaseManualCents`**，未填再跟随社保手填基数。
 - **测试**：`salary_ai_assistant_test` 键清单扩到 55 键 + 新键解析 / 列表键 / 提示词 7 条；新 `salary_ai_keys_guard_test` 1 条（配置字段 ↔ AI 键 ↔ 提示词清单 ↔ 解析样例四向守门）；`salary_ai_brief_test` +1、`salary_ai_brief_auto_test` +1；`salary_ai_brief_screen_test` 再编辑用例补新字段回填断言；单测 2068 → **2078**（`ci.yml` beta 同步，main 未动）。审查 nit：`_parseTemplateId` 先判「综合工时」再判「计时」，避免「综合工时（按计时算）」误判成计时模板（+1 用例 → **2079**）。
 
+## 2026-12-25：年假按天计（工资 / 统计联动，未升版本）
+
+- 年假记录每个选中日期存 `leaveMinutes = 1440`、`days = 1`（`shift_day_extras.days`，schema v25）；其他假别不变。`salaryDayFactsFor` 把请假分钟夹到当天班次时长，所以 10/3 上夜休年假按整天请假处理（不算出勤、不计夜班）、10/4 下夜班（休班）本身的年假不重复扣工资；`salaryLeavePercentFor('annual')` 仍读 `leaveAnnualPercent`（默认 0 = 不扣款）。统计页 `leaveMinutesByKind['annual']` 仍是分钟合计（2880 = 2 天），界面按 1440 向上取整显示「N 天」。口径与坑详见 `docs/decisions/schedule.md` 末条。
+

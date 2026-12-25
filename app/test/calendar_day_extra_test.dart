@@ -72,13 +72,17 @@ void main() {
     await disposeCalendar(tester);
   });
 
-  testWidgets('选「年假」+ 填备注：落库带类型与备注，信息卡跟着显示', (tester) async {
+  testWidgets('选「年假」+ 填备注：落库为 1 天（1440 分钟 / days=1），信息卡显示「年假 1 天」',
+      (tester) async {
     final db = await pumpCalendar(tester, 'day_night_rest_rest');
     final day = dayNumber(DateTime(2026, 10, 15));
 
     await _openLeave(tester);
     await tester.tap(find.text(L10n.leaveKindLabel('annual')!));
     await tester.pumpAndSettle();
+    // 选中年假后不再显示分钟控件，改为整天口径的说明。
+    expect(find.text(L10n.annualLeaveHint), findsOneWidget);
+    expect(find.text(L10n.durationText(480)), findsNothing);
     await tester.enterText(find.byType(TextField), '家里有事');
     await tester.pumpAndSettle();
     await tester.tap(find.text(L10n.confirm));
@@ -89,10 +93,13 @@ void main() {
     final extra = (await repo.listDayExtras())[day]![sid]!;
     expect(extra.leaveKind, 'annual');
     expect(extra.leaveNote, '家里有事');
+    expect(extra.leaveMinutes, 1440, reason: '年假按天：1 天 = 24 小时');
+    expect(extra.leaveDays, 1);
+    expect(extra.effectiveLeaveDays, 1);
 
-    // 班次行里显示的是「年假 12小时」，不再是笼统的「请假」。
+    // 班次行里显示的是「年假 1 天」，不再是「12 小时」。
     expect(_shiftLine(tester),
-        contains(L10n.extraLeaveLine(720, kind: 'annual')));
+        contains(L10n.extraLeaveLine(1440, kind: 'annual', days: 1440 ~/ 1440)));
     // 备注自占一行（定高模型按逐日量的结果留了位置）。
     expect(find.byKey(const Key('info-card-extra-note')), findsOneWidget);
     expect(find.textContaining('家里有事'), findsWidgets);

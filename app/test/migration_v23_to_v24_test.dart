@@ -61,7 +61,7 @@ void main() {
     final db = await _openV23();
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 24);
+    expect(db.schemaVersion, 25);
     final repo = AppRepository(db);
 
     expect(await repo.listSchedules(), hasLength(1));

@@ -1432,8 +1432,24 @@ class L10n {
     return isEn ? '${h}h ${r}m' : '$h小时$r分';
   }
 
-  static String extraLeaveLine(int minutes, {String? kind}) {
+  /// 年假说明（弹层选中年假时显示）。
+  static String get annualLeaveHint => t(
+      '年假按整天计，每个选中日期 1 天（24 小时）；跨天夜班请同时选中班次开始日与次日',
+      'Annual leave is counted in full days — 1 day (24 h) per selected date; for overnight shifts, select both the start day and the next day');
+
+  /// 年假天数文本：「N 天」/「N day(s)」。
+  static String annualLeaveDaysText(int days) =>
+      isEn ? '$days ${days == 1 ? 'day' : 'days'}' : '$days 天';
+
+  /// 信息卡上的请假片段：年假按天（「年假 N 天」），其他假别仍按分钟。
+  static String extraLeaveLine(int minutes, {String? kind, int? days}) {
     final name = leaveKindLabel(kind) ?? leave;
+    if (kind == 'annual' && minutes > 0) {
+      final d = (days != null && days > 0)
+          ? days
+          : (minutes + 1439) ~/ 1440;
+      return '$name ${annualLeaveDaysText(d)}';
+    }
     return '$name ${durationText(minutes)}';
   }
 

@@ -4813,9 +4813,16 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
       'note', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _daysMeta = const VerificationMeta('days');
+  @override
+  late final GeneratedColumn<int> days = GeneratedColumn<int>(
+      'days', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   @override
   List<GeneratedColumn> get $columns =>
-      [scheduleId, day, kind, minutes, leaveKind, note];
+      [scheduleId, day, kind, minutes, leaveKind, note, days];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4858,6 +4865,10 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
       context.handle(
           _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
     }
+    if (data.containsKey('days')) {
+      context.handle(
+          _daysMeta, days.isAcceptableOrUnknown(data['days']!, _daysMeta));
+    }
     return context;
   }
 
@@ -4879,6 +4890,8 @@ class $ShiftDayExtrasTable extends ShiftDayExtras
           .read(DriftSqlType.string, data['${effectivePrefix}leave_kind']),
       note: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      days: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}days'])!,
     );
   }
 
@@ -4903,13 +4916,18 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
 
   /// 备注（请假 / 加班各自一行各一份）。v17 新增。
   final String? note;
+
+  /// 年假天数（v25 新增）：年假按天计，每个被勾选的日期 1 天（分钟列写 1440）；
+  /// 旧记录 / 非年假为 0。
+  final int days;
   const ShiftDayExtra(
       {required this.scheduleId,
       required this.day,
       required this.kind,
       required this.minutes,
       this.leaveKind,
-      this.note});
+      this.note,
+      required this.days});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -4923,6 +4941,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    map['days'] = Variable<int>(days);
     return map;
   }
 
@@ -4936,6 +4955,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
           ? const Value.absent()
           : Value(leaveKind),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      days: Value(days),
     );
   }
 
@@ -4949,6 +4969,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
       minutes: serializer.fromJson<int>(json['minutes']),
       leaveKind: serializer.fromJson<String?>(json['leaveKind']),
       note: serializer.fromJson<String?>(json['note']),
+      days: serializer.fromJson<int>(json['days']),
     );
   }
   @override
@@ -4961,6 +4982,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
       'minutes': serializer.toJson<int>(minutes),
       'leaveKind': serializer.toJson<String?>(leaveKind),
       'note': serializer.toJson<String?>(note),
+      'days': serializer.toJson<int>(days),
     };
   }
 
@@ -4970,7 +4992,8 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
           int? kind,
           int? minutes,
           Value<String?> leaveKind = const Value.absent(),
-          Value<String?> note = const Value.absent()}) =>
+          Value<String?> note = const Value.absent(),
+          int? days}) =>
       ShiftDayExtra(
         scheduleId: scheduleId ?? this.scheduleId,
         day: day ?? this.day,
@@ -4978,6 +5001,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
         minutes: minutes ?? this.minutes,
         leaveKind: leaveKind.present ? leaveKind.value : this.leaveKind,
         note: note.present ? note.value : this.note,
+        days: days ?? this.days,
       );
   ShiftDayExtra copyWithCompanion(ShiftDayExtrasCompanion data) {
     return ShiftDayExtra(
@@ -4988,6 +5012,7 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
       minutes: data.minutes.present ? data.minutes.value : this.minutes,
       leaveKind: data.leaveKind.present ? data.leaveKind.value : this.leaveKind,
       note: data.note.present ? data.note.value : this.note,
+      days: data.days.present ? data.days.value : this.days,
     );
   }
 
@@ -4999,14 +5024,15 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
           ..write('kind: $kind, ')
           ..write('minutes: $minutes, ')
           ..write('leaveKind: $leaveKind, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('days: $days')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(scheduleId, day, kind, minutes, leaveKind, note);
+      Object.hash(scheduleId, day, kind, minutes, leaveKind, note, days);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5016,7 +5042,8 @@ class ShiftDayExtra extends DataClass implements Insertable<ShiftDayExtra> {
           other.kind == this.kind &&
           other.minutes == this.minutes &&
           other.leaveKind == this.leaveKind &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.days == this.days);
 }
 
 class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
@@ -5026,6 +5053,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
   final Value<int> minutes;
   final Value<String?> leaveKind;
   final Value<String?> note;
+  final Value<int> days;
   final Value<int> rowid;
   const ShiftDayExtrasCompanion({
     this.scheduleId = const Value.absent(),
@@ -5034,6 +5062,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
     this.minutes = const Value.absent(),
     this.leaveKind = const Value.absent(),
     this.note = const Value.absent(),
+    this.days = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShiftDayExtrasCompanion.insert({
@@ -5043,6 +5072,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
     required int minutes,
     this.leaveKind = const Value.absent(),
     this.note = const Value.absent(),
+    this.days = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : day = Value(day),
         kind = Value(kind),
@@ -5054,6 +5084,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
     Expression<int>? minutes,
     Expression<String>? leaveKind,
     Expression<String>? note,
+    Expression<int>? days,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5063,6 +5094,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
       if (minutes != null) 'minutes': minutes,
       if (leaveKind != null) 'leave_kind': leaveKind,
       if (note != null) 'note': note,
+      if (days != null) 'days': days,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5074,6 +5106,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
       Value<int>? minutes,
       Value<String?>? leaveKind,
       Value<String?>? note,
+      Value<int>? days,
       Value<int>? rowid}) {
     return ShiftDayExtrasCompanion(
       scheduleId: scheduleId ?? this.scheduleId,
@@ -5082,6 +5115,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
       minutes: minutes ?? this.minutes,
       leaveKind: leaveKind ?? this.leaveKind,
       note: note ?? this.note,
+      days: days ?? this.days,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5107,6 +5141,9 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (days.present) {
+      map['days'] = Variable<int>(days.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5122,6 +5159,7 @@ class ShiftDayExtrasCompanion extends UpdateCompanion<ShiftDayExtra> {
           ..write('minutes: $minutes, ')
           ..write('leaveKind: $leaveKind, ')
           ..write('note: $note, ')
+          ..write('days: $days, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9873,6 +9911,7 @@ typedef $$ShiftDayExtrasTableCreateCompanionBuilder = ShiftDayExtrasCompanion
   required int minutes,
   Value<String?> leaveKind,
   Value<String?> note,
+  Value<int> days,
   Value<int> rowid,
 });
 typedef $$ShiftDayExtrasTableUpdateCompanionBuilder = ShiftDayExtrasCompanion
@@ -9883,6 +9922,7 @@ typedef $$ShiftDayExtrasTableUpdateCompanionBuilder = ShiftDayExtrasCompanion
   Value<int> minutes,
   Value<String?> leaveKind,
   Value<String?> note,
+  Value<int> days,
   Value<int> rowid,
 });
 
@@ -9912,6 +9952,9 @@ class $$ShiftDayExtrasTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
       column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get days => $composableBuilder(
+      column: $table.days, builder: (column) => ColumnFilters(column));
 }
 
 class $$ShiftDayExtrasTableOrderingComposer
@@ -9940,6 +9983,9 @@ class $$ShiftDayExtrasTableOrderingComposer
 
   ColumnOrderings<String> get note => $composableBuilder(
       column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get days => $composableBuilder(
+      column: $table.days, builder: (column) => ColumnOrderings(column));
 }
 
 class $$ShiftDayExtrasTableAnnotationComposer
@@ -9968,6 +10014,9 @@ class $$ShiftDayExtrasTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<int> get days =>
+      $composableBuilder(column: $table.days, builder: (column) => column);
 }
 
 class $$ShiftDayExtrasTableTableManager extends RootTableManager<
@@ -10003,6 +10052,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             Value<int> minutes = const Value.absent(),
             Value<String?> leaveKind = const Value.absent(),
             Value<String?> note = const Value.absent(),
+            Value<int> days = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               ShiftDayExtrasCompanion(
@@ -10012,6 +10062,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             minutes: minutes,
             leaveKind: leaveKind,
             note: note,
+            days: days,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -10021,6 +10072,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             required int minutes,
             Value<String?> leaveKind = const Value.absent(),
             Value<String?> note = const Value.absent(),
+            Value<int> days = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               ShiftDayExtrasCompanion.insert(
@@ -10030,6 +10082,7 @@ class $$ShiftDayExtrasTableTableManager extends RootTableManager<
             minutes: minutes,
             leaveKind: leaveKind,
             note: note,
+            days: days,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

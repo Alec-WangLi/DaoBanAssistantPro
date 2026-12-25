@@ -100,7 +100,8 @@ env:
   # 2026-12-24：减少真机依赖·批次 2 工资测试补缺 —— +14（向导社保个税开关与到手预览 2 / 常见项快加 8 项 1 / 模板布局切计薪方式与加班基数 3 / 导出端到端 mock 3 / 软键盘 viewInsets 4 / 组件级黄金链路 1）→ 2068。
   # 2026-12-25：工资 AI 填写助手同步 v0.15.17 模板新键 —— +10（salary_ai_assistant_test 新键 / 列表键 / 提示词 7 + salary_ai_keys_guard_test 新文件 1 + salary_ai_brief_test 口径文案 1 + salary_ai_brief_auto_test 自动带入 1）→ 2078。
   # 2026-12-25：审查 nit —— +1（salary_ai_assistant_test「综合工时（按计时算）」不误判成计时模板）→ 2079。
-  EXPECTED_TESTS: '2079'
+  # 2026-12-25：年假按天计 + 跨天夜班两天覆盖 —— +8（annual_leave_day_test 新文件 6 + migration_v24_to_v25_test 新文件 1 + day_extra_sheet_test 年假弹层 1）→ 2087。
+  EXPECTED_TESTS: '2087'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

@@ -24,6 +24,7 @@ Future<void> _pumpHost(
   List<String> customLeaveTypes = const <String>[],
   ValueChanged<List<String>>? onCustomTypesChanged,
   Size size = const Size(420, 900),
+  int dayCount = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -40,7 +41,7 @@ Future<void> _pumpHost(
               kind: kind,
               from: DateTime(2026, 11, 12),
               to: DateTime(2026, 11, 12),
-              dayCount: 1,
+              dayCount: dayCount,
               existingMinutes: existingMinutes,
               fullDayMinutes: fullDayMinutes,
               hasExisting: hasExisting,
@@ -63,6 +64,24 @@ Future<void> _pumpHost(
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('zh');
+  });
+
+  testWidgets('年假：隐藏分钟档与加减，只显示按天口径与说明；回传年假整天', (tester) async {
+    DayExtraSelection? result;
+    await _pumpHost(tester, dayCount: 2, onResult: (r) => result = r);
+    // 未选年假前仍照旧显示分钟档。
+    expect(find.text(L10n.durationText(480)), findsOneWidget);
+    await tester.tap(find.text(L10n.leaveKindLabel('annual')!));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.durationText(480)), findsNothing);
+    expect(find.text(L10n.halfDay), findsNothing);
+    expect(find.text(L10n.annualLeaveDaysText(2)), findsOneWidget);
+    expect(find.text(L10n.annualLeaveHint), findsOneWidget);
+    await tester.tap(find.text(L10n.confirm));
+    await tester.pumpAndSettle();
+    expect(result, isNotNull);
+    expect(result!.leaveKind, 'annual');
+    expect(result!.isFullDay, isTrue);
   });
 
   testWidgets('请假默认整天，确定回传 fullDay', (tester) async {

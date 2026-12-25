@@ -282,6 +282,10 @@ class ShiftDayExtras extends Table {
   /// 备注（请假 / 加班各自一行各一份）。v17 新增。
   TextColumn get note => text().nullable()();
 
+  /// 年假天数（v25 新增）：年假按天计，每个被勾选的日期 1 天（分钟列写 1440）；
+  /// 旧记录 / 非年假为 0。
+  IntColumn get days => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {scheduleId, day, kind};
 }
@@ -510,7 +514,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   /// 当前 schema 版本（备份导入时用来拒绝「来自更新版本」的库）。
-  static const int schemaVersionNumber = 24;
+  static const int schemaVersionNumber = 25;
 
   @override
   int get schemaVersion => schemaVersionNumber;
@@ -519,6 +523,14 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
+          if (from < 25) {
+            // 年假按天：`shift_day_extras` 加 `days` 列（默认 0，旧行原样保留）。
+            // 表只有 v16 及以后才有（由后面的 `from < 16` 按当前 schema 建，新列
+            // 自带）；极简迁移夹具缺表时跳过（照 v22 / v23 的 _tableExists 先例）。
+            if (from >= 16 && await _tableExists('shift_day_extras')) {
+              await m.addColumn(shiftDayExtras, shiftDayExtras.days);
+            }
+          }
           if (from < 24) {
             // 工资计算 · 计件：工序表 + 件数记录表（纯新增两张表，一行既有数据都不碰）。
             await m.createTable(salaryProcesses);
