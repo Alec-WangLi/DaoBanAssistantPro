@@ -226,4 +226,4 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 ## 相关文档
 - `README.md`（对外介绍）、`BUILD.md`（构建指南）、`PRODUCT_SPEC.md`（产品规格）、`LICENSE`（MIT）。
 - `docs/changelog/`（版本流水，按大版本）、`docs/decisions/`（逐条决策与坑，按主题）、`docs/release/vX.Y.Z/`（每次发版的酷安稿与配图）。
-- `docs/standards/README.md`（规范层入口·守门矩阵）、`docs/standards/design-principles.md`（设计理念·D1–D17）、`docs/standards/ui-standards.md`（UI 标准·D18–D22）、`docs/standards/dev-standards.md`（开发标准·E1–E20）；大表在 `docs/decisions/ui-tokens-registry.md`、`docs/decisions/ui-standards-reference.md`。改完规范层跑 `python scripts/standards_check.py`。
+- `docs/standards/README.md`（规范层入口·守门矩阵）、`docs/standards/design-principles.md`（设计理念·D1–D17）、`docs/standards/ui-standards.md`（UI 标准·D18–D22）、`docs/standards/dev-standards.md`（开发标准·E1–E20）；大表在 `docs/decisions/ui-tokens-registry.md`（`app/test/token_registry_guard_test.dart` 双向守）、`docs/decisions/ui-standards-reference.md`，未落地项在 `docs/decisions/ui-tech-debt.md`。改完规范层跑 `python scripts/standards_check.py`。

@@ -38,7 +38,7 @@ class AppTokens {
   static const Color surfaceDark = Color(0xFF16161E);
   static const Color inkLight = Color(0xFF111118);
   static const Color inkDark = Color(0xFFF2F2F7);
-  static const Color inkMutedLight = Color(0xFF6E6E82);
+  /// 响铃页固定深底上的次要文字色（保留，不改观感）。
   static const Color inkMutedDark = Color(0xFF9A9AB0);
 
   // ── 语义色 ──

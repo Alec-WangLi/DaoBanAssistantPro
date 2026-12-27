@@ -1,7 +1,7 @@
 # UI 标准参考表（对比度配对表 / 间距圆角尺寸用法表 / 图标配字表 / 动效配方表 / 共享件完成清单）
 
 > 2026-12-28 UI 标准化批次 1 草案（`docs/standards/ui-standards.md` D18–D22 的附表）。
-> 数值是当前实现实测或推荐草案；§1 颜色配对已按批次 4a 实测落地，§2 尺寸仍为草案。改表不改规范，改规范必须同步这里。
+> 数值是当前实现实测；§1 颜色配对已按批次 4a 实测落地，§2 尺寸已按批次 2–4b 落地，§3 图标批次 3、§4 动效批次 2。改表不改规范，改规范必须同步这里。
 
 ## 1. 对比度配对表（D19，已落地批次 4a）
 
@@ -37,7 +37,7 @@
 > 玻璃/半透明面不按透明色直接算：用 `contrast_audit_test` 采样审计 + `visual_invariant_test` 基线。
 > 当前实测基线见 `work/notes/ui-std-batch1-progress.md` 与调研报告 §4.1 A5。
 
-## 2. 间距 / 圆角 / 尺寸用法表（D20，草案）
+## 2. 间距 / 圆角 / 尺寸用法表（D20，已落地批次 2–4b）
 
 **节奏档（7 档，只许用这些）**
 
@@ -78,7 +78,7 @@
 **布局常量（`core/layout.dart`，不改值不搬类）**：`kNavCapsuleInset 96`、`kFloatingActionInset 160`、`kFloatingBarInset 84`、
 `kFloatingSaveInset 92`、`kNavCapsuleMaxWidth 440`、`maxContentWidth 720`、断点 360/480/720。
 
-## 3. 图标配字表（D18，草案）
+## 3. 图标配字表（D18，已落地批次 3）
 
 | 图标档 | 配的文字角色 | 场景 |
 |---|---|---|
@@ -92,7 +92,7 @@
 语义：装饰 `excludeFromSemantics: true`；纯图标按钮 `tooltip:`（23 个 `IconButton` 全带 tooltip，批次 3，文案走 L10n）；
 `semanticLabel` 只用于 `Icon`/`AppIcon`；`iconSm` 不单独承载关键动作。
 
-## 4. 动效配方表（D21，草案）
+## 4. 动效配方表（D21，已落地批次 2）
 
 | 曲线令牌 | 值 | 现状 |
 |---|---|---|
@@ -109,7 +109,7 @@
 响铃入场 `durRingEnter 650`；场景点亮 `durSceneLight 720`。弹簧体系（`qSpring`、6 组 `lens*`、`lensHoldDelay`、`lensMaxStep`）不动（D9）。
 `disableAnimations`：过场不播、落雪静态、非弹簧过渡直切。
 
-描边 / 阴影（目标态，批次 4）：`strokeHair 1` / `strokeThick 2`；`elevCard` / `elevFloating` / `elevDialog` + `glassShadow` 并入。
+描边 / 阴影（未落地，技术债 TD-01/TD-02 见 `docs/decisions/ui-tech-debt.md`）：`strokeHair 1` / `strokeThick 2` 已定义未换用；`elevCard` / `elevFloating` / `elevDialog` 未定义，`glassShadow` 保留。
 
 ## 5. 共享件完成清单（E20）
 

@@ -23,14 +23,14 @@
 - **原则**：颜色/圆角/间距/模糊/时长/弹簧/排版/图标尺寸一律引用 `AppTokens`（拆分后的 `AppSizes`/`AppMotion`/`AppIcons` 见 D22）；排版走角色令牌，不写 `fontSize:`/`fontWeight:`。间距只认 7 节奏档 `{4,8,12,16,20,24,32}`（`rhythmScale`），光学 4 档必须写令牌、不进允许集，`0` 不放行（已落地，批次 2）。
 - **落到哪**：`core/design_tokens.dart`；班次色只在 `core/shift_palette.dart`；登记表 `docs/decisions/ui-tokens-registry.md`。
 - **谁守门**：`test/design_tokens_test.dart` 扫四目录（2 配色文件豁免），7 条规则（fontSize 数字、onSurface alpha、FontWeight、circular 数字、Duration(ms)、Color(0x、AppTokens.font[A-Z]）——**半机器**；批次 2 扩扫 `EdgeInsetsDirectional`/`spacing:`/`SizedBox.square`/`SizedBox.fromSize`/`BorderSide(width:)`。
-- **例外与豁免**：`// design-tokens-ignore: <理由>`（同行或紧邻上一行，理由必填）；**主字面量规则零豁免**；存量计数基线只减不增 + 逐行 allowlist，不整文件豁免（D16）。扫描网外：`lib/core` 顶层、`lib/domain`、`lib/data`、`lib/state`；三元 fontWeight、`Offset(`/`Positioned(`/`letterSpacing:` 不扫；`Duration(seconds:)` 见 `ui_literals_guard_test`；节奏档集合只管间距。`AppColors` 是历史残留（批次 5 清理）。
+- **例外与豁免**：`// design-tokens-ignore: <理由>`（同行或紧邻上一行，理由必填）；**主字面量规则零豁免**；存量计数基线只减不增 + 逐行 allowlist，不整文件豁免（D16）。扫描网外：`lib/core` 顶层、`lib/domain`、`lib/data`、`lib/state`；三元 fontWeight、`Offset(`/`Positioned(`/`letterSpacing:` 不扫；`Duration(seconds:)` 见 `ui_literals_guard_test`；节奏档集合只管间距。`AppColors` 保留 7 成员（TD-07），班次色 4 颗已删。
 - **反模式**：为「差一点」新起 off-grid 常量或内联数字；把光学档当栅格外的合法裸数。
 
 ### D2. 层级只靠字号、字重、明度
 - **原则**：强弱只用字号/字重/明度，不堆颜色；图标默认墨色与正文同源（`iconTheme.color = onSurface`；实心主色面上显式写白，D3）；界面层禁 `withValues(alpha: 数字)`，alpha 全部收进 alpha 令牌（D19）。
 - **落到哪**：`AppTokens` 角色令牌 + `inkMuted`(0.62) / `inkFaint`(0.35) 及 context 形态；`core/theme/app_theme.dart` 两档 `iconTheme`；alpha 令牌见 D19。
-- **谁守门**：`design_tokens_test`（字号/字重归 D1；禁 alpha 字面量）**半机器**；`theme_icon_ink_test` 钉两档 iconTheme 与「关于」页；`navInactiveForeground` 3:1 为目标态（批次 4）。
-- **例外与豁免**：`core/nav_tokens.dart` 的 `navInactiveForeground`（暗 0.72 / 亮 0.55）与 `design_tokens.dart` 内 alpha 在扫描网外；新增明度档先入 `AppTokens`。现存 alpha 字面量（宽口径 214 / 单参数 180）收编为目标态（批次 4）。
+- **谁守门**：`design_tokens_test`（字号/字重归 D1；禁 alpha 字面量）**半机器**；`theme_icon_ink_test` 钉两档 iconTheme 与「关于」页；`navInactiveForeground` 3:1 由 `color_contrast_pairs_test` 守。
+- **例外与豁免**：`core/nav_tokens.dart` 的 `navInactiveForeground`（暗 0.72 / 亮 0.55）与 `design_tokens.dart` 内 alpha 在扫描网外；新增明度档先入 `AppTokens`。现存 alpha 字面量收编为棘轮（TD-05）。
 - **反模式**：给次要文字另调 0.45/0.5/0.55（曾收敛成 0.62）；只给 `iconTheme` 写 size（深色下图标变黑，v0.13.23 前 115 处）。
 
 ### D3. 白字压实心主色面，按需压深到「刚好过 AA」
@@ -89,8 +89,8 @@
 
 ### D17. 弹层只走三个入口；破坏性动作红 + 具名确认
 - **原则**：弹层只走 `showGlassDialog`/`showGlassSnack`/`showGlassSheet`；删除/清空/覆盖用 `danger` 变体（红），确认文案写明问句 + 后果 + 不可撤销；危险红用 D19 的 `dangerSolid`/`onDanger`/`dangerInk`。
-- **落到哪**：`core/widgets/glass_dialog.dart`（三入口，调用点数以矩阵/测试为准）；`core/l10n.dart` 的 `confirm*`/`delete*`；`core/widgets/glass_action_button.dart` 的 `danger` 渐变改由 `dangerSolid` 派生（目标态，批次 4）。
-- **谁守门**：**半机器**：`glass_overlay_guard_test`（裸 `showDialog`/`showModalBottomSheet` 0 处 + 自证）；红色与对比度由 `color_contrast_pairs_test`（批次 4 建）守。
+- **落到哪**：`core/widgets/glass_dialog.dart`（三入口，调用点数以矩阵/测试为准）；`core/l10n.dart` 的 `confirm*`/`delete*`；`core/widgets/glass_action_button.dart` 的 `danger` 渐变已由 `dangerSolid` 派生（批次 4a）。
+- **谁守门**：**半机器**：`glass_overlay_guard_test`（裸 `showDialog`/`showModalBottomSheet` 0 处 + 自证）；红色与对比度由 `color_contrast_pairs_test`（批次 4a 落地）守。
 - **例外与豁免**：系统级弹层（权限说明、`showDatePicker` 类）不在此内。
 - **反模式**：靠注释记数（`glass_action_button.dart:50` 曾自称"全 app 四处"——E15 不许裸写计数）。
 
