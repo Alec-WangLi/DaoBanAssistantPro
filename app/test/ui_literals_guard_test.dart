@@ -36,8 +36,8 @@ final RegExp _curvesRe = RegExp(r'\bCurves\.');
 final RegExp _durSecondsRe = RegExp(r'\bDuration\(\s*seconds:');
 
 /// 计数基线（2026-12-28 批次 2 实跑）。只减不增：清掉存量就同步往下改。
-const int kColorsBaseline = 75;
-const int kAlphaBaseline = 214;
+const int kColorsBaseline = 70;
+const int kAlphaBaseline = 210;
 
 final RegExp _ignoreStrict = RegExp(r'//\s*design-tokens-ignore:\s*(\S.*?)\s*$');
 final RegExp _ignoreLoose = RegExp(r'//\s*design-tokens-ignore\s*:(.*)$');

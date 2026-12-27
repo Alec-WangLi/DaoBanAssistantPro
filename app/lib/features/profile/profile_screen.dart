@@ -237,8 +237,8 @@ class ProfileScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   GlassPressable(
                     child: ListTile(
-                      leading: const Icon(AppIcons.clearReset,
-                          color: AppTokens.danger),
+                      leading: Icon(AppIcons.clearReset,
+                          color: AppTokens.dangerInk(context)),
                       title: Text(L10n.clearReset),
                       subtitle: Text(L10n.clearResetSubtitle),
                       trailing: const Icon(AppIcons.chevronNext,

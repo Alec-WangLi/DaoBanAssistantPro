@@ -121,7 +121,7 @@ class SalaryProcessSheetState extends State<SalaryProcessSheet> {
                         const SizedBox(height: AppTokens.spaceSm),
                         Text(_error!,
                             style: AppTokens.microText
-                                .copyWith(color: AppTokens.danger)),
+                                .copyWith(color: AppTokens.dangerInk(context))),
                       ],
                       const SizedBox(height: AppTokens.spaceLg),
                       Wrap(
@@ -282,7 +282,7 @@ class SalaryReverseHourlySheetState
                         const SizedBox(height: AppTokens.spaceSm),
                         Text(_error!,
                             style: AppTokens.microText
-                                .copyWith(color: AppTokens.danger)),
+                                .copyWith(color: AppTokens.dangerInk(context))),
                       ],
                       if (_derived != null) ...[
                         const SizedBox(height: AppTokens.spaceMd),

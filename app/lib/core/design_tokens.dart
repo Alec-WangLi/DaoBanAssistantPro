@@ -46,6 +46,143 @@ class AppTokens {
   static const Color success = Color(0xFF4ADE80);
   static const Color holiday = Color(0xFFE53935);
 
+  // ── 危险色角色（D19，批次 4a） ──
+  //
+  // `danger` 是色相原料；压在白底上的字/图标或白字压红底都要走下面三件：
+  //   - `dangerSolid(danger)`：实心危险面（白字压其上 ≥4.5:1，按 0.92 端压白口径算）；
+  //   - `onDanger(solid)`：实心危险面上的字/图标（白/深自动取高者）；
+  //   - `dangerInk(context)`：浅底红字 / 红图标（明暗各一颗，压页面底与卡片均 ≥4.5:1）。
+  /// 实心危险面的主色：把 [danger] 压深到白字刚好过 AA（与 [solidAccent] 同一口径）。
+  static Color dangerSolid(Color accent) => solidAccent(accent);
+
+  /// 危险实心面上的字 / 图标色（白 / 深自动取高者，照 [onSolid]）。
+  static Color onDanger(Color dangerSurface) => onSolid(dangerSurface);
+
+  /// 危险实心面渐变（`GlassActionButton.danger` 用）：由 [dangerSolid] 派生。
+  ///
+  /// 浅色档 [1.0, 0.92]、深色档 [0.85, 0.55] —— 每个停靠点叠在最坏底色
+  /// （浅色白 / 深色 `bgDark`）上白字都 ≥4.5:1（实测见 `color_contrast_pairs_test`）。
+  /// 旧浅色 [0.92, 0.70] 的 0.70 端压白只有 3.30:1，是 D19 反模式的原样。
+  static LinearGradient dangerGradient({required bool isDark}) {
+    final solid = dangerSolid(danger);
+    return LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: isDark
+          ? [solid.withValues(alpha: 0.85), solid.withValues(alpha: 0.55)]
+          : [solid, solid.withValues(alpha: 0.92)],
+    );
+  }
+
+  /// 危险红作文字/图标色（浅底）：浅色 #D9201C（压 `bgLight` 4.66:1）。
+  static const Color dangerInkLight = Color(0xFFD9201C);
+
+  /// 危险红作文字/图标色（深底）：深色 #E74743（压 `surfaceDark` 4.61:1）。
+  static const Color dangerInkDark = Color(0xFFE74743);
+
+  /// 浅底红字 / 红图标：按主题明暗取 [dangerInkLight] / [dangerInkDark]。
+  static Color dangerInk(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? dangerInkDark
+          : dangerInkLight;
+
+  // ── 警告色角色（D19，批次 4a） ──
+  //
+  // 提醒 / 非阻塞语义：明暗各一颗，压页面底与卡片均 ≥4.5:1。注意 `onWarning`
+  // 不是一颗固定色：浅色档 `warning` 是深琥珀，白字 5.02:1；深色档 `warning`
+  // 是亮琥珀，深墨字 8.10:1（白字只有 2.15:1，不可用）。
+  /// 警告色（浅色）：#B45309（压 `bgLight` 4.65:1）。
+  static const Color warningLight = Color(0xFFB45309);
+
+  /// 警告色（深色）：#F0A030（压 `surfaceDark` 8.37:1）。
+  static const Color warningDark = Color(0xFFF0A030);
+
+  /// 警告色（提醒 / 非阻塞语义，按主题明暗取值）。
+  static Color warning(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? warningDark
+          : warningLight;
+
+  /// `warning` 面上的字/图标（浅色）：白（压 #B45309 5.02:1）。
+  static const Color onWarningLight = Color(0xFFFFFFFF);
+
+  /// `warning` 面上的字/图标（深色）：深墨 #1A1A1A（压 #F0A030 8.10:1）。
+  static const Color onWarningDark = Color(0xFF1A1A1A);
+
+  /// `warning` 面上的字/图标，按主题明暗取值。
+  static Color onWarning(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? onWarningDark
+          : onWarningLight;
+
+  /// 警告容器底（浅色）：#FFF4D6。
+  static const Color warningContainerLight = Color(0xFFFFF4D6);
+
+  /// 警告容器底（深色）：#3D2A08。
+  static const Color warningContainerDark = Color(0xFF3D2A08);
+
+  /// 警告容器底，按主题明暗取值。
+  static Color warningContainer(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? warningContainerDark
+          : warningContainerLight;
+
+  /// 警告容器上的字/图标（浅色）：#5C3B00（压 #FFF4D6 9.21:1）。
+  static const Color onWarningContainerLight = Color(0xFF5C3B00);
+
+  /// 警告容器上的字/图标（深色）：#FFE0A6（压 #3D2A08 10.74:1）。
+  static const Color onWarningContainerDark = Color(0xFFFFE0A6);
+
+  /// 警告容器上的字/图标，按主题明暗取值。
+  static Color onWarningContainer(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? onWarningContainerDark
+          : onWarningContainerLight;
+
+  // ── 遮罩与状态层（D19，批次 4a） ──
+  /// 弹窗 / 弹层遮罩：黑色 45%（深浅同值），替换原 `black26` / `black87`。
+  static const Color scrim = Color(0x73000000);
+
+  /// Material 原生控件的状态层（M3 latest 口径）—— **只给 Material 原生控件**；
+  /// 玻璃件按下走 `pressScale` + 触觉、不叠底色（D19）。
+  static const double stateFocusAlpha = 0.10;
+  static const double statePressedAlpha = 0.10;
+  static const double stateDraggedAlpha = 0.16;
+
+  /// 禁用态容器底（`onSurface @ 0.12`）与内容（`onSurface @ 0.38`）：禁用态不考核对比度。
+  static const double disabledContainerAlpha = 0.12;
+  static const double disabledContentAlpha = 0.38;
+
+  /// 禁用态容器底色（Material 原生控件用）。
+  static Color disabledContainer(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface
+          .withValues(alpha: disabledContainerAlpha);
+
+  /// 禁用态内容色（Material 原生控件用）。
+  static Color disabledContent(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface
+          .withValues(alpha: disabledContentAlpha);
+
+  /// Material 原生控件（`IconButton` 等）的按压/焦点/拖拽状态层色：
+  /// 只在有状态时叠 `ink @ state*Alpha`，静止返回透明；玻璃件不用它。
+  static Color stateLayerFor(Color ink, Set<WidgetState> states) {
+    if (states.contains(WidgetState.dragged)) {
+      return ink.withValues(alpha: stateDraggedAlpha);
+    }
+    if (states.contains(WidgetState.pressed)) {
+      return ink.withValues(alpha: statePressedAlpha);
+    }
+    if (states.contains(WidgetState.focused)) {
+      return ink.withValues(alpha: stateFocusAlpha);
+    }
+    return Colors.transparent;
+  }
+
+  /// 同上，取当前主题的 `onSurface` 作墨色（`app_theme.dart` 的 IconButtonTheme 用
+  /// `stateLayerFor(scheme.onSurface, …)`，那里没有 context）。
+  static Color stateLayer(BuildContext context, Set<WidgetState> states) =>
+      stateLayerFor(Theme.of(context).colorScheme.onSurface, states);
+
   /// 「这天有备注」的格子角标（v0.14.14）。
   ///
   /// 用户 2026-12-11 拍板：**深蓝**，不要红色（「红色感觉太显眼了」）。

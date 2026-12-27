@@ -369,7 +369,7 @@ class _GlassOverlayRoute<T> extends PopupRoute<T> {
   bool get barrierDismissible => dismissible;
 
   @override
-  Color get barrierColor => Colors.black26;
+  Color get barrierColor => AppTokens.scrim;
 
   @override
   Widget buildPage(
@@ -399,7 +399,7 @@ class _GlassOverlayRoute<T> extends PopupRoute<T> {
 ///
 /// 与裸 `showDialog` 的三点差别：进场 300ms / 退场 200ms（不是固定的 150ms）、
 /// 面板「从模糊里凝出来」、遮罩色与可点关闭**写在一处**（原来是 21 处各写一遍
-/// `barrierColor: Colors.black26`）。
+/// `barrierColor: AppTokens.scrim`，黑色 45%）。
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -423,7 +423,7 @@ Future<T?> showGlassDialog<T>({
 /// 并**用弹层自己的路由动画驱动**（`ModalRoute.of(...).animation`）。
 ///
 /// 遮罩色与「底色透明」写在一处（原来是 9 处各写一遍 `backgroundColor: Colors.transparent`
-/// 与 `barrierColor: Colors.black26`）。
+/// 与 `barrierColor: AppTokens.scrim`）。
 ///
 /// ⚠️ **这个入口不看键盘。** 它底下那层布局（SDK 的 `_ModalBottomSheetLayout`）把面板
 /// 钉在**屏幕底边**（`size.height - child.height`），`viewInsets` 一次都没读 —— 所以
@@ -439,7 +439,7 @@ Future<T?> showGlassSheet<T>({
   return showModalBottomSheet<T>(
     context: context,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black26,
+    barrierColor: AppTokens.scrim,
     isScrollControlled: isScrollControlled,
     builder: (BuildContext sheetContext) =>
         _SheetEntrance(child: builder(sheetContext)),

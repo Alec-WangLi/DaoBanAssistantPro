@@ -1,9 +1,9 @@
 # UI 标准参考表（对比度配对表 / 间距圆角尺寸用法表 / 图标配字表 / 动效配方表 / 共享件完成清单）
 
 > 2026-12-28 UI 标准化批次 1 草案（`docs/standards/ui-standards.md` D18–D22 的附表）。
-> 数值是当前实现实测或推荐草案；标「草案，批次 4 实测校准」的以批次 4 落地后为准。改表不改规范，改规范必须同步这里。
+> 数值是当前实现实测或推荐草案；§1 颜色配对已按批次 4a 实测落地，§2 尺寸仍为草案。改表不改规范，改规范必须同步这里。
 
-## 1. 对比度配对表（D19，草案）
+## 1. 对比度配对表（D19，已落地批次 4a）
 
 门槛：正文 ≥4.5:1；大字（≥24px regular 或 ≥18.66px bold）≥3:1；非文字可交互（图标/边框/焦点环/开关/勾选框）≥3:1；
 禁用态与装饰分隔线不考核。`inkMuted(context)` 按 `onSurface@0.62` 合成后实测（浅 onSurface #1A1B20）。
@@ -15,20 +15,24 @@
 | inkMuted / 白 | #FFFFFF | onSurface@0.62 | 4.83 | 4.5 | 达标 |
 | inkMuted / 页面底 | #F5F6FA | onSurface@0.62 | 4.70 | 4.5 | 达标 |
 | inkFaint / 白 | #FFFFFF | onSurface@0.35 | 2.19 | 豁免 | 有意低于 AA |
-| danger / 白（现状） | #FFFFFF | danger #E53935 | 4.23 | 4.5 | **不达标，批次 4 换 dangerSolid** |
-| danger / 页面底（现状） | #F5F6FA | danger #E53935 | 3.91 | 4.5 | **不达标** |
-| dangerSolid / 白（候选） | #FFFFFF | dangerSolid #E32B27 | 4.525 | 4.5 | 候选（按 0.92 端压白底 ≥4.52 口径重算） |
-| dangerInk 浅 / 页面底 | #F5F6FA | #D9201C | 4.66 | 4.5 | 候选 |
-| dangerInk 暗 / 卡片 | #16161E | #E74743 | 4.61 | 4.5 | 候选 |
+| danger / 白（原料） | #FFFFFF | danger #E53935 | 4.23 | 4.5 | 不达标，只作原料 |
+| dangerSolid / 白（0.92 端） | #FFFFFF | #DB211C @0.92 | 4.55 | 4.5 | 已落地（批次 4a） |
+| dangerSolid / bgDark（0.85 端） | #0B0B10 | #DB211C @0.85 | 6.29 | 4.5 | 已落地（深色渐变） |
+| dangerSolid / bgDark（0.55 端） | #0B0B10 | #DB211C @0.55 | 10.46 | 4.5 | 已落地（深色渐变） |
+| dangerInk 浅 / bgLight | #F5F6FA | #D9201C | 4.66 | 4.5 | 已落地 |
+| dangerInk 暗 / surfaceDark | #16161E | #E74743 | 4.61 | 4.5 | 已落地 |
 | success / 白 | #FFFFFF | success #4ADE80 | 1.74 | 4.5 | 不达标 → `onSuccess` 取深色（#111118 上 10.79） |
-| warning 亮 / 页面底 | #F5F6FA | #B45309 | 4.65 | 4.5 | 候选 |
-| warning 亮 / 白 | #FFFFFF | #B45309 | 5.02 | 4.5 | 候选 |
-| warning 暗 / 卡片 | #16161E | #F0A030 | 8.37 | 4.5 | 候选 |
-| onWarning（深墨） / warning | #F2A93B | #1A1A1A | 8.71 | 4.5 | 候选 |
-| onWarningContainer 亮 / warningContainer 亮 | #FFF4D6 | #5C3B00 | 9.21 | 4.5 | 候选 |
+| warning 亮 / bgLight | #F5F6FA | #B45309 | 4.65 | 4.5 | 已落地 |
+| warning 亮 / 白 | #FFFFFF | #B45309 | 5.02 | 4.5 | 已落地 |
+| warning 暗 / surfaceDark | #16161E | #F0A030 | 8.37 | 4.5 | 已落地 |
+| onWarning 亮（白） / warning 亮 | #B45309 | #FFFFFF | 5.02 | 4.5 | 已落地（深墨仅 3.47 不可用） |
+| onWarning 暗（#1A1A1A） / warning 暗 | #F0A030 | #1A1A1A | 8.10 | 4.5 | 已落地（白仅 2.15 不可用） |
+| onWarningContainer 亮 / warningContainer 亮 | #FFF4D6 | #5C3B00 | 9.21 | 4.5 | 已落地 |
+| onWarningContainer 暗 / warningContainer 暗 | #3D2A08 | #FFE0A6 | 10.74 | 4.5 | 已落地 |
 | navInactiveForeground 亮（0.55） / 页面底 | #F5F6FA | onSurface@0.55 | 3.75 | 3.0（非文字） | 过 3:1；正文口径不足（D19 纳入 3:1） |
 | navInactiveForeground 暗（0.72） / 卡片 | #16161E | onSurface@0.72 | 7.67 | 3.0 | 过 |
-| scrim（黑色 45%）压白 | #FFFFFF | #000000@0.45 → #8C8C8C | — | 不适用 | 遮罩 |
+| scrim（黑色 45%）压白 | #FFFFFF | #000000@0.45 → #8C8C8C | — | 不适用 | 已落地（glass_dialog 遮罩） |
+| 状态层 alpha | — | focus 0.10 / pressed 0.10 / dragged 0.16 / 禁用 0.12 / 0.38 | — | 禁用不考核 | 已落地（仅 IconButton） |
 
 > 玻璃/半透明面不按透明色直接算：用 `contrast_audit_test` 采样审计 + `visual_invariant_test` 基线。
 > 当前实测基线见 `work/notes/ui-std-batch1-progress.md` 与调研报告 §4.1 A5。

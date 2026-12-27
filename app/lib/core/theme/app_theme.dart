@@ -111,6 +111,19 @@ ThemeData buildLightTheme({Color seed = AppColors.primary, bool seasonal = true}
     // 统计页、2026-11-25「关于」页两次都栽在这）。给 onSurface 让未取色的
     // 图标跟随正文；压在实心主色面上的图标仍由调用点显式写白（D3）。
     iconTheme: IconThemeData(size: AppTokens.iconLg, color: scheme.onSurface),
+    // Material 原生 IconButton 的状态层走 D19 令牌（focus/pressed/dragged 0.10/0.10/0.16），
+    // 禁用内容 onSurface@0.38；玻璃件不读这里（GlassPressable 不叠底色）。
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        overlayColor: WidgetStateProperty.resolveWith(
+            (states) => AppTokens.stateLayerFor(scheme.onSurface, states)),
+        foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? scheme.onSurface.withValues(
+                    alpha: AppTokens.disabledContentAlpha)
+                : null),
+      ),
+    ),
     appBarTheme: const AppBarTheme(
       centerTitle: false,
       elevation: 0,
@@ -156,6 +169,18 @@ ThemeData buildDarkTheme({Color seed = AppColors.primary, bool seasonal = true})
     // 统计页、2026-11-25「关于」页两次都栽在这）。给 onSurface 让未取色的
     // 图标跟随正文；压在实心主色面上的图标仍由调用点显式写白（D3）。
     iconTheme: IconThemeData(size: AppTokens.iconLg, color: scheme.onSurface),
+    // 同浅色档：IconButton 状态层 / 禁用内容走 D19 令牌。
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        overlayColor: WidgetStateProperty.resolveWith(
+            (states) => AppTokens.stateLayerFor(scheme.onSurface, states)),
+        foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? scheme.onSurface.withValues(
+                    alpha: AppTokens.disabledContentAlpha)
+                : null),
+      ),
+    ),
     appBarTheme: const AppBarTheme(
       centerTitle: false,
       elevation: 0,

@@ -366,11 +366,11 @@ class _MissingQr extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(AppIcons.qrCode,
-              size: AppSizes.iconXl, color: Colors.black87),
+              size: AppSizes.iconXl, color: AppTokens.inkLight),
           const SizedBox(height: AppTokens.spaceSm),
           Text(
             L10n.donateQrMissing,
-            style: AppTokens.labelSecondary.copyWith(color: Colors.black87),
+            style: AppTokens.labelSecondary.copyWith(color: AppTokens.inkLight),
           ),
         ],
       ),

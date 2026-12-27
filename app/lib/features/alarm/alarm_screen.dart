@@ -796,7 +796,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
           context,
           '${L10n.testAlarmFailed}$e',
           icon: AppIcons.error,
-          iconColor: AppTokens.danger,
+          iconColor: AppTokens.dangerInk(context),
         );
       }
     }

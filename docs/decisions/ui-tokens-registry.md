@@ -154,22 +154,23 @@
 | `AppLayout` + 顶层常量（`core/layout.dart`） | `kNavCapsuleInset` 96 / `kFloatingActionInset` 160 / `kFloatingBarInset` 84 / `kFloatingSaveInset` 92 / `kNavCapsuleMaxWidth` 440 / `maxContentWidth` 720 / 断点 360·480·720 | L2 | 底部避让与内容限宽 |
 | `AppColors`（`core/theme/app_colors.dart`） | `primary` / `sky` / `teal` / `orange` / `rose` / `accentPalette` / `shiftDay` / `shiftNight` / `shiftAfterNight` / `shiftRest` / `bgBlob` | L0 | **历史残留**：班次色 4 个与 `shift_palette.dart` 重复；批次 5 清理（D22） |
 
-## 2. 新增语义色（D19，批次 4 落地）
+## 2. 新增语义色（D19，已落地批次 4a）
 
-| 令牌 | 层 | 值（草案，批次 4 实测校准） | 用途 | 配对 / 对比度 |
+| 令牌 | 层 | 值 | 用途 | 配对 / 对比度 |
 |---|---|---|---|---|
-| `dangerSolid` | L1 派生 | 自动压深到白字 ≥4.5:1（候选 #E32B27 压白 4.525） | 实心危险面（`GlassActionButton.danger` 渐变由它派生） | `onDanger` |
-| `onDanger` | L1 | 白 / 深自动取高者 | 危险实心面上的字/图标 | `dangerSolid` ≥4.5 |
-| `dangerInk` | L1 | 浅 #D9201C（压 bgLight 4.66）/ 暗 #E74743（压 surfaceDark 4.61） | 浅底红字 / 红图标 | ≥4.5 |
-| `warning` | L1 | 亮 #B45309（压 bgLight 4.65）/ 暗 #F0A030（压 surfaceDark 8.37） | 提醒 / 非阻塞 | `onWarning` ≥4.5 |
-| `onWarning` | L1 | 深墨 #1A1A1A | warning 面上的字/图标 | 压 #F2A93B 8.71 |
-| `warningContainer` | L1 | 亮 #FFF4D6 / 暗 #3D2A08 | 警告容器底 | `onWarningContainer` |
-| `onWarningContainer` | L1 | 亮 #5C3B00（9.21）/ 暗 #FFE0A6（压容器 15.39） | 警告容器上的字 | ≥4.5 |
-| `scrim` | L1 | 黑色 45%（深浅同值） | 弹层遮罩，替换 black26 / black87 | 不适用 |
-| `stateFocus` / `statePressed` / `stateDragged` | L1 | 0.10 / 0.10 / 0.16（M3 latest 口径，只给 Material 原生控件） | 交互状态层 | — |
-| `disabledContainer` / `disabledContent` | L1 | 0.12 / 0.38（禁用不考核对比度） | 禁用态 | — |
-| `outline` / `outlineVariant` / `focusRing` | L1 | 待定（需 ≥3:1） | 可交互控件边框 / 分隔线 / 焦点环 | ≥3:1（装饰分隔线不考核） |
-| alpha 令牌 | L1 | 现存 52 个不同 alpha 值收编（D2） | 界面层禁 `withValues(alpha: 数字)` | — |
+| `dangerSolid` | L1 派生 | `solidAccent(danger)` → #DB211C | 实心危险面（`GlassActionButton.danger` 渐变由它派生） | `onDanger` 白 ≥4.5（0.92 端压白 4.55） |
+| `onDanger` | L1 派生 | `onSolid(dangerSolid)` → 白 | 危险实心面上的字/图标 | `dangerSolid` ≥4.5 |
+| `dangerGradient` | L1 派生 | 浅 [1.0, 0.92] / 深 [0.85, 0.55]，由 `dangerSolid` 派生 | 危险按钮渐变 | 停靠点压白/bgDark ≥4.5 |
+| `dangerInkLight` / `dangerInkDark` / `dangerInk(context)` | L1 | 浅 #D9201C（4.66）/ 暗 #E74743（4.61） | 浅底红字 / 红图标（`GlassDeleteButton` 与 5 处前景） | ≥4.5 |
+| `warningLight` / `warningDark` / `warning(context)` | L1 | 亮 #B45309（4.65）/ 暗 #F0A030（8.37） | 提醒 / 非阻塞 | `onWarning` ≥4.5 |
+| `onWarningLight` / `onWarningDark` / `onWarning(context)` | L1 | 亮白（5.02）/ 暗 #1A1A1A（8.10） | warning 面上的字/图标（**分档**：深墨压亮 warning 仅 3.47） | ≥4.5 |
+| `warningContainerLight` / `warningContainerDark` / `warningContainer(context)` | L1 | 亮 #FFF4D6 / 暗 #3D2A08 | 警告容器底 | `onWarningContainer` |
+| `onWarningContainerLight` / `onWarningContainerDark` / `onWarningContainer(context)` | L1 | 亮 #5C3B00（9.21）/ 暗 #FFE0A6（10.74） | 警告容器上的字 | ≥4.5 |
+| `scrim` | L1 | `Color(0x73000000)` 黑色 45%（深浅同值） | 弹窗 / 弹层遮罩（替换 black26/black87） | 不适用 |
+| `stateFocusAlpha` / `statePressedAlpha` / `stateDraggedAlpha` | L1 | 0.10 / 0.10 / 0.16（M3 latest，只给 Material 原生控件） | 交互状态层；`stateLayerFor(ink, states)` / `stateLayer(context, states)` | — |
+| `disabledContainerAlpha` / `disabledContentAlpha` / `disabledContainer(context)` / `disabledContent(context)` | L1 | 0.12 / 0.38（禁用不考核对比度） | 禁用态（`app_theme.dart` IconButton 禁用内容 0.38） | — |
+| `outline` / `outlineVariant` / `focusRing` | L1 | 未定（需 ≥3:1） | 可交互控件边框 / 分隔线 / 焦点环 | **待批次 5**（无实测值，不编造） |
+| alpha 令牌 | L1 | 现存 52 个不同 alpha 值收编（D2） | 界面层禁 `withValues(alpha: 数字)` | 批次 5 |
 
 ## 3. 新增尺寸 / 动效 / 图标令牌（D18–D21）
 
@@ -204,7 +205,6 @@
 | 令牌 | 层 | 值 | 用途 | 批次 |
 |---|---|---|---|---|
 | `elevCard / elevFloating / elevDialog` | L2 | 配方（收编 BoxShadow 20 处 + glassShadow） | 阴影阶梯 | 4 |
-| `dangerSolid` / `onDanger` / `dangerInk` / `warning*` / `scrim` / 状态层 | L1 | 见 §2 | 语义色补齐 | 4 |
 
 ## 4. 命名规则（D22）
 

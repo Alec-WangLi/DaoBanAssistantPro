@@ -60,7 +60,9 @@ class GlassDeleteButton extends StatelessWidget {
         tooltip: tooltip ?? L10n.delete,
         onPressed: onPressed,
         icon: const AppIcon(AppIcons.delete),
-        color: AppTokens.danger,
+        // 红图标是前景色（D19 dangerInk）：浅色 #D9201C 压淡红底 4.06:1，
+        // 比原 danger #E53935 的 3.41:1 更易读。
+        color: AppTokens.dangerInk(context),
       ),
     );
   }
@@ -91,6 +93,7 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
   @override
   Widget build(BuildContext context) {
     final muted = AppTokens.inkMuted(context);
+    final dangerInk = AppTokens.dangerInk(context);
     return Tooltip(
       message: widget.tooltip ?? L10n.delete,
       child: InkResponse(
@@ -106,7 +109,7 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
           child: AppIcon(
             AppIcons.delete,
             size: AppTokens.iconMd,
-            color: _pressed ? AppTokens.danger : muted,
+            color: _pressed ? dangerInk : muted,
           ),
         ),
       ),

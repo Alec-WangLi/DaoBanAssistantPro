@@ -84,11 +84,11 @@
 | E15 | 注释中文、写"为什么"、文件头写全路径 | 无 | 自守 |
 | E16 | 测试按 `stem_test` / 行为命名分工 | 无 | 自守 |
 | E17 | 仓库卫生：worktree 与派生产物 | `.gitignore` | 自守（`prune` 不回收，只能 `remove`） |
-| D17 | 弹层只走三入口；破坏性动作红（D19）+ 具名确认 | `glass_overlay_guard_test` | 半机器（红与对比度由 color_contrast_pairs_test 守，danger 批次 4） |
+| D17 | 弹层只走三入口；破坏性动作红（D19）+ 具名确认 | `glass_overlay_guard_test` | 半机器（红与对比度由 `color_contrast_pairs_test` 守，批次 4a） |
 | E18 | 新代码先答落点四问 | 无 | 自守 |
 | E19 | 抽件不改行为；同一算式只许一处 | 无 | 自守 |
 | D18 | 图标单一集 + `_outlined` 一代 + `AppIcons` 名册 | `test/app_icon_guard_test.dart` + `design_tokens_test` | 机器拦（批次 3；Icon+Text 间隙半机器：`spaceXs` 棘轮 4） |
-| D19 | 颜色角色成对、状态层、scrim 0.45、对比度门槛 | `color_contrast_pairs_test` + `ui_literals_guard_test` | 半机器（危险/警告/scrim/状态令牌 = 目标态批次 4） |
+| D19 | 颜色角色成对、状态层、scrim 0.45、对比度门槛 | `color_contrast_pairs_test` + `ui_literals_guard_test` | 半机器（批次 4a；`outline`/`focusRing`、FilledButton/ListTile 未落地） |
 | D20 | 间距 7 节奏档 + 光学 4 档令牌；圆角/尺寸用法表 | `design_tokens_test` + `AppSizes` | 半机器（已落地批次 2；控件高度扫描 = 批次 4） |
 | D21 | 曲线令牌化；描边/阴影阶梯；`disableAnimations` | `ui_literals_guard_test` | 半机器（曲线/时长已落地批次 2；描边/阴影 = 批次 4；`disableAnimations` 靠工装） |
 | D22 | 令牌登记表、命名白名单、`removedTokens` | token_registry_guard_test 待建；`scripts/standards_check.py` | 机器拦（目标态，批次 5；登记表内容自守） |

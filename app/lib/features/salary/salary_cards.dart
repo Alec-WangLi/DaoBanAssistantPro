@@ -257,7 +257,7 @@ class SalaryLinesCard extends StatelessWidget {
                 amountText,
                 style: AppTokens.labelStrong.copyWith(
                   fontFeatures: AppTokens.tabularFigures,
-                  color: l.isDeduction ? AppTokens.danger : null,
+                  color: l.isDeduction ? AppTokens.dangerInk(context) : null,
                 ),
               ),
             ),

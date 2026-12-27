@@ -91,25 +91,21 @@ class _GlassActionButtonState extends State<GlassActionButton> {
         contentColor = Colors.white;
         break;
       case GlassActionVariant.danger:
+        // 渐变由 dangerSolid(danger) 派生（D19）：每个停靠点叠最坏底色白字 ≥4.5:1。
+        final dangerSolid = AppTokens.dangerSolid(AppTokens.danger);
         decoration = BoxDecoration(
           borderRadius: BorderRadius.circular(AppTokens.radiusM),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [AppTokens.danger.withValues(alpha: 0.85), AppTokens.danger.withValues(alpha: 0.55)]
-                : [AppTokens.danger.withValues(alpha: 0.92), AppTokens.danger.withValues(alpha: 0.70)],
-          ),
-          border: Border.all(color: AppTokens.danger.withValues(alpha: 0.55)),
+          gradient: AppTokens.dangerGradient(isDark: isDark),
+          border: Border.all(color: dangerSolid.withValues(alpha: 0.55)),
           boxShadow: [
             BoxShadow(
-              color: AppTokens.danger.withValues(alpha: 0.30),
+              color: dangerSolid.withValues(alpha: 0.30),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
         );
-        contentColor = Colors.white;
+        contentColor = AppTokens.onDanger(dangerSolid);
         break;
       case GlassActionVariant.secondary:
         decoration = BoxDecoration(

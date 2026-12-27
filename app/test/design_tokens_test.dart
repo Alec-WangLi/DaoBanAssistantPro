@@ -1143,6 +1143,27 @@ Text('x', style: TextStyle(
     expect(AppTokens.bgLight, isNot(equals(AppTokens.bgDark)));
     expect(AppTokens.inkLight, isNot(equals(AppTokens.inkDark)));
     expect(AppTokens.danger, const Color(0xFFE53935));
+    // 批次 4a 新增的危险 / 警告 / 遮罩 / 状态层令牌（D19）。
+    expect(AppTokens.dangerSolid(AppTokens.danger), const Color(0xFFDB211C),
+        reason: 'dangerSolid 压深到 0.92 端压白 4.55:1 的 HSL 步进停点');
+    expect(AppTokens.onDanger(AppTokens.dangerSolid(AppTokens.danger)),
+        Colors.white);
+    expect(AppTokens.dangerInkLight, const Color(0xFFD9201C));
+    expect(AppTokens.dangerInkDark, const Color(0xFFE74743));
+    expect(AppTokens.warningLight, const Color(0xFFB45309));
+    expect(AppTokens.warningDark, const Color(0xFFF0A030));
+    expect(AppTokens.onWarningLight, const Color(0xFFFFFFFF));
+    expect(AppTokens.onWarningDark, const Color(0xFF1A1A1A));
+    expect(AppTokens.warningContainerLight, const Color(0xFFFFF4D6));
+    expect(AppTokens.warningContainerDark, const Color(0xFF3D2A08));
+    expect(AppTokens.onWarningContainerLight, const Color(0xFF5C3B00));
+    expect(AppTokens.onWarningContainerDark, const Color(0xFFFFE0A6));
+    expect(AppTokens.scrim, const Color(0x73000000));
+    expect(AppTokens.stateFocusAlpha, 0.10);
+    expect(AppTokens.statePressedAlpha, 0.10);
+    expect(AppTokens.stateDraggedAlpha, 0.16);
+    expect(AppTokens.disabledContainerAlpha, 0.12);
+    expect(AppTokens.disabledContentAlpha, 0.38);
   });
 
   test('实心面：白字在渐变两端、两档底色上都过 AA（5 个主题色）', () {
