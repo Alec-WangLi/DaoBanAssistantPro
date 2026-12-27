@@ -3,10 +3,11 @@
 > 本目录是**应然层**：现在必须怎么做。**事实**在代码里，**为什么**在 `docs/decisions/` 与
 > `docs/changelog/`（要查历史才去，别当必读）。
 >
-> 三份文件，只有这三份：
+> 四份文件，只有这四份：
 > - `README.md`（本文件）——怎么用这套东西、谁守门、怎么改它。
-> - `design-principles.md`——动 UI / 视觉 / 玻璃 / 触觉 / 动效读它，编号 **D1–D17**。
-> - `dev-standards.md`——写任何代码、跑任何门禁读它，编号 **E1–E19**。
+> - `design-principles.md`——动 UI / 视觉 / 玻璃 / 触觉 / 动效读它，编号 **D1–D17**（D4–D12、D14、D16 原文已搬 `docs/decisions/`，原位留指针）。
+> - `ui-standards.md`——图标 / 颜色与状态 / 间距圆角尺寸 / 动效阴影描边 / 令牌登记，编号 **D18–D22**；大表在 `docs/decisions/ui-tokens-registry.md`、`docs/decisions/ui-standards-reference.md`。
+> - `dev-standards.md`——写任何代码、跑任何门禁读它，编号 **E1–E20**。
 
 ## 1. 三层分工与裁决顺序
 
@@ -40,7 +41,7 @@
 
 ## 3. 编号与引用
 
-- 设计 `D1…D17`，工程 `E1…E19`。全局唯一、**不复用、不重排**；废弃条目标 `~~D8~~（并入 D9）`，编号留着。
+- 设计 `D1…D22`，工程 `E1…E20`。全局唯一、**不复用、不重排**；废弃条目标 `~~D8~~（并入 D9）`，编号留着。
 - 提交信息、代码注释、评审意见统一写 `D5` / `E11`。例：
   `// 液态档判据只许在名单内（D5）`。
 - 新增条目前提：**至少有一条可复现的核查动作**（护栏测试，或一条能贴进报告的命令 + 期望输出）。
@@ -50,9 +51,9 @@
 
 | 编号 | 规则一句话 | 护栏 | 强度 |
 |---|---|---|---|
-| D1 | 令牌唯一来源，界面层不写字面量 | `test/design_tokens_test.dart` | 半机器（4 目录 100 文件；EdgeInsetsDirectional、`Duration(seconds:)`、三元 fontWeight、letterSpacing 不扫） |
-| D2 | 层级只靠字号/字重/明度；图标兜底色 = onSurface | `design_tokens_test`（禁 alpha 字面量）+ 角色令牌 + `theme_icon_ink_test`（两档 iconTheme 与裸 Icon 解析） | 半机器（`navInactiveForeground` 在扫描网外；图标用例只钉主题与「关于」页） |
-| D3 | 白字压实心主色按需压到刚过 AA | `design_tokens_test`（4.5 判）+ `glass_segment_ink_test` / `recurring_month_grid_ink_test`（渲真件读字色）+ `solid_accent_guard_test`（调用点扫描） | 半机器（盲区：填色存在局部变量里、`LinearGradient` 的停靠点；`TextStyle.color` 不在此列） |
+| D1 | 令牌唯一来源，界面层不写字面量；间距 7 节奏档 + 光学 4 档令牌 | `test/design_tokens_test.dart` | 半机器（4 目录；`EdgeInsetsDirectional`、`Duration(seconds:)`、三元 fontWeight、letterSpacing 不扫；节奏档集合与 5 项扩扫 = 目标态，批次 2） |
+| D2 | 层级只靠字号/字重/明度；图标兜底色 = onSurface；alpha 全进令牌 | `design_tokens_test`（禁 alpha 字面量）+ 角色令牌 + `theme_icon_ink_test`（两档 iconTheme 与裸 Icon 解析） | 半机器（`navInactiveForeground` 在扫描网外、3:1 为批次 4 目标态；图标用例只钉主题与「关于」页） |
+| D3 | 白字压实心主色按需压到刚过 AA（危险红走 D19） | `design_tokens_test`（4.5 判）+ `glass_segment_ink_test` / `recurring_month_grid_ink_test`（渲真件读字色）+ `solid_accent_guard_test`（调用点扫描） | 半机器（盲区：填色存在局部变量里、`LinearGradient` 的停靠点；`TextStyle.color` 不在此列） |
 | D4 | 玻璃两档；省电档结构/交互一字不变 | `glass_tier_test`（结构 + 反方向像素 + **中性纯色底两档逐像素相同**）+ `glass_white_on_white_test`（白底描边可辨识） | 机器拦（盲区：只验 `GlassBlur` 那一层，`GlassPanel` 的配方差异仍靠 D1 的令牌守；白底只盖四处） |
 | D5 | 液态档判据只许定义处 + 6 个文件；另三个档位标志各有各的范围 | `liquid_scope_guard_test` | 机器拦（四个标志各一张范围表 + 常驻证据；改动必须同时改表与证据） |
 | D6 | 触觉三档、不重复震 | `haptics_guard_test` + `haptics_commit_points_test` | 机器拦 |
@@ -62,9 +63,9 @@
 | D10 | 玻璃不采样玻璃；uniform 0 不是你的 | `glass_refraction_test` | 机器拦 |
 | D11 | 班次色可读性 = 描边对比度 ≥1.3501 | `shift_palette_test`（16 颗 × 4 卡底） | 机器拦 |
 | D12 | 正文禁截断；单行溢出只许 ellipsis | `tool/visual/text_fit_guard_test.dart` | 机器拦 |
-| D13 | 字号自管，系统 textScaler 整层替换 | `app_font_size_test`（档位 / 根部 / 系统 2.0） | 机器拦 |
+| D13 | 字号 = 系统字号 × App 字号档，上限 1.5×（草案） | `app_font_size_test` | 机器拦（当前整层替换；公式与上限 = 目标态，批次 4） |
 | D14 | 24 小时制写死，1440 显示 `24:00` | `shift_rotation` 相关用例 | 半机器 |
-| D15 | 命中区 44dp，视觉尺寸与命中区分离 | `press_feedback_guard_test` 等 | 半机器 |
+| D15 | 命中区 48dp，视觉尺寸与命中区分离 | `press_feedback_guard_test` 等 | 半机器（当前断言 44dp；48dp = 目标态，批次 4） |
 | D16 | 豁免必须具名可查 | `design_tokens_test` 的豁免解析 + 评审 | 半机器 |
 | E1 | 版本号 X.Y 用户定，AI 只改 Z | `app_info_test` | 机器拦（`appVersion` 与 `appBuild` 都对齐 pubspec） |
 | E2 | 改"今天归哪套"必须重排闹钟 | `schedule_management_test` 等（页面级钉 `reconcileNativeAlarms`） | 半机器（新入口不在名单） |
@@ -83,11 +84,17 @@
 | E15 | 注释中文、写"为什么"、文件头写全路径 | 无 | 自守 |
 | E16 | 测试按 `stem_test` / 行为命名分工 | 无 | 自守 |
 | E17 | 仓库卫生：worktree 与派生产物 | `.gitignore` | 自守（`prune` 不回收，只能 `remove`） |
-| D17 | 弹层只走三入口；破坏性动作红 + 具名确认 | `glass_overlay_guard_test`（裸弹层 0 处 + 自证） | 半机器（红无断言） |
+| D17 | 弹层只走三入口；破坏性动作红（D19）+ 具名确认 | `glass_overlay_guard_test` | 半机器（红与对比度由 color_contrast_pairs_test 守，目标态批次 4） |
 | E18 | 新代码先答落点四问 | 无 | 自守 |
 | E19 | 抽件不改行为；同一算式只许一处 | 无 | 自守 |
+| D18 | 图标单一集 + `_outlined` 一代 + `AppIcons` 名册 | `design_tokens_test`（图标尺寸字面量）；app_icon_guard_test 待建 | 半机器（`Icons.*` 扫描/禁词/`tooltip:` = 目标态，批次 3） |
+| D19 | 颜色角色成对、状态层、scrim 0.45、对比度门槛 | `design_tokens_test`（alpha 字面量）；color_contrast_pairs_test 待建 | 半机器（危险色/警告色/scrim/状态令牌 = 目标态，批次 4） |
+| D20 | 间距 7 节奏档 + 光学 4 档令牌；圆角/尺寸用法表 | `design_tokens_test`（`_spacingOk`） | 半机器（升档/扩扫 = 目标态，批次 2；控件高度令牌 = 批次 4） |
+| D21 | 曲线令牌化；描边/阴影阶梯；`disableAnimations` | `design_tokens_test`（`Curves.` 规则） | 半机器（目标态，批次 4） |
+| D22 | 令牌登记表、命名白名单、`removedTokens` | token_registry_guard_test 待建；`scripts/standards_check.py` | 机器拦（目标态，批次 5；登记表内容自守） |
+| E20 | 共享件完成清单（令牌/三档/屏单/守卫/48dp/图标） | 无 | 自守 |
 
-**自守条目共 10 条**（E3、E8、E10、E13、E14、E15、E16、E17、E18、E19），
+**自守条目共 11 条**（E3、E8、E10、E13、E14、E15、E16、E17、E18、E19、E20），
 按"每条上线前必须人工过一遍"处理；任何一条想要护栏，先补护栏，再把它从这里删掉 —— **矩阵是台账，
 不是奖状**。
 
@@ -101,15 +108,15 @@
 4. **每版发版前或每季度**做一次规范审计：逐条核对矩阵强度，证据落
    `docs/decisions/evidence/<YYYY-MM-DD>-standards-audit/README.md`（照 `2026-11-08-standards-audit` 的格式：
    判定表 + 漂移清单 + 复现命令 + 日期与对应提交）。审计发现的漂移当次修完，不留到下次。
-5. **规范层体积红线**：三份文件合计 **≤ 56 KB**（2026-11-08 审计后实测以 `standards_check.py` 输出为准）。
+5. **规范层体积红线**：四份文件合计 **≤ 56 KB**（2026-11-08 审计后实测以 `standards_check.py` 输出为准；2026-12-28 批次 1 由三份重排为四份、总数不变）。
    每版审计时复核一次；超了说明在写历史，把细节搬去 `docs/decisions/`。
-6. **护栏自检**：`python scripts/standards_check.py`——断言三份文件里引用的每个路径都真实存在、
+6. **护栏自检**：`python scripts/standards_check.py`——断言四份文件里引用的每个路径都真实存在、
    §4 矩阵的行数与条目数一致（D/E 编号不缺不重）。改完规范层跑一次，红了就是写了不存在的东西。
 
 ## 6. 现状与待办（2026-11-26 复核）
 
 证据：`docs/decisions/evidence/2026-11-26-standards-audit/README.md`。
 
-2026-11-08 登记的那批待补护栏已全部补完（v0.14.1 + v0.14.2 两轮），§4 强度已同步，
-**暂无待补**。三类新护栏（`solid_accent_guard` / `clock_guard` / `glass_tier`）各自的盲区
-写在 §4 对应那一行，**别当成「全守住了」**。下次审计直接从 §4 的强度标记查起。
+2026-11-08 登记的那批待补护栏已全部补完（v0.14.1 + v0.14.2 两轮），§4 强度已同步。
+2026-12-28 批次 1 新增 D18–D22 与 E20，其中「目标态，批次 2–5」的护栏尚未建（条目与矩阵已标现状）。
+三类新护栏（`solid_accent_guard` / `clock_guard` / `glass_tier`）的盲区写在 §4 对应行，**别当成「全守住了」**。下次审计直接从 §4 的强度标记查起。

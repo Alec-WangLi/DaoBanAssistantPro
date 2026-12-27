@@ -43,3 +43,64 @@
 - **几何**：`SeasonalOrnament(kind: snowCap, width: w, cornerRadius: capsuleH/2)` 铺满全宽；`paintSnowCap` 在 `cornerRadius > 0` 时 bumps `(w/24).round().clamp(6,24)`、两端 `smoothstep(0.12R,0.62R,d)` 收薄沉底、前层竖向渐变、宽 ≥220 加 ±64 暖点；`cornerRadius = 0` 走旧算式。帽簇 26×34 贴雪檐下沿 `clusterTop = snowH + 1`、左右内缩 6（`bleed` 一并偏移）；矮屏（52 高）整组 ×0.8、雪檐高 8；格宽 <80 窄屏不挂帽簇。
 - **移除的东西**：`ornamentLensStrength / ornamentLensLift / ornamentLensDispersion`（`design_tokens.dart`）、`OrnamentLensOptics` / `ornamentLensWarp`（`core/glass/liquid_lens.dart`）、`LensWarpedOrnament`（`core/widgets/lens_warped_cell.dart`）、`SeasonalOrnament.lens` 与色散鬼影绘制。`LensWarpedCell` / `LensWarpedVertical` / `lensIconWarp` 等图标扭曲路径一个字不改。
 - **护栏**：`christmas_ornament_test`（两档三簇、雪檐全宽尺寸 `capsule.width × 10`（矮屏 8）、DFS 绘制顺序：雪檐先于 `nav-highlight` / `LiquidLens`、`LiquidTrack.underlay` 非空且被圆角 `ClipRRect` 裁切、拖动中挂件下无 `Transform`）；`liquid_track_test`（`underlay` 默认 `null` 逐字节不变；传入时圆角外不染色、胶囊内染色；层序在 `LiquidLens` 之前）。
+
+## 从规范层搬入的原文（2026-12-28，UI 标准化批次 1）
+
+> 以下为 `docs/standards/design-principles.md` 的 D4 / D5 / D9 / D10 原文一字不改搬入（规范层 56 KiB 红线）；规范层原位只留一句指针。
+> 现行规则见 `docs/standards/design-principles.md` 与 `docs/standards/ui-standards.md`。
+
+### D4. 玻璃配方两档；省电档结构、布局、交互一字不变
+- **原则**：胶囊/按钮走 `glassTint`、卡片/面板走 `glassSurface`、边框走 `glassBorder`；
+  `glassBlurDisabled`（省电档，仅低端机）时**更实**，但结构、布局、命中区、动效节奏一字不变，
+  只允许"模糊与折射不画"这一个差异。
+- **落到哪**：`AppTokens.glassTint` / `glassSurface` / `glassBorder`（**定义在 `design_tokens.dart`，不在 `glass.dart`**）
+  + `core/glass/glass.dart` 的 `GlassPanel`/`GlassTile`。
+- **谁守门**：`glass_tier_test`——机器拦：省电档的结构断言（`GlassBlur` 不挂 `BackdropFilter`）、
+  反方向的像素断言（液态关/开必须不同），以及**中性纯色底上两档逐像素相同**（模糊与饱和度
+  对中性色都是恒等变换，于是「除了那层滤镜，画面没被动手脚」可以被逐字节验证）。
+  盲区：只验 `GlassBlur` 那一层 —— `GlassPanel` 自己的配方差异仍归 D1 的令牌管。
+- **已收（v0.14.2）**：`glass_pill.dart` 与 `calendar_screen.dart` 的 `_circleIcon` 曾逐字复制
+  **第四套配方**（`0.95/0.55` + border `0.95/0.28` + black `0.35/0.10`）；现两份都改引
+  `AppTokens.glassChipTint/Border/Shadow`，**配方只许一份**。改前改后 440 张出图逐像素相同。
+- **例外与豁免**：底栏是唯一 `refract:true` 处（见 D10）；省电档不许用"多画一层实色"去补观感。
+  **不透明纯白面上的描边走 `navBorder`，不走 `glassBorder`**（浅色白 @0.90 压 #FFFFFF 等于没画；
+  v0.14.12 四处：分段器滑道 / 开关轨道 / 输入框 / 弹窗 ✕；深色档两值同值）。护栏 `glass_white_on_white_test`。
+- **反模式**：动 `glassTint`/`glassSurface` 的 alpha 去"救"饱和度（实测否掉：底近中性救不回来，
+  还破坏省电档观感）。
+
+### D5. 液态档判据只许定义处 + 6 个文件；静止玻璃面不加
+- **原则**：液态档的「开/关」判据只许出现在 `core/glass/glass.dart` 定义处 + 6 个文件（实测 12 处读取，`calendar_screen` 独占 8 处）
+  （`features/home/`、`glass_check.dart`、`glass_segment.dart`、`glass_switch.dart`、
+  `alarm_ringing_screen.dart`、`calendar_screen.dart`）。往别处搬先想：那处得有
+  ①胶囊容器 ②会滑动/被按住的指示块 ③四周有空隙凸出去；**静止玻璃面不加**（静止时这套东西一个像素都不画）。
+- **落到哪**：名单在 `test/liquid_scope_guard_test.dart`；四个标志各有范围表：`liquidGlassEnabled` 只在
+  `state/app_settings.dart` 写、`glass.dart` 的 `recomputeGlassTiers` 读；`glassBlurDisabled` /
+  `liquidRefractionEnabled` 只由 `recomputeGlassTiers` 写；其余地方只读 `.value`。
+- **谁守门**：`liquid_scope_guard_test` 扫源码守名单与四张范围表——**机器拦**（各标志读取点清单都有常驻证据）。
+- **例外与豁免**：`calendar_screen.dart` 有 8 处读 `.value`，全部在名单内；新增读取点=改名单=过评审。
+- **反模式**：给 `enableBlur:false` 的列表行加液态光（v0.10.2 闹钟页/待办页各报一次「边缘有点丑」）。
+
+### D9. 弹簧两条方向分开，离散格式上调
+- **原则**：提起/落下、亮起/熄灭这类「去」和「回」手感不同，各一条弹簧；别拿连续解理论公式调，
+  要在与实现同一套离散格式（半隐式欧拉、16ms 一帧）上扫数。
+- **落到哪**：`AppTokens` 里 **6 组 12 个标量**：`lensLiftOmega/lensLiftZeta`、`lensDropOmega/lensDropZeta`、
+  `lensSlideOmega/lensSlideZeta`、`lensStretchOmega/lensStretchZeta`、`lensLitOmega/lensLitZeta`、
+  `lensUnlitOmega/lensUnlitZeta`（**没有 `lensLift*` 这种通配名**）+ `lensMaxStep`(16ms) 与
+  `liquid_lens_controller.dart` 的方向选择。
+- **谁守门**：`liquid_lens_test`——**半机器**：只钉了 `Lift vs Drop` 不对称；
+  `lensLit`/`lensUnlit` 在 `test/` 与 `tool/` **零命中**。16ms 那头由 `lensMaxStep` + 帧率无关用例撑着。
+- **例外与豁免**：单条弹簧（不区分"去/回"）只许出现在纯装饰、无方向语义的地方。
+  **已知单条实例**：`calendar_range_band.dart:168-172` 的 `_lift` 固定 `lensLift`、从不切 `lensDrop`（`:245` 的 `_retargetRing` 才切）
+  —— 属"带只提起"，必须在文件内一行注释说明，否则按缺配对处理。
+- **反模式**：照公式填 ζ（照公式 0.72 实测过冲 0.00%）。
+
+### D10. 玻璃不能采样玻璃；着色器 uniform 0 不是你的
+- **原则**：折射只发生在「玻璃↔背景」边界；任何「按容器尺寸归一化」的着色器，容器尺寸要**另立 uniform**
+  （引擎会把第 0 个 vec2 uniform 覆写成输入纹理尺寸，模糊还会外扩纹理）。
+- **落到哪**：`app/shaders/glass_refraction.frag`（`uSize/uOrigin/uRadius/uBand/uBend/uThickness` 之后才是
+  `uContainer`）+ `core/glass/glass_refraction.dart` 的 `setFloat(8, size.width*dpr)` / `setFloat(9, size.height*dpr)`。
+- **谁守门**：`glass_refraction_test`（源码前提逐字钉 floats 8/9、禁 `setFloat(0/1)`、Skia 返回 null 不抛）——
+  **机器拦**。"玻璃不采样玻璃"由 `glass_refraction_test.dart:369`（全仓只有底栏一处 `refract:true`）间接守。
+- **例外与豁免**：新增折射点=同时改 `refract:true` 名单与这条的例外段。
+- **反模式**：把折射带 20 / bend 12 套到 46 宽的开关上（clamp 成 14，整颗钮在抖）。
+  bend 的实际值是 `glass_refraction.dart:206` 的 `_bendLogic = 12`；`sanitizeGeometry` **只夹 band 不夹 bend**。

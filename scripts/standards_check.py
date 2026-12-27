@@ -3,10 +3,10 @@
 
 守两件事（E7 的剥壳纪律照样用：只扫正文行，不扫围栏代码块）：
 
-1. **路径存在**：三份规范文件里凡是用反引号包起来的仓库路径（`test/x_test.dart`、
+1. **路径存在**：四份规范文件里凡是用反引号包起来的仓库路径（`test/x_test.dart`、
    `app/lib/y.dart`、`scripts/z.py`），都要真的在盘上。规划中的路径要写成 `待补：` 前缀或
    放在围栏代码块里 —— 围栏里的示例命令不算承诺。
-2. **矩阵一致**：README 的守门矩阵必须一条不少地覆盖 design-principles 的 D 编号与
+2. **矩阵一致**：README 的守门矩阵必须一条不少地覆盖 design-principles + ui-standards 的 D 编号与
    dev-standards 的 E 编号（矩阵是台账，条目是事实，两边对不上就是漂移）。
 
 退出码 0 = 规范层与自己一致；1 = 有断裂处，逐条打印。
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STD = ROOT / "docs" / "standards"
-FILES = ["README.md", "design-principles.md", "dev-standards.md"]
+FILES = ["README.md", "design-principles.md", "ui-standards.md", "dev-standards.md"]
 
 # 反引号里的候选路径：至少含一个 "/"，以已知后缀收尾。允许 `:12` / `:12-18` 行号尾巴。
 INLINE = re.compile(r"`([^`\n]+)`")
@@ -95,7 +95,7 @@ def check_matrix() -> list[str]:
     matrix = re.findall(r"^\|\s*([DE]\d{1,2})\s*\|", readme, re.M)
     in_matrix = set(matrix)
     declared: set[str] = set()
-    for name, tag in (("design-principles.md", "D"), ("dev-standards.md", "E")):
+    for name, tag in (("design-principles.md", "D"), ("ui-standards.md", "D"), ("dev-standards.md", "E")):
         body = (STD / name).read_text(encoding="utf-8")
         declared |= {f"{tag}{n}" for tag in [tag] for n in re.findall(rf"^### {tag}(\d{{1,2}})\.", body, re.M)}
     problems: list[str] = []

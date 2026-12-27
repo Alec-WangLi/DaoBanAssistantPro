@@ -32,3 +32,17 @@
 - **上游探测的频率闸（v0.14.21 立，2026-12-15）**：① **通知窗口**——缺年 `y` 只在上一年 10 月 1 日（`DateTime(y-1, 10, 1)`）后请求上游（历年通知 11 月上旬发布，之前只有 404 / 空壳）；② **7 天冷却**——`holidayTableUpstreamCheckedDay`（yyyymmdd，请求前落标记）不满 7 天不重复探测，用 UTC 日期算天数差避开夏令时、时钟回拨放行；窗口外不探测也不落标记。自家 `holidays.json` 仍每天一次（约 3.4 KB）。用例 1531 → 1535。
 - **恢复轮转只撤班次覆盖，不动当天的调班备注（v0.15.3，2026-12-21 用户拍板）**：`calendar_screen.dart` 的 `adjustDays` 里 `choice.restore` 分支只调 `clearDayOverrides` / `clearDayOverridesForSchedule`，不再顺手 `setDayNote(..., null)`。备注（`shift_day_notes`）是用户自己写的一句旁注（「渣油学习」「跟张三换了班」），恢复轮转只该把班次还回轮转表；v0.13.20 最初实现时连带清掉备注，真机验证「恢复轮转」时用户指出不该清。要删备注走弹层里「清空备注 → 保存备注」那条路。用例：`calendar_shift_note_test` 单日 + 多日两条、`calendar_overlay_lane_test` 叠加轨一条、`day_override_repository_test` 仓库层一条。
 - **年假按「天」计 + 跨天夜班两天覆盖（2026-12-25 用户口径）**：年假最少 1 天（24h = 1440 分钟），一天年假不可拆；白班 / 夜班休年假都按 1 天额度扣。**用户手动勾选多个日期**（不自动覆盖次日）：每个被勾选日期记 1 天，跨天夜班需同时勾选班次开始日与次日。根因（10/3 上夜 + 10/4 下夜两侧都勾年假但 4 号无记录）：内置四班两倒的「下夜班」是 `isRest: true` 的休班，旧 `_applyDayExtra` 逐日用 `shiftDurationMinutes(dayShift) ?? 0` 算整天分钟，算不出 0 就 `if (minutes > 0)` 静默跳过 —— 4 号既没落库也没「年」标记。现在统一走 `domain/day_extra.dart` 的 `leaveWriteValues`：年假一律写 `(1440, days: 1)`（休班 / 下夜延续日 / 无班次照写），其他假别保持原分钟口径（整天 = 班次时长，算不出跳过）；`day_extra_sheet.dart` 选中年假后隐藏分钟档与加减，改为按勾选天数的整天口径 + `annualLeaveHint`（提示同时选开始日与次日）；格子「年」仍按 `leaveMinutes > 0`，信息卡 `extraLeaveLine` 年假显示「年假 N 天」（其他假别仍是小时）；统计页年假档显示天数。闹钟：年假写 1440 分钟，`planShiftAlarms` 的整天请假判据 `leave >= duration` 自然抑制班次开始日的全部联动闹钟（含落在次日的早间延续段）。工资：`salaryDayFactsFor` 的两条分支都把请假分钟夹到当天班次时长 —— 有出勤轨时逐轨取 `min(leaveMinutes, shiftDurationMinutes(lane.shift))`（12h 上夜休 1 天年假 = 1440 只能记 720，不会扣成 3 天工资；休班轨不进这个循环、本身不扣工资），无出勤轨（休班 / 空白表 / 未排班）时沿用记录里的请假分钟、但 `kind` 不是工作日不扣款；整天请假不算出勤（夜班不计出勤 / 夜班数）；`salaryLeavePercentFor('annual')` 仍读 `leaveAnnualPercent`（默认 0 不扣）。工资明细的请假行（`salaryLeaveDetail`）与统计导出 CSV 的请假列对年假按 `annualLeaveDaysFromMinutes` 显示「年假 N 天」/「N 天」，其他假别仍是分钟 / 小时；统计页年假档与格子「年」标记同样走 `day_extra.dart` 的 `kAnnualLeaveKind` / `annualLeaveDaysFromMinutes` helper。用例 `annual_leave_day_test.dart`、`migration_v24_to_v25_test.dart`、`day_extra_sheet_test`、`calendar_day_extra_test`（含多选跨白班 / 夜班 / 休班日整链路）。
+
+## 从规范层搬入的原文（2026-12-28，UI 标准化批次 1）
+
+> 以下为 `docs/standards/design-principles.md` 的 D11 原文一字不改搬入（规范层 56 KiB 红线）；规范层原位只留一句指针。
+> 现行规则见 `docs/standards/design-principles.md` 与 `docs/standards/ui-standards.md`。
+
+### D11. 班次色可读性 = 描边对比度，不是色块本身
+- **原则**：班次色走「14% 淡染 + 45% 描边」，可读性压在那道描边上；描边对四处卡底
+  （App 浅 `#FFFFFF`/深 `#16161E`、小组件浅 `#F5F5F5`/深 `#24242B`）对比度 ≥ **1.3501**。
+  文字色走 `AppTokens.inkFor`（App）/ 小组件 `tintInkFor`（复刻 inkFor，AA 4.5，其余中性 `wg_ink_*`）。
+- **落到哪**：`core/shift_palette.dart` 的 `kShiftPalette` / `kShiftColorBar`；`WidgetRenderer.tintInkFor`。
+- **谁守门**：`shift_palette_test`（16 颗 × 4 卡底，下界 1.350188）；`widget_beauty_a11y_guard_test`（AA 矩阵）——**机器拦**。
+- **例外与豁免**：卡底以 int 形式存（`shift_palette.dart:11-15` 有注释说明为何不存 `Color`），改门槛要动常量。盘里一颗都不许多。
+- **反模式**：往盘里塞正黄 `#FFCC00`（白卡上 1.22 必红）——「黄」只能是琥珀/暗金/橄榄。

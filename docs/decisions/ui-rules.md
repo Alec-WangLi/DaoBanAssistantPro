@@ -115,3 +115,73 @@
   - **门禁与本地命令**：`.github/workflows/ci.yml` 的 `visual-invariants` job（PR/Push 必过；不碰 `EXPECTED_TESTS`，这些用例在 `app/tool/visual/` 不进默认套件，基线仍 2047）。本地：`bash tools/flutter-test.sh --no-pub tool/visual/device_matrix_test.dart`（矩阵守卫）；`bash tools/flutter-test.sh --no-pub tool/visual/text_fit_guard_test.dart tool/visual/visual_invariant_test.dart`（不变量）；`bash tools/flutter-test.sh --no-pub tool/visual/golden_screens_test.dart`（金样确定性，Linux+`VISUAL_GOLDEN=1` 才比对；本机诊断加 `VISUAL_GOLDEN_DIAG=1`）；`VISUAL_BASELINE_UPDATE=1 bash tools/flutter-test.sh --no-pub tool/visual/visual_invariant_test.dart`（完整跑后更新存量基线，只替换当前平台 tap/contrast 切片，须人审 diff；**完整性守卫**：本轮未成功跑满预期矩阵 1300 配置时拒绝覆盖并失败）；Linux 切片由 `visual.yml` 的 `update_baseline=true` 生成，仅在生成成功时上传 artifact（不自动提交；手动 job 不设 `continue-on-error`，失败不传旧 JSON）；诊断 `VISUAL_PLATFORM_OVERRIDE=linux` 可拿本机结果比另一平台切片。
   - **跨平台基线 schema 2（2026-12-23 Actions 首跑修复）**：`ci` 的 `visual-invariants` 首跑在 Linux 上红（`visual_invariant_test.dart` 汇总：新增/恶化 174 条、基线已消失 67 条），旧注释「Windows/Linux 字体像素差异不会造成假红」被实证推翻。日志分类：overflow / text **零差异**；tap 31 新增 / 32 消失，全是 0.1~1dp 尺寸漂移（123.1 vs 123、78.1 vs 78、行高 41 vs 42）加个别量级一侧缺失（07_profile `Enable` 的 66.3x36 仅 Windows 观测到）；contrast 143 新增 / 35 消失，同一身份跨平台比值差最大 **2.6**（`Next alarm…` 3.7 vs 1.1）、桶集合形态不同（1 个 vs 4 个）、边界键会在一侧整体通过（en `Today` 在 Linux 无失败）。结论：纯取整 / 统一容差压不住 contrast（要 ≥2.6 就失去恶化判别力），tap 也有平台缺量级。修法：把**缺陷身份**与**敏感量级**拆开 —— 身份 `tap|主体|min`、`contrast|主体|min|font` 跨平台稳定；量级（tap 尺寸 token、contrast 0.1 桶）按 `Platform.operatingSystem` 分片存在同一份 `known_defects.json` 里，比较规则统一：新身份 / 新量级 → 红，同量级单配置次数增加 → 红，本平台切片里的量级消失 → 红（修复）；更新只替换当前平台切片、保留另一平台切片（Linux 用 `visual.yml` 的 `update_baseline=true` 上传 artifact）。Windows 切片由本机完整运行生成；Linux 切片最初按 CI 日志差异重建，后由 CI 实跑刷新，且 `ci` 的 `visual-invariants` 已在 Linux runner 实跑全绿（2026-12-23 run 51325384520 `+4367`；本轮加 1 条更新完整性自证后 `+4368`；2026-12-24 工资模板 UI 批次新增 2 屏后 `+4426`）；两平台共用同一份基线、各与本平台切片比，均已实跑通过。**已知局限（如实）**：计数仍是「单配置最大出现次数」（跨配置同签名新增、单配置次数不增时不会红；控制 JSON 体积），新身份 / 新量级 / 次数激增 / 消失仍会红。
   - **工资通用模板 UI 屏（2026-12-24，批次 2）**：新增 `123_salary_template_wizard`（向导选模板步，预选标准月薪）与 `124_salary_settings_template`（模板设置页：模板卡 / 核心字段 / 勾项卡 / 自定义加减项 / 高级折叠），`screenExtraPrefs` 注入带 `templateId` / `shownItems` / 自定义项的虚构样本（`_salaryVisualTemplateConfigJson`）；`visualScrollDown` 420 / 760。两屏不在 `visual_invariant` 的核心屏名单里（只进 `text_fit_guard` 全屏矩阵，29 档 × 2 屏 = +58 → 3105 例），`known_defects.json` 基线不变（overflow 0 / text 14 精确签名、tap 57 身份、contrast 54 / 56 身份）；`device_matrix_test` + `text_fit_guard_test` + `visual_invariant_test` 实跑 `+4426` 全绿。
+
+## 从规范层搬入的原文（2026-12-28，UI 标准化批次 1）
+
+> 以下为 `docs/standards/design-principles.md` 的 D6 / D7 / D14 原文一字不改搬入（规范层 56 KiB 红线；D4/D5/D9/D10 在 glass.md、D11 在 schedule.md 末尾）。规范层原位只留一句指针。
+> 现行规则见 `docs/standards/design-principles.md` 与 `docs/standards/ui-standards.md`。
+
+### D6. 触觉三档、挂动作不挂按压、共享组件不重复震
+- **原则**：只三档——`select()`（选中变了）/ `commit()`（动作落实）/ `modeEnter()`（进入模式）；
+  普通点击、列表行、滚动一律不震；**选择器滚轮在换格时震一记 `select`**（v0.13.8 起，「滚动过程每帧震」仍然禁止）；共享组件已自动震过的，调用点绝不再补。
+- **落到哪**：`core/haptics.dart`（唯一许出现 `HapticFeedback.` 的地方；Android 上它只做路由，真正出声的是原生 `android/.../Haptics.kt`：按设备能力依次尝试「Composition 原语 → 预定义效果 → `performHapticFeedback` 兜底」，没有厂商判断，理由见 `docs/decisions/ui-rules.md` 的 v0.13.7 / v0.13.10 / v0.13.11 三条）。
+- **谁守门**：`haptics_guard_test`（全 `lib/` 除 `haptics.dart` 不许出现 `HapticFeedback.`）+
+  `haptics_commit_points_test`（"不重复震"的常驻用例）——**机器拦**。
+- **例外与豁免**：无。要加第四档就改 `haptics.dart` 并同步本条与矩阵。
+- **反模式**：给 `GlassSwitch`/`GlassSegment` 的调用点再挂 `commit()`（它们自己发过 `select()`，补了就一次震两下）。
+
+### D7. 可编辑暗示只用三种视觉语言
+- **原则**：有框的输入框 = 直接打字；铅笔 = 点开进入编辑表单；箭头 = 点开打开别的东西。
+  判定只看「点开之后是什么」，不看「看起来像什么」。
+- **落到哪**：值行一律 `core/widgets/glass_value_row.dart` 的 `GlassValueRow`
+  （现 12 处调用，分布在 `alarm/`、`calendar/`、`schedule/` 共 6 个文件：custom_alarm_dialog、manual_shift_dialog、
+  overlay_schedules_section、schedule_management_screen、recurring_fields、schedule_screen）。
+- **谁守门**：`editable_affordance_test` 按页面钉住三种视觉语言——**半机器**：新页面不在名单内就不设防。
+- **例外与豁免**（**五处**有意例外，改之前先读决策层）：重复待办面板、取色圆点、长按拖选、年月胶囊、
+  待办行整行无暗示（`schedule_screen.dart` 注释自证：v0.12.4 补的铅笔 2026-11-05 被用户真机否掉，行仍整行可点）。
+- **反模式**：裸 `TextField` 当"能改"的入口（班组名因此没人发现能改）；给「标签+值+箭头」手写
+  `ListTile+trailing`（窄窗抛 `Trailing widget consumes the entire tile width`）。
+
+### D14. 24 小时制写死，`1440` 显示 `24:00`
+- **原则**：时间显示一律 24 小时制（无 AM/PM、无 12 小时格式）；分钟数一律格式化成 `HH:mm`，
+  跨日边界 **1440 显示 `24:00`**（不是 `00:00`——那会读成"当天零点"）。
+- **落到哪**：`domain/shift_rotation.dart:51`（分钟→`HH:mm`）+ `core/l10n.dart` 的 `crossesMidnight`
+  （文案是「晚于 24:00」）。
+- **谁守门**：班次时间串相关用例 + `time_of_day_guard_test`（`TimeOfDay.now()` 只有响铃页一处白名单）——**半机器**。
+- **例外与豁免**：`alarm_ringing_screen.dart:202` 的 `TimeOfDay.now()` 是刻意豁免（响铃页时钟，`time_of_day_guard_test` 守）。
+- **反模式**：为了"国际化"引入 AM/PM，或把 24:00 归一成 00:00。
+
+## 从规范层搬入的原文（二）（2026-12-28，UI 标准化批次 1）
+
+> 以下为 `docs/standards/design-principles.md` 的 D8 / D12 / D16 原文一字不改搬入（规范层 56 KiB 红线；D4/D5/D9/D10 在 glass.md、D11 在 schedule.md 末尾）。规范层原位只留一句指针。
+
+### D8. 新界面必须进视觉工装屏单
+- **原则**：加新页面/弹层/特殊状态（含展开态），往 `app/tool/visual/visual_screens.dart` 的屏单加一条
+  再出图看——屏单是唯一会「看」的眼睛，令牌守门看不出「裸文字徽章」和「胶囊」的差别。
+- **落到哪**：`app/tool/visual/`（屏单 92 条 slug；现有 17 个 `*_screen.dart` 全覆盖；`RecurringRulePicker` /
+  `EventTimingPicker` 已进单）。
+- **谁守门**：**半机器**：`visual_coverage_test`（每个 `*_screen.dart` 的类名必须出现在屏单源码的**代码**里）；
+  盲区：只认以 `Screen` 结尾的顶层类，弹层宿主与命令式弹层不在其列。
+- **例外与豁免**：无。屏重命名要同步改屏单（`render_screens_test.dart` 会 `throw` 说明屏改名了）。
+- **反模式**：新界面不进屏单（v0.8.1 四处跑偏，三道评审 + 令牌守门都没拦住）。
+
+### D12. 正文禁截断；单行溢出只许 ellipsis
+- **原则**：中文正文默认**不许**出现截断（`…`/裁字/裁边框）。两条判据一起用：
+  ①**段落自截**：`kDeliberateEllipsis` 白名单里的每一条都要写出"为什么这里截断是对的"；
+  ②**容器裁短**：渲染结果与期望尺寸差 > 2px 即算裁短。
+  单行文字溢出时只许 `TextOverflow.ellipsis`，不许 `fade`、不许 `softWrap:false` 硬剪。
+- **落到哪**：`app/tool/visual/visual_harness.dart`（`kDeliberateEllipsis` 与两判据）+ 各单行文本的
+  `overflow: TextOverflow.ellipsis`（lib 内 37 处，`TextOverflow.fade` 0 处）。
+- **谁守门**：`tool/visual/text_fit_guard_test.dart`（全屏 × 每档字号 × 320/360 宽 × 中英 四维矩阵）——**机器拦**。
+- **例外与豁免**：白名单当前为**空表**。要加一条必须写理由，且理由要能回答"为什么不能换行/不缩字号"。
+- **反模式**：用"再小一号字"或"加个 `fade`"糊过去（看不出来，但用户看得出来）。
+
+### D16. 豁免必须具名可查（元规矩）
+- **原则**：任何"这条规矩此处不适用"的例外，都必须**写在代码里、带理由、可被搜到**；
+  规范层的「例外与豁免」段是唯一登记处，代码里的豁免注释是它的镜像。三者对不上即为漂移。
+- **落到哪**：`// design-tokens-ignore: <理由>`（D1）、`kDeliberateEllipsis` 每条带理由（D12）、
+  `time_of_day_guard_test` 的白名单（D14）、`liquid_scope_guard_test` 的名单（D5）、本条目的各处例外段。
+- **谁守门**：`design_tokens_test` 会解析豁免标记并**要求带理由**（空理由/无理由不生效）——**半机器**；
+  其余靠评审。
+- **例外与豁免**：本条没有例外。写不出理由的豁免，就是不成立。
+- **反模式**：`// ignore` 一把梭、或把豁免注释写成"暂时"（没有到期日的暂时等于永久）。

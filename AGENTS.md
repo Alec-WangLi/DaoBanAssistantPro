@@ -8,7 +8,7 @@
 1. **读本文件**（一屏，≤35 KiB）。
 2. **一条命令拿现场**：`git log --oneline -8 && git tag | tail -5 && git status --short`，再读 `app/pubspec.yaml` 顶部的 `version:`（唯一版本号来源，与 `app/lib/core/app_info.dart` 同步）。
 3. **报技能**（§技能纪律），一句话说清这次用哪几个、为什么。
-4. **读规范层**：先读 `docs/standards/README.md`（三层分工、守门矩阵、哪条是自守、裁决顺序），写任何代码读 `docs/standards/dev-standards.md`（E1–E19）；动 UI / 视觉 / 玻璃 / 触觉再读 `docs/standards/design-principles.md`（D1–D17）。**再按任务挑一个 topic 文件**（下表），只读那一个；需要判重时才 `grep` 版本号进 `docs/changelog/`。
+4. **读规范层**：先读 `docs/standards/README.md`（三层分工、守门矩阵、哪条是自守、裁决顺序），写任何代码读 `docs/standards/dev-standards.md`（E1–E20）；动 UI / 视觉 / 玻璃 / 触觉读 `docs/standards/design-principles.md`（D1–D17）+ `docs/standards/ui-standards.md`（D18–D22）。**再按任务挑一个 topic 文件**（下表），只读那一个；需要判重时才 `grep` 版本号进 `docs/changelog/`。
 5. 之后再开始改代码。
 6. **主会话 / 工作台指针**：任何会话开会先读 `work/MAIN-SESSION.md`；主会话只做沟通、方案、拆批、验收、收尾，大段读取 / 实现 / 跑门禁交子代理（`workbench:scout` / `workbench:verifier` / `workbench:reviewer` / `workbench:implementer`，来自用户级插件 personal-workbench）或新会话；细则见该插件的 `main-session` 技能（personal-workbench 仓库）。
 
@@ -225,4 +225,4 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 ## 相关文档
 - `README.md`（对外介绍）、`BUILD.md`（构建指南）、`PRODUCT_SPEC.md`（产品规格）、`LICENSE`（MIT）。
 - `docs/changelog/`（版本流水，按大版本）、`docs/decisions/`（逐条决策与坑，按主题）、`docs/release/vX.Y.Z/`（每次发版的酷安稿与配图）。
-- `docs/standards/README.md`（规范层入口·守门矩阵）、`docs/standards/design-principles.md`（设计理念·D1–D17）、`docs/standards/dev-standards.md`（开发标准·E1–E19）。改完规范层跑 `python scripts/standards_check.py`。
+- `docs/standards/README.md`（规范层入口·守门矩阵）、`docs/standards/design-principles.md`（设计理念·D1–D17）、`docs/standards/ui-standards.md`（UI 标准·D18–D22）、`docs/standards/dev-standards.md`（开发标准·E1–E20）；大表在 `docs/decisions/ui-tokens-registry.md`、`docs/decisions/ui-standards-reference.md`。改完规范层跑 `python scripts/standards_check.py`。

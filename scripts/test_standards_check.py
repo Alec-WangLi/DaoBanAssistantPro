@@ -42,7 +42,7 @@ class StandardsCheckTests(unittest.TestCase):
         shutil.copy2(ROOT / ".gitignore", tmp / ".gitignore")
         std = tmp / "docs" / "standards"
         std.mkdir(parents=True)
-        for name in ("README.md", "design-principles.md"):
+        for name in ("README.md", "design-principles.md", "ui-standards.md"):
             (std / name).write_text("# x\n", encoding="utf-8")
         (std / "dev-standards.md").write_text(
             "# dev\n\n### E1. 示例\n- 本地脚本 `tools/flutter-test.sh`\n",
