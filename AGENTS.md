@@ -86,7 +86,8 @@ features/home/glass_nav_bar.dart  底栏；**两条档位各一棵树**（`_buil
 core/l10n.dart               L10n 静态 i18n（locale 'zh'/'en'，t(zh,en)，isEn，日期格式 helper）
 core/app_info.dart           const appVersion（与 pubspec 同步，由 test/app_info_test.dart 把关）
 core/design_tokens.dart      设计语言唯一来源：按**角色**命名的排版 / 明度 / 间距 / 图标 / 圆角 / 时长令牌（界面层只写角色名，不写字面量；由 test/design_tokens_test.dart 守门）
-core/haptics.dart            触觉词汇表：三档 `Haptics.select()/commit()/modeEnter()` + 模块级 `hapticsDisabled`（与 `liquidGlassEnabled` 同路，一处赋值全 app 生效）；挂动作不挂按压；除本文件外不许调 `HapticFeedback.*`，由 test/haptics_guard_test.dart 守门；Android 上它只管路由，出声的是 `android/.../Haptics.kt`（预定义 click，见 `docs/decisions/ui-rules.md`）
+core/haptics.dart            触觉词汇表：三档 `Haptics.select()/commit()/modeEnter()` + 模块级 `hapticsDisabled`（同 `liquidGlassEnabled`，一处赋值全 app 生效）；挂动作不挂按压；除本文件外不许调 `HapticFeedback.*`，由 test/haptics_guard_test.dart 守门；Android 只管路由、出声在 `android/.../Haptics.kt`（见 `docs/decisions/ui-rules.md`）
+core/app_icons.dart          AppIcons 图标名册（D18，130 角色，`static const IconData`）；界面层只写 `AppIcons.<角色>`，`Icons.*` 只许在此，由 test/app_icon_guard_test.dart 守门
 core/widgets/                共享玻璃组件（见下）
 domain/shift_rotation.dart   轮换引擎（纯 Dart 可单测）+ dayNumber()/dateOnly()
 domain/lunar_info.dart       农历（lunar_plus）

@@ -83,8 +83,8 @@
 | `iconXl 48` | 空态/大图 | 收编 `iconLg * 2` 4 处 |
 
 间距：`gapIconText 6`（iconMd 与文字）/ `gapIconTextLg 10`（iconLg 与文字）。
-风格：`_outlined` 一代（`_outline` 85 处、`_rounded` 4 处 → 0）；实心只表达选中/已完成/实心面。
-语义：装饰 `excludeFromSemantics: true`；纯图标按钮 `tooltip:`（23 个 `IconButton` 当前 `tooltip:` 仅 7 行，批次 3 补全，文案走 L10n）；
+风格：已落地（批次 3）：`_outlined` 一代（`_outline`/`_rounded` 0）；实心只表达选中/已完成/实心面。
+语义：装饰 `excludeFromSemantics: true`；纯图标按钮 `tooltip:`（23 个 `IconButton` 全带 tooltip，批次 3，文案走 L10n）；
 `semanticLabel` 只用于 `Icon`/`AppIcon`；`iconSm` 不单独承载关键动作。
 
 ## 4. 动效配方表（D21，草案）

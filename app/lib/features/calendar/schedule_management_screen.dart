@@ -2,11 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/widgets/centered_content.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/layout.dart';
+import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_button.dart';
 import '../../core/widgets/glass_delete_button.dart';
@@ -25,8 +28,6 @@ import 'overlay_schedules_section.dart';
 import 'schedule_editor_screen.dart';
 import 'schedule_span_label.dart';
 import 'shift_template_picker_screen.dart';
-import '../../core/clock.dart';
-import '../../core/app_sizes.dart';
 
 /// 排班管理：列出所有排班表，可单独编辑、新增、删除。
 class ScheduleManagementScreen extends ConsumerWidget {
@@ -104,8 +105,8 @@ class ScheduleManagementScreen extends ConsumerWidget {
                       child: ListTile(
                         leading: Icon(
                           isCurrent
-                              ? Icons.check_circle_outlined
-                              : Icons.calendar_month_outlined,
+                              ? AppIcons.success
+                              : AppIcons.calendar,
                           color: isCurrent
                               ? Theme.of(context).colorScheme.primary
                               : null,
@@ -162,7 +163,7 @@ class ScheduleManagementScreen extends ConsumerWidget {
       height: AppSizes.sizeActionBar,
       child: GlassButton(
         primary: true,
-        icon: const Icon(Icons.add_outlined),
+        icon: const Icon(AppIcons.add),
         onPressed: () => _addSchedule(context, ref),
         child: Text(L10n.addSchedule),
       ),
@@ -175,7 +176,7 @@ class ScheduleManagementScreen extends ConsumerWidget {
     );
     if (saved == true && context.mounted) {
       showGlassSnack(context, L10n.savedAndRescheduled,
-          icon: Icons.check_circle_outlined);
+          icon: AppIcons.success);
     }
   }
 
@@ -298,7 +299,7 @@ class _TimelineSection extends ConsumerWidget {
           GlassPressable(
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.add_outlined),
+              leading: const Icon(AppIcons.add),
               title: Text(L10n.addSpan),
               onTap: () => showSpanEditor(context, ref),
             ),
@@ -350,8 +351,8 @@ Future<void> showRemainingPicker(
               contentPadding: EdgeInsets.zero,
               leading: Icon(
                 s.id == currentId
-                    ? Icons.check_circle_outlined
-                    : Icons.circle_outlined,
+                    ? AppIcons.success
+                    : AppIcons.unselected,
                 color: s.id == currentId
                     ? Theme.of(dialogContext).colorScheme.primary
                     : null,
@@ -369,8 +370,8 @@ Future<void> showRemainingPicker(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
               currentId == null
-                  ? Icons.check_circle_outlined
-                  : Icons.circle_outlined,
+                  ? AppIcons.success
+                  : AppIcons.unselected,
               color: currentId == null
                   ? Theme.of(dialogContext).colorScheme.primary
                   : null,
@@ -518,7 +519,7 @@ Future<void> showSpanEditor(
                   context,
                   L10n.spanConflicts(clash.first.schedule.name,
                       spanRangeLabel(clash.first.from, clash.first.to)),
-                  icon: Icons.error_outline,
+                  icon: AppIcons.error,
                 );
                 return;
               }
@@ -572,7 +573,8 @@ Widget _spanDateRow(
         ? null
         : IconButton(
             onPressed: () => onChanged(null),
-            icon: const Icon(Icons.close_outlined),
+            tooltip: L10n.clearDate,
+            icon: const Icon(AppIcons.close),
             iconSize: AppTokens.iconSm,
             color: muted,
           ),

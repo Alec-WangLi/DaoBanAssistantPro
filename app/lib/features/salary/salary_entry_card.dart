@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -57,7 +58,7 @@ class SalaryEntryCard extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          AppIcon(Icons.receipt_long_outlined,
+          AppIcon(AppIcons.receipt,
               size: AppTokens.iconMd, color: primary),
           const SizedBox(width: AppTokens.spaceMd),
           Expanded(
@@ -92,7 +93,7 @@ class SalaryEntryCard extends ConsumerWidget {
             Text('—',
                 style: AppTokens.titleStrong.copyWith(color: muted)),
           const SizedBox(width: AppTokens.spaceXs),
-          AppIcon(Icons.chevron_right_outlined, size: AppTokens.iconMd, color: muted),
+          AppIcon(AppIcons.chevronNext, size: AppTokens.iconMd, color: muted),
         ],
       ),
     );

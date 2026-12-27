@@ -22,6 +22,8 @@
 // 抽件之后判据只剩一份（E19）。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/l10n.dart';
 import '../../core/layout.dart';
@@ -29,7 +31,6 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_step_button.dart';
-import '../../core/app_sizes.dart';
 
 class StatsPeriodHeader extends StatelessWidget {
   const StatsPeriodHeader({
@@ -69,8 +70,8 @@ class StatsPeriodHeader extends StatelessWidget {
               children: [
                 AppIcon(
                   i == 0
-                      ? Icons.calendar_view_month_outlined
-                      : Icons.date_range_outlined,
+                      ? AppIcons.monthView
+                      : AppIcons.dateRange,
                   size: AppTokens.iconSm,
                   // GlassSegment 只把**文字**包成白色，图标不跟着变 ——
                   // 选中格必须显式给白，否则是实心主色块上的灰图标
@@ -93,7 +94,7 @@ class StatsPeriodHeader extends StatelessWidget {
         Row(
           children: [
             GlassStepButton(
-                icon: Icons.chevron_left_outlined, onTap: onPrev),
+                icon: AppIcons.chevronPrevious, onTap: onPrev),
             const SizedBox(width: AppTokens.spaceSm),
             Expanded(
               child: GlassPill(
@@ -119,7 +120,7 @@ class StatsPeriodHeader extends StatelessWidget {
             ),
             const SizedBox(width: AppTokens.spaceSm),
             GlassStepButton(
-                icon: Icons.chevron_right_outlined, onTap: onNext),
+                icon: AppIcons.chevronNext, onTap: onNext),
           ],
         ),
         const SizedBox(height: AppTokens.spaceSm),
@@ -138,7 +139,7 @@ class StatsPeriodHeader extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppIcon(Icons.file_download_outlined,
+                    AppIcon(AppIcons.download,
                         size: AppTokens.iconMd, color: muted),
                     if (!AppLayout.of(context).isNarrow) ...[
                       const SizedBox(width: AppTokens.spaceXs),
@@ -155,7 +156,7 @@ class StatsPeriodHeader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const AppIcon(Icons.today_outlined,
+                  const AppIcon(AppIcons.today,
                       size: AppTokens.iconMd, color: Colors.white),
                   const SizedBox(width: AppTokens.spaceXs),
                   Text(

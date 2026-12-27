@@ -46,7 +46,7 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
             GlassActionButton(
               key: const Key('salary-settings-template-start'),
               label: L10n.salaryTemplateEntryAction,
-              icon: const Icon(Icons.auto_awesome_outlined),
+              icon: const Icon(AppIcons.sparkle),
               onPressed: _openTemplateWizard,
             ),
           ],
@@ -103,7 +103,7 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
             GlassActionButton(
               key: const Key('salary-template-change'),
               label: L10n.salaryTemplateChange,
-              icon: const Icon(Icons.swap_horiz_outlined),
+              icon: const Icon(AppIcons.swap),
               onPressed: _openTemplateWizard,
             ),
           ],
@@ -204,7 +204,7 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
             GlassActionButton(
               key: const Key('salary-reverse-open'),
               label: L10n.salaryReverseTitle,
-              icon: const Icon(Icons.calculate_outlined),
+              icon: const Icon(AppIcons.calculate),
               onPressed: _openReverseSheet,
             ),
           ],
@@ -266,7 +266,7 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
     if (current.contains(id)) {
       if (current.length <= 1) {
         showGlassSnack(context, L10n.salaryItemsKeepOne,
-            icon: Icons.info_outline);
+            icon: AppIcons.info);
         return;
       }
       current.remove(id);

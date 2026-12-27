@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/l10n.dart';
 import '../alarm/alarm_service.dart';
 
@@ -123,8 +124,8 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     PermissionEntry(
       group: PermissionGroup.basic,
       icon: s.notifications
-          ? Icons.notifications_active_outlined
-          : Icons.notifications_off_outlined,
+          ? AppIcons.notificationsOn
+          : AppIcons.notificationsOff,
       title: L10n.permNotif,
       subtitle: s.notifications ? L10n.enabled : L10n.permNotifOff,
       enabled: s.notifications,
@@ -133,7 +134,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     ),
     PermissionEntry(
       group: PermissionGroup.basic,
-      icon: s.exactAlarms ? Icons.alarm_on_outlined : Icons.alarm_off_outlined,
+      icon: s.exactAlarms ? AppIcons.alarmOn : AppIcons.alarmOff,
       title: L10n.permExact,
       subtitle: s.exactAlarms ? L10n.enabled : L10n.permExactOff,
       enabled: s.exactAlarms,
@@ -142,7 +143,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     ),
     PermissionEntry(
       group: PermissionGroup.fullscreen,
-      icon: Icons.aspect_ratio_outlined,
+      icon: AppIcons.overlayWindow,
       title: L10n.permOverlay,
       subtitle: s.overlay ? L10n.enabled : L10n.permOverlayHint,
       enabled: s.overlay,
@@ -151,7 +152,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     ),
     PermissionEntry(
       group: PermissionGroup.fullscreen,
-      icon: Icons.fullscreen_outlined,
+      icon: AppIcons.fullScreen,
       title: L10n.permFsi,
       subtitle: s.fullScreenIntent ? L10n.enabled : L10n.permFsiHint,
       enabled: s.fullScreenIntent,
@@ -162,7 +163,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     if (s.miuiPage) ...[
       PermissionEntry(
         group: PermissionGroup.fullscreen,
-        icon: Icons.open_in_new_outlined,
+        icon: AppIcons.openExternal,
         title: L10n.permMiuiPopup,
         subtitle: L10n.permMiuiPopupHint,
         enabled: null,
@@ -171,7 +172,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
       ),
       PermissionEntry(
         group: PermissionGroup.fullscreen,
-        icon: Icons.screen_lock_portrait_outlined,
+        icon: AppIcons.lockScreen,
         title: L10n.permMiuiLockScreen,
         subtitle: L10n.permMiuiLockScreenHint,
         enabled: null,
@@ -181,7 +182,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     ],
     PermissionEntry(
       group: PermissionGroup.background,
-      icon: Icons.power_settings_new_outlined,
+      icon: AppIcons.autoStart,
       title: L10n.permAutoStart,
       subtitle: L10n.permAutoStartHint,
       enabled: null,
@@ -190,7 +191,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     ),
     PermissionEntry(
       group: PermissionGroup.background,
-      icon: Icons.battery_saver_outlined,
+      icon: AppIcons.batterySaver,
       title: L10n.permBattery,
       subtitle: s.battery ? L10n.enabled : L10n.permBatteryHint,
       enabled: s.battery,
@@ -200,7 +201,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     if (s.samsungPage)
       PermissionEntry(
         group: PermissionGroup.background,
-        icon: Icons.bedtime_outlined,
+        icon: AppIcons.sleep,
         title: L10n.permSamsungSleep,
         subtitle: L10n.permSamsungSleepHint,
         enabled: null,
@@ -210,7 +211,7 @@ List<PermissionEntry> buildPermissionEntries(PermissionStates s) {
     if (s.colorOsPage)
       PermissionEntry(
         group: PermissionGroup.background,
-        icon: Icons.rocket_launch_outlined,
+        icon: AppIcons.startupSpeed,
         title: L10n.permColorOsStartup,
         subtitle: L10n.permColorOsStartupHint,
         enabled: null,

@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -37,10 +38,10 @@ import '../../state/app_settings.dart';
 import '../backup/backup_io.dart';
 import '../stats/stats_period_header.dart';
 import '../stats/stats_section_header.dart';
-import 'salary_sheets.dart';
 import 'salary_cards.dart';
 import 'salary_reconcile_cards.dart';
 import 'salary_settings_screen.dart';
+import 'salary_sheets.dart';
 import 'salary_widgets.dart';
 
 class SalaryScreen extends ConsumerStatefulWidget {
@@ -184,13 +185,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           IconButton(
             key: const Key('salary-export-button'),
             tooltip: L10n.salaryExportTitle,
-            icon: const Icon(Icons.file_download_outlined),
+            icon: const Icon(AppIcons.download),
             onPressed: config.isConfigured ? () => _openExport(config, result) : null,
           ),
           IconButton(
             key: const Key('salary-settings-button'),
             tooltip: L10n.salarySettingsTitle,
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(AppIcons.settings),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                   builder: (_) => SalarySettingsScreen(initialConfig: config)),
@@ -293,13 +294,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.event_note_outlined,
+            icon: AppIcons.todo,
             title: L10n.salaryRecords,
             iconColor: primary,
             trailing: GlassActionButton(
               key: const Key('salary-add-time'),
               label: L10n.salaryAddEntry,
-              icon: const Icon(Icons.add_outlined),
+              icon: const Icon(AppIcons.add),
               onPressed: () => _addTimeRecord(context, config, extras, chain),
             ),
           ),
@@ -441,7 +442,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     if (!mounted) return;
     showGlassSnack(context,
         res.clear ? L10n.salaryRecordDeleted : L10n.salaryRecordSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   int _existingOvertimeSid(DayExtrasByDay extras, int day, int fallback) {
@@ -469,13 +470,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.inventory_2_outlined,
+            icon: AppIcons.pieceWork,
             title: L10n.salaryRecords,
             iconColor: primary,
             trailing: GlassActionButton(
               key: const Key('salary-add-piece'),
               label: L10n.salaryAddEntry,
-              icon: const Icon(Icons.add_outlined),
+              icon: const Icon(AppIcons.add),
               onPressed: () => _addPieceRecord(
                   processes, entries.isEmpty ? null : entries.last.day),
             ),
@@ -546,7 +547,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             IconButton(
               key: Key('salary-piece-delete-${e.id ?? e.day}'),
               tooltip: L10n.delete,
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppIcons.delete),
               iconSize: AppTokens.iconSm,
               onPressed: () => _deletePieceRecord(e),
             ),
@@ -560,7 +561,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       List<PieceProcess> processes, int? lastDay) async {
     if (processes.isEmpty) {
       showGlassSnack(context, L10n.salaryProcessEmpty,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     final now = dateOnly(appNow());
@@ -594,7 +595,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     Haptics.commit();
     if (!mounted) return;
     showGlassSnack(context, L10n.salaryRecordSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   Future<void> _editPieceRecord(PieceEntry e,
@@ -612,7 +613,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     Haptics.commit();
     if (!mounted) return;
     showGlassSnack(context, L10n.salaryRecordSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   Future<void> _deletePieceRecord(PieceEntry e) async {
@@ -640,7 +641,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     await ref.read(appRepositoryProvider).deletePieceEntry(e.id!);
     if (!mounted) return;
     showGlassSnack(context, L10n.salaryRecordDeleted,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   // ── 逐日日期性质覆盖 ──────────────────────────────────────────────────────
@@ -660,13 +661,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.tune_outlined,
+            icon: AppIcons.tune,
             title: L10n.salaryOverridesTitle,
             iconColor: primary,
             trailing: GlassActionButton(
               key: const Key('salary-override-add'),
               label: L10n.salaryOverrideAdd,
-              icon: const Icon(Icons.add_outlined),
+              icon: const Icon(AppIcons.add),
               onPressed: () => _addOverride(overrides),
             ),
           ),
@@ -694,7 +695,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                       key: Key('salary-override-clear-${e.key}'),
                       tooltip: L10n.clear,
                       iconSize: AppTokens.iconSm,
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(AppIcons.clear),
                       onPressed: () => _clearOverride(e.key, overrides),
                     ),
                   ],
@@ -738,7 +739,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         .setSalaryDayOverridesJson(salaryDayOverridesToJson(next));
     if (!mounted) return;
     showGlassSnack(context, L10n.salaryOverrideSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   Future<void> _clearOverride(int day, SalaryDayOverrides overrides) async {
@@ -748,7 +749,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         .setSalaryDayOverridesJson(salaryDayOverridesToJson(next));
     if (!mounted) return;
     showGlassSnack(context, L10n.salaryOverrideCleared,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   // ── 导出 CSV ──────────────────────────────────────────────────────────────
@@ -756,7 +757,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   Future<void> _openExport(SalaryConfig config, SalaryResult result) async {
     if (!config.isConfigured) {
       showGlassSnack(context, L10n.salaryExportEmpty,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     final from = _periodFrom;
@@ -765,7 +766,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         config: config, result: result, from: from, to: to);
     if (csv.rowCount == 0) {
       showGlassSnack(context, L10n.salaryExportEmpty,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     try {
@@ -786,7 +787,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       );
     } catch (_) {
       if (!mounted) return;
-      showGlassSnack(context, L10n.exportFailed, icon: Icons.error_outline);
+      showGlassSnack(context, L10n.exportFailed, icon: AppIcons.error);
     }
   }
 }

@@ -51,10 +51,17 @@ final RegExp _ignoreLoose = RegExp(r'//\s*design-tokens-ignore\s*:(.*)$');
 /// `EdgeInsets.fromLTRB(` 的下一行、数字之前）。
 final RegExp _bareNumberArg = RegExp(r'(?:^|[,(:]\s*)([0-9]+(?:\.[0-9]+)?)\s*(?=[,)])');
 final RegExp _spacingConst = RegExp(
-    r'const\s+(?:double\s+)?\w*(?:Pad|Gap|Inset|Spacing)\w*\s*=\s*[0-9]');
+    r'const\s+(?:double\s+)?\w*(?:Pad|Gap|Inset|Spacing)\w*\s*=\s*[0-9]',
+    caseSensitive: false);
+
+/// `solid_accent_guard_test` 的目标：裸主色当 `BoxDecoration` 填色。
+/// 与那份守卫同口径 —— `color: primary.withValues(...)` 是叠色，不算目标。
+final RegExp _solidAccentFill = RegExp(
+    r'\bcolor:\s*(?:primary|accent)\b\s*(?=[,)]|$)');
 
 bool _hasGuardTarget(String line) {
   if (_spacingConst.hasMatch(line)) return true;
+  if (_solidAccentFill.hasMatch(line)) return true;
   for (final m in _bareNumberArg.allMatches(line)) {
     final v = double.parse(m.group(1)!);
     // 只把「不在允许集里」的数字当作别的守门规则会消费的目标（4/8/16… 这些裸数字
@@ -74,8 +81,12 @@ bool _isRuleLine(String line) =>
     _hasGuardTarget(line);
 
 /// 扫一段源码。返回「未被豁免的违规」与「无效/孤立标记」两类错误。
+///
+/// 入口先把 CRLF 归一成 LF：`_ignoreLoose` 的 `(.*)$` 里 `.` 不匹配 `\r`，
+/// 不归一则 CRLF 文件（Windows autocrlf 检出）上一个标记都匹配不到、整条检查空转。
 ({List<String> violations, List<String> ratchetHits, List<String> markerErrors}) scanLiterals(
-    String path, String raw, {bool includeAlpha = true}) {
+    String path, String input, {bool includeAlpha = true}) {
+  final raw = input.replaceAll('\r\n', '\n');
   final code = blankNonCode(raw);
   final lines = raw.split('\n');
   final codeLines = code.split('\n');
@@ -191,6 +202,31 @@ final x = 1;
 ''');
     expect(orphan.violations, isEmpty);
     expect(orphan.markerErrors, hasLength(1), reason: '孤立标记要报错');
+
+    // CRLF 源码（Windows checkout 的常态）里标记照样能匹配：有效豁免不报、孤立照报。
+    final crlfWaived = scanLiterals(
+        't.dart',
+        '// design-tokens-ignore: 排程偏移不是过渡时长\r\n'
+            'final b = const Duration(seconds: 10);\r\n');
+    expect(crlfWaived.violations, isEmpty);
+    expect(crlfWaived.markerErrors, isEmpty);
+    final crlfOrphan = scanLiterals(
+        't.dart',
+        '// design-tokens-ignore: 这里没有任何需要豁免的东西\r\n'
+            'final x = 1;\r\n');
+    expect(crlfOrphan.markerErrors, hasLength(1),
+        reason: 'CRLF 下孤立标记也要报错（不能让守卫空转）');
+
+    // 别的守卫消费的标记不算孤立：design_tokens_test 的间距常量（大小写不敏感）、
+    // solid_accent_guard_test 的裸主色填色。
+    final otherGuards = scanLiterals('t.dart', '''
+// design-tokens-ignore: 底部留白推导值
+static const double _gapBelow = 96;
+// design-tokens-ignore: 装饰色条
+BoxDecoration(color: accent)
+''');
+    expect(otherGuards.markerErrors, isEmpty,
+        reason: otherGuards.markerErrors.join('\n'));
   });
 
   test('Colors.* 与 alpha 规则自证：正例报、transparent 合法、反例放行', () {
@@ -226,7 +262,7 @@ final b = AppTokens.inkMuted(context);
         if (e is! File || !e.path.endsWith('.dart')) continue;
         final path = e.path.replaceAll(Platform.pathSeparator, '/');
         if (_exemptFiles.contains(path)) continue;
-        final raw = e.readAsStringSync();
+        final raw = e.readAsStringSync().replaceAll('\r\n', '\n');
         final r = scanLiterals(path, raw);
         markerErrors.addAll(r.markerErrors);
         curves.addAll(r.violations.where((v) => v.contains('曲线字面量')));

@@ -6,9 +6,9 @@
 
 ### D18. 图标：单一图标集 + `_outlined` 一代 + `AppIcons` 名册
 - **原则**：只用 Material Icons；默认 `_outlined` 一代，`_outline` / `_rounded` 为禁词，实心只表选中/已完成并与线形成对；不写 `fill:/weight:/grade:/opticalSize:`；产品层只写 `AppIcons.<角色>`（按用途），`Icons.*` 只许在 app_icons.dart；尺寸 `iconSm 16` / `iconMd 20` / `iconLg 24` + `iconXl 48`，配字按配字表；图标↔文字间距只用 `gapIconText 6` / `gapIconTextLg 10`；装饰图标 `excludeFromSemantics: true`，纯图标按钮用 `tooltip:`（`IconButton` 无 `semanticLabel` 参数）；`iconSm` 不单独承载关键动作；命中区按 D15。
-- **落到哪**：新建 app_icons.dart（const 角色→IconData，目标态批次 3）；现状（`git grep`，`app/lib`）：`Icons.*` 138 种 / 352 次 / 46 文件、`_outline` 85、`_rounded` 4、`semanticLabel:` 0、`IconButton(` 23；`core/widgets/app_icon.dart` 默认 `iconMd`。
-- **谁守门**：批次 3 建 app_icon_guard_test——**机器拦（目标态）**：扫四目录禁 `Icons.`（白名单仅 app_icons.dart）、禁 `_outline`/`_rounded`/四轴、`IconButton` 必带 `tooltip:`（或外层 `Semantics(label:)`）、图标种数/文件数基线只减、`AppIcons` 全 const、禁其它图标包与 `IconData(`、Icon+Text 同行间隙只许 `gapIconText`/`gapIconTextLg`、禁裸 `GestureDetector` 包 `Icon`，带自证。当前仅 `design_tokens_test` 图标尺寸字面量规则（半机器）。
-- **例外与豁免**：底栏 `lensIconPinch` 特例；单点例外 `// icon-guard-ignore: <理由>`（批次 3 起）。
+- **落到哪**：已落地（批次 3）——`app/lib/core/app_icons.dart` 130 角色 / 130 码点（全 `static const`），46 文件迁 `AppIcons.<角色>`；现状：`Icons.*` 仅 app_icons.dart、`_outline`/`_rounded` 0、`semanticLabel:` 0、`IconButton(` 23 全带 `tooltip:`。
+- **谁守门**：`app/test/app_icon_guard_test.dart`——**机器拦（批次 3）**：扫四目录 + app_icons 禁 `Icons.`、`_outline`/`_rounded`/四轴、`IconButton` 必带 `tooltip:`、图标种数/文件数基线只减、`AppIcons` 全 const、禁其它图标包与 `IconData(`、裸 `GestureDetector` 包 `Icon`，带自证。Icon+Text 间隙**半机器**：`spaceXs` 棘轮 4；盲区：只认 Icon→SizedBox→Text 三行相邻。另 `design_tokens_test` 守图标尺寸字面量。
+- **例外与豁免**：底栏 `lensIconPinch` 特例；单点例外 `// icon-guard-ignore: <理由>`。
 - **反模式**：同一图标新旧两样（`_outline` vs `_outlined` 换码点）；图标比字大；纯图标按钮没 tooltip；引第二套图标字体。
 
 ### D19. 颜色角色成对、状态层、遮罩、对比度门槛

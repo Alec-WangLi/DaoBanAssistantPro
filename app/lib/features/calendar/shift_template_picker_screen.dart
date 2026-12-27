@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/glass/glass.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
+import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_delete_button.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_field.dart';
+import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
@@ -17,8 +20,6 @@ import '../../domain/monthly_pattern.dart';
 import '../../domain/schedule_template.dart';
 import '../../domain/shift_rotation.dart';
 import '../../domain/shift_templates.dart';
-import '../../core/clock.dart';
-import '../../core/app_sizes.dart';
 
 /// 选择页的返回值。
 ///
@@ -310,7 +311,7 @@ class _ShiftTemplatePickerScreenState
                       children: [
                         Expanded(child: texts),
                         const SizedBox(width: AppTokens.gapIconText),
-                        Icon(Icons.chevron_right_outlined,
+                        Icon(AppIcons.chevronNext,
                             key: const Key('template-card-chevron'),
                             color: muted),
                       ],
@@ -327,7 +328,7 @@ class _ShiftTemplatePickerScreenState
                   _cycleStrip(context, classes: classes, cycle: cycle),
                   const SizedBox(width: 12),
                   Expanded(child: texts),
-                  Icon(Icons.chevron_right_outlined,
+                  Icon(AppIcons.chevronNext,
                       key: const Key('template-card-chevron'), color: muted),
                 ],
               );
@@ -440,7 +441,7 @@ class _ShiftTemplatePickerScreenState
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit_outlined,
+                        Icon(AppIcons.edit,
                             key: const Key('template-edit-hint'),
                             size: AppTokens.iconSm,
                             color: AppTokens.inkMuted(dialogContext)),
@@ -563,7 +564,7 @@ class _ShiftTemplatePickerScreenState
             padding: const EdgeInsets.all(AppTokens.spaceMd),
             child: Row(
               children: [
-                Icon(Icons.tune_outlined, color: primary),
+                Icon(AppIcons.tune, color: primary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -580,7 +581,7 @@ class _ShiftTemplatePickerScreenState
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_outlined, color: primary),
+                Icon(AppIcons.chevronNext, color: primary),
               ],
             ),
           ),
@@ -743,7 +744,7 @@ Future<int?> createScheduleFromTemplatePicker(
           context,
           L10n.savedTemplateOverlayLimit(kMaxOverlaySchedules,
               existingOverlays.length, templateOverlays.length),
-          icon: Icons.info_outline,
+          icon: AppIcons.info,
         );
       }
       return null;

@@ -14,20 +14,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_sheet_header.dart';
+import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../alarm/alarm_service.dart';
 import 'supporter_store.dart';
-import '../../core/app_sizes.dart';
 
 /// 支付宝收款码里的链接（从用户提供的 `assets/donate/alipay.png` 解出）。
 /// 只用于 `alipays://` 唤起，不在界面上展示。
@@ -116,7 +117,7 @@ class _DonateSheetState extends State<DonateSheet> {
     if (!mounted) return;
     _alipayFailed = !ok;
     if (!ok) {
-      showGlassSnack(context, L10n.donateOpenFailed, icon: Icons.error_outline);
+      showGlassSnack(context, L10n.donateOpenFailed, icon: AppIcons.error);
       _showQr(DonatePayKind.alipay);
     }
   }
@@ -158,7 +159,7 @@ class _DonateSheetState extends State<DonateSheet> {
         // 写 prefs 失败极少见；不静默 —— 用户点了「已完成」却没解锁，要告诉他。
         if (!mounted) return;
         showGlassSnack(context, L10n.donateUnlockFailed,
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
         return;
       }
       if (!mounted) return;
@@ -265,7 +266,7 @@ class _DonateSheetState extends State<DonateSheet> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.lock_open_outlined,
+                            Icon(AppIcons.unlocked,
                                 size: AppTokens.iconSm,
                                 color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: AppTokens.gapIconText),
@@ -364,8 +365,8 @@ class _MissingQr extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.qr_code_2_outlined,
-              size: AppTokens.iconLg * 2, color: Colors.black87),
+          const Icon(AppIcons.qrCode,
+              size: AppSizes.iconXl, color: Colors.black87),
           const SizedBox(height: AppTokens.spaceSm),
           Text(
             L10n.donateQrMissing,

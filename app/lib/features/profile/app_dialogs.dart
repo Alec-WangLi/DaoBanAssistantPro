@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/app_info.dart';
 import '../../core/design_tokens.dart';
 import '../../core/haptics.dart';
@@ -266,7 +267,7 @@ class _ChangelogBodyState extends State<_ChangelogBody> {
                     ),
                     const SizedBox(width: AppTokens.spaceXs),
                     Icon(
-                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      _expanded ? AppIcons.expandLess : AppIcons.expandMore,
                       size: AppTokens.iconSm,
                       color: primary,
                     ),
@@ -417,19 +418,19 @@ void showGettingStartedDialog(BuildContext context) {
             style: AppTokens.rowSecondary.copyWith(height: 1.45, color: muted)),
         const SizedBox(height: 16),
         HelpEntry(
-            icon: Icons.edit_calendar_outlined,
+            icon: AppIcons.editCalendar,
             title: L10n.gettingStartedSchedTitle,
             lines: [L10n.gettingStartedSchedBody],
             bulleted: false),
         const SizedBox(height: 16),
         HelpEntry(
-            icon: Icons.shield_outlined,
+            icon: AppIcons.shield,
             title: L10n.gettingStartedPermTitle,
             lines: [L10n.gettingStartedPermBody],
             bulleted: false),
         const SizedBox(height: 16),
         HelpEntry(
-            icon: Icons.touch_app_outlined,
+            icon: AppIcons.touch,
             title: L10n.gettingStartedOverrideTitle,
             lines: [L10n.gettingStartedOverrideBody],
             bulleted: false),

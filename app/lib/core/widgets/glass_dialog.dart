@@ -2,13 +2,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../design_tokens.dart';
+import '../../core/app_icons.dart';
 import '../app_motion.dart';
+import '../app_sizes.dart';
+import '../design_tokens.dart';
 import '../nav_tokens.dart';
 import 'app_icon.dart';
 import 'glass_title_row.dart';
 import 'seasonal_ornament.dart';
-import '../app_sizes.dart';
 
 /// 抓一个「关掉本弹窗」的回调，给弹窗里的动作在 `await` 之后用。
 ///
@@ -275,7 +276,7 @@ class _GlassCloseButton extends StatelessWidget {
             // 的滑道一起修）。深色下两者都是白 @0.16，逐像素不变。
             border: Border.all(color: NavTokens.navBorder(isDark)),
           ),
-          child: AppIcon(Icons.close_outlined,
+          child: AppIcon(AppIcons.close,
               size: AppTokens.iconMd, color: onSurface),
         ),
       ),

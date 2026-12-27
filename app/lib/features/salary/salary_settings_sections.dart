@@ -352,14 +352,14 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
                       key: Key('salary-process-edit-${p.id}'),
                       tooltip: L10n.salaryProcessEdit,
                       iconSize: AppTokens.iconSm,
-                      icon: const Icon(Icons.edit_outlined),
+                      icon: const Icon(AppIcons.edit),
                       onPressed: () => _editProcess(p, processes.length),
                     ),
                     IconButton(
                       key: Key('salary-process-delete-${p.id}'),
                       tooltip: L10n.delete,
                       iconSize: AppTokens.iconSm,
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const Icon(AppIcons.delete),
                       onPressed: () => _deleteProcess(p),
                     ),
                   ],
@@ -369,7 +369,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
           GlassActionButton(
             key: const Key('salary-process-add'),
             label: L10n.salaryProcessAdd,
-            icon: const Icon(Icons.add_outlined),
+            icon: const Icon(AppIcons.add),
             onPressed: () => _editProcess(null, processes.length),
           ),
         ],
@@ -487,7 +487,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
           GlassActionButton(
             key: const Key('salary-ai-open'),
             label: L10n.salaryAiOpen,
-            icon: const Icon(Icons.auto_awesome_outlined),
+            icon: const Icon(AppIcons.sparkle),
             onPressed: _openAiAssistant,
           ),
         ],
@@ -519,7 +519,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
                     ),
                   ),
                   Icon(
-                    _showExample ? Icons.expand_less : Icons.expand_more,
+                    _showExample ? AppIcons.expandLess : AppIcons.expandMore,
                     size: AppTokens.iconSm,
                     color: muted,
                   ),
@@ -584,7 +584,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
                 key: Key('salary-adjust-remove-${_monthKeyLabel(e.key)}'),
                 tooltip: L10n.salaryMonthAdjustRemove,
                 iconSize: AppTokens.iconSm,
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(AppIcons.delete),
                 onPressed: () => _removeMonthAdjust(e.key),
               ),
             ],
@@ -592,7 +592,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
       GlassActionButton(
         key: const Key('salary-adjust-add'),
         label: L10n.salaryMonthAdjustAdd,
-        icon: const Icon(Icons.add_outlined),
+        icon: const Icon(AppIcons.add),
         onPressed: _addMonthAdjust,
       ),
     ]);
@@ -614,7 +614,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
       _applyConfig(result);
     });
     showGlassSnack(context, L10n.salaryAiApplied,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   Future<void> _addMonthAdjust() async {
@@ -640,7 +640,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
     _setState(() =>
         _cfg = _cfg.copyWith(monthAdjustments: Map<int, int>.unmodifiable(next)));
     showGlassSnack(context, L10n.salaryMonthAdjustSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   void _removeMonthAdjust(int key) {
@@ -648,7 +648,7 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
     _setState(() =>
         _cfg = _cfg.copyWith(monthAdjustments: Map<int, int>.unmodifiable(next)));
     showGlassSnack(context, L10n.salaryMonthAdjustSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 }
 

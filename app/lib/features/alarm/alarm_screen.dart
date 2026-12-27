@@ -3,13 +3,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/widgets/centered_content.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
-import '../../core/layout.dart';
 import '../../core/l10n.dart';
+import '../../core/layout.dart';
 import '../../core/lifecycle.dart';
 import '../../core/widgets/app_icon.dart';
+import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_button.dart';
@@ -30,8 +33,6 @@ import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import 'alarm_service.dart';
 import 'custom_alarm_dialog.dart';
-import '../../core/clock.dart';
-import '../../core/app_sizes.dart';
 
 /// 横屏双排的最小可用宽：两列各 ~292dp（600 − 两列间距 16）。
 ///
@@ -424,7 +425,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
           if (AppTokens.christmasPalette != null)
             const SeasonalOrnament(kind: SeasonalOrnamentKind.miniBell)
           else
-            AppIcon(Icons.alarm_on_outlined,
+            AppIcon(AppIcons.alarmOn,
                 size: AppTokens.iconSm, color: primary),
           const SizedBox(width: AppTokens.gapIconText),
           Expanded(
@@ -541,7 +542,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
           Expanded(
             child: GlassButton(
               primary: true,
-              icon: const Icon(Icons.add_outlined),
+              icon: const Icon(AppIcons.add),
               onPressed: () => _openAlarmDialog(),
               child: Text(L10n.newAlarm),
             ),
@@ -549,7 +550,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
           const SizedBox(width: AppTokens.spaceMd),
           Expanded(
             child: GlassButton(
-              icon: const Icon(Icons.bolt_outlined),
+              icon: const Icon(AppIcons.testAlarm),
               onPressed: () => _testAlarm(context),
               child: Text(L10n.testAlarmShort),
             ),
@@ -785,7 +786,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         showGlassSnack(
           context,
           L10n.testAlarmScheduled,
-          icon: Icons.check_circle_outlined,
+          icon: AppIcons.success,
           iconColor: AppTokens.success,
         );
       }
@@ -794,7 +795,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         showGlassSnack(
           context,
           '${L10n.testAlarmFailed}$e',
-          icon: Icons.error_outlined,
+          icon: AppIcons.error,
           iconColor: AppTokens.danger,
         );
       }

@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiftassistantpro/core/app_icons.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/theme/app_theme.dart';
 import 'package:shiftassistantpro/features/profile/about_screen.dart';
@@ -51,7 +52,7 @@ void main() {
           expect(ink, theme.colorScheme.onSurface);
           expect(ink, isNot(const IconThemeData.fallback().color),
               reason: 'fallback 是纯黑，深色下就是它让图标消失的');
-          return const Icon(Icons.info_outline);
+          return const Icon(AppIcons.info);
         },
       ),
     ));
@@ -62,7 +63,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: theme, home: const AboutScreen()));
     await tester.pumpAndSettle();
 
-    final ctx = tester.element(find.byIcon(Icons.person_outline).first);
+    final ctx = tester.element(find.byIcon(AppIcons.person).first);
     expect(IconTheme.of(ctx).color, theme.colorScheme.onSurface,
         reason: '这一屏就是用户 2026-11-25 报「图标太暗」的地方');
   });

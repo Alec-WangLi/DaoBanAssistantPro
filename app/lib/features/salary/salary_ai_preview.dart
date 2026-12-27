@@ -8,6 +8,7 @@
 // 抽成独立 widget 以便单测与视觉工装直接渲染。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -71,7 +72,7 @@ class _SalaryAiPreviewState extends State<SalaryAiPreview> {
             ),
             const SizedBox(width: AppTokens.spaceXs),
             Icon(
-              expanded ? Icons.expand_less : Icons.expand_more,
+              expanded ? AppIcons.expandLess : AppIcons.expandMore,
               size: AppTokens.iconSm,
               color: muted,
             ),
@@ -115,8 +116,8 @@ class _SalaryAiPreviewState extends State<SalaryAiPreview> {
                 children: [
                   Icon(
                     widget.selectedKeys.contains(c.key)
-                        ? Icons.check_box_outlined
-                        : Icons.check_box_outline_blank,
+                        ? AppIcons.checkBoxChecked
+                        : AppIcons.checkBoxUnchecked,
                     size: AppTokens.iconMd,
                     color: widget.selectedKeys.contains(c.key)
                         ? primary
@@ -151,7 +152,7 @@ class _SalaryAiPreviewState extends State<SalaryAiPreview> {
           key: const Key('salary-ai-apply'),
           variant: GlassActionVariant.primary,
           label: L10n.salaryAiApply,
-          icon: const Icon(Icons.check_outlined),
+          icon: const Icon(AppIcons.confirm),
           onPressed: selectedCount == 0 ? null : widget.onApply,
         ),
       ],

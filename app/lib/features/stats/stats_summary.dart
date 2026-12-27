@@ -12,6 +12,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -41,7 +42,7 @@ class StatsSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppIcon(Icons.schedule_outlined,
+              AppIcon(AppIcons.schedule,
                   size: AppTokens.iconSm, color: muted),
               const SizedBox(width: AppTokens.gapIconText),
               Expanded(
@@ -91,25 +92,25 @@ class StatsMetricGrid extends StatelessWidget {
     final muted = AppTokens.inkMuted(context);
     final tiles = <(IconData, Color, String, String)>[
       (
-        Icons.work_outline,
+        AppIcons.work,
         primary,
         L10n.statsWorkDays,
         L10n.statsDays(stats.workDays)
       ),
       (
-        Icons.weekend_outlined,
+        AppIcons.weekend,
         muted,
         L10n.statsRestDays,
         L10n.statsDays(stats.restDays)
       ),
       (
-        Icons.event_busy_outlined,
+        AppIcons.rest,
         AppTokens.chartLeave,
         L10n.statsLeave,
         L10n.durationText(stats.leaveMinutes)
       ),
       (
-        Icons.more_time,
+        AppIcons.overtimeSummary,
         AppTokens.chartOvertime,
         L10n.statsOvertime,
         L10n.durationText(stats.overtimeMinutes)

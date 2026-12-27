@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/haptics.dart';
@@ -53,7 +54,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
     await Clipboard.setData(ClipboardData(text: buildSalaryAiPrompt()));
     if (!mounted) return;
     Haptics.select();
-    showGlassSnack(context, L10n.salaryAiCopied, icon: Icons.copy_outlined);
+    showGlassSnack(context, L10n.salaryAiCopied, icon: AppIcons.copy);
   }
 
   /// 复制提示词 + 分隔线 + 我的资料（没填资料时等同于只复制提示词）。
@@ -65,7 +66,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
     showGlassSnack(
       context,
       hasBrief ? L10n.salaryAiCopiedBundle : L10n.salaryAiCopied,
-      icon: Icons.copy_outlined,
+      icon: AppIcons.copy,
     );
   }
 
@@ -85,7 +86,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
   void _clearBrief() {
     setState(() => _brief = null);
     showGlassSnack(context, L10n.salaryBriefCleared,
-        icon: Icons.delete_outline);
+        icon: AppIcons.delete);
   }
 
   void _parse() {
@@ -99,7 +100,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
         _selected = <String>{};
       });
       showGlassSnack(context, L10n.salaryAiParseFailed,
-          icon: Icons.error_outline);
+          icon: AppIcons.error);
       return;
     }
     Haptics.select();
@@ -150,21 +151,21 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
                 key: const Key('salary-ai-copy-bundle'),
                 variant: GlassActionVariant.primary,
                 label: L10n.salaryAiCopyBundle,
-                icon: const Icon(Icons.copy_all_outlined),
+                icon: const Icon(AppIcons.copyAll),
                 onPressed: _copyBundle,
               ),
               const SizedBox(height: AppTokens.spaceSm),
               GlassActionButton(
                 key: const Key('salary-ai-copy'),
                 label: L10n.salaryAiCopyPrompt,
-                icon: const Icon(Icons.copy_outlined),
+                icon: const Icon(AppIcons.copy),
                 onPressed: _copyPrompt,
               ),
               const SizedBox(height: AppTokens.spaceSm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lightbulb_outline,
+                  Icon(AppIcons.tip,
                       size: AppTokens.iconSm, color: muted),
                   const SizedBox(width: AppTokens.spaceXs),
                   Expanded(
@@ -177,7 +178,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lock_outline,
+                  Icon(AppIcons.lock,
                       size: AppTokens.iconSm, color: muted),
                   const SizedBox(width: AppTokens.spaceXs),
                   Expanded(
@@ -208,7 +209,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
               GlassActionButton(
                 key: const Key('salary-ai-parse'),
                 label: L10n.salaryAiParse,
-                icon: const Icon(Icons.fact_check_outlined),
+                icon: const Icon(AppIcons.factCheck),
                 onPressed: _parse,
               ),
             ]),
@@ -235,7 +236,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
         GlassActionButton(
           key: const Key('salary-ai-brief-open'),
           label: L10n.salaryAiBriefOpen,
-          icon: const Icon(Icons.edit_note_outlined),
+          icon: const Icon(AppIcons.editNote),
           onPressed: _openBrief,
         ),
       ];
@@ -248,7 +249,7 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
             child: Text(L10n.salaryBriefSummaryTitle,
                 style: AppTokens.labelStrong),
           ),
-          Icon(Icons.lock_outline, size: AppTokens.iconSm, color: muted),
+          Icon(AppIcons.lock, size: AppTokens.iconSm, color: muted),
         ],
       ),
       if (text.isNotEmpty) ...[
@@ -266,14 +267,14 @@ class _SalaryAiAssistantScreenState extends State<SalaryAiAssistantScreen> {
           GlassActionButton(
             key: const Key('salary-ai-brief-open'),
             label: L10n.salaryAiBriefEdit,
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(AppIcons.edit),
             onPressed: _openBrief,
           ),
           GlassActionButton(
             key: const Key('salary-ai-brief-clear'),
             variant: GlassActionVariant.danger,
             label: L10n.clear,
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
             onPressed: _clearBrief,
           ),
         ],

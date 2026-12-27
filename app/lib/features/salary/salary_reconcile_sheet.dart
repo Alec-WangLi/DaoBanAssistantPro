@@ -9,6 +9,7 @@
 // 写 prefs 由调用方（工资页卡片）完成。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/glass_action_button.dart';
@@ -203,7 +204,7 @@ class _SalaryReconcileSheetState extends State<_SalaryReconcileSheet> {
       actions.add(GlassActionButton(
         key: const Key('salary-reconcile-bonus'),
         label: L10n.salaryReconcileActionBonus,
-        icon: const Icon(Icons.add_outlined),
+        icon: const Icon(AppIcons.add),
         onPressed: bonus == null ? null : () => _applyBonus(actualCents, bonus),
       ));
       actions.add(const SizedBox(height: AppTokens.spaceXs));
@@ -222,7 +223,7 @@ class _SalaryReconcileSheetState extends State<_SalaryReconcileSheet> {
       actions.add(GlassActionButton(
         key: const Key('salary-reconcile-adjust'),
         label: L10n.salaryReconcileActionAdjust,
-        icon: const Icon(Icons.swap_horiz_outlined),
+        icon: const Icon(AppIcons.swap),
         onPressed: () => _applyAdjust(actualCents, adjMap),
       ));
       actions.add(const SizedBox(height: AppTokens.spaceXs));
@@ -241,7 +242,7 @@ class _SalaryReconcileSheetState extends State<_SalaryReconcileSheet> {
         key: const Key('salary-reconcile-keep'),
         variant: GlassActionVariant.primary,
         label: L10n.save,
-        icon: const Icon(Icons.check_outlined),
+        icon: const Icon(AppIcons.confirm),
         onPressed: () => _popKeep(actual!),
       ));
     } else {

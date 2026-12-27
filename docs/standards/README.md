@@ -87,7 +87,7 @@
 | D17 | 弹层只走三入口；破坏性动作红（D19）+ 具名确认 | `glass_overlay_guard_test` | 半机器（红与对比度由 color_contrast_pairs_test 守，danger 批次 4） |
 | E18 | 新代码先答落点四问 | 无 | 自守 |
 | E19 | 抽件不改行为；同一算式只许一处 | 无 | 自守 |
-| D18 | 图标单一集 + `_outlined` 一代 + `AppIcons` 名册 | `design_tokens_test`（图标尺寸字面量）；app_icon_guard_test 待建 | 半机器（`Icons.*` 扫描/禁词/`tooltip:` = 目标态，批次 3） |
+| D18 | 图标单一集 + `_outlined` 一代 + `AppIcons` 名册 | `test/app_icon_guard_test.dart` + `design_tokens_test` | 机器拦（批次 3；Icon+Text 间隙半机器：`spaceXs` 棘轮 4） |
 | D19 | 颜色角色成对、状态层、scrim 0.45、对比度门槛 | `color_contrast_pairs_test` + `ui_literals_guard_test` | 半机器（危险/警告/scrim/状态令牌 = 目标态批次 4） |
 | D20 | 间距 7 节奏档 + 光学 4 档令牌；圆角/尺寸用法表 | `design_tokens_test` + `AppSizes` | 半机器（已落地批次 2；控件高度扫描 = 批次 4） |
 | D21 | 曲线令牌化；描边/阴影阶梯；`disableAnimations` | `ui_literals_guard_test` | 半机器（曲线/时长已落地批次 2；描边/阴影 = 批次 4；`disableAnimations` 靠工装） |
@@ -118,5 +118,5 @@
 证据：`docs/decisions/evidence/2026-11-26-standards-audit/README.md`。
 
 2026-11-08 登记的那批待补护栏已全部补完（v0.14.1 + v0.14.2 两轮），§4 强度已同步。
-2026-12-28 批次 1 新增 D18–D22 与 E20；批次 2 已落地 AppMotion/AppSizes、节奏档 + 扩扫、两份新守卫；批次 3–5 仍标目标态。
+2026-12-28 批次 1 新增 D18–D22 与 E20；批次 2 已落地 AppMotion/AppSizes、节奏档 + 扩扫、两份新守卫；批次 3 已落地，批次 4–5 仍标目标态。
 三类新护栏（`solid_accent_guard` / `clock_guard` / `glass_tier`）的盲区写在 §4 对应行，**别当成「全守住了」**。下次审计直接从 §4 的强度标记查起。

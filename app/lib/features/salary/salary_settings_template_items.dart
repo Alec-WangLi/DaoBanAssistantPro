@@ -43,7 +43,7 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
                     key: Key('$prefix-edit-${item.id}'),
                     tooltip: L10n.salaryCustomEdit,
                     iconSize: AppTokens.iconSm,
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(AppIcons.edit),
                     onPressed: () =>
                         _editCustomItem(add: add, existing: item),
                   ),
@@ -51,7 +51,7 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
                     key: Key('$prefix-del-${item.id}'),
                     tooltip: L10n.delete,
                     iconSize: AppTokens.iconSm,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(AppIcons.delete),
                     onPressed: () => _deleteCustomItem(add: add, id: item.id),
                   ),
                 ],
@@ -62,7 +62,7 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
             label: add
                 ? L10n.salaryCustomAddButton
                 : L10n.salaryCustomDeductButton,
-            icon: const Icon(Icons.add_outlined),
+            icon: const Icon(AppIcons.add),
             onPressed: () => _editCustomItem(add: add),
           ),
         ],
@@ -88,7 +88,7 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
     // 领域层最多保留 30 条，超过会被静默丢弃 —— 这里先拦下并给出提示。
     if (existing == null && list.length >= kMaxSalaryCustomItems) {
       showGlassSnack(context, L10n.salaryCustomMaxItems(kMaxSalaryCustomItems),
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     final title = existing != null
@@ -169,7 +169,7 @@ extension _SalaryTemplateItemSections on _SalarySettingsFormState {
                     ),
                   ),
                   Icon(
-                    _showAdvanced ? Icons.expand_less : Icons.expand_more,
+                    _showAdvanced ? AppIcons.expandLess : AppIcons.expandMore,
                     size: AppTokens.iconSm,
                     color: muted,
                   ),

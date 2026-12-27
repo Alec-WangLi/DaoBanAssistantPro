@@ -13,6 +13,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -22,7 +24,6 @@ import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import 'permission_status.dart';
-import '../../core/app_sizes.dart';
 
 /// 「我的」页上的权限摘要。
 class PermissionSummaryCard extends ConsumerStatefulWidget {
@@ -81,7 +82,7 @@ class _PermissionSummaryCardState extends ConsumerState<PermissionSummaryCard>
           GlassPressable(
             child: ListTile(
               leading: AppIcon(
-                Icons.verified_user_outlined,
+                AppIcons.permissionSummary,
                 size: AppTokens.iconLg,
                 color: allGranted ? AppTokens.success : accent,
               ),
@@ -90,7 +91,7 @@ class _PermissionSummaryCardState extends ConsumerState<PermissionSummaryCard>
                   ? L10n.permChecking
                   : L10n.permSummaryLine(
                       states.pendingCount, states.advisoryCount)),
-              trailing: const Icon(Icons.chevron_right_outlined),
+              trailing: const Icon(AppIcons.chevronNext),
               onTap: _openScreen,
             ),
           ),

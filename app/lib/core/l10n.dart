@@ -203,6 +203,12 @@ class L10n {
   static String get delete => t('删除', 'Delete');
   static String get copy => t('复制', 'Copy');
   static String get clear => t('清空', 'Clear');
+  static String get clearColor => t('清除颜色', 'Clear color');
+  static String get clearDate => t('清除日期', 'Clear date');
+  static String get decreaseCycleDays => t('减少周期天数', 'Fewer cycle days');
+  static String get increaseCycleDays => t('增加周期天数', 'More cycle days');
+  static String get decreaseTeams => t('减少班组', 'Fewer teams');
+  static String get increaseTeams => t('增加班组', 'More teams');
   static String get close => t('关闭', 'Close');
   static String get back => t('返回', 'Back');
   static String get newAlarm => t('新建闹钟', 'New alarm');

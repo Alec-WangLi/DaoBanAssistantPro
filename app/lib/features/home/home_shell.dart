@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'glass_nav_bar.dart';
+import '../../core/app_icons.dart';
 
 import '../../core/app_info.dart';
 import '../../core/app_motion.dart';
+import '../../core/clock.dart';
 import '../../core/holiday_sync.dart';
 import '../../core/l10n.dart';
-import '../../core/widgets/glass_snackbar.dart';
 import '../../core/update_checker.dart';
+import '../../core/widgets/glass_snackbar.dart';
 import '../../data/app_repository.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/lunar_info.dart';
@@ -26,7 +27,7 @@ import '../profile/app_dialogs.dart';
 import '../profile/profile_screen.dart';
 import '../schedule/schedule_screen.dart';
 import '../widget/widget_service.dart';
-import '../../core/clock.dart';
+import 'glass_nav_bar.dart';
 
 /// 底部导航壳：悬浮液态玻璃胶囊（点击切整数 tab，拖拽松手停在手指位置）。
 class HomeShell extends ConsumerStatefulWidget {
@@ -50,10 +51,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
   bool _ringingUp = false;
 
   static List<(IconData, String)> get _items => [
-        (Icons.calendar_month_outlined, L10n.navCalendar),
-        (Icons.alarm_outlined, L10n.navAlarm),
-        (Icons.event_note_outlined, L10n.navTodo),
-        (Icons.person_outlined, L10n.navProfile),
+        (AppIcons.calendar, L10n.navCalendar),
+        (AppIcons.alarm, L10n.navAlarm),
+        (AppIcons.todo, L10n.navTodo),
+        (AppIcons.person, L10n.navProfile),
       ];
 
   static const _screens = [
@@ -428,7 +429,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     showGlassSnack(
       context,
       L10n.widgetSyncFailed,
-      icon: Icons.sync_problem_outlined,
+      icon: AppIcons.syncProblem,
     );
     if (reason != null) WidgetService.logInfo('widget push 已放弃重试: $reason');
   }

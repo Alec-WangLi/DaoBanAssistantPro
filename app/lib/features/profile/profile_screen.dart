@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/widgets/app_icon.dart';
-import '../../core/widgets/centered_content.dart';
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_icon.dart';
+import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_pickers.dart';
@@ -18,7 +20,6 @@ import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/seasonal_ornament.dart';
 import '../../core/widgets/section_heading.dart';
-import '../../core/theme/app_colors.dart';
 import '../../data/app_repository.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
@@ -144,10 +145,10 @@ class ProfileScreen extends ConsumerWidget {
               padding: EdgeInsets.zero,
               child: GlassPressable(
                 child: ListTile(
-                  leading: const Icon(Icons.palette_outlined),
+                  leading: const Icon(AppIcons.palette),
                   title: Text(L10n.moreAppearance),
                   subtitle: Text(L10n.moreAppearanceSubtitle),
-                  trailing: const Icon(Icons.chevron_right_outlined),
+                  trailing: const Icon(AppIcons.chevronNext),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const AppearanceScreen()),
                   ),
@@ -165,10 +166,10 @@ class ProfileScreen extends ConsumerWidget {
                 children: [
                   GlassPressable(
                     child: ListTile(
-                      leading: const Icon(Icons.tune_outlined),
+                      leading: const Icon(AppIcons.tune),
                       title: Text(L10n.scheduleManagement),
                       subtitle: Text(L10n.scheduleManagementSubtitle),
-                      trailing: const Icon(Icons.chevron_right_outlined),
+                      trailing: const Icon(AppIcons.chevronNext),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                             builder: (_) =>
@@ -179,10 +180,10 @@ class ProfileScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   GlassPressable(
                     child: ListTile(
-                      leading: const Icon(Icons.widgets_outlined),
+                      leading: const Icon(AppIcons.widgets),
                       title: Text(L10n.guideWidgetTitle),
                       subtitle: Text(L10n.widgetEntrySubtitle),
-                      trailing: const Icon(Icons.chevron_right_outlined),
+                      trailing: const Icon(AppIcons.chevronNext),
                       // 从前这里弹自己那一份小组件说明；v0.11.17 起**跳进《使用帮助》
                       // 并翻到「桌面小组件」那一节** —— 全 app 只剩一份文案。
                       // 这一行本身留着：它也是「原来还有桌面小组件」的发现点。
@@ -222,10 +223,10 @@ class ProfileScreen extends ConsumerWidget {
                 children: <Widget>[
                   GlassPressable(
                     child: ListTile(
-                      leading: const Icon(Icons.backup_outlined),
+                      leading: const Icon(AppIcons.backup),
                       title: Text(L10n.dataBackup),
                       subtitle: Text(L10n.dataBackupSubtitle),
-                      trailing: const Icon(Icons.chevron_right_outlined,
+                      trailing: const Icon(AppIcons.chevronNext,
                           key: Key('profile-chevron-backup')),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
@@ -236,11 +237,11 @@ class ProfileScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   GlassPressable(
                     child: ListTile(
-                      leading: const Icon(Icons.delete_sweep_outlined,
+                      leading: const Icon(AppIcons.clearReset,
                           color: AppTokens.danger),
                       title: Text(L10n.clearReset),
                       subtitle: Text(L10n.clearResetSubtitle),
-                      trailing: const Icon(Icons.chevron_right_outlined,
+                      trailing: const Icon(AppIcons.chevronNext,
                           key: Key('profile-chevron-reset')),
                       onTap: () => _confirmReset(context, ref),
                     ),
@@ -339,7 +340,7 @@ class ProfileScreen extends ConsumerWidget {
       // **放在清 prefs 之后**：这一步会把上面几样一起算进推给桌面的快照里。
       await AlarmService.rescheduleAll(repo);
       if (context.mounted) {
-        showGlassSnack(context, L10n.resetDone, icon: Icons.check_circle_outlined);
+        showGlassSnack(context, L10n.resetDone, icon: AppIcons.success);
       }
     }
   }
@@ -374,7 +375,7 @@ class ProfileScreen extends ConsumerWidget {
                   children: [
                     GlassPressable(
                       child: ListTile(
-                        leading: const Icon(Icons.alarm_outlined),
+                        leading: const Icon(AppIcons.alarm),
                         title: Text(L10n.builtinRingtone),
                         subtitle: Text(L10n.builtinRingtoneSubtitle),
                         trailing: _ringtoneTrailing(
@@ -391,7 +392,7 @@ class ProfileScreen extends ConsumerWidget {
                     // 底下等于没做。
                     GlassPressable(
                       child: ListTile(
-                        leading: const Icon(Icons.vibration),
+                        leading: const Icon(AppIcons.vibrate),
                         title: Text(L10n.vibrateOnlyRingtone),
                         subtitle: Text(L10n.vibrateOnlyRingtoneSubtitle),
                         trailing: _ringtoneTrailing(
@@ -409,7 +410,7 @@ class ProfileScreen extends ConsumerWidget {
                     if (_isFileRingtone(current))
                       GlassPressable(
                         child: ListTile(
-                          leading: const Icon(Icons.music_note_outlined),
+                          leading: const Icon(AppIcons.ringtone),
                           title: Text(
                             (currentTitle == null || currentTitle.isEmpty)
                                 ? L10n.myRingtone
@@ -430,7 +431,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     GlassPressable(
                       child: ListTile(
-                        leading: const Icon(Icons.folder_open_outlined),
+                        leading: const Icon(AppIcons.folderOpen),
                         title: Text(L10n.pickRingtoneFromFile),
                         // 复制进私有目录这件事要写明白：用户有权知道选中的文件
                         // 被怎么处理了。
@@ -446,7 +447,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     ...ringtones.map((r) => GlassPressable(
                           child: ListTile(
-                            leading: const Icon(Icons.music_note_outlined),
+                            leading: const Icon(AppIcons.ringtone),
                             title: Text(r.title),
                             trailing: _ringtoneTrailing(
                               context,
@@ -484,7 +485,7 @@ class ProfileScreen extends ConsumerWidget {
       await _rescheduleAlarms(repo);
       if (context.mounted) {
         showGlassSnack(context, L10n.ringtoneFileRemoved,
-            icon: Icons.delete_outline);
+            icon: AppIcons.delete);
       }
       return;
     }
@@ -521,7 +522,7 @@ class ProfileScreen extends ConsumerWidget {
         showGlassSnack(
           context,
           e.isTooLarge ? L10n.ringtoneTooLarge : L10n.ringtoneCopyFailed,
-          icon: Icons.error_outline,
+          icon: AppIcons.error,
         );
         // 失败就保持原设置：存一个用不了的 URI 只会让闹钟静默回落，
         // 用户还以为设好了。
@@ -540,7 +541,7 @@ class ProfileScreen extends ConsumerWidget {
             : vibrateOnly
                 ? L10n.setVibrateOnlyRingtone
                 : L10n.ringtoneSet,
-        icon: vibrateOnly ? Icons.vibration : Icons.music_note_outlined,
+        icon: vibrateOnly ? AppIcons.vibrate : AppIcons.ringtone,
       );
     }
   }
@@ -561,18 +562,18 @@ class ProfileScreen extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          icon: const Icon(Icons.play_circle_outlined),
+          icon: const Icon(AppIcons.playPreview),
           tooltip: L10n.preview,
           onPressed: onPreview,
         ),
         if (onRemove != null)
           IconButton(
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
             tooltip: L10n.removeRingtone,
             onPressed: onRemove,
           ),
         if (selected)
-          AppIcon(Icons.check,
+          AppIcon(AppIcons.selected,
               size: AppTokens.iconMd,
               color: Theme.of(context).colorScheme.primary),
       ],
@@ -592,7 +593,7 @@ class ProfileScreen extends ConsumerWidget {
       await _rescheduleAlarms(repo);
       if (context.mounted) {
         showGlassSnack(context, L10n.ringtoneSet,
-            icon: Icons.music_note_outlined);
+            icon: AppIcons.ringtone);
       }
     } on RingtonePickException catch (e) {
       // 「太大」「没读出来」「选择器没交回文件」要说成三句不同的话，否则用户只会
@@ -605,7 +606,7 @@ class ProfileScreen extends ConsumerWidget {
             : e.isNoUri
                 ? L10n.ringtoneNoUri
                 : L10n.ringtoneCopyFailed,
-        icon: Icons.error_outline,
+        icon: AppIcons.error,
       );
     }
   }
@@ -686,11 +687,11 @@ class _RingtoneRowState extends ConsumerState<_RingtoneRow> {
   @override
   Widget build(BuildContext context) => GlassPressable(
         child: ListTile(
-          leading: const Icon(Icons.music_note_outlined),
+          leading: const Icon(AppIcons.ringtone),
           title: Text(L10n.ringtone),
           subtitle:
               Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: const Icon(Icons.chevron_right_outlined),
+          trailing: const Icon(AppIcons.chevronNext),
           onTap: () async {
             await widget.onPick();
             if (mounted) await _load();
@@ -753,7 +754,7 @@ class _FadeInRowState extends State<_FadeInRow> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            const Icon(Icons.volume_up_outlined),
+            const Icon(AppIcons.volumeUp),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -817,7 +818,7 @@ class _SnoozeRowState extends State<_SnoozeRow> {
   @override
   Widget build(BuildContext context) => GlassPressable(
         child: ListTile(
-          leading: const Icon(Icons.snooze_outlined),
+          leading: const Icon(AppIcons.snooze),
           title: Text(L10n.snoozeDuration),
           // 副标题把**现在是多少**写出来 —— 铃声那一行也是这个规矩：这一档设没设
           // 成功，光看是看不出来的。
@@ -827,7 +828,7 @@ class _SnoozeRowState extends State<_SnoozeRow> {
             L10n.snoozeDurationSubtitle(_minutes),
             maxLines: 2,
           ),
-          trailing: const Icon(Icons.chevron_right_outlined),
+          trailing: const Icon(AppIcons.chevronNext),
           onTap: _pick,
         ),
       );

@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/design_tokens.dart';
+import '../../core/app_icons.dart';
 import '../../core/app_motion.dart';
+import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/glass/liquid_lens.dart';
 import '../../core/glass/liquid_lens_metrics.dart';
@@ -312,7 +313,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
                       bottom: 24,
                       child: GlassButton(
                         primary: true,
-                        icon: const Icon(Icons.snooze_outlined),
+                        icon: const Icon(AppIcons.snooze),
                         onPressed: _snooze,
                         child: Text(L10n.snoozeWithDuration(_snoozeMinutes)),
                       ),
@@ -394,7 +395,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
           else
             _standardThumb(primary, thumbW, thumbH, armed),
           AppIcon(
-            armed ? Icons.check_outlined : Icons.keyboard_arrow_up_outlined,
+            armed ? AppIcons.confirm : AppIcons.chevronUp,
             // 液态档那枚是主色玻璃，图标只能走白（与底栏选中项同一个取舍）；
             // 标准档那枚是实心白，白图标会隐身 —— 用的是它原来那两个颜色。
             color: liquid

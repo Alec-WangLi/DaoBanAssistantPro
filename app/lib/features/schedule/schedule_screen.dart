@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
-import '../../core/widgets/app_icon.dart';
-import '../../core/widgets/centered_content.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/layout.dart';
+import '../../core/widgets/app_icon.dart';
+import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_action_button.dart';
+import '../../core/widgets/glass_check.dart';
 import '../../core/widgets/glass_delete_button.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_field.dart';
+import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_value_row.dart';
-import '../../core/widgets/glass_check.dart';
 import '../../core/widgets/seasonal_ornament.dart';
 import '../../data/app_repository.dart';
 import '../../data/todo_archive.dart';
@@ -27,10 +30,8 @@ import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
-import 'recurring_panel.dart';
 import 'recurring_fields.dart';
-import '../../core/clock.dart';
-import '../../core/app_sizes.dart';
+import 'recurring_panel.dart';
 
 /// 归档行左侧那个空位的边长 —— 必须与 `GlassCheck` 的默认尺寸（28）一致，否则
 /// 归档区的文字缩进会比主列表差一档。
@@ -157,7 +158,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const AppIcon(
-                          Icons.repeat,
+                          AppIcons.repeat,
                           size: AppTokens.iconMd,
                           color: Colors.white,
                         ),
@@ -286,7 +287,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                 ),
               ],
             ),
-            child: const AppIcon(Icons.add_outlined,
+            child: const AppIcon(AppIcons.add,
                 color: Colors.white, size: AppTokens.iconLg),
           ),
               if (christmas)
@@ -338,8 +339,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                 const SizedBox(width: AppTokens.gapIconText),
                 AppIcon(
                   _archiveOpen
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
+                      ? AppIcons.archiveExpanded
+                      : AppIcons.archiveCollapsed,
                   size: AppTokens.iconSm,
                   color: muted,
                 ),
@@ -386,7 +387,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     // 所以这里先把仓库实例捕获下来（第一个 await 之前）：页面还在时走原来那条路（带乐观写），页面
     // 已经销毁时直接写库并重排提醒。
     showGlassSnack(context, L10n.todoCheckedOff,
-        icon: Icons.check_circle_outline,
+        icon: AppIcons.success,
         actionLabel: L10n.undo,
         onAction: () {
           if (mounted) {
@@ -522,7 +523,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                     // 那一条是历史，标着「它会再来」反而让人以为还没完。
                     if (e.seriesId != null && !e.isCompleted) ...[
                       const SizedBox(width: AppTokens.gapIconText),
-                      AppIcon(Icons.repeat,
+                      AppIcon(AppIcons.repeat,
                           size: AppTokens.iconSm,
                           color: AppTokens.inkMuted(context)),
                     ],
@@ -530,7 +531,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                     // 已完成的不给 —— 它不会再响了。
                     if (e.alarmEnabled && !e.isCompleted) ...[
                       const SizedBox(width: AppTokens.gapIconText),
-                      AppIcon(Icons.alarm_outlined,
+                      AppIcon(AppIcons.alarm,
                           size: AppTokens.iconSm,
                           color: AppTokens.inkMuted(context)),
                     ],
@@ -539,7 +540,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
               ],
             ),
           ),
-          // ⚠️ **这一行曾经有一颗铅笔**（`Icons.edit_outlined` + `todo-edit-hint`），
+          // ⚠️ **这一行曾经有一颗铅笔**（`AppIcons.edit` + `todo-edit-hint`），
           // v0.12.4 按「铅笔 = 点开进入编辑表单」的规则补的。2026-11-05 用户看过真机
           // 之后否掉了它：「待办事项界面我不想要那个编辑笔的图标，太多余了」——
           // 整行本来就可点、点了就开编辑弹窗，那颗铅笔只是把「可点」又说了一遍，

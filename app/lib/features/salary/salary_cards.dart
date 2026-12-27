@@ -4,6 +4,8 @@
 // 明细、工时概览。从 `salary_screen.dart` 拆出来是为了守住 E14 的 800 行。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -28,8 +30,8 @@ class SalaryNoConfigCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppIcon(Icons.receipt_long_outlined,
-              size: AppTokens.iconLg * 2, color: primary),
+          AppIcon(AppIcons.receipt,
+              size: AppSizes.iconXl, color: primary),
           const SizedBox(height: AppTokens.spaceMd),
           Text(L10n.salaryNoConfigTitle, style: AppTokens.titleStrong),
           const SizedBox(height: AppTokens.spaceSm),
@@ -40,7 +42,7 @@ class SalaryNoConfigCard extends StatelessWidget {
             key: const Key('salary-template-start'),
             variant: GlassActionVariant.primary,
             label: L10n.salaryTemplateEntryAction,
-            icon: const Icon(Icons.auto_awesome_outlined),
+            icon: const Icon(AppIcons.sparkle),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                   builder: (_) => const SalaryTemplateWizardScreen()),
@@ -79,7 +81,7 @@ class SalarySummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.account_balance_wallet_outlined,
+            icon: AppIcons.wallet,
             title: L10n.salaryGrossTotal,
             iconColor: primary,
           ),
@@ -152,7 +154,7 @@ class SalaryWarningsCard extends StatelessWidget {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(top: AppTokens.padChipV),
-                    child: AppIcon(Icons.info_outline,
+                    child: AppIcon(AppIcons.info,
                         size: AppTokens.iconSm, color: AppTokens.chartLeave),
                   ),
                   const SizedBox(width: AppTokens.gapIconText),
@@ -197,7 +199,7 @@ class SalaryLinesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.receipt_long_outlined,
+            icon: AppIcons.receipt,
             title: L10n.salaryBreakdown,
             iconColor: primary,
           ),
@@ -306,7 +308,7 @@ class SalaryHoursCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.access_time_outlined,
+            icon: AppIcons.time,
             title: L10n.salaryHoursOverview,
             iconColor: primary,
           ),

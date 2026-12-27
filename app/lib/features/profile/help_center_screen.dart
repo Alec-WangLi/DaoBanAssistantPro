@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../core/design_tokens.dart';
+import '../../core/app_icons.dart';
 import '../../core/app_motion.dart';
+import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
@@ -86,52 +87,52 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
   Widget _entries() {
     final entries = <Widget>[
       HelpEntry(
-          icon: Icons.calendar_month_outlined,
+          icon: AppIcons.calendar,
           title: L10n.guideCalTitle,
           lines: L10n.guideCalDesc),
       HelpEntry(
-          icon: Icons.tune_outlined,
+          icon: AppIcons.tune,
           title: L10n.guideSchedTitle,
           lines: L10n.guideSchedDesc),
       HelpEntry(
-          icon: Icons.alarm_outlined,
+          icon: AppIcons.alarm,
           title: L10n.guideAlarmTitle,
           lines: L10n.guideAlarmDesc),
       HelpEntry(
-          icon: Icons.event_note_outlined,
+          icon: AppIcons.todo,
           title: L10n.guideTodoTitle,
           lines: L10n.guideTodoDesc),
       HelpEntry(
-          icon: Icons.pie_chart_outline,
+          icon: AppIcons.chartPie,
           title: L10n.guideStatsTitle,
           lines: L10n.guideStatsDesc),
       HelpEntry(
-          icon: Icons.payments_outlined,
+          icon: AppIcons.payments,
           title: L10n.guidePayTitle,
           lines: L10n.guidePayDesc),
       HelpEntry(
-          icon: Icons.backup_outlined,
+          icon: AppIcons.backup,
           title: L10n.guideBackupTitle,
           lines: L10n.guideBackupDesc),
       HelpEntry(
           key: _widgetsKey,
-          icon: Icons.widgets_outlined,
+          icon: AppIcons.widgets,
           title: L10n.guideWidgetTitle,
           lines: L10n.guideWidgetDesc),
       HelpEntry(
-          icon: Icons.palette_outlined,
+          icon: AppIcons.palette,
           title: L10n.guideAppearanceTitle,
           lines: L10n.guideAppearanceDesc),
       HelpEntry(
-          icon: Icons.aspect_ratio_outlined,
+          icon: AppIcons.overlayWindow,
           title: L10n.guideLayoutTitle,
           lines: L10n.guideLayoutDesc),
       HelpEntry(
-          icon: Icons.shield_outlined,
+          icon: AppIcons.shield,
           title: L10n.guidePermTitle,
           lines: L10n.guidePermDesc),
       HelpEntry(
-          icon: Icons.system_update_outlined,
+          icon: AppIcons.systemUpdate,
           title: L10n.guideUpdateTitle,
           lines: L10n.guideUpdateDesc),
     ];
@@ -153,10 +154,10 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
         padding: EdgeInsets.zero,
         child: GlassPressable(
           child: ListTile(
-            leading: const Icon(Icons.help_outline),
+            leading: const Icon(AppIcons.help),
             title: Text(L10n.faqEntryTitle),
             subtitle: Text(L10n.faqEntrySubtitle),
-            trailing: const Icon(Icons.chevron_right_outlined),
+            trailing: const Icon(AppIcons.chevronNext),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const HelpFaqScreen()),
             ),

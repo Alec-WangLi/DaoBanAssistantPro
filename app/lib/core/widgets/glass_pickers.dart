@@ -1,10 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
+import '../app_sizes.dart';
 import '../design_tokens.dart';
 import '../haptics.dart';
-import '../layout.dart';
 import '../l10n.dart';
+import '../layout.dart';
 import 'app_icon.dart';
 import 'glass_action_button.dart';
 import 'glass_dialog.dart';
@@ -13,7 +15,6 @@ import 'glass_pressable.dart';
 import 'glass_sheet_header.dart';
 import 'glass_sheet_panel.dart';
 import 'glass_step_button.dart';
-import '../app_sizes.dart';
 
 /// 玻璃时间选择器：底部玻璃弹层 + 时/分滚轮 + Q弹按钮。
 Future<TimeOfDay?> showGlassTimePicker(
@@ -313,11 +314,11 @@ class _GlassDatePickerSheetState extends State<_GlassDatePickerSheet> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final leftBtn = GlassStepButton(
-                    icon: Icons.chevron_left_outlined,
+                    icon: AppIcons.chevronPrevious,
                     onTap: () => _stepMonth(-1),
                   );
                   final rightBtn = GlassStepButton(
-                    icon: Icons.chevron_right_outlined,
+                    icon: AppIcons.chevronNext,
                     onTap: () => _stepMonth(1),
                   );
                   // `Flexible` 必须套在 `Row` 里（`GlassPill` 的子件是
@@ -742,7 +743,7 @@ Future<T?> showGlassOptionPicker<T>(
                       child: ListTile(
                         title: Text(labelOf(option)),
                         trailing: option == selected
-                            ? AppIcon(Icons.check,
+                            ? AppIcon(AppIcons.selected,
                                 size: AppTokens.iconMd,
                                 color: Theme.of(sheetContext)
                                     .colorScheme

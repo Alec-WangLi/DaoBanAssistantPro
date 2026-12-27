@@ -13,16 +13,17 @@
 // 第 6 条：底部弹层里的输入框只夹高度没用）。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_action_button.dart';
-import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_choice_chip.dart';
+import '../../core/widgets/glass_dialog.dart';
 import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_input.dart';
-import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pickers.dart';
+import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_sheet_header.dart';
 import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_value_row.dart';
@@ -167,7 +168,7 @@ class _SalaryTimeSheetState extends State<_SalaryTimeSheet> {
                         children: [
                           GlassPill(
                             onTap: () => _step(-30),
-                            child: const AppIcon(Icons.remove_outlined),
+                            child: const AppIcon(AppIcons.remove),
                           ),
                           Expanded(
                             child: Center(
@@ -185,7 +186,7 @@ class _SalaryTimeSheetState extends State<_SalaryTimeSheet> {
                           ),
                           GlassPill(
                             onTap: () => _step(30),
-                            child: const AppIcon(Icons.add_outlined),
+                            child: const AppIcon(AppIcons.add),
                           ),
                         ],
                       ),
@@ -427,7 +428,7 @@ class _SalaryPieceSheetState extends State<_SalaryPieceSheet> {
                             GlassPill(
                               key: const Key('salary-piece-minus'),
                               onTap: () => _step(-1),
-                              child: const AppIcon(Icons.remove_outlined),
+                              child: const AppIcon(AppIcons.remove),
                             ),
                             Expanded(
                               child: Center(
@@ -442,7 +443,7 @@ class _SalaryPieceSheetState extends State<_SalaryPieceSheet> {
                             GlassPill(
                               key: const Key('salary-piece-plus'),
                               onTap: () => _step(1),
-                              child: const AppIcon(Icons.add_outlined),
+                              child: const AppIcon(AppIcons.add),
                             ),
                           ],
                         ),

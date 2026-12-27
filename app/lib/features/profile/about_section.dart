@@ -10,6 +10,7 @@
 //      2026-12-03 起 `bare: true` 可让两节装进同一张玻璃卡（「我的」页就是这么用的）。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/app_info.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -49,10 +50,10 @@ class _AboutSectionState extends State<AboutSection> {
       children: [
         GlassPressable(
           child: ListTile(
-            leading: const Icon(Icons.info_outlined),
+            leading: const Icon(AppIcons.info),
             title: Text(L10n.aboutApp),
             subtitle: Text(L10n.aboutAppSubtitle(appVersion)),
-            trailing: const Icon(Icons.chevron_right_outlined,
+            trailing: const Icon(AppIcons.chevronNext,
                 key: Key('profile-chevron-about')),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AboutScreen()),
@@ -62,10 +63,10 @@ class _AboutSectionState extends State<AboutSection> {
         const Divider(height: 1),
         GlassPressable(
           child: ListTile(
-            leading: const Icon(Icons.system_update_outlined),
+            leading: const Icon(AppIcons.systemUpdate),
             title: Text(L10n.checkUpdate),
             subtitle: Text(L10n.checkUpdateSubtitle),
-            trailing: const Icon(Icons.chevron_right_outlined,
+            trailing: const Icon(AppIcons.chevronNext,
                 key: Key('profile-chevron-update')),
             onTap: _checkUpdate,
           ),
@@ -73,10 +74,10 @@ class _AboutSectionState extends State<AboutSection> {
         const Divider(height: 1),
         GlassPressable(
           child: ListTile(
-            leading: const Icon(Icons.help_outlined),
+            leading: const Icon(AppIcons.help),
             title: Text(L10n.usageGuide),
             subtitle: Text(L10n.usageGuideSubtitle),
-            trailing: const Icon(Icons.chevron_right_outlined,
+            trailing: const Icon(AppIcons.chevronNext,
                 key: Key('profile-chevron-help')),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
@@ -152,7 +153,7 @@ class _SupportSectionState extends State<SupportSection> {
       await _load();
       if (unlocked != true || !mounted) return;
       showGlassSnack(context, L10n.donateUnlocked,
-          icon: Icons.favorite_outline);
+          icon: AppIcons.favorite);
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const SupporterScreen()),
       );
@@ -173,10 +174,10 @@ class _SupportSectionState extends State<SupportSection> {
       children: [
         GlassPressable(
           child: ListTile(
-            leading: const Icon(Icons.local_cafe_outlined),
+            leading: const Icon(AppIcons.support),
             title: Text(L10n.supportDeveloper),
             subtitle: Text(L10n.supportDeveloperSubtitle),
-            trailing: const Icon(Icons.chevron_right_outlined,
+            trailing: const Icon(AppIcons.chevronNext,
                 key: Key('profile-chevron-donate')),
             onTap: _openDonate,
           ),
@@ -185,13 +186,13 @@ class _SupportSectionState extends State<SupportSection> {
         GlassPressable(
           child: ListTile(
             leading: Icon(_unlocked
-                ? Icons.workspace_premium_outlined
-                : Icons.lock_outline),
+                ? AppIcons.premium
+                : AppIcons.lock),
             title: Text(L10n.supporterOnly),
             subtitle: Text(_unlocked
                 ? L10n.supportUnlockedHint
                 : L10n.supportUnlockHint),
-            trailing: const Icon(Icons.chevron_right_outlined,
+            trailing: const Icon(AppIcons.chevronNext,
                 key: Key('profile-chevron-supporter')),
             onTap: _unlocked ? _openSupporter : _openDonate,
           ),

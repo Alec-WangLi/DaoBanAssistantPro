@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -64,10 +65,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     children: <Widget>[
                       GlassPressable(
                         child: ListTile(
-                          leading: const Icon(Icons.save_alt_outlined),
+                          leading: const Icon(AppIcons.backupExport),
                           title: Text(L10n.backupExport),
                           subtitle: Text(L10n.backupExportSubtitle),
-                          trailing: const Icon(Icons.chevron_right_outlined),
+                          trailing: const Icon(AppIcons.chevronNext),
                           onTap: _busy ? null : _export,
                         ),
                       ),
@@ -75,10 +76,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       GlassPressable(
                         child: ListTile(
                           leading:
-                              const Icon(Icons.settings_backup_restore_outlined),
+                              const Icon(AppIcons.backupRestore),
                           title: Text(L10n.backupImport),
                           subtitle: Text(L10n.backupImportSubtitle),
-                          trailing: const Icon(Icons.chevron_right_outlined),
+                          trailing: const Icon(AppIcons.chevronNext),
                           onTap: _busy ? null : _import,
                         ),
                       ),
@@ -150,7 +151,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       showGlassSnack(
         context,
         uri == null ? L10n.backupCanceled : L10n.backupSaved,
-        icon: uri == null ? null : Icons.check_circle_outline,
+        icon: uri == null ? null : AppIcons.success,
       );
     } on PlatformException catch (e) {
       if (mounted) showGlassSnack(context, _platformError(e));

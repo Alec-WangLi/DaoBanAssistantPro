@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -54,7 +55,7 @@ class SalaryMonthlyChangesCard extends ConsumerWidget {
     await notifier.setSalaryConfigJson(jsonEncode(res.toJson()));
     if (!context.mounted) return;
     showGlassSnack(context, L10n.salarySaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   Future<void> _editYearEnd(BuildContext context, WidgetRef ref) async {
@@ -69,7 +70,7 @@ class SalaryMonthlyChangesCard extends ConsumerWidget {
     await notifier.setSalaryConfigJson(jsonEncode(res.toJson()));
     if (!context.mounted) return;
     showGlassSnack(context, L10n.salarySaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   Future<void> _openReconcile(
@@ -96,7 +97,7 @@ class SalaryMonthlyChangesCard extends ConsumerWidget {
     }
     if (!context.mounted) return;
     showGlassSnack(context, L10n.salaryReconcileSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   @override
@@ -130,7 +131,7 @@ class SalaryMonthlyChangesCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.fact_check_outlined,
+            icon: AppIcons.factCheck,
             title: L10n.salaryMonthlyChangesTitle,
             iconColor: primary,
           ),
@@ -217,7 +218,7 @@ class SalaryYearReconcileCard extends ConsumerWidget {
     showGlassSnack(
       context,
       res.cleared ? L10n.salaryYearIncomeCleared : L10n.salaryYearIncomeSaved,
-      icon: Icons.check_circle_outline,
+      icon: AppIcons.success,
     );
   }
 
@@ -275,7 +276,7 @@ class SalaryYearReconcileCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.calendar_month_outlined,
+            icon: AppIcons.calendar,
             title: L10n.salaryYearReconcileTitle,
             iconColor: primary,
           ),
@@ -337,7 +338,7 @@ class SalaryYearReconcileCard extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: AppTokens.padChipV),
-                  child: Icon(Icons.check_circle_outline,
+                  child: Icon(AppIcons.success,
                       size: AppTokens.iconSm, color: primary),
                 ),
                 const SizedBox(width: AppTokens.spaceXs),

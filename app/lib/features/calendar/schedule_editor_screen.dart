@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/widgets/centered_content.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
-import '../../core/layout.dart';
 import '../../core/l10n.dart';
+import '../../core/layout.dart';
 import '../../core/shift_palette.dart';
 import '../../core/widgets/app_icon.dart';
+import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_button.dart';
 import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_delete_button.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_field.dart';
+import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pressable.dart';
@@ -26,8 +29,6 @@ import '../../domain/schedule_template.dart';
 import '../../domain/shift_rotation.dart';
 import '../alarm/alarm_service.dart';
 import 'shift_color_picker.dart';
-import '../../core/clock.dart';
-import '../../core/app_sizes.dart';
 
 /// 排班方案编辑器。
 ///
@@ -336,7 +337,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
         actions: [
           IconButton(
             tooltip: L10n.saveAsTemplate,
-            icon: const Icon(Icons.bookmark_add_outlined),
+            icon: const Icon(AppIcons.saveAsTemplate),
             onPressed: _saving ? null : _saveAsTemplate,
           ),
         ],
@@ -428,7 +429,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppTokens.spaceXl),
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.check_outlined),
+                  icon: const Icon(AppIcons.confirm),
                   child: Text(L10n.saveAndReschedule),
                 ),
               ),
@@ -604,7 +605,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
                   horizontal: AppTokens.spaceSm, vertical: AppTokens.spaceMd),
               child: Row(
                 children: [
-                  AppIcon(Icons.today_outlined,
+                  AppIcon(AppIcons.today,
                       size: AppTokens.iconMd,
                       color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: AppTokens.spaceMd),
@@ -653,7 +654,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
             alignment: Alignment.centerLeft,
             child: FilledButton.icon(
               onPressed: _addClass,
-              icon: const Icon(Icons.add_outlined),
+              icon: const Icon(AppIcons.add),
               label: Text(L10n.addShiftClass),
             ),
           ),
@@ -820,7 +821,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
                     alignment: Alignment.centerLeft,
                     child: GlassActionButton(
                       variant: GlassActionVariant.secondary,
-                      icon: const AppIcon(Icons.add_outlined),
+                      icon: const AppIcon(AppIcons.add),
                       label: L10n.addAlarm,
                       onPressed: () => setState(() {
                         _classes[index] =
@@ -1211,7 +1212,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
                   ],
                 ),
               ),
-              AppIcon(Icons.access_time_outlined,
+              AppIcon(AppIcons.time,
                   size: AppTokens.iconMd, color: muted),
             ],
           ),
@@ -1294,7 +1295,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           horizontalTitleGap: AppTokens.gapIconText,
-          leading: AppIcon(Icons.add_circle_outline_outlined,
+          leading: AppIcon(AppIcons.addCircle,
               size: AppTokens.iconMd, color: Theme.of(context).colorScheme.primary),
           title: Text(L10n.monthlyAddSegment, style: AppTokens.rowPrimary),
           // 最后一段已经能开到 31 号时，再加一段就只能挤在 31 号那天 —— 收掉按钮
@@ -1543,7 +1544,8 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
         Text(L10n.cycleSection, style: AppTokens.titleStrong),
         const Spacer(),
         IconButton(
-          icon: const Icon(Icons.remove_circle_outline_outlined),
+          tooltip: L10n.decreaseCycleDays,
+          icon: const Icon(AppIcons.removeCircle),
           onPressed:
               _cycle.length > 1 ? () => _setCycleLength(_cycle.length - 1) : null,
         ),
@@ -1552,7 +1554,8 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
             // 14 档没有 w600，取最接近的 labelStrong —— +100 而非精确。
             style: AppTokens.labelStrong),
         IconButton(
-          icon: const Icon(Icons.add_circle_outline_outlined),
+          tooltip: L10n.increaseCycleDays,
+          icon: const Icon(AppIcons.addCircle),
           onPressed:
               _cycle.length < 60 ? () => _setCycleLength(_cycle.length + 1) : null,
         ),
@@ -1617,7 +1620,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           horizontalTitleGap: AppTokens.gapIconText,
-          leading: AppIcon(Icons.restart_alt,
+          leading: AppIcon(AppIcons.restart,
               size: AppTokens.iconMd, color: action),
           title: Text(
             _monthly ? L10n.evenCrewSegments : L10n.evenCrewStarts,
@@ -1776,8 +1779,8 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
                           ),
                         ),
                         Icon(_crewExpanded
-                            ? Icons.expand_less_outlined
-                            : Icons.expand_more_outlined),
+                            ? AppIcons.sectionCollapse
+                            : AppIcons.sectionExpand),
                       ],
                     ),
                     // 折叠时也要看得见「这里有名字，而且能改」——这一条正是
@@ -1830,13 +1833,15 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
                     style: AppTokens.labelStrong),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.remove_circle_outline_outlined),
+                  tooltip: L10n.decreaseTeams,
+                  icon: const Icon(AppIcons.removeCircle),
                   onPressed: _teamCount > 1
                       ? () => _setTeamCount(_teamCount - 1)
                       : null,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.add_circle_outline_outlined),
+                  tooltip: L10n.increaseTeams,
+                  icon: const Icon(AppIcons.addCircle),
                   onPressed: _teamCount < 8
                       ? () => _setTeamCount(_teamCount + 1)
                       : null,
@@ -1937,7 +1942,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
           if (_monthly)
             _crewValueRow(
               context,
-              icon: Icons.format_list_numbered,
+              icon: AppIcons.numberedList,
               label: L10n.crewSegmentStart(
                   (i < _teamSegOffsets.length ? _teamSegOffsets[i] : 0) + 1),
               rowKey: Key('crew-segment-row-$i'),
@@ -1946,7 +1951,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
           else
             _crewValueRow(
               context,
-              icon: Icons.event_outlined,
+              icon: AppIcons.cycleStart,
               label: L10n.crewCycleStart,
               value: L10n.yearMonthDay(_crewStartDate(i)),
               rowKey: Key('crew-start-row-$i'),
@@ -2242,7 +2247,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
       // 空白表（跟随法定节假日）没有班次与规则，存下来是一张空卡
       // （读回时也会被跳过），不如当场说清楚。
       showGlassSnack(context, L10n.templateNeedsPattern,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     // 控制器**不 dispose**：与待办弹窗（`schedule_screen.dart` 的 `_showAddDialog`）
@@ -2316,7 +2321,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
     ref.invalidate(savedTemplatesProvider);
     if (!mounted) return;
     showGlassSnack(context, L10n.templateSaved(name),
-        icon: Icons.bookmark_added_outlined);
+        icon: AppIcons.templateSaved);
   }
 
   void _addClass() {
@@ -2345,7 +2350,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
       showGlassSnack(
         context,
         L10n.deleteShiftClassInUse.replaceAll('{n}', '$used'),
-        icon: Icons.info_outline,
+        icon: AppIcons.info,
       );
       return;
     }

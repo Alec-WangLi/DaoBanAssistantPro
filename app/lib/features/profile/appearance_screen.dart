@@ -11,9 +11,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
-import '../../core/clock.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/glass_pressable.dart';
@@ -187,10 +188,10 @@ class AppearanceScreen extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 child: GlassPressable(
                   child: ListTile(
-                    leading: const Icon(Icons.park_outlined),
+                    leading: const Icon(AppIcons.christmasTree),
                     title: Text(L10n.supporterChristmasTitle),
                     subtitle: Text(christmasHint),
-                    trailing: const Icon(Icons.chevron_right_outlined),
+                    trailing: const Icon(AppIcons.chevronNext),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                           builder: (_) => const SupporterScreen()),

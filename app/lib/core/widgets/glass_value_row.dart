@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../design_tokens.dart';
 import 'glass_pressable.dart';
 
@@ -65,7 +66,7 @@ class GlassValueRow extends StatelessWidget {
       style: effectiveValueStyle,
     );
     final arrow = trailing ??
-        Icon(Icons.chevron_right_outlined,
+        Icon(AppIcons.chevronNext,
             size: AppTokens.iconSm, color: muted);
 
     return Semantics(

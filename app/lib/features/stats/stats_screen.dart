@@ -16,9 +16,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_motion.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
-import '../../core/app_motion.dart';
 import '../../core/glass/glass.dart';
 import '../../core/haptics.dart';
 import '../../core/l10n.dart';
@@ -310,7 +311,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     } catch (_) {
       if (!mounted) return;
       showGlassSnack(context, L10n.exportFailed,
-          icon: Icons.error_outline);
+          icon: AppIcons.error);
     }
   }
 
@@ -388,7 +389,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.percent,
+            icon: AppIcons.percent,
             title: L10n.statsComposition,
             iconColor: primary,
           ),
@@ -416,7 +417,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.event_note_outlined,
+            icon: AppIcons.todo,
             title: L10n.statsLeaveKinds,
             iconColor: AppTokens.chartLeave,
           ),
@@ -501,7 +502,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           Padding(
             padding: const EdgeInsets.only(top: AppTokens.spaceSm),
             child: StatsSectionHeader(
-              icon: Icons.calendar_month_outlined,
+              icon: AppIcons.calendar,
               title: L10n.statsByMonth,
               iconColor: Theme.of(context).colorScheme.primary,
             ),
@@ -536,7 +537,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             ),
                           ),
                           const SizedBox(width: AppTokens.spaceXs),
-                          AppIcon(Icons.chevron_right_outlined,
+                          AppIcon(AppIcons.chevronNext,
                               size: AppTokens.iconSm, color: muted),
                         ],
                       ),
@@ -578,7 +579,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.bar_chart_rounded,
+            icon: AppIcons.barChart,
             title: L10n.statsMonthlyHours,
             iconColor: Theme.of(context).colorScheme.primary,
             // 均值虚线的口径就写在这一行：只统计工时 > 0 的月份（空月不拉低均值）。
@@ -660,7 +661,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.donut_small,
+            icon: AppIcons.donut,
             title: L10n.statsBreakdown,
             iconColor: Theme.of(context).colorScheme.primary,
           ),
@@ -714,18 +715,18 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StatsSectionHeader(
-            icon: Icons.insights,
+            icon: AppIcons.insights,
             title: L10n.statsFacts,
             iconColor: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(height: AppTokens.spaceSm),
-          _factRow(context, Icons.celebration_outlined, L10n.statsHolidayWork,
+          _factRow(context, AppIcons.holiday, L10n.statsHolidayWork,
               L10n.statsDays(stats.holidayWorkDays)),
-          _factRow(context, Icons.nightlight_outlined, L10n.statsNightShifts,
+          _factRow(context, AppIcons.nightShift, L10n.statsNightShifts,
               L10n.statsDays(stats.nightShiftDays)),
-          _factRow(context, Icons.trending_up, L10n.statsLongestWork,
+          _factRow(context, AppIcons.trendUp, L10n.statsLongestWork,
               L10n.statsDays(stats.longestWorkStreak)),
-          _factRow(context, Icons.trending_down, L10n.statsLongestRest,
+          _factRow(context, AppIcons.trendDown, L10n.statsLongestRest,
               L10n.statsDays(stats.longestRestStreak)),
         ],
       ),
@@ -776,7 +777,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 child: Row(
                   key: const Key('stats-method-toggle'),
                   children: [
-                    AppIcon(Icons.info_outline,
+                    AppIcon(AppIcons.info,
                         size: AppTokens.iconSm, color: muted),
                     const SizedBox(width: AppTokens.gapIconText),
                     Expanded(
@@ -787,7 +788,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     AnimatedRotation(
                       turns: _showMethod ? 0.5 : 0,
                       duration: AppMotion.durFast,
-                      child: AppIcon(Icons.expand_more,
+                      child: AppIcon(AppIcons.expandMore,
                           size: AppTokens.iconSm, color: muted),
                     ),
                   ],

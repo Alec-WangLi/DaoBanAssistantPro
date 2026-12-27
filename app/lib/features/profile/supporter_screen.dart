@@ -8,19 +8,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
-import 'christmas_scene.dart';
 import '../../core/widgets/christmas_celebration.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/section_heading.dart';
+import '../../data/app_repository.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
-import '../../data/app_repository.dart';
 import '../salary/salary_screen.dart';
+import 'christmas_scene.dart';
 
 class SupporterScreen extends ConsumerWidget {
   const SupporterScreen({super.key});
@@ -56,8 +58,8 @@ class SupporterScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.mail_outline,
-                      size: AppTokens.iconLg * 2, color: primary),
+                  Icon(AppIcons.mail,
+                      size: AppSizes.iconXl, color: primary),
                   const SizedBox(height: AppTokens.spaceMd),
                   Text(L10n.supporterLetterTitle,
                       style: AppTokens.titleStrong),
@@ -78,7 +80,7 @@ class SupporterScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppTokens.spaceLg),
               child: Row(
                 children: [
-                  Icon(christmas ? Icons.park : Icons.ac_unit,
+                  Icon(christmas ? AppIcons.christmasTreeSolid : AppIcons.snowflake,
                       size: AppTokens.iconMd, color: primary),
                   const SizedBox(width: AppTokens.spaceMd),
                   Expanded(
@@ -123,7 +125,7 @@ class SupporterScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppTokens.spaceLg),
               child: Row(
                 children: [
-                  Icon(Icons.layers_outlined,
+                  Icon(AppIcons.layers,
                       size: AppTokens.iconMd, color: primary),
                   const SizedBox(width: AppTokens.spaceMd),
                   Expanded(
@@ -164,7 +166,7 @@ class SupporterScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppTokens.spaceLg),
               child: Row(
                 children: [
-                  Icon(Icons.receipt_long_outlined,
+                  Icon(AppIcons.receipt,
                       size: AppTokens.iconMd, color: primary),
                   const SizedBox(width: AppTokens.spaceMd),
                   Expanded(
@@ -201,11 +203,11 @@ class SupporterScreen extends ConsumerWidget {
                 child: GlassPressable(
                   child: ListTile(
                     key: const Key('supporter-salary-open'),
-                    leading: Icon(Icons.receipt_long_outlined,
+                    leading: Icon(AppIcons.receipt,
                         size: AppTokens.iconMd, color: primary),
                     title: Text(L10n.salaryOpen,
                         style: AppTokens.labelStrong),
-                    trailing: const Icon(Icons.chevron_right_outlined),
+                    trailing: const Icon(AppIcons.chevronNext),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                           builder: (_) => const SalaryScreen()),

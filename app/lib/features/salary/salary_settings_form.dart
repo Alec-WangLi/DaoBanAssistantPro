@@ -7,8 +7,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/clock.dart';
+import '../../core/app_icons.dart';
 
+import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -364,14 +365,14 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     for (final (v, label) in checks) {
       if (v == null) {
         showGlassSnack(context, L10n.salaryInvalidNumber(label),
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
         return;
       }
     }
     final payday = _parsePayday();
     if (payday == null && rel('payday')) {
       showGlassSnack(context, L10n.salaryInvalidNumber(L10n.salaryPaydayLabel),
-          icon: Icons.error_outline);
+          icon: AppIcons.error);
       return;
     }
     final dailyStd = dailyStdHours == null
@@ -433,12 +434,12 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
           .setSalaryConfigJson(jsonEncode(next.toJson()));
       if (!mounted) return;
       showGlassSnack(context, L10n.salarySaved,
-          icon: Icons.check_circle_outline);
+          icon: AppIcons.success);
       widget.onSaved();
     } catch (_) {
       if (!mounted) return;
       showGlassSnack(context, L10n.salarySaveFailed,
-          icon: Icons.error_outline);
+          icon: AppIcons.error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -533,7 +534,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
             GlassActionButton(
               key: const Key('salary-reverse-open'),
               label: L10n.salaryReverseTitle,
-              icon: const Icon(Icons.calculate_outlined),
+              icon: const Icon(AppIcons.calculate),
               onPressed: _openReverseSheet,
             ),
           ]),
@@ -617,7 +618,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
           key: const Key('salary-save-button'),
           variant: GlassActionVariant.primary,
           label: L10n.save,
-          icon: const Icon(Icons.check_outlined),
+          icon: const Icon(AppIcons.confirm),
           onPressed: _save,
         ),
         const SizedBox(height: AppTokens.spaceMd),
@@ -649,7 +650,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
           ),
         );
     if (!mounted) return;
-    showGlassSnack(context, L10n.salarySaved, icon: Icons.check_circle_outline);
+    showGlassSnack(context, L10n.salarySaved, icon: AppIcons.success);
   }
 
   Future<void> _deleteProcess(PieceProcess p) async {
@@ -709,6 +710,6 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       _applyConfig(fresh);
     });
     showGlassSnack(context, L10n.salaryResetDone,
-        icon: Icons.restore_outlined);
+        icon: AppIcons.reset);
   }
 }

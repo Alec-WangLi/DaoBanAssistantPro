@@ -4,8 +4,9 @@
 // 设置表单本体在 `salary_settings_form.dart`。
 import 'package:flutter/material.dart';
 
-import '../../core/design_tokens.dart';
+import '../../core/app_icons.dart';
 import '../../core/app_motion.dart';
+import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/app_icon.dart';
@@ -48,7 +49,7 @@ class _SalaryMethodCardState extends State<SalaryMethodCard> {
               child: Row(
                 key: const Key('salary-method-toggle'),
                 children: [
-                  AppIcon(Icons.info_outline,
+                  AppIcon(AppIcons.info,
                       size: AppTokens.iconSm, color: muted),
                   const SizedBox(width: AppTokens.gapIconText),
                   Expanded(
@@ -59,7 +60,7 @@ class _SalaryMethodCardState extends State<SalaryMethodCard> {
                   AnimatedRotation(
                     turns: _open ? 0.5 : 0,
                     duration: AppMotion.durFast,
-                    child: AppIcon(Icons.expand_more,
+                    child: AppIcon(AppIcons.expandMore,
                         size: AppTokens.iconSm, color: muted),
                   ),
                 ],

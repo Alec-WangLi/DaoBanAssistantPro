@@ -15,6 +15,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -43,7 +45,6 @@ import '../../domain/salary_config.dart'
 import '../../domain/salary_model.dart'
     show parseYuanToCents, salaryDayOverridesFromJson;
 import '../../state/app_settings.dart';
-import '../../core/app_sizes.dart';
 
 class SalaryAiBriefScreen extends ConsumerStatefulWidget {
   const SalaryAiBriefScreen({super.key, this.initialBrief, this.config});
@@ -273,7 +274,7 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
         _yuan('housingBase', L10n.salaryBriefFieldHousingBase, errors);
 
     if (errors.isNotEmpty) {
-      showGlassSnack(context, errors.first, icon: Icons.error_outline);
+      showGlassSnack(context, errors.first, icon: AppIcons.error);
       return;
     }
     final brief = SalaryAiBrief(
@@ -308,7 +309,7 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
       otherNotes: _ctrl['notes']!.text,
     );
     if (brief.isEmpty) {
-      showGlassSnack(context, L10n.salaryBriefEmpty, icon: Icons.info_outline);
+      showGlassSnack(context, L10n.salaryBriefEmpty, icon: AppIcons.info);
       return;
     }
     Haptics.commit();
@@ -470,7 +471,7 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lock_outline,
+                  Icon(AppIcons.lock,
                       size: AppTokens.iconSm, color: muted),
                   const SizedBox(width: AppTokens.spaceXs),
                   Expanded(
@@ -639,7 +640,7 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
               key: const Key('salary-brief-submit'),
               variant: GlassActionVariant.primary,
               label: L10n.salaryBriefSubmit,
-              icon: const Icon(Icons.description_outlined),
+              icon: const Icon(AppIcons.brief),
               onPressed: _submit,
             ),
           ],

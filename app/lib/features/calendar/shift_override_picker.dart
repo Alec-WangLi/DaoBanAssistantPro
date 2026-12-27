@@ -6,18 +6,19 @@
 // 圆点和一行时间，另外底部要挂一条「恢复轮转」。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/l10n.dart';
 import '../../core/layout.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_sheet_header.dart';
+import '../../core/widgets/glass_sheet_panel.dart';
 import '../../domain/shift_rotation.dart';
-import '../../core/app_sizes.dart';
 
 /// 选择层的结果：改成某个班次、恢复轮转，或「请假 / 加班」这两种日级动作。
 ///
@@ -315,7 +316,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTokens.labelSecondary),
                           trailing: identical(c, widget.currentClass)
-                              ? AppIcon(Icons.check,
+                              ? AppIcon(AppIcons.selected,
                                   size: AppTokens.iconMd,
                                   color: primary)
                               : null,
@@ -346,7 +347,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                   decoration: _noteDecoration(context, primary).copyWith(
                     hintText: L10n.shiftNoteHint,
                     counterText: '',
-                    prefixIcon: AppIcon(Icons.edit_note_outlined,
+                    prefixIcon: AppIcon(AppIcons.editNote,
                         size: AppTokens.iconMd,
                         color: AppTokens.inkMuted(context)),
                     labelText: L10n.shiftNoteLabel,
@@ -388,14 +389,14 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
               _extraAction(
                 context,
                 key: 'shift-override-leave',
-                icon: Icons.event_busy_outlined,
+                icon: AppIcons.rest,
                 label: L10n.leave,
                 choice: const ShiftOverrideChoice.leave(),
               ),
               _extraAction(
                 context,
                 key: 'shift-override-overtime',
-                icon: Icons.more_time_outlined,
+                icon: AppIcons.overtime,
                 label: L10n.overtime,
                 choice: const ShiftOverrideChoice.overtime(),
               ),
@@ -403,7 +404,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                 _extraAction(
                   context,
                   key: 'shift-override-piece',
-                  icon: Icons.inventory_2_outlined,
+                  icon: AppIcons.pieceWork,
                   label: L10n.salaryAddPiece,
                   choice: const ShiftOverrideChoice.piece(),
                 ),
@@ -411,7 +412,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                 _extraAction(
                   context,
                   key: 'shift-override-manual',
-                  icon: Icons.add_business_outlined,
+                  icon: AppIcons.manualShift,
                   label: widget.hasManualShift
                       ? L10n.manualShiftEdit
                       : L10n.manualShiftAdd,
@@ -425,7 +426,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                         horizontal: AppTokens.spaceMd),
                     minLeadingWidth: 12,
                     horizontalTitleGap: AppTokens.gapIconText,
-                    leading: AppIcon(Icons.restart_alt,
+                    leading: AppIcon(AppIcons.restart,
                         size: AppTokens.iconMd,
                         color: AppTokens.inkMuted(context)),
                     title: Text(L10n.restoreRotation,

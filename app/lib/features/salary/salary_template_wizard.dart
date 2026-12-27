@@ -14,6 +14,7 @@ import 'dart:convert' show jsonEncode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -131,7 +132,7 @@ class _SalaryTemplateWizardScreenState
     if (_step == 0) {
       if (!_canNextFirst) {
         showGlassSnack(context, L10n.salaryWizardNeedTemplate,
-            icon: Icons.info_outline);
+            icon: AppIcons.info);
         return;
       }
       setState(() => _step = 1);
@@ -147,7 +148,7 @@ class _SalaryTemplateWizardScreenState
           bonus == null ||
           socialBase == null) {
         showGlassSnack(context, L10n.salaryWizardInvalid,
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
         return;
       }
       // 与 `SalaryConfig.isConfigured` 对齐：月薪 / 综合 / 绩效都要有基本工资
@@ -155,7 +156,7 @@ class _SalaryTemplateWizardScreenState
       final hasAmount = _template == 'timed' ? hourly > 0 : basic > 0;
       if (!hasAmount) {
         showGlassSnack(context, L10n.salaryWizardFillOne,
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
         return;
       }
       setState(() => _step = 2);
@@ -195,7 +196,7 @@ class _SalaryTemplateWizardScreenState
         (overrideSocialBase && socialBase == null)) {
       if (reportErrors) {
         showGlassSnack(context, L10n.salaryWizardInvalid,
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
       }
       return null;
     }
@@ -225,13 +226,13 @@ class _SalaryTemplateWizardScreenState
           .setSalaryConfigJson(jsonEncode(draft.toJson()));
       if (!mounted) return;
       showGlassSnack(context, L10n.salaryWizardSaved,
-          icon: Icons.check_circle_outline);
+          icon: AppIcons.success);
       Navigator.of(context).pop(true);
     } catch (_) {
       // 存储失败静默提示并留在本页：向导里的选择还在，用户可重试（E13）。
       if (!mounted) return;
       showGlassSnack(context, L10n.salarySaveFailed,
-          icon: Icons.error_outline);
+          icon: AppIcons.error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -269,7 +270,7 @@ class _SalaryTemplateWizardScreenState
                 key: const Key('salary-wizard-next'),
                 variant: GlassActionVariant.primary,
                 label: L10n.salaryWizardNext,
-                icon: const Icon(Icons.arrow_forward_outlined),
+                icon: const Icon(AppIcons.arrowForward),
                 onPressed: _canNextFirst ? _next : null,
               )
             else if (_step == 1)
@@ -277,7 +278,7 @@ class _SalaryTemplateWizardScreenState
                 key: const Key('salary-wizard-next'),
                 variant: GlassActionVariant.primary,
                 label: L10n.salaryWizardNext,
-                icon: const Icon(Icons.arrow_forward_outlined),
+                icon: const Icon(AppIcons.arrowForward),
                 onPressed: _next,
               )
             else
@@ -285,7 +286,7 @@ class _SalaryTemplateWizardScreenState
                 key: const Key('salary-wizard-save'),
                 variant: GlassActionVariant.primary,
                 label: L10n.salaryWizardSave,
-                icon: const Icon(Icons.check_outlined),
+                icon: const Icon(AppIcons.confirm),
                 onPressed: _saving ? null : _save,
               ),
             const SizedBox(height: AppTokens.spaceMd),
@@ -325,8 +326,8 @@ class _SalaryTemplateWizardScreenState
               children: [
                 Icon(
                   _template == id
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
+                      ? AppIcons.radioChecked
+                      : AppIcons.radioUnchecked,
                   size: AppTokens.iconMd,
                   color: _template == id ? primary : muted,
                 ),
@@ -388,8 +389,8 @@ class _SalaryTemplateWizardScreenState
               children: [
                 Icon(
                   _approved
-                      ? Icons.check_box_outlined
-                      : Icons.check_box_outline_blank,
+                      ? AppIcons.checkBoxChecked
+                      : AppIcons.checkBoxUnchecked,
                   size: AppTokens.iconMd,
                   color: _approved ? primary : muted,
                 ),

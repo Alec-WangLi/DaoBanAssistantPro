@@ -5,6 +5,7 @@
 // 闹钟页那颗按天开关写回这一条记录的 alarmEnabled。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/hex_color.dart';
 import '../../core/l10n.dart';
@@ -82,7 +83,7 @@ class _ManualShiftDialogState extends State<_ManualShiftDialog> {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       showGlassSnack(context, L10n.manualShiftNeedsName,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     final abbr = _abbrCtrl.text.trim();
@@ -381,7 +382,7 @@ class _ManualTimeChip extends StatelessWidget {
                   ],
                 ),
               ),
-              AppIcon(Icons.access_time_outlined,
+              AppIcon(AppIcons.time,
                   size: AppTokens.iconMd, color: muted),
             ],
           ),

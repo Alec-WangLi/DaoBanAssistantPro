@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -158,12 +159,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
                 decoration: glassInputDecoration(context, isDense: true)
                     .copyWith(
                   hintText: L10n.logSearchHint,
-                  prefixIcon: AppIcon(Icons.search,
+                  prefixIcon: AppIcon(AppIcons.search,
                       size: AppTokens.iconMd, color: muted),
                   suffixIcon: _queryCtrl.text.isEmpty
                       ? null
                       : IconButton(
-                          icon: AppIcon(Icons.close,
+                          tooltip: L10n.clear,
+                          icon: AppIcon(AppIcons.clear,
                               size: AppTokens.iconMd, color: muted),
                           onPressed: () {
                             _queryCtrl.clear();
@@ -245,7 +247,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _shown));
     if (!mounted) return;
-    showGlassSnack(context, L10n.logCopied, icon: Icons.content_copy_outlined);
+    showGlassSnack(context, L10n.logCopied, icon: AppIcons.contentCopy);
   }
 
   Future<void> _export() async {
@@ -272,7 +274,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       if (!mounted) return;
       if (saved != null) {
         showGlassSnack(context, L10n.logExported,
-            icon: Icons.file_download_outlined);
+            icon: AppIcons.download);
       }
     } catch (e) {
       if (mounted) showGlassSnack(context, '${L10n.logExportFailed}$e');

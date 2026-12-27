@@ -8,8 +8,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
+import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_dialog.dart';
@@ -21,7 +23,6 @@ import '../../core/widgets/glass_snackbar.dart';
 import '../../core/widgets/glass_switch.dart';
 import '../../core/widgets/glass_value_row.dart';
 import '../../core/widgets/section_heading.dart';
-import '../../core/glass/glass.dart';
 import '../../data/app_repository.dart';
 import '../../domain/shift_rotation.dart';
 import '../alarm/alarm_service.dart';
@@ -78,7 +79,7 @@ class OverlaySchedulesSection extends ConsumerWidget {
                   child: GlassActionButton(
                     key: const Key('overlay-add-button'),
                     variant: GlassActionVariant.secondary,
-                    icon: const Icon(Icons.add_outlined),
+                    icon: const Icon(AppIcons.add),
                     label: L10n.overlayAdd,
                     onPressed: () => _showOverlayEditor(context, ref),
                   ),
@@ -152,7 +153,7 @@ class _OverlayRow extends ConsumerWidget {
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               iconSize: AppTokens.iconSm,
               onPressed: canMoveUp ? () => onMove(-1) : null,
-              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+              icon: const Icon(AppIcons.chevronUp),
             ),
             IconButton(
               key: Key('overlay-down-${row.id}'),
@@ -161,7 +162,7 @@ class _OverlayRow extends ConsumerWidget {
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               iconSize: AppTokens.iconSm,
               onPressed: canMoveDown ? () => onMove(1) : null,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              icon: const Icon(AppIcons.chevronDown),
             ),
           ],
         );
@@ -299,7 +300,7 @@ Future<void> _showOverlayEditor(
   if (!context.mounted) return;
   if (schedules.isEmpty) {
     showGlassSnack(context, L10n.overlayNoSchedules,
-        icon: Icons.info_outline);
+        icon: AppIcons.info);
     return;
   }
 
@@ -322,7 +323,7 @@ Future<void> _showOverlayEditor(
     });
   if (options.isEmpty) {
     showGlassSnack(context, L10n.overlayLimitReached,
-        icon: Icons.info_outline);
+        icon: AppIcons.info);
     return;
   }
 
@@ -426,7 +427,7 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
         _endDate != null &&
         dayNumber(_endDate!) < dayNumber(_startDate!)) {
       showGlassSnack(context, L10n.overlayRangeInvalid,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     final label = _labelCtrl.text.trim();
@@ -457,7 +458,7 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
             : e.message == 'overlay_schedule_missing'
                 ? L10n.overlayNoSchedules
                 : L10n.overlayLimitReached;
-        showGlassSnack(context, msg, icon: Icons.info_outline);
+        showGlassSnack(context, msg, icon: AppIcons.info);
       }
       return;
     }
@@ -525,8 +526,9 @@ class _OverlayEditorDialogState extends State<_OverlayEditorDialog> {
                 ? null
                 : IconButton(
                     key: const Key('overlay-color-clear'),
+                    tooltip: L10n.clearColor,
                     onPressed: () => setState(() => _color = null),
-                    icon: const Icon(Icons.close_outlined),
+                    icon: const Icon(AppIcons.close),
                     iconSize: AppTokens.iconSm,
                     color: AppTokens.inkMuted(context),
                   ),
@@ -602,7 +604,8 @@ Widget _overlayDateRow(
         ? null
         : IconButton(
             onPressed: () => onChanged(null),
-            icon: const Icon(Icons.close_outlined),
+            tooltip: L10n.clearDate,
+            icon: const Icon(AppIcons.close),
             iconSize: AppTokens.iconSm,
             color: muted,
           ),

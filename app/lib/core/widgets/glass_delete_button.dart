@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../design_tokens.dart';
 import '../l10n.dart';
 import 'app_icon.dart';
@@ -58,7 +59,7 @@ class GlassDeleteButton extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip ?? L10n.delete,
         onPressed: onPressed,
-        icon: const AppIcon(Icons.delete_outlined),
+        icon: const AppIcon(AppIcons.delete),
         color: AppTokens.danger,
       ),
     );
@@ -103,7 +104,7 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
           width: 36, // design-tokens-ignore: 删除钮视觉尺寸 36，不是节奏间距
           height: 36, // design-tokens-ignore: 删除钮视觉尺寸 36，不是节奏间距
           child: AppIcon(
-            Icons.delete_outlined,
+            AppIcons.delete,
             size: AppTokens.iconMd,
             color: _pressed ? AppTokens.danger : muted,
           ),

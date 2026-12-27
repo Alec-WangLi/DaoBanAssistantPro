@@ -8,9 +8,11 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/app_info.dart';
-import '../../core/feedback_links.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
+import '../../core/feedback_links.dart';
 import '../../core/glass/glass.dart';
 import '../../core/holiday_sync.dart';
 import '../../core/l10n.dart';
@@ -82,8 +84,8 @@ class AboutScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppTokens.radiusL),
             ),
             child: Icon(
-              Icons.calendar_month_rounded,
-              size: AppTokens.iconLg * 2,
+              AppIcons.calendar,
+              size: AppSizes.iconXl,
               color: AppTokens.onSolid(solid),
             ),
           ),
@@ -123,7 +125,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-license'),
-            icon: Icons.code_outlined,
+            icon: AppIcons.license,
             title: L10n.aboutLicense,
             subtitle: L10n.aboutLicenseValue,
             onTap: () => _open(context, UpdateChecker.licenseUrl),
@@ -132,7 +134,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-website'),
-            icon: Icons.public_outlined,
+            icon: AppIcons.website,
             title: L10n.aboutWebsite,
             subtitle: UpdateChecker.siteBase,
             onTap: () => _open(context, UpdateChecker.siteBase),
@@ -141,7 +143,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-repo'),
-            icon: Icons.source_outlined,
+            icon: AppIcons.repository,
             title: L10n.aboutRepository,
             subtitle: UpdateChecker.repoUrl,
             onTap: () => _open(context, UpdateChecker.repoUrl),
@@ -150,7 +152,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-issues'),
-            icon: Icons.bug_report_outlined,
+            icon: AppIcons.bugReport,
             title: L10n.aboutIssues,
             subtitle: L10n.aboutIssuesValue,
             onTap: () => _open(context, UpdateChecker.issuesUrl),
@@ -161,7 +163,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-coolapk'),
-            icon: Icons.forum_outlined,
+            icon: AppIcons.community,
             title: L10n.aboutCoolapk,
             subtitle: L10n.aboutCoolapkValue,
             onTap: () => _openFeedback(context, FeedbackLinks.coolapk),
@@ -170,7 +172,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-xiaohongshu'),
-            icon: Icons.photo_library_outlined,
+            icon: AppIcons.xiaohongshu,
             title: L10n.aboutXiaohongshu,
             subtitle: L10n.aboutXiaohongshuValue,
             onTap: () => _openFeedback(context, FeedbackLinks.xiaohongshu),
@@ -183,7 +185,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-changelog'),
-            icon: Icons.new_releases_outlined,
+            icon: AppIcons.changelog,
             title: L10n.changelog,
             subtitle: L10n.changelogSubtitle,
             onTap: () => showChangelogDialog(context),
@@ -192,7 +194,7 @@ class AboutScreen extends StatelessWidget {
           _aboutRow(
             context: context,
             key: const Key('about-row-log'),
-            icon: Icons.notes_outlined,
+            icon: AppIcons.log,
             title: L10n.viewLog,
             subtitle: L10n.viewLogSubtitle,
             onTap: () => Navigator.of(context).push(
@@ -227,7 +229,7 @@ class AboutScreen extends StatelessWidget {
           children: [
             const Padding(
               padding: EdgeInsets.only(top: AppTokens.gapHair),
-              child: Icon(Icons.person_outline, size: AppTokens.iconLg),
+              child: Icon(AppIcons.person, size: AppTokens.iconLg),
             ),
             const SizedBox(width: AppTokens.spaceLg),
             Expanded(
@@ -259,7 +261,7 @@ class AboutScreen extends StatelessWidget {
   Future<void> _open(BuildContext context, String url) async {
     final ok = await AlarmService.openUrl(url);
     if (ok || !context.mounted) return;
-    showGlassSnack(context, L10n.aboutOpenFailed, icon: Icons.error_outline);
+    showGlassSnack(context, L10n.aboutOpenFailed, icon: AppIcons.error);
   }
 
   /// 按顺序试 App scheme → 网页；原生 `openUrl` 在没有匹配应用时返回 false。
@@ -270,7 +272,7 @@ class AboutScreen extends StatelessWidget {
     }
     if (!context.mounted) return;
     showGlassSnack(context, L10n.aboutFeedbackOpenFailed,
-        icon: Icons.error_outline);
+        icon: AppIcons.error);
   }
 }
 
@@ -323,7 +325,7 @@ Widget _aboutRow({
             ),
             if (chevron) ...[
               const SizedBox(width: AppTokens.spaceSm),
-              const Icon(Icons.chevron_right_outlined),
+              const Icon(AppIcons.chevronNext),
             ],
           ],
         ),
@@ -369,13 +371,13 @@ class _HolidayDataRowState extends State<_HolidayDataRow> {
     switch (result) {
       case HolidayRefreshResult.updated:
         showGlassSnack(context, L10n.holidayDataUpdated,
-            icon: Icons.check_circle_outlined, iconColor: AppTokens.success);
+            icon: AppIcons.success, iconColor: AppTokens.success);
       case HolidayRefreshResult.unchanged:
         showGlassSnack(context, L10n.holidayDataAlreadyNewest,
-            icon: Icons.check_circle_outlined, iconColor: AppTokens.success);
+            icon: AppIcons.success, iconColor: AppTokens.success);
       case HolidayRefreshResult.failed:
         showGlassSnack(context, L10n.holidayDataFailed,
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
     }
   }
 
@@ -384,7 +386,7 @@ class _HolidayDataRowState extends State<_HolidayDataRow> {
     return _aboutRow(
       key: const Key('about-row-holidays'),
       context: context,
-      icon: Icons.refresh,
+      icon: AppIcons.refresh,
       title: L10n.holidayDataTitle,
       subtitle: _subtitle,
       onTap: _refresh,

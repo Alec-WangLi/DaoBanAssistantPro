@@ -14,17 +14,18 @@
 // `.minutes(n)` = 每天 n 分钟；`.clear()` = 清除已有记录。
 import 'package:flutter/material.dart';
 
+import '../../core/app_icons.dart';
 import '../../core/design_tokens.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_action_button.dart';
 import '../../core/widgets/glass_choice_chip.dart';
 import '../../core/widgets/glass_dialog.dart';
-import '../../core/widgets/glass_sheet_panel.dart';
 import '../../core/widgets/glass_field.dart';
 import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_sheet_header.dart';
+import '../../core/widgets/glass_sheet_panel.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/shift_rotation.dart';
 
@@ -362,7 +363,7 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
                           children: [
                             GlassPill(
                               onTap: () => _step(-30),
-                              child: const AppIcon(Icons.remove_outlined),
+                              child: const AppIcon(AppIcons.remove),
                             ),
                             Expanded(
                               child: Center(
@@ -379,7 +380,7 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
                             ),
                             GlassPill(
                               onTap: () => _step(30),
-                              child: const AppIcon(Icons.add_outlined),
+                              child: const AppIcon(AppIcons.add),
                             ),
                           ],
                         ),

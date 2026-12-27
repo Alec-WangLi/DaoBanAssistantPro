@@ -28,6 +28,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiftassistantpro/core/app_icons.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
 import 'package:shiftassistantpro/features/home/glass_nav_bar.dart';
@@ -54,10 +55,10 @@ void main() {
           child: GlassNavBar(
             controller: controller,
             items: const <(IconData, String)>[
-              (Icons.calendar_month_outlined, '日历'),
-              (Icons.alarm_outlined, '闹钟'),
-              (Icons.check_circle_outline, '待办'),
-              (Icons.person_outline, '我的'),
+              (AppIcons.calendar, '日历'),
+              (AppIcons.alarm, '闹钟'),
+              (AppIcons.success, '待办'),
+              (AppIcons.person, '我的'),
             ],
           ),
         ),

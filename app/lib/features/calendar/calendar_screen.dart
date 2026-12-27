@@ -3,16 +3,17 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_motion.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
-import '../../core/app_motion.dart';
 import '../../core/frame_notifier.dart';
-import '../../core/haptics.dart';
-import '../../core/holiday_sync.dart';
 import '../../core/glass/glass.dart';
 import '../../core/glass/liquid_lens.dart';
-import '../../core/layout.dart';
+import '../../core/haptics.dart';
+import '../../core/holiday_sync.dart';
 import '../../core/l10n.dart';
+import '../../core/layout.dart';
 import '../../core/theme/animated_background.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_choice_chip.dart';
@@ -34,17 +35,17 @@ import '../../domain/shift_stats.dart';
 import '../../state/app_settings.dart';
 import '../alarm/alarm_service.dart';
 import '../salary/salary_sheets.dart';
+import '../stats/stats_screen.dart';
 import '../widget/widget_service.dart';
-import 'info_card_metrics.dart';
 import 'calendar_lane_view.dart';
 import 'calendar_lens.dart';
-import 'lens_warp_scope.dart';
 import 'calendar_range_band.dart';
+import 'day_extra_sheet.dart';
+import 'info_card_metrics.dart';
+import 'lens_warp_scope.dart';
+import 'manual_shift_dialog.dart';
 import 'range_band.dart';
 import 'shift_override_picker.dart';
-import 'day_extra_sheet.dart';
-import 'manual_shift_dialog.dart';
-import '../stats/stats_screen.dart';
 
 /// 月历主界面：简约灰白背景 + 磨砂卡片日期格 + 农历 + 可拖拽玻璃选择块 + 底部信息卡。
 /// 一行文字在给定样式与缩放下的**自然行高**。
@@ -1114,7 +1115,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           children: [
             Row(
               children: [
-                _circleIcon(context, Icons.chevron_left_outlined, L10n.prevMonth,
+                _circleIcon(context, AppIcons.chevronPrevious, L10n.prevMonth,
                     _prev, size: narrowSide),
                 const SizedBox(width: narrowGap),
                 Expanded(
@@ -1140,7 +1141,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                   ),
                 ),
                 const SizedBox(width: narrowGap),
-                _circleIcon(context, Icons.chevron_right_outlined, L10n.nextMonth,
+                _circleIcon(context, AppIcons.chevronNext, L10n.nextMonth,
                     _next, size: narrowSide),
               ],
             ),
@@ -1150,7 +1151,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 const Spacer(),
                 // 统计入口与「今天」同一组、靠右：两行档里它原来孤零零挂在
                 // 最左边，读起来像另一个月历控件（v0.13.17 用户反馈）。
-                _circleIcon(context, Icons.pie_chart_outline, L10n.statistics,
+                _circleIcon(context, AppIcons.chartPie, L10n.statistics,
                     _openStats, size: narrowSide),
                 const SizedBox(width: narrowGap),
                 GlassPill(
@@ -1159,7 +1160,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                   height: narrowSide,
                   // 窄档连年月都要省着放，「今天」只留图标（整屏的窄档同样如此）。
                   child: const AppIcon(
-                    Icons.today_outlined,
+                    AppIcons.today,
                     size: AppTokens.iconMd,
                     color: Colors.white,
                   ),
@@ -1228,16 +1229,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
         children: [
           _circleIcon(
-              context, Icons.chevron_left_outlined, L10n.prevMonth, _prev),
+              context, AppIcons.chevronPrevious, L10n.prevMonth, _prev),
           const SizedBox(width: AppTokens.gapIconText),
           if (wide) monthPillWithCharm else Expanded(child: monthPillWithCharm),
           const SizedBox(width: AppTokens.gapIconText),
           _circleIcon(
-              context, Icons.chevron_right_outlined, L10n.nextMonth, _next),
+              context, AppIcons.chevronNext, L10n.nextMonth, _next),
           const SizedBox(width: AppTokens.gapIconText),
           // 统计入口：纯图标圆形钮（省宽，保证年月完整显示）。
           // 图标用饼图而不是 insights —— 它与旁边两颗翻月箭头太像了（v0.13.17）。
-          _circleIcon(context, Icons.pie_chart_outline, L10n.statistics,
+          _circleIcon(context, AppIcons.chartPie, L10n.statistics,
               _openStats),
           const SizedBox(width: AppTokens.gapIconText),
           GlassPill(
@@ -1249,7 +1250,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 const AppIcon(
-                  Icons.today_outlined,
+                  AppIcons.today,
                   size: AppTokens.iconMd,
                   color: Colors.white,
                 ),
@@ -1382,7 +1383,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       await AlarmService.replanAfterScheduleChange(repo);
       if (!mounted) return;
       showGlassSnack(context, L10n.manualShiftDeleted,
-          icon: Icons.check_circle_outline);
+          icon: AppIcons.success);
       return;
     }
     final shift = result.shift;
@@ -1392,7 +1393,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     await AlarmService.replanAfterScheduleChange(repo);
     if (!mounted) return;
     showGlassSnack(context, L10n.manualShiftSaved(shift.name),
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   /// 弹「调整班次」选择层，把 [from]..[to] 这段日子改掉（或恢复轮转）。
@@ -1447,14 +1448,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         if (!o.activeOn(d)) {
           if (mounted) {
             showGlassSnack(context, L10n.overlayNotActiveRange,
-                icon: Icons.info_outline);
+                icon: AppIcons.info);
           }
           return;
         }
         if (chain.scheduleIdOn(d) == o.scheduleId) {
           if (mounted) {
             showGlassSnack(context, L10n.overlaySameAsPrimary,
-                icon: Icons.info_outline);
+                icon: AppIcons.info);
           }
           return;
         }
@@ -1494,7 +1495,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             showGlassSnack(
               context,
               L10n.spansTwoSchedules(here?.name ?? '', L10n.monthDay(days[i])),
-              icon: Icons.info_outline,
+              icon: AppIcons.info,
             );
           }
           return;
@@ -1569,7 +1570,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       Haptics.commit();
       if (!mounted) return;
       showGlassSnack(context, L10n.noteSaved,
-          icon: Icons.check_circle_outline);
+          icon: AppIcons.success);
       return;
     }
 
@@ -1641,7 +1642,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     if (!mounted) return;
     if (processes.isEmpty) {
       showGlassSnack(context, L10n.salaryProcessEmpty,
-          icon: Icons.info_outline);
+          icon: AppIcons.info);
       return;
     }
     final res = await showSalaryPieceSheet(
@@ -1662,7 +1663,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     Haptics.commit();
     if (!mounted) return;
     showGlassSnack(context, L10n.salaryRecordSaved,
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   /// 写某段日子的请假 / 加班记录（按方案存）。
@@ -2647,7 +2648,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(Icons.event_note_outlined,
+          AppIcon(AppIcons.todo,
               size: AppTokens.iconSm, color: ink),
           const SizedBox(width: AppTokens.gapIconText),
           Text(L10n.todoCount(count),
@@ -2686,7 +2687,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(Icons.celebration_outlined, size: AppTokens.iconSm, color: ink),
+          AppIcon(AppIcons.holiday, size: AppTokens.iconSm, color: ink),
           const SizedBox(width: AppTokens.gapIconText),
           Flexible(
             child: Text.rich(
@@ -2949,7 +2950,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             if (canAdjust)
               Padding(
                 padding: const EdgeInsets.only(left: AppTokens.spaceSm),
-                child: AppIcon(Icons.chevron_right_outlined,
+                child: AppIcon(AppIcons.chevronNext,
                     key: isFirst
                         ? const Key('info-card-shift-chevron')
                         : Key('info-card-shift-chevron$suffix'),
@@ -3193,7 +3194,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                             padding: const EdgeInsets.only(
                                 left: AppTokens.gapIconText,
                                 top: AppTokens.padChipV),
-                            child: AppIcon(Icons.chevron_right_outlined,
+                            child: AppIcon(AppIcons.chevronNext,
                                 key: const Key('compact-shift-chevron'),
                                 size: AppTokens.iconSm,
                                 color: muted),
@@ -3265,7 +3266,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                                     left: AppTokens.gapIconText,
                                     top: AppTokens.padChipV),
                                 child: AppIcon(
-                                    Icons.chevron_right_outlined,
+                                    AppIcons.chevronNext,
                                     size: AppTokens.iconSm,
                                     color: muted),
                               ),

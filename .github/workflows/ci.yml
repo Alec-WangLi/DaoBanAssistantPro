@@ -104,7 +104,8 @@ env:
   # 2026-12-25：年假审查修复 —— +1（calendar_day_extra_test 多选含休班日区间整链路 UI 级用例）→ 2088。
   # 2026-12-25：复审 nit —— +1（annual_leave_day_test 8h 年假 + 8h 事假混合明细中英文案）→ 2089。
   # 2026-12-28：UI 标准化批次 2 —— +11（design_tokens_test +4、ui_literals_guard_test 3、color_contrast_pairs_test 5）→ 2100。
-  EXPECTED_TESTS: '2100'
+  # 2026-12-28：UI 标准化批次 3 —— +6（app_icon_guard_test 新文件）→ 2106。
+  EXPECTED_TESTS: '2106'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key
