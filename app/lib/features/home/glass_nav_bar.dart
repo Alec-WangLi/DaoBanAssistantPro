@@ -589,8 +589,13 @@ class _GlassNavBarState extends State<GlassNavBar>
     return Row(
       children: List.generate(items.length, (i) {
         final selected = i == selectedIndex;
-        final Widget cell = Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        final Widget cell = Center(
+          // D13 字号上限 1.5× 时「图标 + 文字」高过胶囊内高（64−12=52）：按 D12「宁缩不折」
+          // 整格等比缩小到装得下；1.0× 时原尺寸装得下，FittedBox 不改变任何像素。
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             // 导航项图标：常规态归 iconLg（规格 §3.6，出图对比：24 在 64dp
             // 胶囊里站得住、20 偏小）。矮屏 52dp 胶囊的竖向预算更小，回落到
@@ -620,6 +625,8 @@ class _GlassNavBarState extends State<GlassNavBar>
               ),
             ),
             ],
+          ),
+          ),
         );
         final double? itemW = lensItemW;
         if (itemW == null) return Expanded(child: cell);

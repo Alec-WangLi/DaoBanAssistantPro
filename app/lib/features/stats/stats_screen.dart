@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/app_motion.dart';
+import '../../core/app_sizes.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
@@ -771,9 +772,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _showMethod = !_showMethod),
-              // 整行补到 44 的命中区（D15）—— 从前只有一行字高，点起来偏窄。
+              // 整行补到 48 的命中区（D15）—— 从前只有一行字高，点起来偏窄。
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
+                constraints: const BoxConstraints(
+                    minHeight: AppSizes.tapTargetMin),
                 child: Row(
                   key: const Key('stats-method-toggle'),
                   children: [

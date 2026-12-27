@@ -691,7 +691,6 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
           // 「拨过去是休息还是启用」。与闹钟页、我的页的选择器同款手感。
           GlassSegment(
             count: 2,
-            height: 38,
             selectedIndex: c.isRest ? 1 : 0,
             onSelected: (i) => _setRest(index, i == 1),
             itemBuilder: (i, selected) => Center(
@@ -998,7 +997,6 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
             child: GlassSegment(
               key: Key('shift-alarm-anchor-$index-$k'),
               count: 3,
-              height: 34,
               selectedIndex: alarm.anchor.index,
               onSelected: (i) => setState(() {
                 final next = ShiftAlarmAnchor.values[i];

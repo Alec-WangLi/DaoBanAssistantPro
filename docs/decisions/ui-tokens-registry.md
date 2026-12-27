@@ -188,10 +188,11 @@
 | `AppMotion` | `durSnackShort` / `durSnackLong` | 2s / 5s | 提示条停留（`glass_snackbar.dart`） | 已落地 |
 | `AppMotion` | `durAmbientCycle` | 26s | 流动背景循环周期（`animated_background.dart`） | 已落地 |
 | `AppMotion` | `durFast/Med/Slow/RingEnter/GlassIn/GlassOut/SceneLight/Celebration`、`qSpring`、`pressScale`、`pillGrow`、`lens*` 33 个（含 `lensLiftRatio`/`lensRimRefCapsuleH`/`lensEdgeFade`/`lensMaxStep`/`lensHoldDelay`） | 原值 | 从 `AppTokens` 原值原注释搬入；引用已全仓改 `AppMotion.*` | 已落地 |
-| `AppSizes` | `tapTargetMin` | 48 | 命中区下限（D15）；本批只定义，换用在批次 4 | 已定义 |
+| `AppSizes` | `tapTargetMin` | 48 | 命中区下限（D15）；4b 起 `HitTarget` 不占布局地用于共享件可点入口（含语义矩形） | 已落地 |
 | `AppSizes` | `iconXl` | 48 | 大图标（收编 4 处 `iconLg * 2`），批次 3 已换用 | 已落地 |
 | `AppSizes` | `sizePillCompact` / `sizePill` / `sizePillTall` | 36 / 40 / 44 | GlassPill 紧凑入口（6 处）/ 默认 / 高胶囊（3 处） | 已落地（同值） |
-| `AppSizes` | `sizeSegment` | 44 | GlassSegment 默认；38/34/40 特例不动（批次 4 并回） | 已落地（同值） |
+| `AppSizes` | `sizeSegment` | 44 | GlassSegment 默认；4b 起 38/34/40 特例已并回 | 已落地 |
+| `AppSizes` | `fontScaleMax` | 1.5 | D13 字号/图标总倍率上限（4b） | 已落地 |
 | `AppSizes` | `sizeButton` / `sizeButtonCompact` | 56 / 48 | GlassButton 默认 / 编辑页保存胶囊 | 已落地（同值） |
 | `AppSizes` | `sizeActionBar` | 56 | 操作条（闹钟 / 排班管理） | 已落地（同值） |
 | `AppSizes` | `sizeNavCapsule` / `sizeNavCapsuleShort` | 64 / 52 | 底栏胶囊（常规 / 短屏） | 已落地（同值） |

@@ -67,20 +67,20 @@
 ### D12. 正文禁截断；单行溢出只许 ellipsis
 - **原文已搬**（2026-12-28）：`docs/decisions/ui-rules.md` 末尾；守门见 `README.md` §4。
 
-### D13. 字号 = 系统字号 × App 字号档，带统一上限
-- **原则**：字号 = **系统 textScaler × App 字号档**（0.9/1.0/1.1/1.2），总倍率夹到统一上限 **1.5×**（草案，批次 4 实测校准）；图标同比例缩放；最坏情况由 D12 矩阵兜。
-- **落到哪**：`app.dart` 根部 `textScaler`（当前 `TextScaler.linear(fontSize.scale)` 整层替换；目标态批次 4 改为系统 × App 档并夹上限）+ `state/app_settings.dart` + `features/profile/appearance_screen.dart`。
-- **谁守门**：`app_font_size_test`（档位 / 根部 / 系统 2.0 不变——目标态改为夹上限）+ D12 矩阵——**机器拦**（批次 4 改测试）。
-- **例外与豁免**：小组件（RemoteViews）由原生侧定字号，不在本条。
-- **反模式**：某处「顺手尊重系统字号」却没走统一公式；总倍率无上限。
+### D13. 字号 = min(1.5, 系统字号 × App 档)
+- **原则（已落地 4b）**：`min(1.5, 系统倍率 × App 档)`，档 0.9/1.0/1.1/1.2，不设下限；图标同比例（`applyTextScaling`）；`gapIconText` 不随缩放；最坏 320×最大字号由 D12 矩阵兜。
+- **落到哪**：`app_sizes.dart` `fontScaleMax`、`app_settings.dart` `effectiveScale`、`app.dart` builder（`textScalerOf(14)/14`）、`visual_harness.dart`。
+- **谁守门**：`test/app_font_size_test.dart` + `app_icon_test`（1.0→20、1.5→30）——**机器拦**。
+- **例外与豁免**：小组件（RemoteViews）由原生侧定字号；底栏每格 `FittedBox` 兜 1.5× 溢出。
+- **反模式**：某处自己乘 `fontSize.scale` 绕开公式；总倍率无上限。
 
 ### D14. 24 小时制写死，`1440` 显示 `24:00`
 - **原文已搬**（2026-12-28）：`docs/decisions/ui-rules.md` 末尾；守门见 `README.md` §4。
 
 ### D15. 命中区 48dp，视觉尺寸与命中区分离
-- **原则**：可点元素有效命中区 ≥ 48×48dp（Android 标准；旧值 44dp 作废）；视觉可比 48 小（`Padding`/`Transform` 撑），不许为命中区放大视觉，不许命中区重叠。
-- **落到哪**：`core/widgets/glass_choice_chip.dart:44`、`core/widgets/glass_step_button.dart:41-47`、`core/widgets/glass_segment.dart:38`；桌面整月 ‹ › 与「今天」≥48dp（`widget_month_card.xml`）。**目标态，批次 4**：`tapTargetMin = 48` + 逐处撑到 48。
-- **谁守门**：`press_feedback_guard_test` 等；`widget_beauty_a11y_guard_test`——**半机器**（当前断言 44dp，批次 4 改 48）。
+- **原则**：可点元素有效命中区 ≥ 48×48dp（旧值 44 作废）；视觉可比 48 小（`HitTarget` 不占布局扩命中，整行 `minHeight` 撑），不许为命中区放大视觉或撑高布局，不许命中区重叠。
+- **落到哪（已落地 4b）**：`tapTargetMin 48`；`hit_target.dart`（RenderProxyBox：尺寸=child、命中扩 48，`semanticBounds`=命中矩形并合并子语义）套在 `glass_choice_chip.dart`（32）、`glass_pill.dart` 可点入口（含 `glass_step_button.dart`，36/40/44）、`glass_segment.dart` 两档（44）、`glass_action_button.dart`（small 档 44）；`salary_widgets.dart` / `stats_screen.dart` 法卡行 `minHeight` 48；原生整月卡 44 仍待办。
+- **谁守门**：`test/hit_target_48_test.dart`（命中区 + 语义 rect ≥48）+ `glass_pill_height_test` + `widget_beauty_a11y_guard_test`——**半机器**（新调用点不在名单）。
 - **例外与豁免**：整行可点列表行（命中区=行高）与全宽拖拽区不必额外撑。
 - **反模式**：给 28dp 圆点直接挂 `GestureDetector`。
 

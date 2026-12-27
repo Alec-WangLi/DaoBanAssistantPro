@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/app_sizes.dart';
 import '../core/design_tokens.dart';
 import '../core/glass/glass.dart';
 import '../core/haptics.dart';
@@ -79,6 +80,12 @@ enum AppFontSize {
         AppFontSize.large => 1.1,
         AppFontSize.extraLarge => 1.2,
       };
+
+  /// D13 生效倍率：`min(fontScaleMax, 系统字号倍率 × 本档)`。系统调小时尊重系统（不设下限）。
+  double effectiveScale(double systemScale) {
+    final double total = systemScale * scale;
+    return total > AppSizes.fontScaleMax ? AppSizes.fontScaleMax : total;
+  }
 }
 
 /// 外观设置（主题模式 + 主色调 + 语言），持久化到 SharedPreferences。

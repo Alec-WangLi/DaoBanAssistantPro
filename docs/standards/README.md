@@ -63,9 +63,9 @@
 | D10 | 玻璃不采样玻璃；uniform 0 不是你的 | `glass_refraction_test` | 机器拦 |
 | D11 | 班次色可读性 = 描边对比度 ≥1.3501 | `shift_palette_test`（16 颗 × 4 卡底） | 机器拦 |
 | D12 | 正文禁截断；单行溢出只许 ellipsis | `tool/visual/text_fit_guard_test.dart` | 机器拦 |
-| D13 | 字号 = 系统字号 × App 字号档，上限 1.5×（草案） | `app_font_size_test` | 机器拦（当前整层替换；公式与上限 = 目标态，批次 4） |
+| D13 | 字号 = min(1.5, 系统字号 × App 档)；图标同比例 | `app_font_size_test` + `app_icon_test` | 机器拦（已落地批次 4b） |
 | D14 | 24 小时制写死，1440 显示 `24:00` | `shift_rotation` 相关用例 | 半机器 |
-| D15 | 命中区 48dp，视觉尺寸与命中区分离 | `press_feedback_guard_test` 等 | 半机器（当前断言 44dp；48dp = 目标态，批次 4） |
+| D15 | 命中区 48dp，视觉尺寸与命中区分离 | `hit_target_48_test` + `glass_pill_height_test` | 半机器（已落地 4b；新调用点不在名单） |
 | D16 | 豁免必须具名可查 | `design_tokens_test` 的豁免解析 + 评审 | 半机器 |
 | E1 | 版本号 X.Y 用户定，AI 只改 Z | `app_info_test` | 机器拦（`appVersion` 与 `appBuild` 都对齐 pubspec） |
 | E2 | 改"今天归哪套"必须重排闹钟 | `schedule_management_test` 等（页面级钉 `reconcileNativeAlarms`） | 半机器（新入口不在名单） |
@@ -108,15 +108,14 @@
 4. **每版发版前或每季度**做一次规范审计：逐条核对矩阵强度，证据落
    `docs/decisions/evidence/<YYYY-MM-DD>-standards-audit/README.md`（照 `2026-11-08-standards-audit` 的格式：
    判定表 + 漂移清单 + 复现命令 + 日期与对应提交）。审计发现的漂移当次修完，不留到下次。
-5. **规范层体积红线**：四份文件合计 **≤ 56 KB**（2026-11-08 审计后实测以 `standards_check.py` 输出为准；2026-12-28 批次 1 由三份重排为四份、总数不变）。
+5. **规范层体积红线**：四份文件合计 **≤ 56 KB**（以 `standards_check.py` 输出为准；4b 起净增 ≤0）。
    每版审计时复核一次；超了说明在写历史，把细节搬去 `docs/decisions/`。
-6. **护栏自检**：`python scripts/standards_check.py`——断言四份文件里引用的每个路径都真实存在、
-   §4 矩阵的行数与条目数一致（D/E 编号不缺不重）。改完规范层跑一次，红了就是写了不存在的东西。
+6. **护栏自检**：`python scripts/standards_check.py`——断言引用的路径真实存在、§4 矩阵与条目一一对应。改完规范层跑一次。
 
 ## 6. 现状与待办（2026-11-26 复核）
 
 证据：`docs/decisions/evidence/2026-11-26-standards-audit/README.md`。
 
 2026-11-08 登记的那批待补护栏已全部补完（v0.14.1 + v0.14.2 两轮），§4 强度已同步。
-2026-12-28 批次 1 新增 D18–D22 与 E20；批次 2 已落地 AppMotion/AppSizes、节奏档 + 扩扫、两份新守卫；批次 3 已落地，批次 4–5 仍标目标态。
+2026-12-28 批次 1 新增 D18–D22 与 E20；2 落地 AppMotion/AppSizes 等，3 图标、4a 颜色、4b 字号/48dp/并回 44 已落地，5 仍标目标态。
 三类新护栏（`solid_accent_guard` / `clock_guard` / `glass_tier`）的盲区写在 §4 对应行，**别当成「全守住了」**。下次审计直接从 §4 的强度标记查起。

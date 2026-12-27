@@ -110,7 +110,11 @@ ThemeData buildLightTheme({Color seed = AppColors.primary, bool seasonal = true}
     // `IconThemeData.fallback()` 的**纯黑** —— 深色下就是黑压黑（2026-11-23
     // 统计页、2026-11-25「关于」页两次都栽在这）。给 onSurface 让未取色的
     // 图标跟随正文；压在实心主色面上的图标仍由调用点显式写白（D3）。
-    iconTheme: IconThemeData(size: AppTokens.iconLg, color: scheme.onSurface),
+    iconTheme: IconThemeData(
+      size: AppTokens.iconLg,
+      color: scheme.onSurface,
+      applyTextScaling: true, // D13：图标随字号同比例
+    ),
     // Material 原生 IconButton 的状态层走 D19 令牌（focus/pressed/dragged 0.10/0.10/0.16），
     // 禁用内容 onSurface@0.38；玻璃件不读这里（GlassPressable 不叠底色）。
     iconButtonTheme: IconButtonThemeData(
@@ -168,7 +172,11 @@ ThemeData buildDarkTheme({Color seed = AppColors.primary, bool seasonal = true})
     // `IconThemeData.fallback()` 的**纯黑** —— 深色下就是黑压黑（2026-11-23
     // 统计页、2026-11-25「关于」页两次都栽在这）。给 onSurface 让未取色的
     // 图标跟随正文；压在实心主色面上的图标仍由调用点显式写白（D3）。
-    iconTheme: IconThemeData(size: AppTokens.iconLg, color: scheme.onSurface),
+    iconTheme: IconThemeData(
+      size: AppTokens.iconLg,
+      color: scheme.onSurface,
+      applyTextScaling: true, // D13：图标随字号同比例
+    ),
     // 同浅色档：IconButton 状态层 / 禁用内容走 D19 令牌。
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(

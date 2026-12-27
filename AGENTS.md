@@ -87,7 +87,7 @@ core/l10n.dart               L10n 静态 i18n（locale 'zh'/'en'，t(zh,en)，is
 core/app_info.dart           const appVersion（与 pubspec 同步，由 test/app_info_test.dart 把关）
 core/design_tokens.dart      设计语言唯一来源：按**角色**命名的排版 / 明度 / 间距 / 图标 / 圆角 / 时长令牌（界面层只写角色名，不写字面量；由 test/design_tokens_test.dart 守门）
 core/haptics.dart            触觉词汇表：三档 `Haptics.select()/commit()/modeEnter()` + 模块级 `hapticsDisabled`（同 `liquidGlassEnabled`，一处赋值全 app 生效）；挂动作不挂按压；除本文件外不许调 `HapticFeedback.*`，由 test/haptics_guard_test.dart 守门；Android 只管路由、出声在 `android/.../Haptics.kt`（见 `docs/decisions/ui-rules.md`）
-core/app_icons.dart          AppIcons 图标名册（D18，130 角色，`static const IconData`）；界面层只写 `AppIcons.<角色>`，`Icons.*` 只许在此，由 test/app_icon_guard_test.dart 守门
+core/app_icons.dart          AppIcons 图标名册（D18，130 角色，`static const IconData`）；界面层只写 `AppIcons.<角色>`，`Icons.*` 只许在此，由 test/app_icon_guard_test.dart 守门；4b 起随字号同比例（applyTextScaling）
 core/widgets/                共享玻璃组件（见下）
 domain/shift_rotation.dart   轮换引擎（纯 Dart 可单测）+ dayNumber()/dateOnly()
 domain/lunar_info.dart       农历（lunar_plus）
@@ -145,7 +145,7 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 | 「保存之后闹钟还按旧排班响」 | `docs/decisions/alarm.md`（重排入口） |
 | 「返回后状态栏图标不恢复」 | `docs/decisions/ui-rules.md`（`statusBarStyleFor`） |
 | 「桌面卡片改了看不见」 | `docs/decisions/widget.md`（inflate 一次） |
-| 「字被裁一半」/「2026年1…」/ 系统字号放大后截断 | `docs/decisions/ui-rules.md`（字号自管 + 降级顺序） |
+| 「字被裁一半」/「2026年1…」/ 系统字号放大后截断 | `docs/decisions/ui-rules.md`（D13 字号=min(1.5,系统×档) + 降级） |
 | 「界面上的字碎成错位字形 / 整页上下翻转」（老机型、反复开关某个界面后） | `docs/changelog/v0.13.md`（v0.13.27：字形图集撑满，上游 #197416 已修、等 SDK） |
 | 「胶囊铺满整行」 | `docs/decisions/glass.md`（`GlassPill` + `IntrinsicWidth`） |
 | 「弹窗按钮跑到左边」 | `docs/decisions/ui-rules.md`（`Align(centerRight)`） |

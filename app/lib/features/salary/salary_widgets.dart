@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/app_motion.dart';
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -45,7 +46,8 @@ class _SalaryMethodCardState extends State<SalaryMethodCard> {
           GlassPressable(
             onTap: () => setState(() => _open = !_open),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+              constraints: const BoxConstraints(
+                  minHeight: AppSizes.tapTargetMin), // D15 48
               child: Row(
                 key: const Key('salary-method-toggle'),
                 children: [

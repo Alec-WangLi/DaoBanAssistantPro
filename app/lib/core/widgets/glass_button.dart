@@ -116,7 +116,8 @@ class _GlassButtonState extends State<GlassButton> {
       children: [
         if (showIcon) ...[
           IconTheme(
-            data: IconThemeData(color: contentColor, size: AppTokens.iconMd),
+            data: IconThemeData(
+                color: contentColor, size: AppTokens.iconMd, applyTextScaling: true),
             child: widget.icon!,
           ),
           const SizedBox(width: AppTokens.gapIconText),

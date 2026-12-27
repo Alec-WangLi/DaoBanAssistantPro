@@ -6,7 +6,7 @@
 
 ### D18. 图标：单一图标集 + `_outlined` 一代 + `AppIcons` 名册
 - **原则**：只用 Material Icons；默认 `_outlined` 一代，`_outline` / `_rounded` 为禁词，实心只表选中/已完成并与线形成对；不写 `fill:/weight:/grade:/opticalSize:`；产品层只写 `AppIcons.<角色>`（按用途），`Icons.*` 只许在 app_icons.dart；尺寸 `iconSm 16` / `iconMd 20` / `iconLg 24` + `iconXl 48`，配字按配字表；图标↔文字间距只用 `gapIconText 6` / `gapIconTextLg 10`；装饰图标 `excludeFromSemantics: true`，纯图标按钮用 `tooltip:`（`IconButton` 无 `semanticLabel` 参数）；`iconSm` 不单独承载关键动作；命中区按 D15。
-- **落到哪**：已落地（批次 3）——`app/lib/core/app_icons.dart` 130 角色 / 130 码点（全 `static const`），46 文件迁 `AppIcons.<角色>`；现状：`Icons.*` 仅 app_icons.dart、`_outline`/`_rounded` 0、`semanticLabel:` 0、`IconButton(` 23 全带 `tooltip:`。
+- **落到哪**：已落地（批次 3；4b 加随字号）——`app/lib/core/app_icons.dart` 130 角色 / 130 码点（全 `static const`），46 文件迁 `AppIcons.<角色>`；`AppIcon` 与两档 `iconTheme` 开 `applyTextScaling`（D13，值与上限不变）；现状：`Icons.*` 仅 app_icons.dart、`_outline`/`_rounded` 0、`semanticLabel:` 0、`IconButton(` 23 全带 `tooltip:`。
 - **谁守门**：`app/test/app_icon_guard_test.dart`——**机器拦（批次 3）**：扫四目录 + app_icons 禁 `Icons.`、`_outline`/`_rounded`/四轴、`IconButton` 必带 `tooltip:`、图标种数/文件数基线只减、`AppIcons` 全 const、禁其它图标包与 `IconData(`、裸 `GestureDetector` 包 `Icon`，带自证。Icon+Text 间隙**半机器**：`spaceXs` 棘轮 4；盲区：只认 Icon→SizedBox→Text 三行相邻。另 `design_tokens_test` 守图标尺寸字面量。
 - **例外与豁免**：底栏 `lensIconPinch` 特例；单点例外 `// icon-guard-ignore: <理由>`。
 - **反模式**：同一图标新旧两样（`_outline` vs `_outlined` 换码点）；图标比字大；纯图标按钮没 tooltip；引第二套图标字体。
@@ -19,8 +19,8 @@
 - **反模式**：`GlassActionVariant.danger` 白字配半透明红（浅色 0.70 端压白 3.30:1）碰运气；给 `navInactiveForeground` 开豁免代替调值；随手写 `withValues(alpha: 0.xx)`；浅色 warning 配深墨字。
 
 ### D20. 间距·圆角·尺寸用法
-- **原则**：间距只认 7 个节奏档 `{4,8,12,16,20,24,32}`，场景按用法表；光学 4 档（`gapHair 2` / `padChipV 3` / `gapIconText 6` / `gapIconTextLg 10`）只用于控件内部两个元素、不进允许集、`0` 不放行；圆角只用 `radiusHair 2` / `radiusS 12` / `radiusM 16` / `radiusL 22` / `radiusXL 28` + `pillOf(height)`（胶囊/开关轨道/分段滑块/细长条唯一写法），不许「间距令牌当半径」，嵌套内层 ≤ 外层；共享件高度令牌化（GlassPill 40 / 紧凑 36 / tall 44 / GlassSegment 44 / GlassButton 56 / compact 48 / 操作条 56 / 底栏 64·52 / 弹窗宽 420），`GlassSegment` 三个特例 38/34/40 并回 44（目标态，批次 4）；页面底部避让与内容限宽只引 `core/layout.dart` 常量。
-- **落到哪**：`docs/decisions/ui-standards-reference.md` §2 用法表；`core/design_tokens.dart`；`core/layout.dart`；现状：`GlassSegment(` 12（11 调用 + 1 定义）、`design_tokens.dart` 566 行（批次 2 已拆 `AppSizes`/`AppMotion`）。
+- **原则**：间距只认 7 个节奏档 `{4,8,12,16,20,24,32}`，场景按用法表；光学 4 档（`gapHair 2` / `padChipV 3` / `gapIconText 6` / `gapIconTextLg 10`）只用于控件内部两个元素、不进允许集、`0` 不放行；圆角只用 `radiusHair 2` / `radiusS 12` / `radiusM 16` / `radiusL 22` / `radiusXL 28` + `pillOf(height)`（胶囊/开关轨道/分段滑块/细长条唯一写法），不许「间距令牌当半径」，嵌套内层 ≤ 外层；共享件高度令牌化（GlassPill 40/36/44 / GlassSegment 44 / GlassButton 56 / compact 48 / 操作条 56 / 底栏 64·52 / 弹窗宽 420；`GlassSegment` 三特例 38/34/40 已并回 44，4b）；页面底部避让与内容限宽只引 `core/layout.dart` 常量。
+- **落到哪**：`docs/decisions/ui-standards-reference.md` §2；`core/design_tokens.dart`；`core/layout.dart`；现状：`GlassSegment(` 12（无 height 特例）；已拆 `AppSizes`/`AppMotion`。
 - **谁守门**：`design_tokens_test._spacingOk` 已升为节奏档集合 `{1}∪{4,8,12,16,20,24,32}`（从 `AppTokens.rhythmScale` 派生）+ 扩扫 5 项（`EdgeInsetsDirectional` / `spacing:` / `SizedBox.square` / `SizedBox.fromSize` / `BorderSide(width:)`）——**半机器（已落地，批次 2）**；控件高度字面量扫描与计数棘轮（批次 4）；「用哪档」的语义正确性自守。
 - **例外与豁免**：不在 7+4 档里的值归控件尺寸令牌或具名常量（`// design-tokens-ignore: <理由>`）；自定义部件参数不在扫描网内。
 - **反模式**：把 28/36/40/44/56/120 硬塞进间距档；`Radius.circular(AppTokens.spaceXs)` 越权；把 8 个调用点的默认 44 改成 40。

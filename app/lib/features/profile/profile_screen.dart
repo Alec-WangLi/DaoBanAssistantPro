@@ -108,7 +108,6 @@ class ProfileScreen extends ConsumerWidget {
                   Text(L10n.accentColor, style: AppTokens.labelStrong),
                   const SizedBox(height: 12),
                   GlassSegment(
-                    height: 40,
                     count: AppColors.accentPalette.length,
                     selectedIndex: settings.accentIndex,
                     onSelected: (i) => ref

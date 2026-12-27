@@ -58,21 +58,22 @@
 `radiusL 22` 大面板/玻璃胶囊/底栏类；`radiusXL 28` 弹窗/全屏面板；`pillOf(height)` 胶囊/开关轨道/分段滑块/细长条。
 不许 `Radius.circular(AppTokens.space*)`；嵌套内层 ≤ 外层。
 
-**共享件高度 / 尺寸（目标态，批次 4 令牌化）**
+**共享件高度 / 尺寸（已落地批次 2–4b）**
 
 | 令牌 | 值 | 现状 |
 |---|---:|---|
-| `tapTargetMin` | 48 | D15 新值；替换 `height: 44` / `minHeight: 44` |
+| `tapTargetMin` | 48 | D15 已落地（4b）：`HitTarget` 不占布局扩命中且语义矩形=命中矩形（可点 GlassPill / GlassSegment / choice chip / GlassActionButton），法卡行 minHeight 48 |
 | `sizePillCompact` | 36 | `GlassPill` 紧凑入口（6 处调用） |
 | `sizePill` | 40 | `GlassPill` 默认 |
 | `sizePillTall` | 44 | `GlassPill(height: 44)` 3 处 |
-| `sizeSegment` | 44 | `GlassSegment` 默认；38/34/40 三个特例并回 44（批次 4） |
+| `sizeSegment` | 44 | `GlassSegment` 默认；38/34/40 三特例已并回（4b） |
 | `sizeButton` | 56 | `GlassButton` 默认 + `radiusM` |
 | `sizeButtonCompact` | 48 | 编辑页 `_saveButtonHeight`（调用点值） |
 | `sizeActionBar` | 56 | 操作条 3 处 |
 | `sizeNavCapsule` / `sizeNavCapsuleShort` | 64 / 52 | `features/home/glass_nav_bar.dart` |
 | `dialogMaxWidth` | 420 | `glass_dialog.dart` |
 | `iconXl` | 48 | 收编 4 处 `iconLg * 2` |
+| `fontScaleMax` | 1.5 | D13 字号/图标总倍率上限（4b） |
 
 **布局常量（`core/layout.dart`，不改值不搬类）**：`kNavCapsuleInset 96`、`kFloatingActionInset 160`、`kFloatingBarInset 84`、
 `kFloatingSaveInset 92`、`kNavCapsuleMaxWidth 440`、`maxContentWidth 720`、断点 360/480/720。

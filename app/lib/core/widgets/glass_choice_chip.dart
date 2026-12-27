@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import '../haptics.dart';
+import 'hit_target.dart';
 
 /// 可选中的彩色 chip：一排平铺出来，点一下就选中。
 ///
@@ -38,36 +39,32 @@ class GlassChoiceChip extends StatelessWidget {
   /// 视觉高度。
   static const double visualHeight = 32;
 
-  /// 外层补的竖向内边距：把**命中区**补到 44，视觉上仍是 32 的小 chip。
-  /// 手指够得着，也为以后的车机留余量。
-  // design-tokens-ignore: 命中区补到 44dp 触摸目标的推导值，不是设计间距
-  static const double _hitPad = 6;
-
+  /// 命中区（D15）：由 [HitTarget] **不占布局**地补到 `tapTargetMin`（48）——
+  /// 视觉与布局尺寸仍是 32 的小 chip（原来外层 8×2 的 Padding 会把所在行撑高 16dp）。
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: semanticsLabel ?? label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppTokens.radiusS),
-          onTap: () {
-            Haptics.select();
-            onTap();
-          },
-          onLongPress: onLongPress == null
-              ? null
-              : () {
-                  Haptics.select();
-                  onLongPress!();
-                },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: _hitPad),
+    return HitTarget(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: semanticsLabel ?? label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppTokens.radiusS),
+            onTap: () {
+              Haptics.select();
+              onTap();
+            },
+            onLongPress: onLongPress == null
+                ? null
+                : () {
+                    Haptics.select();
+                    onLongPress!();
+                  },
             child: Container(
               height: visualHeight,
               padding:

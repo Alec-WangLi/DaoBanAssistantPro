@@ -32,6 +32,8 @@ class GlassStepButton extends StatelessWidget {
   /// 覆盖图标色；不给就按主题取（深色近白 / 浅色压过的主色）。
   final Color? ink;
 
+  // 命中区：GlassPill(onTap) 经 HitTarget 不占布局地补到 48（视觉 / 布局 44）。
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -39,7 +41,7 @@ class GlassStepButton extends StatelessWidget {
         (isDark
             ? Theme.of(context).colorScheme.onSurface
             : AppTokens.solidAccent(Theme.of(context).colorScheme.primary));
-    // 20 的图标 + 12×2 的内边距 = 44，命中区正好 44×44（D15）。
+    // 20 的图标 + 12×2 的内边距 = 44 视觉高；命中区由 `GlassPill` 的 `HitTarget` 不占布局地补到 48（D15）。
     // 复用 `GlassPill` 而不是新造一枚圆钮件：圆角 `radiusL`(22) 在 44 高处
     // 正好是正圆，而新件必然再抄一套玻璃配方。
     return GlassPill(

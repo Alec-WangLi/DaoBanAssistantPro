@@ -9,8 +9,11 @@
 class AppSizes {
   AppSizes._();
 
-  /// 命中区下限（D15，48dp）。**批次 2 只定义**，替换 44dp 命中区在批次 4。
+  /// 命中区下限（D15，48dp）。批次 4b 起：共享件可点入口按此撑命中区（视觉不变）。
   static const double tapTargetMin = 48;
+
+  /// 字号总倍率上限（D13）：`min(1.5, 系统字号倍率 × App 字号档)`。图标同比例、同一上限。
+  static const double fontScaleMax = 1.5;
 
   /// 大图标（空态 / 大图，48dp）：收编 4 处 `iconLg * 2`，批次 3 换用。
   static const double iconXl = 48;
@@ -24,7 +27,7 @@ class AppSizes {
   /// 高胶囊高度（日期选择器标题、步进钮、统计期间条，44dp）。
   static const double sizePillTall = 44;
 
-  /// `GlassSegment` 默认高度（44dp；38/34/40 三个特例批次 4 并回）。
+  /// `GlassSegment` 默认高度（44dp；批次 4b 三个特例 38/34/40 已并回默认）。
   static const double sizeSegment = 44;
 
   /// `GlassButton` 默认高度（主操作按钮，56dp）。

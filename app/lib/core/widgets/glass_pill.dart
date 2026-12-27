@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import '../app_sizes.dart';
+import 'hit_target.dart';
 
 /// 顶部栏那种**紧凑玻璃胶囊**：年月、「今天」，以及各页标题行右侧的动作入口。
 ///
@@ -13,9 +14,9 @@ import '../app_sizes.dart';
 ///   - **紧凑入口（分组标题旁、列表行 trailing 那种）用 36**
 ///     （待办页的「重复待办」「已完成 N 条」、模板选择的「管理」、权限卡的
 ///     「去开启」都在这一档）。
-/// 这个件**没有额外的命中扩展** —— 命中区就是 `Container(height:)` 这么高，所以
-/// 别为了「看着小一点」把唯一的入口收到 32（原来那些是 `TextButton`，M3 默认
-/// `minimumSize` 40 + `padded` 命中 = 48dp）。要收紧观感就收内边距 / 字号。
+/// 可点入口的命中区由 [HitTarget] 补到 `AppSizes.tapTargetMin`（48，D15），
+/// **不改视觉、不改布局**（布局尺寸仍等于 [height]）；不可点（[onTap] 为 null）
+/// 不套。别为了「看着小一点」把唯一的入口收到 32：视觉可以 36，但别更小。
 ///
 /// **[accent] = true 是实心主色渐变 + 投影**，内容一律用白（写 `Colors.white`，
 /// 别跟着 `colorScheme.primary` —— 那是主色字压在主色底上）。这个变体原来的底是
@@ -104,19 +105,27 @@ class GlassPill extends StatelessWidget {
             ],
           );
 
-    return Material(
+    // D15（批次 4b）：可点入口的命中区补到 `tapTargetMin`（48）——视觉胶囊仍按
+    // [height] 画（36/40/44 不变），由 [HitTarget] **不占布局**地把命中扩到 48
+    // （布局尺寸 = 视觉尺寸，顶栏 / 横屏右栏 / 小窗不会被撑高）；不可点原样。
+    final Widget pill = Container(
+      height: height,
+      padding: padding,
+      alignment: Alignment.center,
+      decoration: decoration,
+      child: child,
+    );
+
+    final Widget material = Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTokens.radiusL),
         onTap: onTap,
-        child: Container(
-          height: height,
-          padding: padding,
-          alignment: Alignment.center,
-          decoration: decoration,
-          child: child,
-        ),
+        child: pill,
       ),
     );
+    // HitTarget 必须在 Material 之外：Material 的渲染盒与胶囊同尺寸，套在里层时
+    // 扩展区里的点会先被它按边界拒掉。
+    return onTap == null ? material : HitTarget(child: material);
   }
 }

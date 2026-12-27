@@ -12,6 +12,7 @@ import '../haptics.dart';
 import '../motion.dart';
 import 'lens_warped_cell.dart';
 import 'liquid_track.dart';
+import 'hit_target.dart';
 import '../app_sizes.dart';
 
 /// 胶囊分段选择器：与底部导航滑块同款手感。
@@ -174,11 +175,15 @@ class _GlassSegmentState extends State<GlassSegment>
 
     // **两条档位两棵树**：判据只在这里读（`liquidGlassActive` 的允许位置见
     // `test/liquid_scope_guard_test.dart`）。
-    return ValueListenableBuilder<bool>(
-      valueListenable: liquidGlassActive,
-      builder: (BuildContext context, bool liquid, Widget? _) => liquid
-          ? _buildLiquid(isDark, activeColor, selectedIdx)
-          : _buildStandard(isDark, activeColor, selectedIdx),
+    // D15（批次 4b）：命中区补到 `tapTargetMin`（48）由 [HitTarget] **不占布局**地做
+    // ——视觉胶囊仍是 [height]（默认 44），分段器在布局里占的高度不变。
+    return HitTarget(
+      child: ValueListenableBuilder<bool>(
+        valueListenable: liquidGlassActive,
+        builder: (BuildContext context, bool liquid, Widget? _) => liquid
+            ? _buildLiquid(isDark, activeColor, selectedIdx)
+            : _buildStandard(isDark, activeColor, selectedIdx),
+      ),
     );
   }
 

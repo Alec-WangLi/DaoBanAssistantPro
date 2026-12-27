@@ -1,14 +1,9 @@
 // app/test/app_font_size_test.dart
 //
-// **字号只由 App 自己决定。**
+// **字号 = min(1.5, 系统字号倍率 × App 字号档)**（D13，批次 4b）。
 //
-// 用户 2026-10-13 在真机上把系统字号拉到 200% 试过：小米只有部分系统应用跟随，
-// 第三方 App 基本都不跟、各自给一个「字体大小」。本版照此办理 —— 根部那层
-// `MediaQuery` 把平台报上来的 `textScaler` **整个换掉**，换成我们自己的四档。
-//
-// 下面第 2 条钉的就是这件事：**系统调到 2.0，App 的字号一点不变**。
-// 那是有意的取舍（代价写在设计 §3），但必须是一条被断言钉住的取舍，
-// 而不是「碰巧没测」。
+// 批次 4b 之前根部 `MediaQuery` 把平台 `textScaler` 整个换掉（系统 2.0 不变）；
+// 现在尊重系统字号，总倍率统一夹到 `AppSizes.fontScaleMax`（1.5×），图标同比例。
 import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/app.dart';
 import 'package:shiftassistantpro/core/app_info.dart';
+import 'package:shiftassistantpro/core/app_sizes.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
@@ -78,17 +74,24 @@ void main() {
   setUp(() => L10n.locale = 'zh');
   tearDown(useStandardGlassTier);
 
-  test('四档的倍率', () {
+  test('四档的倍率与上限常量', () {
     expect(AppFontSize.small.scale, 0.9);
     expect(AppFontSize.standard.scale, 1.0);
     expect(AppFontSize.large.scale, 1.1);
     expect(AppFontSize.extraLarge.scale, 1.2);
+    expect(AppSizes.fontScaleMax, 1.5);
+    // 公式：min(1.5, 系统 × App 档)，不设下限（尊重系统调小）。
+    expect(AppFontSize.standard.effectiveScale(0.8), closeTo(0.8, 1e-9));
+    expect(AppFontSize.small.effectiveScale(1.0), closeTo(0.9, 1e-9));
+    expect(AppFontSize.large.effectiveScale(1.2), closeTo(1.32, 1e-9));
+    expect(AppFontSize.extraLarge.effectiveScale(1.25), closeTo(1.5, 1e-9));
+    expect(AppFontSize.extraLarge.effectiveScale(2.0), 1.5);
   });
 
-  testWidgets('拨「大」：根部的 textScaler 跟着变成 1.1', (tester) async {
+  testWidgets('拨「大」：根部 textScaler 变成 1.1', (tester) async {
     await _pumpApp(tester);
     expect(MediaQuery.textScalerOf(_ctx(tester)).scale(14), closeTo(14, 0.01),
-        reason: '默认是「标准」');
+        reason: '默认是「标准」× 系统 1.0');
 
     await _notifier(tester).setFontSize(AppFontSize.large);
     await tester.pump();
@@ -98,24 +101,36 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('系统字号调到 2.0：App 的字号一点不变', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+  testWidgets('系统字号 × App 档：系统 1.5 夹到 1.5，系统 2.0 仍夹到 1.5', (tester) async {
+    for (final double system in <double>[1.5, 2.0]) {
+      tester.platformDispatcher.textScaleFactorTestValue = system;
+      await _pumpApp(tester);
+      expect(MediaQuery.textScalerOf(_ctx(tester)).scale(14),
+          closeTo(14 * AppSizes.fontScaleMax, 0.01),
+          reason: '系统 $system × 标准 = min(1.5, $system) = 1.5');
+      await _notifier(tester).setFontSize(AppFontSize.extraLarge);
+      await tester.pump();
+      expect(MediaQuery.textScalerOf(_ctx(tester)).scale(14),
+          closeTo(14 * AppSizes.fontScaleMax, 0.01),
+          reason: '系统 $system × 特大 > 1.5 → 夹到 1.5');
+      await _disposeApp(tester);
+    }
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
+  testWidgets('系统字号 0.8 × 标准 = 0.8（尊重系统调小）', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 0.8;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
     await _pumpApp(tester);
-    expect(MediaQuery.textScalerOf(_ctx(tester)).scale(14), closeTo(14, 0.01),
-        reason: '字号只由 App 自己的档位决定 —— 系统那一维已被有意挡在门外'
-            '（设计 §3 的取舍，代价写在那里）');
-
+    expect(MediaQuery.textScalerOf(_ctx(tester)).scale(14),
+        closeTo(14 * 0.8, 0.01));
     await _disposeApp(tester);
   });
 
   // ── 工装那一侧 ──
   //
-  // 工装原来的 `textScale` 参数是**直接改平台字号**的。字号自管之后那条路成了
-  // 空操作（根部会把它整个换掉）—— 留着就是一个骗后人的参数：给 `textScale: 1.8`
-  // 渲出来的图与 1.0 逐像素相同。所以它必须改走 prefs 里的 `fontSize`。
-  testWidgets('工装给「特大」：装出来就是我们那一档，平台字号随之作废', (tester) async {
+  // 工装根（`VisualApp`）与 App 根走同一条 D13 公式；平台字号现在参与计算（带上限）。
+  testWidgets('工装给「特大」+平台 2.0：按公式夹到 1.5', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     setUpVisualPrefs();
@@ -132,7 +147,8 @@ void main() {
     expect(
       MediaQuery.textScalerOf(tester.element(find.byType(CalendarScreen)))
           .scale(14),
-      closeTo(14 * 1.2, 0.01),
+      closeTo(14 * AppSizes.fontScaleMax, 0.01),
+      reason: '平台 2.0 × 特大 1.2 = 2.4 → 夹到 1.5',
     );
     await teardownVisual(tester);
   });

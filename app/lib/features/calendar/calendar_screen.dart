@@ -1077,7 +1077,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
         40.0 * 3 + // 三个圆形钮
         AppTokens.gapIconText * 4 +
         8.0 * 2 * 2 + // 两个 GlassPill 的内边距（各两侧 8）
-        AppTokens.iconMd +
+        // D13（批次 4b）：图标随字号同比例放大（`AppIcon.applyTextScaling`），
+        // 「今天」胶囊里的图标按缩放后的尺寸占宽，别再写死 iconMd。
+        scaler.scale(AppTokens.iconMd) +
         4 + // 「今天」胶囊里图标与文字之间的间距
         _textWidth(L10n.today, styled(AppTokens.labelStrong), scaler) +
         _textWidth(L10n.yearMonth(_month), styled(AppTokens.titleStrong), scaler);

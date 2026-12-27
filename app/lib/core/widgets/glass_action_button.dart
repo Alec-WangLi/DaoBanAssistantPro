@@ -7,6 +7,7 @@ import '../app_motion.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../glass/glass.dart';
+import 'hit_target.dart';
 
 /// 弹窗/底部弹层的统一玻璃操作按钮样式。
 enum GlassActionVariant { primary, secondary, danger }
@@ -139,7 +140,8 @@ class _GlassActionButtonState extends State<GlassActionButton> {
         children: [
           if (widget.icon != null) ...[
             IconTheme(
-              data: IconThemeData(color: contentColor, size: AppTokens.iconMd),
+              data: IconThemeData(
+                  color: contentColor, size: AppTokens.iconMd, applyTextScaling: true),
               child: widget.icon!,
             ),
             const SizedBox(width: AppTokens.gapIconText),
@@ -152,34 +154,39 @@ class _GlassActionButtonState extends State<GlassActionButton> {
       ),
     );
 
-    return QScale(
-      pressed: _pressed,
-      scale: AppMotion.pressScale,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTokens.radiusM),
-        child: GlassBlur(
-          sigma: 12,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              // `onPressed` 的类型是可空的，所以整段门住 ——
-              // 直接 `widget.onPressed()` 在 null 时会崩。这是**纯防御**，不是
-              // 在挡一条活路径：全仓现存调用点都传非空闭包。（`schedule_editor_
-              // screen.dart` 里那句 `onPressed: _saving ? null : _save` 是
-              // `FilledButton.icon`，不是本组件 —— 曾有人把它记成这里。）
-              onTap: widget.onPressed == null ? null : _fire,
-              borderRadius: BorderRadius.circular(AppTokens.radiusM),
-              child: Listener(
-                onPointerDown: (_) => setState(() => _pressed = true),
-                onPointerUp: (_) => setState(() => _pressed = false),
-                onPointerCancel: (_) => setState(() => _pressed = false),
-                child: Ink(
-                  decoration: decoration,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.spaceLg,
-                        vertical: AppTokens.spaceMd),
-                    child: content,
+    // D15（批次 4b）：内容高随机标/字号缩放（small 0.9× 时 44、standard 46）< 48，
+    // 用 HitTarget 不占布局地把命中区与语义矩形补到 tapTargetMin（否则
+    // androidTapTargetGuideline 量语义矩形 44 报红）。必须在 QScale/Material 之外。
+    return HitTarget(
+      child: QScale(
+        pressed: _pressed,
+        scale: AppMotion.pressScale,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppTokens.radiusM),
+          child: GlassBlur(
+            sigma: 12,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                // `onPressed` 的类型是可空的，所以整段门住 ——
+                // 直接 `widget.onPressed()` 在 null 时会崩。这是**纯防御**，不是
+                // 在挡一条活路径：全仓现存调用点都传非空闭包。（`schedule_editor_
+                // screen.dart` 里那句 `onPressed: _saving ? null : _save` 是
+                // `FilledButton.icon`，不是本组件 —— 曾有人把它记成这里。）
+                onTap: widget.onPressed == null ? null : _fire,
+                borderRadius: BorderRadius.circular(AppTokens.radiusM),
+                child: Listener(
+                  onPointerDown: (_) => setState(() => _pressed = true),
+                  onPointerUp: (_) => setState(() => _pressed = false),
+                  onPointerCancel: (_) => setState(() => _pressed = false),
+                  child: Ink(
+                    decoration: decoration,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.spaceLg,
+                          vertical: AppTokens.spaceMd),
+                      child: content,
+                    ),
                   ),
                 ),
               ),

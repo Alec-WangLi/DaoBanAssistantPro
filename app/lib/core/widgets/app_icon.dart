@@ -15,5 +15,7 @@ class AppIcon extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Icon(icon, size: size, color: color);
+  Widget build(BuildContext context) =>
+      // D13/D18：图标随环境 textScaler 同比例放大（= 根部的有效字号倍率，同一 1.5× 上限）。
+      Icon(icon, size: size, color: color, applyTextScaling: true);
 }

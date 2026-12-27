@@ -278,11 +278,17 @@ class VisualApp extends StatelessWidget {
       //
       // **「标准」档也要套**（不再像从前那样 1.0 就返回 null）：套上才等于
       // 「无论平台报什么，都以我们这一档为准」—— 与真机上的行为一致。
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(fontSize.scale)),
-        child: child!,
-      ),
+      builder: (context, child) {
+        // D13：工装同样按 `min(fontScaleMax, 系统 × App 档)`；平台默认 1.0，除非用例故意设平台字号。
+        final double systemScale =
+            MediaQuery.textScalerOf(context).scale(14) / 14;
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler:
+                  TextScaler.linear(fontSize.effectiveScale(systemScale))),
+          child: child!,
+        );
+      },
       home: home,
     );
   }
