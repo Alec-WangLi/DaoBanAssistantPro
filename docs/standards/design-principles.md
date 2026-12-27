@@ -20,10 +20,10 @@
 ## 原则
 
 ### D1. 令牌是唯一来源，界面层不写字面量
-- **原则**：颜色/圆角/间距/模糊/时长/弹簧/排版/图标尺寸一律引用 `AppTokens`（拆分后的 `AppSizes`/`AppMotion`/`AppIcons` 见 D22）；排版走角色令牌，不写 `fontSize:`/`fontWeight:`。间距只认 7 节奏档 `{4,8,12,16,20,24,32}`，光学 4 档必须写令牌、不进允许集，`0` 不放行（目标态，批次 2；当前仍是 `n==1||n%4==0` 含 1）。
+- **原则**：颜色/圆角/间距/模糊/时长/弹簧/排版/图标尺寸一律引用 `AppTokens`（拆分后的 `AppSizes`/`AppMotion`/`AppIcons` 见 D22）；排版走角色令牌，不写 `fontSize:`/`fontWeight:`。间距只认 7 节奏档 `{4,8,12,16,20,24,32}`（`rhythmScale`），光学 4 档必须写令牌、不进允许集，`0` 不放行（已落地，批次 2）。
 - **落到哪**：`core/design_tokens.dart`；班次色只在 `core/shift_palette.dart`；登记表 `docs/decisions/ui-tokens-registry.md`。
 - **谁守门**：`test/design_tokens_test.dart` 扫四目录（2 配色文件豁免），7 条规则（fontSize 数字、onSurface alpha、FontWeight、circular 数字、Duration(ms)、Color(0x、AppTokens.font[A-Z]）——**半机器**；批次 2 扩扫 `EdgeInsetsDirectional`/`spacing:`/`SizedBox.square`/`SizedBox.fromSize`/`BorderSide(width:)`。
-- **例外与豁免**：`// design-tokens-ignore: <理由>`（同行或紧邻上一行，理由必填）；**主字面量规则零豁免**；存量计数基线只减不增 + 逐行 allowlist，不整文件豁免（D16）。扫描网外：`lib/core` 顶层、`lib/domain`、`lib/data`、`lib/state`；`Duration(seconds:)`、三元 fontWeight、`Offset(`/`Positioned(`/`letterSpacing:` 不扫；4px 栅格只管间距。`AppColors` 是历史残留（批次 5 清理）。
+- **例外与豁免**：`// design-tokens-ignore: <理由>`（同行或紧邻上一行，理由必填）；**主字面量规则零豁免**；存量计数基线只减不增 + 逐行 allowlist，不整文件豁免（D16）。扫描网外：`lib/core` 顶层、`lib/domain`、`lib/data`、`lib/state`；三元 fontWeight、`Offset(`/`Positioned(`/`letterSpacing:` 不扫；`Duration(seconds:)` 见 `ui_literals_guard_test`；节奏档集合只管间距。`AppColors` 是历史残留（批次 5 清理）。
 - **反模式**：为「差一点」新起 off-grid 常量或内联数字；把光学档当栅格外的合法裸数。
 
 ### D2. 层级只靠字号、字重、明度

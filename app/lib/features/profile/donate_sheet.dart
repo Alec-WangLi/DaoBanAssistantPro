@@ -27,6 +27,7 @@ import '../../core/widgets/glass_sheet_header.dart';
 import '../../core/widgets/glass_snackbar.dart';
 import '../alarm/alarm_service.dart';
 import 'supporter_store.dart';
+import '../../core/app_sizes.dart';
 
 /// 支付宝收款码里的链接（从用户提供的 `assets/donate/alipay.png` 解出）。
 /// 只用于 `alipays://` 唤起，不在界面上展示。
@@ -258,7 +259,7 @@ class _DonateSheetState extends State<DonateSheet> {
                   child: IntrinsicWidth(
                     child: GlassPill(
                       onTap: _confirmUnlock,
-                      height: 36,
+                      height: AppSizes.sizePillCompact,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Row(

@@ -12,7 +12,7 @@ import 'package:shiftassistantpro/core/frame_notifier.dart';
 import 'package:shiftassistantpro/features/calendar/lens_warp_scope.dart';
 
 /// 一个 56×72 的格子、内缩 5 —— 半宽 `(56-10)/2 = 23`、半高 `(72-10)/2 = 31`。
-/// 透镜的权重是 `exp(-((t-1)/0.45)²)`（`AppTokens.lensIconRingSigma`），
+/// 透镜的权重是 `exp(-((t-1)/0.45)²)`（`AppMotion.lensIconRingSigma`），
 /// `w < 0.01` 就不套那一层 —— 下面几条用例的取点都据此来。
 const double _cellW = 56;
 const double _cellH = 72;

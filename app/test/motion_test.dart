@@ -3,13 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/motion.dart';
 
 void main() {
   test('qSpring 欠阻尼（阻尼比 < 1，产生 Q 弹过冲）', () {
-    final ratio = AppTokens.qSpring.damping /
-        (2 * math.sqrt(AppTokens.qSpring.stiffness * AppTokens.qSpring.mass));
+    final ratio = AppMotion.qSpring.damping /
+        (2 * math.sqrt(AppMotion.qSpring.stiffness * AppMotion.qSpring.mass));
     expect(ratio, lessThan(1.0));
     expect(ratio, greaterThan(0.0));
   });

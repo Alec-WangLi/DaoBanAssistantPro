@@ -13,6 +13,7 @@ import 'glass_pressable.dart';
 import 'glass_sheet_header.dart';
 import 'glass_sheet_panel.dart';
 import 'glass_step_button.dart';
+import '../app_sizes.dart';
 
 /// 玻璃时间选择器：底部玻璃弹层 + 时/分滚轮 + Q弹按钮。
 Future<TimeOfDay?> showGlassTimePicker(
@@ -325,7 +326,7 @@ class _GlassDatePickerSheetState extends State<_GlassDatePickerSheet> {
                   final titlePill = GlassPill(
                     onTap: _pickMonth,
                     emphasis: true,
-                    height: 44,
+                    height: AppSizes.sizePillTall,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

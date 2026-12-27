@@ -2,12 +2,12 @@
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
-import 'design_tokens.dart';
+import 'app_motion.dart';
 
 /// 让 [controller] 从当前值以弹簧物理弹到 [target]（Q 弹过冲，替换 easeOutBack+固定时长）。
 void springTo(AnimationController controller, double target) {
   final sim = SpringSimulation(
-    AppTokens.qSpring,
+    AppMotion.qSpring,
     controller.value,
     target,
     controller.velocity,

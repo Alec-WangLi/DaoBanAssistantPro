@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import 'liquid_lens_metrics.dart';
 
 /// 液态档的透镜：弹簧解算器（本文件）→ 水滴几何 → 渲染。
@@ -24,8 +25,8 @@ class LiquidLensSpring {
     required this.target,
     this.value = 0,
     this.velocity = 0,
-    this.omega = AppTokens.lensSlideOmega,
-    this.zeta = AppTokens.lensSlideZeta,
+    this.omega = AppMotion.lensSlideOmega,
+    this.zeta = AppMotion.lensSlideZeta,
   });
 
   /// 固有频率（rad/s）与阻尼比。**可写** —— 提起与落下用两条不同的弹簧，
@@ -49,7 +50,7 @@ class LiquidLensSpring {
   /// 值住在 `AppTokens` 里，因为**令牌守门不许 `lib/core/glass/` 出现
   /// `Duration(milliseconds: …)` 字面量**（`design_tokens_test`）。它不是过渡时长，
   /// 是积分步长的上限 —— 但守门扫的是写法，不是语义，所以照样得进令牌表。
-  static const Duration maxStep = AppTokens.lensMaxStep;
+  static const Duration maxStep = AppMotion.lensMaxStep;
 
   /// 静止判据：位移与速度都足够小。调用点据此决定还要不要再推帧
   /// （不推帧 = 这个控件一帧都不多画）。
@@ -194,7 +195,7 @@ class LiquidLensShape implements LiquidLensOutline {
     final LiquidLensMetrics m = metrics ??
         const LiquidLensMetrics(
           protrude: AppTokens.navLensProtrude,
-          liftWidth: AppTokens.lensLiftWidth,
+          liftWidth: AppMotion.lensLiftWidth,
         );
     // 形变强度 0..1：拉伸与压缩都用它一个量。不给就按瞬时速度现推 —— 用**这一面的**
     // 速度门，别用全局那个（否则 `LiquidLensMetrics.velocityRef` 的「每面各自的数」
@@ -208,7 +209,7 @@ class LiquidLensShape implements LiquidLensOutline {
     // 光谱环的门：**「动不动」，不是「多快」**（用户 2026-10-01：「一动就直接达到
     // 满效果」）。60px/s 就封顶，那以下按比例淡入只是为了慢速收尾时不眨一下。
     final double glow =
-        (motion ?? (velocity.abs() / AppTokens.lensRingFullSpeed))
+        (motion ?? (velocity.abs() / AppMotion.lensRingFullSpeed))
             .clamp(0.0, 1.0);
     // 外扩与形变都**加在/乘在基准尺寸上，不互相乘** —— 见下面 height 的说明。
     // 两个外扩量来自 [m]：底栏取「横向与纵向同量级」（纵横一起长才读得出体积），
@@ -217,7 +218,7 @@ class LiquidLensShape implements LiquidLensOutline {
     // 横纵各一份形变：**沿运动方向拉长、垂直于运动方向收细**（面积近似守恒）。
     // `sy` 不给时两条算式逐字退回今天的样子。
     final double w = itemW *
-            (1 + AppTokens.lensStretch * s - AppTokens.lensSquash * sy) +
+            (1 + AppMotion.lensStretch * s - AppMotion.lensSquash * sy) +
         m.liftWidth * lift;
     // ⚠️ **凸出必须加在「压扁之后」的基准上，不许乘进形变里。**
     //
@@ -226,7 +227,7 @@ class LiquidLensShape implements LiquidLensOutline {
     // 「一枚浮起来的玻璃滴」直接掉回「一枚躺着药丸」。**「按住」这个动作的全部
     // 读感就在那零点几个像素上。** 实测见 `test/liquid_lens_test.dart` 的扫描。
     final double h = (capsuleH - 2 * pad) *
-            (1 + AppTokens.lensStretch * sy - AppTokens.lensSquash * s) +
+            (1 + AppMotion.lensStretch * sy - AppMotion.lensSquash * s) +
         2 * m.protrude * lift;
     return LiquidLensShape._(
       centerX: pad + (centerPage + 0.5) * itemW,
@@ -852,9 +853,9 @@ class _LensGlowPainter extends CustomPainter {
       p,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.lensGlowWidth * k
+        ..strokeWidth = AppMotion.lensGlowWidth * k
         ..maskFilter =
-            MaskFilter.blur(BlurStyle.normal, AppTokens.lensGlowBlur * k)
+            MaskFilter.blur(BlurStyle.normal, AppMotion.lensGlowBlur * k)
         ..shader = spectralSweep(
           accent: accent,
           alpha: 0.28 * outline.motion,
@@ -900,7 +901,7 @@ class _LensGlowPainter extends CustomPainter {
 /// 现在两处都改成连续的：
 ///   · 门开在「**至少一端**够到」（`reach = (高 − capsuleH) / 2 > 0`）；
 ///   · 够不到的那一端把半径**钳到刚好相切**，交点连续地退化成 0，而不是整条不画；
-///   · 再按 [AppTokens.lensEdgeFade] 让不透明度**随凸出量淡入** —— 于是它既不会
+///   · 再按 [AppMotion.lensEdgeFade] 让不透明度**随凸出量淡入** —— 于是它既不会
 ///     在高速下开天窗，也不会「啪」地出现或消失。
 ({double xL, double xR, double bow, double fade})? refractedCapsuleEdge(
     LiquidLensShape shape) {
@@ -949,7 +950,7 @@ class _LensGlowPainter extends CustomPainter {
     xR: xR,
     // 鼓多少：凸出越多越明显，但封顶 —— 鼓过头就成了「透镜里有个钩子」。
     bow: math.min(8, reach * 0.9 + 3),
-    fade: (reach / AppTokens.lensEdgeFade).clamp(0.0, 1.0),
+    fade: (reach / AppMotion.lensEdgeFade).clamp(0.0, 1.0),
   );
 }
 
@@ -1016,7 +1017,7 @@ class _LensBodyPainter extends CustomPainter {
         p,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = AppTokens.lensRingCoreWidth * outline.rimScale
+          ..strokeWidth = AppMotion.lensRingCoreWidth * outline.rimScale
           ..color = Colors.white.withValues(alpha: isDark ? 0.28 : 0.70),
       );
     }
@@ -1074,7 +1075,7 @@ class _LensBodyPainter extends CustomPainter {
   /// 用户 2026-10-01：「现在给我的感觉就像在这个滑块的边缘加了一层彩带一样。
   /// 我们想要的是加一层折射的光晕。」拆开就是四件事：等宽 → 从边缘**向内衰减**、
   /// 等亮 → 亮在边缘、**硬边** → 糊开、贴在表面 → 在玻璃**里面**。这一层办后三件，
-  /// [AppTokens.lensRingWidth] 那条细线办「边缘那一下」。
+  /// [AppMotion.lensRingWidth] 那条细线办「边缘那一下」。
   ///
   /// 它挂在本体那层 `ClipPath` 底下，所以外半边被裁掉 —— **只往轮廓里面散**。
   /// 往外那一份由 [_LensGlowPainter] 单开一层负责（本体画不到轮廓外面）。
@@ -1088,9 +1089,9 @@ class _LensBodyPainter extends CustomPainter {
       p,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.lensHaloWidth * k
+        ..strokeWidth = AppMotion.lensHaloWidth * k
         ..maskFilter =
-            MaskFilter.blur(BlurStyle.normal, AppTokens.lensHaloBlur * k)
+            MaskFilter.blur(BlurStyle.normal, AppMotion.lensHaloBlur * k)
         ..shader = spectralSweep(
           accent: accent,
           alpha: 0.42 * outline.motion,
@@ -1105,9 +1106,9 @@ class _LensBodyPainter extends CustomPainter {
       p,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = AppTokens.lensHaloInnerWidth * k
+        ..strokeWidth = AppMotion.lensHaloInnerWidth * k
         ..maskFilter =
-            MaskFilter.blur(BlurStyle.normal, AppTokens.lensHaloInnerBlur * k)
+            MaskFilter.blur(BlurStyle.normal, AppMotion.lensHaloInnerBlur * k)
         ..shader = spectralSweep(
           accent: accent,
           alpha: 0.52 * outline.motion,
@@ -1139,7 +1140,7 @@ class _LensBodyPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         // 跟着透镜尺寸缩（见 `rimScale`）：不缩的话这条 2.4px 的线在小钮上会与那两层
         // 光晕一起把钮整个盖住。
-        ..strokeWidth = AppTokens.lensRingWidth * outline.rimScale
+        ..strokeWidth = AppMotion.lensRingWidth * outline.rimScale
         ..shader = spectralSweep(
           accent: accent,
           // **整体乘的是「动不动」而不是「多快」**（用户 2026-10-01：「彩色边缘
@@ -1304,7 +1305,7 @@ double lensRimWeight({
   if (lensHalfWidth <= 0) return 0.0;
   // t = 到透镜中心的距离 ÷ 半宽。**t = 1 就是透镜的边缘。**
   final double t = (centerX - lensCenterX).abs() / lensHalfWidth;
-  final double u = (t - 1) / AppTokens.lensIconRingSigma;
+  final double u = (t - 1) / AppMotion.lensIconRingSigma;
   final double w = math.exp(-u * u);
   return w < 0.01 ? 0.0 : w;
 }
@@ -1328,11 +1329,11 @@ double lensRimWeight({
       lensRimWeight(centerX: iconCenterX, lensCenterX: lensCenterX, lensHalfWidth: lensHalfWidth);
   // 权重小到看不见就别造一个几乎恒等的矩阵 —— 那会让这个图标每帧都重绘。
   if (w <= 0) return (scaleX: 1.0, scaleY: 1.0, dx: 0.0);
-  final double pinch = AppTokens.lensIconPinch * w;
+  final double pinch = AppMotion.lensIconPinch * w;
   return (
     scaleX: 1 - pinch,
     scaleY: 1 + pinch,
-    dx: (iconCenterX >= lensCenterX ? 1 : -1) * AppTokens.lensIconPush * w,
+    dx: (iconCenterX >= lensCenterX ? 1 : -1) * AppMotion.lensIconPush * w,
   );
 }
 
@@ -1378,7 +1379,7 @@ double lensRimWeight({
   final double t = math.sqrt(
       (ddx / lensHalfWidth) * (ddx / lensHalfWidth) +
           (ddy / lensHalfHeight) * (ddy / lensHalfHeight));
-  final double u = (t - 1) / AppTokens.lensIconRingSigma;
+  final double u = (t - 1) / AppMotion.lensIconRingSigma;
   final double w = math.exp(-u * u);
   // 权重小到看不见就别造一个几乎恒等的矩阵 —— 那会让这一格每帧都重绘。
   if (w < 0.01) {
@@ -1390,8 +1391,8 @@ double lensRimWeight({
       angle: 0.0,
     );
   }
-  final double pinch = AppTokens.lensIconPinch * w;
-  final double push = AppTokens.lensIconPush * w;
+  final double pinch = AppMotion.lensIconPinch * w;
+  final double push = AppMotion.lensIconPush * w;
   final double angle = math.atan2(ddy, ddx);
   return (
     scaleRadial: 1 - pinch, // 沿径向压扁

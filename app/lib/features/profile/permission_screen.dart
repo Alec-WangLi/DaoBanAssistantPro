@@ -22,6 +22,7 @@ import '../../core/widgets/glass_loading.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import 'permission_status.dart';
+import '../../core/app_sizes.dart';
 
 /// 「我的」页上的权限摘要。
 class PermissionSummaryCard extends ConsumerStatefulWidget {
@@ -263,7 +264,7 @@ Widget permissionTile(
           IntrinsicWidth(
             child: GlassPill(
               onTap: onOpen,
-              height: 36,
+              height: AppSizes.sizePillCompact,
               child: Text(
                 entry.actionLabel,
                 maxLines: 1,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../design_tokens.dart';
 import 'app_colors.dart';
+import '../app_motion.dart';
 
 /// 状态栏图标该用深色还是浅色 —— **全 app 只有这一处判据**，而且**跟着主题档走**。
 ///
@@ -55,8 +56,8 @@ class _FadeSlidePageTransitionsBuilder extends PageTransitionsBuilder {
   ) {
     final curved = CurvedAnimation(
       parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: AppMotion.curveEnter,
+      reverseCurve: AppMotion.curveExit,
     );
     return FadeTransition(
       opacity: curved,

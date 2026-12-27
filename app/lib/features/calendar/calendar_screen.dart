@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/frame_notifier.dart';
 import '../../core/haptics.dart';
 import '../../core/holiday_sync.dart';
@@ -150,6 +151,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   /// 竖屏版式要拿它算「卡片最多能有多高」（见 `build` 里的 `cardBudget`），
   /// 两处必须同源 —— 只改 `_infoCard` 的 padding 而不改预算，网格会多/少让高度。
   static const _kInfoCardTopPad = 8.0;
+  // design-tokens-ignore: 信息卡让位高度（底栏 96 / 短屏 76），是预算不是间距
   static const _kInfoCardBottomInset = 96.0;
 
   /// 被「网格优先」压住时，卡片至少还要有这多高，否则不做截断（退回网格滚动）。
@@ -238,8 +240,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
 
   /// 滑行的曲线与时长 —— **与标准档那棵树完全同一套**（`AnimatedPositioned` 用的
   /// 就是这两个数），这样两档飞得一样快、一样刹车。
-  static const Curve _blockSlideCurve = Curves.easeOutCubic;
-  static const Duration _blockSlideDuration = AppTokens.durMed;
+  static const Curve _blockSlideCurve = AppMotion.curveEnter;
+  static const Duration _blockSlideDuration = AppMotion.durMed;
 
   /// 长按拖选：起点与当前终点（null = 不在范围选择态）。
   DateTime? _rangeAnchor;
@@ -595,9 +597,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     required Widget child,
   }) =>
       AnimatedSwitcher(
-        duration: AppTokens.durMed,
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
+        duration: AppMotion.durMed,
+        switchInCurve: AppMotion.curveEnter,
+        switchOutCurve: AppMotion.curveExit,
         // 默认把两个孩子**居中**堆叠；5 行的月份换 6 行的月份时两者高度不同，居中
         // 会让旧的那版上下错开半行。按上沿对齐才是「一页换一页」。
         layoutBuilder: (current, previous) => Stack(
@@ -1293,6 +1295,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     return SingleChildScrollView(
       key: const Key('lane-filter-bar'),
       scrollDirection: Axis.horizontal,
+      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
       padding: const EdgeInsets.fromLTRB(12, 0, 12, AppTokens.spaceXs),
       child: Row(
         children: [
@@ -2544,8 +2547,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
 
     return AnimatedContainer(
       key: key,
-      duration: AppTokens.durMed,
-      curve: Curves.easeOut,
+      duration: AppMotion.durMed,
+      curve: AppMotion.curveFade,
       padding: EdgeInsets.symmetric(
           horizontal: (compact ? 4 : _chipPadH) * s,
           vertical: AppTokens.padChipV * s),
@@ -2767,8 +2770,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                   // ⚠️ 液态档**钉在 1.0**：按住那个动作改由「四面鼓出 + 浮起阴影」
                   // 承担（`CalendarLens` 的升程），两个叠在一起就重了。
                   scale: 1.0,
-                  duration: AppTokens.durMed,
-                  curve: Curves.easeOutBack,
+                  duration: AppMotion.durMed,
+                  curve: AppMotion.curveOvershoot,
                   child: _glassBlock(context, cellW, cellH),
                 ),
               ),
@@ -2788,8 +2791,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       height: cellH,
       child: AnimatedScale(
         scale: _pressed ? 1.22 : 1.0,
-        duration: AppTokens.durMed,
-        curve: Curves.easeOutBack,
+        duration: AppMotion.durMed,
+        curve: AppMotion.curveOvershoot,
         child: _glassBlock(context, cellW, cellH),
       ),
     );
@@ -3018,6 +3021,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       return Padding(
         // 右栏里没有底部悬浮控件要躲：那一栏外面的 `kNavCapsuleInset` 已经让过位，
         // 这里再留 76 就是双份空白（卡片被顶到栏底外面）。
+        // design-tokens-ignore: 短屏信息卡底部让位 76（与 _kInfoCardBottomInset 96 同族），不是节奏间距
         padding: EdgeInsets.fromLTRB(16, 8, 16, inSidePane ? 8 : 76),
         // 与完整信息卡那行班次**同一条规则**：`GlassPressable` 承载按压缩放
         // （它自己没 `onTap`），点击由 `GestureDetector` 拿 —— 这条玻璃卡套
@@ -3465,7 +3469,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [Colors.white, Colors.white, Colors.transparent],
-                    // design-tokens-ignore: 渐隐只遮最后 8% 的宽度，不是间距
                     stops: [0, 0.92, 1],
                   ).createShader(rect),
                   blendMode: BlendMode.dstIn,
@@ -3491,6 +3494,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     );
 
     final padding = inSidePane
+        // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
         ? const EdgeInsets.fromLTRB(0, 8, 16, 16)
         // 底栏时要给悬浮胶囊让出高度（竖屏 96，短屏 76）；右栏时胶囊在
         // 屏幕底部、与这一栏无关，只需要常规留白。竖屏的 96 = 胶囊高 64

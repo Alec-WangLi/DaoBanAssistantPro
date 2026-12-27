@@ -2,7 +2,7 @@
 //
 // 打开「圣诞外观」过场的画面与时间轴（v0.14.31 建；v0.14.32 加圣诞夜景舞台）。
 //
-// 总时长一条令牌 `AppTokens.durCelebration`（2600ms），这里的 `progress` 0..1 是
+// 总时长一条令牌 `AppMotion.durCelebration`（2600ms），这里的 `progress` 0..1 是
 // 纯函数输入：工装截任意帧、用例钉时间轴。画面全部由 `ChristmasCelebrationPainter`
 // 画在贺卡下层：
 //   · 圣诞夜景舞台（v0.14.32）：极光与星点 → 从底部上浮的雪地 → 竖屏中间一棵小松树

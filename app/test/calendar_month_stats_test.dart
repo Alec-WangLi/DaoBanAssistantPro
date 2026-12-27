@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/theme/animated_background.dart';
 import 'support/fixed_clock.dart';
 import 'support/calendar_test_support.dart';
@@ -40,7 +40,7 @@ void main() {
 
     await tester.tap(nextMonth());
     await tester.pump(); // 起手一帧
-    await tester.pump(AppTokens.durMed ~/ 2); // 动画正中间
+    await tester.pump(AppMotion.durMed ~/ 2); // 动画正中间
     expect(cell, findsNWidgets(2),
         reason: '换月动画中途该有新旧两版；只找到一版说明位移/淡入没起来');
 

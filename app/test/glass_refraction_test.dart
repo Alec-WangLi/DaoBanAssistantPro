@@ -38,6 +38,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/glass/glass.dart';
 import 'package:shiftassistantpro/core/glass/glass_refraction.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
@@ -257,7 +258,7 @@ void main() {
     final controller = LiquidLensController(
       slots: 3,
       pad: 0,
-      liftWidth: AppTokens.lensLiftWidth,
+      liftWidth: AppMotion.lensLiftWidth,
       vsync: tester,
     );
     addTearDown(controller.dispose);
@@ -285,7 +286,7 @@ void main() {
     final controller = LiquidLensController(
       slots: 3,
       pad: 0,
-      liftWidth: AppTokens.lensLiftWidth,
+      liftWidth: AppMotion.lensLiftWidth,
       vsync: tester,
     );
     addTearDown(controller.dispose);
@@ -446,7 +447,7 @@ void main() {
     final controller = LiquidLensController(
       slots: 3,
       pad: 0,
-      liftWidth: AppTokens.lensLiftWidth,
+      liftWidth: AppMotion.lensLiftWidth,
       vsync: tester,
     );
     addTearDown(controller.dispose);
@@ -602,7 +603,7 @@ void main() {
       pad: 0,
       centerPage: 0,
       lift: 1,
-      velocity: AppTokens.lensVelocityRef,
+      velocity: AppMotion.lensVelocityRef,
       motionAngleDeg: spectralSweepRestAnchor,
     );
 

@@ -54,6 +54,7 @@ class ProfileScreen extends ConsumerWidget {
       body: SafeArea(
         // 圣诞档（v0.14.31）：页面最上沿的 8dp 雪檐（关档原样返回、不套 Stack）。
         child: CenteredContent(child: SeasonalPageEave(child: ListView(
+          // design-tokens-ignore: 列表底部避让 120：让最后一行滑出底栏胶囊，不是节奏间距
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
           physics: const BouncingScrollPhysics(),
           children: [

@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import 'app_icon.dart';
 import 'glass_pill.dart';
+import '../app_sizes.dart';
 
 class GlassStepButton extends StatelessWidget {
   const GlassStepButton({
@@ -44,7 +45,7 @@ class GlassStepButton extends StatelessWidget {
     return GlassPill(
       onTap: onTap,
       emphasis: true,
-      height: 44,
+      height: AppSizes.sizePillTall,
       padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceMd),
       child: AppIcon(icon, size: AppTokens.iconMd, color: color),
     );

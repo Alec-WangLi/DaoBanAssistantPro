@@ -29,6 +29,7 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_step_button.dart';
+import '../../core/app_sizes.dart';
 
 class StatsPeriodHeader extends StatelessWidget {
   const StatsPeriodHeader({
@@ -98,7 +99,7 @@ class StatsPeriodHeader extends StatelessWidget {
               child: GlassPill(
                 onTap: onPickPeriod,
                 emphasis: true,
-                height: 44,
+                height: AppSizes.sizePillTall,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

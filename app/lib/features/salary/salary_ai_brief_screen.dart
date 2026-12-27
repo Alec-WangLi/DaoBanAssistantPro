@@ -43,6 +43,7 @@ import '../../domain/salary_config.dart'
 import '../../domain/salary_model.dart'
     show parseYuanToCents, salaryDayOverridesFromJson;
 import '../../state/app_settings.dart';
+import '../../core/app_sizes.dart';
 
 class SalaryAiBriefScreen extends ConsumerStatefulWidget {
   const SalaryAiBriefScreen({super.key, this.initialBrief, this.config});
@@ -511,7 +512,7 @@ class _SalaryAiBriefScreenState extends ConsumerState<SalaryAiBriefScreen> {
                   const SizedBox(width: AppTokens.spaceSm),
                   GlassPill(
                     key: const Key('salary-brief-auto-reload'),
-                    height: 36,
+                    height: AppSizes.sizePillCompact,
                     onTap: _reloadAuto,
                     child: Text(
                       L10n.salaryBriefAutoReload,

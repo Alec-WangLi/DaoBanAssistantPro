@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/nav_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/glass/liquid_lens_controller.dart';
@@ -24,6 +25,7 @@ import '../../core/widgets/lens_warped_cell.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/liquid_track.dart';
 import '../../core/widgets/seasonal_ornament.dart';
+import '../../core/app_sizes.dart';
 
 /// 悬浮液态玻璃胶囊导航：点击切整数 tab，拖拽跟手、松手停在手指位置。
 class GlassNavBar extends StatefulWidget {
@@ -44,11 +46,11 @@ class _GlassNavBarState extends State<GlassNavBar>
     with SingleTickerProviderStateMixin {
   static const _outerPad = 24.0;
   static const _innerPad = AppTokens.gapIconText;
-  static const _capsuleHeight = 64.0;
+  static const _capsuleHeight = AppSizes.sizeNavCapsule;
 
   /// 短屏（可用高 < 480）用的紧凑尺寸：横屏下 64 高的胶囊约占可用高度的
   /// 六分之一，而它悬浮在内容之上，太占地方。
-  static const _capsuleHeightShort = 52.0;
+  static const _capsuleHeightShort = AppSizes.sizeNavCapsuleShort;
   static const _outerPadShort = 16.0;
 
   int _committedIndex = 0; // 已提交（正在显示）的功能区
@@ -91,7 +93,7 @@ class _GlassNavBarState extends State<GlassNavBar>
     _lens = LiquidLensController(
       slots: widget.items.length,
       pad: _innerPad,
-      liftWidth: AppTokens.lensLiftWidth,
+      liftWidth: AppMotion.lensLiftWidth,
       vsync: this,
       initialSlot: _committedIndex,
     );
@@ -173,7 +175,7 @@ class _GlassNavBarState extends State<GlassNavBar>
       _drivingPage = true;
       controller
           .animateToPage(target,
-              duration: AppTokens.durMed, curve: Curves.easeOutCubic)
+              duration: AppMotion.durMed, curve: AppMotion.curveEnter)
           .whenComplete(() => _drivingPage = false);
     }
   }
@@ -379,7 +381,7 @@ class _GlassNavBarState extends State<GlassNavBar>
     // 胶囊本体：按下轻微放大，松手弹簧回弹
     return QScale(
       pressed: _lens.pressed,
-      scale: AppTokens.pillGrow,
+      scale: AppMotion.pillGrow,
       child: SafeArea(
         top: false,
         left: false,
@@ -389,13 +391,13 @@ class _GlassNavBarState extends State<GlassNavBar>
           child: TweenAnimationBuilder<double>(
             // 位置：拖动中零时长跟手。
             tween: Tween<double>(begin: 0, end: _lens.page),
-            duration: _lens.dragging ? Duration.zero : AppTokens.durFast,
-            curve: Curves.easeOutCubic,
+            duration: _lens.dragging ? Duration.zero : AppMotion.durFast,
+            curve: AppMotion.curveEnter,
             builder: (context, page, _) => TweenAnimationBuilder<double>(
               // 鼓起：与那张 `AnimatedScale` 同一套（durMed / easeOutBack）。
               tween: Tween<double>(begin: 0, end: _lens.pressed ? 1.0 : 0.0),
-              duration: AppTokens.durMed,
-              curve: Curves.easeOutBack,
+              duration: AppMotion.durMed,
+              curve: AppMotion.curveOvershoot,
               builder: (context, swell, __) => ClipRRect(
                 borderRadius: BorderRadius.circular(capsuleH / 2),
                 child: GlassBlur(
@@ -440,16 +442,16 @@ class _GlassNavBarState extends State<GlassNavBar>
                                     key: const Key('nav-highlight'),
                                     duration: _lens.dragging
                                         ? Duration.zero
-                                        : AppTokens.durFast,
-                                    curve: Curves.easeOutCubic,
+                                        : AppMotion.durFast,
+                                    curve: AppMotion.curveEnter,
                                     left: _lens.page * itemW,
                                     top: 0,
                                     bottom: 0,
                                     width: itemW,
                                     child: AnimatedScale(
                                       scale: _lens.pressed ? 1.22 : 1.0,
-                                      duration: AppTokens.durMed,
-                                      curve: Curves.easeOutBack,
+                                      duration: AppMotion.durMed,
+                                      curve: AppMotion.curveOvershoot,
                                       child: Container(
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
@@ -512,7 +514,7 @@ class _GlassNavBarState extends State<GlassNavBar>
   }) {
     return QScale(
       pressed: _lens.pressed,
-      scale: AppTokens.pillGrow,
+      scale: AppMotion.pillGrow,
       child: SafeArea(
         top: false,
         left: false,
@@ -535,7 +537,7 @@ class _GlassNavBarState extends State<GlassNavBar>
             // 「底栏逐像素不变」是抽这一层共享件的验收。
             metrics: const LiquidLensMetrics(
               protrude: AppTokens.navLensProtrude,
-              liftWidth: AppTokens.lensLiftWidth,
+              liftWidth: AppMotion.lensLiftWidth,
             ),
             // **全 app 只有底栏这一处传 `refract: true`**（参数说明见
             // `LiquidTrack.refract`）：胶囊边缘改由真折射弯（`GlassRefract`）。
@@ -633,7 +635,7 @@ class _GlassNavBarState extends State<GlassNavBar>
             itemW: itemW,
             // 半宽用**底栏冻结的** `lensLiftWidth`（10），不是 `forCapsule` 的值 ——
             // 矮屏那一档胶囊 52 高，跟着取会改到横屏与小窗的画面。
-            halfWidth: (itemW + AppTokens.lensLiftWidth) / 2,
+            halfWidth: (itemW + AppMotion.lensLiftWidth) / 2,
             child: cell,
           ),
         );

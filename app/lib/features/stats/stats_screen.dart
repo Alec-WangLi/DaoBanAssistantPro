@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/glass/glass.dart';
 import '../../core/haptics.dart';
 import '../../core/l10n.dart';
@@ -519,6 +520,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       Row(
                         children: [
                           SizedBox(
+                            // design-tokens-ignore: 月份标签列宽 44，与下方左缩进对齐，不是节奏间距
                             width: 44,
                             child: Text(L10n.statsMonthShort(m),
                                 style: AppTokens.labelSecondary),
@@ -541,6 +543,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       // 上班 / 休息另起一行：320 宽 + 特大 + 英文时，和工时挤一行的
                       // 那串要横溢 4px（工装当场报红）。换成两行谁都不省略。
                       Padding(
+                        // design-tokens-ignore: 月份标签列宽 44 的左缩进对齐，不是节奏间距
                         padding: const EdgeInsets.only(left: 44),
                         child: Text(
                           '${L10n.statsWorkDays} ${L10n.statsDays(months[m - 1].workDays)}'
@@ -783,7 +786,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     const SizedBox(width: AppTokens.spaceSm),
                     AnimatedRotation(
                       turns: _showMethod ? 0.5 : 0,
-                      duration: AppTokens.durFast,
+                      duration: AppMotion.durFast,
                       child: AppIcon(Icons.expand_more,
                           size: AppTokens.iconSm, color: muted),
                     ),

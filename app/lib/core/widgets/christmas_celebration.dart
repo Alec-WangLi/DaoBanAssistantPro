@@ -3,7 +3,7 @@
 // 打开「圣诞外观」那一刻的全屏一次性过场（v0.14.31 起）：烟花 + 弹性弹入的
 // 「圣诞快乐」贺卡 + 雪花金尘爆散 + 彩纸；v0.14.32 加圣诞夜景舞台（极光星点、
 // 上浮雪地、两棵圣诞树、小松树、礼盒、雪人、落雪——见 `christmas_celebration_art.dart`）。
-// 总时长一条令牌 `AppTokens.durCelebration`。
+// 总时长一条令牌 `AppMotion.durCelebration`。
 //
 // 接法：
 //   · 根 `ShiftAssistantApp.builder` 在 `child` 之上叠一层 `ChristmasCelebrationLayer`
@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../haptics.dart';
 import '../l10n.dart';
 import 'christmas_celebration_art.dart';
@@ -242,7 +243,7 @@ class _ChristmasCelebrationState extends State<ChristmasCelebration>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: AppTokens.durCelebration,
+    duration: AppMotion.durCelebration,
   );
 
   @override

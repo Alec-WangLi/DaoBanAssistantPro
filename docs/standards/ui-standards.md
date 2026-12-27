@@ -20,15 +20,15 @@
 
 ### D20. 间距·圆角·尺寸用法
 - **原则**：间距只认 7 个节奏档 `{4,8,12,16,20,24,32}`，场景按用法表；光学 4 档（`gapHair 2` / `padChipV 3` / `gapIconText 6` / `gapIconTextLg 10`）只用于控件内部两个元素、不进允许集、`0` 不放行；圆角只用 `radiusHair 2` / `radiusS 12` / `radiusM 16` / `radiusL 22` / `radiusXL 28` + `pillOf(height)`（胶囊/开关轨道/分段滑块/细长条唯一写法），不许「间距令牌当半径」，嵌套内层 ≤ 外层；共享件高度令牌化（GlassPill 40 / 紧凑 36 / tall 44 / GlassSegment 44 / GlassButton 56 / compact 48 / 操作条 56 / 底栏 64·52 / 弹窗宽 420），`GlassSegment` 三个特例 38/34/40 并回 44（目标态，批次 4）；页面底部避让与内容限宽只引 `core/layout.dart` 常量。
-- **落到哪**：`docs/decisions/ui-standards-reference.md` §2 用法表；`core/design_tokens.dart`；`core/layout.dart`；现状：`GlassSegment(` 12（11 调用 + 1 定义）、`design_tokens.dart` 793 行（E14 红线 800，批次 2 拆 `AppSizes`/`AppMotion`）。
-- **谁守门**：`design_tokens_test._spacingOk` 升为节奏档集合 `{1}∪{4,8,12,16,20,24,32}` + 扩扫 5 项（`EdgeInsetsDirectional` / `spacing:` / `SizedBox.square` / `SizedBox.fromSize` / `BorderSide(width:)`）——**半机器（目标态，批次 2）**；控件高度字面量扫描与计数棘轮（批次 4）；「用哪档」的语义正确性自守。
+- **落到哪**：`docs/decisions/ui-standards-reference.md` §2 用法表；`core/design_tokens.dart`；`core/layout.dart`；现状：`GlassSegment(` 12（11 调用 + 1 定义）、`design_tokens.dart` 566 行（批次 2 已拆 `AppSizes`/`AppMotion`）。
+- **谁守门**：`design_tokens_test._spacingOk` 已升为节奏档集合 `{1}∪{4,8,12,16,20,24,32}`（从 `AppTokens.rhythmScale` 派生）+ 扩扫 5 项（`EdgeInsetsDirectional` / `spacing:` / `SizedBox.square` / `SizedBox.fromSize` / `BorderSide(width:)`）——**半机器（已落地，批次 2）**；控件高度字面量扫描与计数棘轮（批次 4）；「用哪档」的语义正确性自守。
 - **例外与豁免**：不在 7+4 档里的值归控件尺寸令牌或具名常量（`// design-tokens-ignore: <理由>`）；自定义部件参数不在扫描网内。
 - **反模式**：把 28/36/40/44/56/120 硬塞进间距档；`Radius.circular(AppTokens.spaceXs)` 越权；把 8 个调用点的默认 44 改成 40。
 
 ### D21. 动效、阴影、描边
 - **原则**：曲线令牌化——现有 4 种原样起名（`curveEnter`=easeOutCubic、`curveExit`=easeInCubic、`curveOvershoot`=easeOutBack、`curveFade`=easeOut，零视觉改动）+ 3 条 M3 标准曲线（`curveStandard`、`curveEmphasizedDecel`、`curveEmphasizedAccel`，值见 §4）只给新组件；新代码禁 `Curves.*` 字面量；时长用 `dur*` 令牌（UI 交互 ≤300ms 默认，>500ms 只给品牌/过场具名例外）；`disableAnimations` 下过场不播、落雪静态、非弹簧过渡直切；弹簧体系不动（D9）；描边 `strokeHair 1` / `strokeThick 2`，阴影收编 `elevCard` / `elevFloating` / `elevDialog` + `glassShadow` 并入（目标态，批次 4）；触觉按 D6。
-- **落到哪**：`docs/decisions/ui-standards-reference.md` §4 配方表；`core/design_tokens.dart`；现状：`Curves.` 23 行 / 24 次、`BoxShadow(` 20 处手写、`glassShadow` 2 处引用。
-- **谁守门**：`design_tokens_test` 增 `Curves\.` 与 `Duration(seconds:)` 规则（4 目录）——**半机器（目标态，批次 4）**；`BoxShadow(` / `Border.all(width: 数字)` 需令牌或具名豁免；`disableAnimations` 靠视觉工装抽样。
+- **落到哪**：`docs/decisions/ui-standards-reference.md` §4；`core/app_motion.dart`；现状：`Curves.` 已清零、`BoxShadow(` 20 处、`glassShadow` 2 处。
+- **谁守门**：`ui_literals_guard_test` 守 `Curves\.` 为 0 与 `Duration(seconds:)` 具名豁免——**半机器（已落地，批次 2）**；`BoxShadow(` / `Border.all(width: 数字)` 需令牌或具名豁免（批次 4）；`disableAnimations` 靠工装。
 - **例外与豁免**：`pageTransitionsTheme` 段；底栏 `lensIconPinch`；`animated_background.dart` 26s 循环与 `home_shell.dart` 3s 重试为非 UI 时长。
 - **反模式**：把 easeOutBack 直接换成新曲线改观感；为动效引 Animate 库或照搬 M3 弹簧。
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_sizes.dart';
 
 /// 顶部栏那种**紧凑玻璃胶囊**：年月、「今天」，以及各页标题行右侧的动作入口。
 ///
@@ -31,7 +32,7 @@ class GlassPill extends StatelessWidget {
     required this.child,
     this.accent = false,
     this.emphasis = false,
-    this.height = 40,
+    this.height = AppSizes.sizePill,
     this.padding = const EdgeInsets.symmetric(horizontal: 8),
   });
 

@@ -16,6 +16,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
+import 'package:shiftassistantpro/core/app_sizes.dart';
 import 'package:shiftassistantpro/core/nav_tokens.dart';
 import 'package:shiftassistantpro/core/capsule_edge_tokens.dart';
 import 'package:shiftassistantpro/core/shift_palette.dart';
@@ -97,9 +99,9 @@ final Map<String, RegExp> _rules = {
   '字重字面量（改用角色令牌，个别变化走 copyWith）':
       RegExp(r'fontWeight:[^;,)]*?FontWeight\.'),
   '圆角字面量（改用 radiusS/M/L/XL 或 pillOf）': RegExp(r'circular\([0-9]'),
-  // 时长：**只认 `milliseconds:`** —— `seconds:` / `microseconds:` 一律逃
-  //（树里 `lib/core/widgets/glass_snackbar.dart` 就有 `Duration(seconds: 2)`，
-  // 本轮有意不收进令牌、也不扩规则）。已知边界，见「时长规则边界」用例。
+  // 时长：**只认 `milliseconds:`** —— `seconds:` / `microseconds:` 在这张表里不匹配
+  //（批次 2 起 `Duration(seconds:)` 由 `ui_literals_guard_test` 单独守：4 目录内
+  // 只许具名豁免；本表保持原样，见「时长规则边界」用例）。
   '时长字面量（改用 durFast/Med/Slow/RingEnter/GlassIn/GlassOut）':
       RegExp(r'Duration\(milliseconds:\s*[0-9]'),
   '颜色字面量（改用令牌）': RegExp(r'Color\(0x'),
@@ -183,23 +185,23 @@ bool _insideCopyWith(String src, int index) {
   return false;
 }
 
-/// 间距位置上只允许两类数字：`1`（描边与发丝线），以及 **4 的倍数**。
+/// 间距位置上只允许两类数字：`1`（描边与发丝线），以及**节奏档集合**
+/// `{4, 8, 12, 16, 20, 24, 32}`（从 `AppTokens.rhythmScale` 派生，不手写第二个真相）。
 ///
-/// 判的是「在不在 4px 栅格上」，不是「是不是那七个档位值」——
-/// `EdgeInsets.fromLTRB(16, 8, 16, 96)` 里的 96 不在档位上但在栅格上，合法。
-///
-/// 2 / 3 / 5 / 6 / 7 / 9 / 10 / 14 / 18 / 22 都不在栅格上，必须要么写成光学
-/// 令牌（gapHair / padChipV / gapIconText / gapIconTextLg），要么就近归到栅格。
-/// 这样「4px 栅格」就不靠自觉：栅格上的值直接写数字（它本身就是刻度），
-/// 栅格外的值必须有名有姓。
-bool _spacingOk(double n) => n == 1 || n % 4 == 0;
+/// 批次 2 从「4px 栅格（4 的倍数都放行）」收紧为节奏档集合（D20）：
+/// 2 / 3 / 6 / 10 是**光学档**，不进允许集 —— 必须写成光学令牌
+///（gapHair / padChipV / gapIconText / gapIconTextLg）；`0` 也不放行；
+/// 28 / 36 / 40 / 44 / 56 / 120 这类档外值要么归控件尺寸令牌（`AppSizes`）或
+/// 具名常量，要么加 `// design-tokens-ignore: <理由>` 具名豁免。
+bool _spacingOk(double n) =>
+    n == 1 || AppTokens.rhythmScale.contains(n);
 
-/// 间距调用的**函数头**：`SizedBox(` 与 `EdgeInsets.<某方法>(`。
-///
-/// **已知边界（有意不处理）**：`EdgeInsetsDirectional.*` 不被 `EdgeInsets\.[a-zA-Z]+\(`
-/// 匹配 —— 整个方向性内边距**完全不被扫**（树里暂无使用，所以没暴露）。要覆盖得把
-/// head 扩成 `(EdgeInsets|EdgeInsetsDirectional)\.[a-zA-Z]+\(`。
-final RegExp _spacingHead = RegExp(r'(SizedBox|EdgeInsets\.[a-zA-Z]+)\(');
+/// 间距调用的**函数头**：`SizedBox(`、`SizedBox.square(`、`EdgeInsets.<某方法>(`、
+/// `EdgeInsetsDirectional.<某方法>(`（批次 2 扩扫 5 项里的 2 项；其余 3 项
+/// `Row/Column/Flex/Wrap(spacing:)`、`SizedBox.fromSize`、`BorderSide(width:)`
+/// 在 `_extraSpacingViolationsIn` 里按具名参数扫）。
+final RegExp _spacingHead =
+    RegExp(r'(SizedBox|SizedBox\.square|EdgeInsets\.[a-zA-Z]+|EdgeInsetsDirectional\.[a-zA-Z]+)\(');
 final RegExp _numberIn = RegExp(r'[0-9]+(?:\.[0-9]+)?');
 
 /// 从 `open`（左括号的下标）出发找它的配对右括号，返回**参数串**在原串里的
@@ -306,8 +308,79 @@ List<String> _spacingViolationsIn(String path, String src) {
       final line = _lineAt(src, argStart + m.start).line;
       final key = '$line:$n';
       if (!seen.add(key)) continue;
-      out.add('$path:$line  间距不在 4px 栅格上：$n'
-          '（改用 spaceXxx 或 gapHair/padChipV/gapIconText/gapIconTextLg）');
+      final reason = _ignoreReasonAt(src, line);
+      if (reason != null) {
+        spacingConstantWaivers.add('$path:$line  间距字面量 $n —— $reason');
+        continue;
+      }
+      out.add('$path:$line  间距不在节奏档上：$n'
+          '（改用 spaceXxx，或控件尺寸归 AppSizes，或加 // design-tokens-ignore: <理由>）');
+    }
+  }
+  out.addAll(_extraSpacingViolationsIn(path, src, seen));
+  return out;
+}
+
+/// 批次 2 扩扫的另 3 项（具名参数，不走「整个参数就是一个数字」那条路）：
+///   - `Row/Column/Flex/Wrap(spacing: n)` 与 `Wrap(runSpacing: n)`；
+///   - `SizedBox.fromSize(size: Size(w, h))` 的两个分量；
+///   - `BorderSide(width: n)`。
+/// 同样只认**直接参数**（`_depthAt == 0`），注释/字符串已由 `blankNonCode` 剥掉。
+List<String> _extraSpacingViolationsIn(String path, String src, Set<String> seen) {
+  final code = blankNonCode(src);
+  final out = <String>[];
+  void check(int offsetInCode, double n, String what) {
+    if (_spacingOk(n)) return;
+    final line = _lineAt(src, offsetInCode).line;
+    final key = '$line:$n';
+    if (!seen.add(key)) return;
+    final reason = _ignoreReasonAt(src, line);
+    if (reason != null) {
+      spacingConstantWaivers.add('$path:$line  $what $n —— $reason');
+      return;
+    }
+    out.add('$path:$line  $what 不在节奏档上：$n'
+        '（改用 spaceXxx，或控件尺寸归 AppSizes，或加 // design-tokens-ignore: <理由>）');
+  }
+
+  final flexHead = RegExp(r'\b(Row|Column|Flex|Wrap)\(');
+  final namedSpacing = RegExp(r'\b(spacing|runSpacing):\s*([0-9]+(?:\.[0-9]+)?)');
+  for (final head in flexHead.allMatches(code)) {
+    final span = _balancedArgs(code, head.end - 1);
+    if (span == null) continue;
+    final (argStart, argEnd) = span;
+    final args = code.substring(argStart, argEnd);
+    for (final m in namedSpacing.allMatches(args)) {
+      if (_depthAt(args, m.start) != 0) continue;
+      check(argStart + m.start, double.parse(m.group(2)!), '${m.group(1)} 间距');
+    }
+  }
+
+  final fromSizeHead = RegExp(r'SizedBox\.fromSize\(');
+  final sizeCall = RegExp(
+      r'\bsize:\s*(?:const\s+)?Size\(\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*([0-9]+(?:\.[0-9]+)?)\s*\)');
+  for (final head in fromSizeHead.allMatches(code)) {
+    final span = _balancedArgs(code, head.end - 1);
+    if (span == null) continue;
+    final (argStart, argEnd) = span;
+    final args = code.substring(argStart, argEnd);
+    for (final m in sizeCall.allMatches(args)) {
+      if (_depthAt(args, m.start) != 0) continue;
+      check(argStart + m.start, double.parse(m.group(1)!), 'SizedBox.fromSize 宽');
+      check(argStart + m.start, double.parse(m.group(2)!), 'SizedBox.fromSize 高');
+    }
+  }
+
+  final borderHead = RegExp(r'BorderSide\(');
+  final borderWidth = RegExp(r'\bwidth:\s*([0-9]+(?:\.[0-9]+)?)');
+  for (final head in borderHead.allMatches(code)) {
+    final span = _balancedArgs(code, head.end - 1);
+    if (span == null) continue;
+    final (argStart, argEnd) = span;
+    final args = code.substring(argStart, argEnd);
+    for (final m in borderWidth.allMatches(args)) {
+      if (_depthAt(args, m.start) != 0) continue;
+      check(argStart + m.start, double.parse(m.group(1)!), 'BorderSide.width');
     }
   }
   return out;
@@ -431,7 +504,7 @@ List<String> _constantViolationsIn(String path, String src) {
       spacingConstantWaivers.add('$path:${at.line}  $name = $value —— $reason');
       continue;
     }
-    out.add('$path:${at.line}  间距类常量的值不在 4px 栅格上：'
+    out.add('$path:${at.line}  间距类常量的值不在节奏档上：'
         '$name = $value\n      ${at.text}\n'
         '      要么改引用已有令牌（spaceXxx / gapHair / padChipV / '
         'gapIconText / gapIconTextLg），要么加 '
@@ -452,8 +525,8 @@ List<String> _constantViolationsIn(String path, String src) {
 ///
 /// **不在内**（有意，不是遗漏）：配色（`bg*` / `surface*` / `ink*` / `danger` /
 /// `success` / `holiday`）、玻璃配方（`blur*` / `glass*`）、弹簧与缩放
-/// （`qSpring` / `pressScale` / `pillGrow`）—— 它们不是阶梯，各自有别的用例盯着，
-/// 或本身就是配方。
+/// （`qSpring` / `pressScale` / `pillGrow`）、透镜配方（`lens*`，由
+/// `liquid_lens_test` 等钉住）—— 它们不是阶梯，各自有别的用例盯着，或本身就是配方。
 bool _isLadderToken(String type, String n) =>
     type == 'TextStyle' ||
     n.startsWith('icon') ||
@@ -462,6 +535,7 @@ bool _isLadderToken(String type, String n) =>
     n.startsWith('pad') ||
     n.startsWith('radius') ||
     n.startsWith('dur') ||
+    n.startsWith('curve') ||
     (n.startsWith('ink') && n.endsWith('Alpha'));
 
 void main() {
@@ -515,29 +589,64 @@ void main() {
     expect(AppTokens.gapIconTextLg, 10,
         reason: 'gapIconTextLg —— 图标↔文字（大号）');
 
-    expect(AppTokens.durRingEnter, const Duration(milliseconds: 650),
+    expect(AppMotion.durRingEnter, const Duration(milliseconds: 650),
         reason: 'durRingEnter —— 响铃界面入场动画的一次性控制器（非背景光晕循环）');
-    expect(AppTokens.durFast, const Duration(milliseconds: 120),
+    expect(AppMotion.durFast, const Duration(milliseconds: 120),
         reason: 'durFast —— 短促反馈（按下 / 淡入淡出）');
-    expect(AppTokens.durMed, const Duration(milliseconds: 220),
+    expect(AppMotion.durMed, const Duration(milliseconds: 220),
         reason: 'durMed —— 常规过渡（展开 / 切换）');
-    expect(AppTokens.durSlow, const Duration(milliseconds: 340),
+    expect(AppMotion.durSlow, const Duration(milliseconds: 340),
         reason: 'durSlow —— 较慢的位移 / 形变过渡');
-    expect(AppTokens.durGlassIn, const Duration(milliseconds: 300),
+    expect(AppMotion.durGlassIn, const Duration(milliseconds: 300),
         reason: 'durGlassIn —— 玻璃浮层的入场（要够从容才看得清「凝聚」）');
-    expect(AppTokens.durGlassOut, const Duration(milliseconds: 200),
+    expect(AppMotion.durGlassOut, const Duration(milliseconds: 200),
         reason: 'durGlassOut —— 玻璃浮层的退场（比进场快，免得挡路）');
-    expect(AppTokens.durSceneLight, const Duration(milliseconds: 720),
+    expect(AppMotion.durSceneLight, const Duration(milliseconds: 720),
         reason: 'durSceneLight —— 圣诞卡暖窗的一次性点亮（只跑一遍，不循环）');
-    expect(AppTokens.durCelebration, const Duration(milliseconds: 2600),
+    expect(AppMotion.durCelebration, const Duration(milliseconds: 2600),
         reason: 'durCelebration —— 打开圣诞外观的一次性过场（disableAnimations 不播）');
 
     expect(AppTokens.inkMutedAlpha, 0.62,
         reason: '浅色最坏底 #F5F6FA 上 0.62 才到 4.70:1 过 AA（0.60 只有 4.33:1）');
     expect(AppTokens.inkFaintAlpha, 0.35,
         reason: '禁用/已完成档，有意低于 AA（见规格 §3.3）');
+    // 曲线（批次 2，同值 + M3 三条新曲线）与新增时长令牌。
+    expect(AppMotion.curveEnter, Curves.easeOutCubic, reason: 'curveEnter');
+    expect(AppMotion.curveExit, Curves.easeInCubic, reason: 'curveExit');
+    expect(AppMotion.curveOvershoot, Curves.easeOutBack, reason: 'curveOvershoot');
+    expect(AppMotion.curveFade, Curves.easeOut, reason: 'curveFade');
+    expect(AppMotion.curveStandard, const Cubic(0.2, 0, 0, 1),
+        reason: 'curveStandard —— M3 标准曲线');
+    expect(AppMotion.curveEmphasizedDecel, const Cubic(0.05, 0.7, 0.1, 1),
+        reason: 'curveEmphasizedDecel —— M3 强调减速');
+    expect(AppMotion.curveEmphasizedAccel, const Cubic(0.3, 0, 0.8, 0.15),
+        reason: 'curveEmphasizedAccel —— M3 强调加速');
+    expect(AppMotion.durSnackShort, const Duration(seconds: 2),
+        reason: 'durSnackShort —— 无动作提示条停留');
+    expect(AppMotion.durSnackLong, const Duration(seconds: 5),
+        reason: 'durSnackLong —— 带动作提示条停留');
+    expect(AppMotion.durAmbientCycle, const Duration(seconds: 26),
+        reason: 'durAmbientCycle —— 流动背景循环周期');
+
     expect(AppTokens.pillOf(40),
         const BorderRadius.all(Radius.circular(20)));
+  });
+
+  test('AppSizes 令牌值与规格一致（批次 2 落地，零视觉）', () {
+    expect(AppSizes.tapTargetMin, 48, reason: 'tapTargetMin —— D15 命中区下限（批次 4 换用）');
+    expect(AppSizes.iconXl, 48, reason: 'iconXl —— 大图标（批次 3 换用）');
+    expect(AppSizes.sizePillCompact, 36, reason: 'sizePillCompact —— 紧凑入口胶囊');
+    expect(AppSizes.sizePill, 40, reason: 'sizePill —— GlassPill 默认');
+    expect(AppSizes.sizePillTall, 44, reason: 'sizePillTall —— 高胶囊');
+    expect(AppSizes.sizeSegment, 44, reason: 'sizeSegment —— GlassSegment 默认');
+    expect(AppSizes.sizeButton, 56, reason: 'sizeButton —— GlassButton 默认');
+    expect(AppSizes.sizeButtonCompact, 48, reason: 'sizeButtonCompact —— 编辑页保存');
+    expect(AppSizes.sizeActionBar, 56, reason: 'sizeActionBar —— 操作条');
+    expect(AppSizes.sizeNavCapsule, 64, reason: 'sizeNavCapsule —— 底栏胶囊');
+    expect(AppSizes.sizeNavCapsuleShort, 52, reason: 'sizeNavCapsuleShort —— 短屏底栏胶囊');
+    expect(AppSizes.dialogMaxWidth, 420, reason: 'dialogMaxWidth —— 弹窗最大宽');
+    expect(AppSizes.strokeHair, 1, reason: 'strokeHair —— 发丝描边');
+    expect(AppSizes.strokeThick, 2, reason: 'strokeThick —— 粗描边');
   });
 
   test('scaled：只动字号，字重与行高原样保留', () {
@@ -556,7 +665,12 @@ void main() {
   });
 
   test('自检覆盖了每一个阶梯令牌（漏一个就红）', () {
-    final tokenSrc = File('lib/core/design_tokens.dart').readAsStringSync();
+    // 批次 2 起阶梯分住两处：`design_tokens.dart` 的 `AppTokens` 与
+    // `app_motion.dart` 的 `AppMotion`（时长 / 曲线 / 弹簧）。两份源码都要抽。
+    final sources = <(String, String)>[
+      ('AppTokens', File('lib/core/design_tokens.dart').readAsStringSync()),
+      ('AppMotion', File('lib/core/app_motion.dart').readAsStringSync()),
+    ];
     final testSrc = File('test/design_tokens_test.dart').readAsStringSync();
 
     // **已知边界（有意不处理）**：
@@ -567,19 +681,23 @@ void main() {
     //     它们全部误报。故保留这份代理，只保证「名字被提到」，不保证「被比较」。
     // 类型也要捕获 —— 「排版」由声明类型（`TextStyle`）判定，而不是靠一份手写的
     // 令牌名单（见 `_isLadderToken`）。
-    final names = RegExp(
-            r'^\s*static const (double|TextStyle|Duration) (\w+)\s*=',
-            multiLine: true)
-        .allMatches(tokenSrc)
-        .where((m) => _isLadderToken(m.group(1)!, m.group(2)!))
-        .map((m) => m.group(2)!)
-        .toList();
-
-    expect(names, isNotEmpty, reason: '一个阶梯令牌都没抽到 —— 抽取的正则不对');
-    final missing =
-        names.where((n) => !testSrc.contains('AppTokens.$n')).toList();
-    expect(missing, isEmpty,
-        reason: '这些阶梯令牌没有自检断言，加令牌时漏了：$missing');
+    var total = 0;
+    for (final (owner, src) in sources) {
+      final names = RegExp(
+              r'^\s*static const (double|TextStyle|Duration|Curve|SpringDescription) (\w+)\s*=',
+              multiLine: true)
+          .allMatches(src)
+          .where((m) => _isLadderToken(m.group(1)!, m.group(2)!))
+          .map((m) => m.group(2)!)
+          .toList();
+      expect(names, isNotEmpty, reason: '$owner 一个阶梯令牌都没抽到 —— 抽取的正则不对');
+      total += names.length;
+      final missing =
+          names.where((n) => !testSrc.contains('$owner.$n')).toList();
+      expect(missing, isEmpty,
+          reason: '这些阶梯令牌没有自检断言，加令牌时漏了（$owner）：$missing');
+    }
+    expect(total, greaterThan(30), reason: '阶梯令牌总数异常：$total');
   });
 
   test('界面层不写数值', () {
@@ -748,6 +866,65 @@ Text('x', style: AppTokens.tinyLabel.copyWith(
   // 子 widget 的写法里写多大的间距都不会被发现（v0.6.11 审查发现）。现在参数改用
   // 配对括号扫描（`_spacingHead` 认函数头 + `_balancedArgs` 按深度取参数）：字符串
   // 内容已由 `blankNonCode` 清成空格，参数里的 `)` 不会打乱深度，嵌套括号自然配平。
+
+  test('节奏档集合与 space* 值一致，光学档与 0 不放行', () {
+    // 允许集只从 AppTokens.rhythmScale 派生（防两处漂移）。
+    expect(AppTokens.rhythmScale, const <double>[4, 8, 12, 16, 20, 24, 32]);
+    expect(AppTokens.spaceXs, AppTokens.rhythmScale[0]);
+    expect(AppTokens.spaceSm, AppTokens.rhythmScale[1]);
+    expect(AppTokens.spaceMd, AppTokens.rhythmScale[2]);
+    expect(AppTokens.spaceLg, AppTokens.rhythmScale[3]);
+    expect(AppTokens.spaceXl, AppTokens.rhythmScale[4]);
+    expect(AppTokens.space2xl, AppTokens.rhythmScale[5]);
+    expect(AppTokens.space3xl, AppTokens.rhythmScale[6]);
+    for (final optical in <double>[
+      AppTokens.gapHair,
+      AppTokens.padChipV,
+      AppTokens.gapIconText,
+      AppTokens.gapIconTextLg,
+    ]) {
+      expect(_spacingOk(optical), isFalse,
+          reason: '光学档 $optical 必须写令牌，不能当裸数字放行');
+    }
+    expect(_spacingOk(0), isFalse, reason: '0 不放行');
+    expect(_spacingOk(28), isFalse, reason: '档外值不放行');
+    expect(_spacingOk(44), isFalse, reason: '档外值不放行');
+    expect(_spacingOk(1), isTrue, reason: '1px 发丝线例外');
+  });
+
+  test('扩扫 5 项：EdgeInsetsDirectional / spacing: / SizedBox.square / fromSize / BorderSide.width', () {
+    // 正例（每一项都要报；数字取不在节奏档里的 6 / 10 / 28）。
+    expect(_spacingViolationsIn('t.dart',
+        'EdgeInsetsDirectional.only(start: 6)'), hasLength(1));
+    expect(_spacingViolationsIn('t.dart',
+        'EdgeInsetsDirectional.fromSTEB(6, 8, 6, 8)'), hasLength(1));
+    expect(_spacingViolationsIn('t.dart', 'Row(spacing: 10, children: [])'),
+        hasLength(1));
+    expect(_spacingViolationsIn('t.dart', 'Wrap(spacing: 8, runSpacing: 10)'),
+        hasLength(1));
+    expect(_spacingViolationsIn('t.dart', 'SizedBox.square(dimension: 6)'),
+        hasLength(1));
+    expect(
+        _spacingViolationsIn('t.dart',
+            'SizedBox.fromSize(size: const Size(6, 28))'),
+        hasLength(2));
+    expect(_spacingViolationsIn('t.dart', 'BorderSide(width: 1.6)'),
+        hasLength(1));
+    // 反例（令牌 / 允许值不得误报）。
+    expect(_spacingViolationsIn('t.dart',
+        'EdgeInsetsDirectional.only(start: AppTokens.spaceSm)'), isEmpty);
+    expect(_spacingViolationsIn('t.dart', 'Row(spacing: AppTokens.spaceSm, children: [])'),
+        isEmpty);
+    expect(_spacingViolationsIn('t.dart', 'SizedBox.square(dimension: AppTokens.spaceSm)'),
+        isEmpty);
+    expect(_spacingViolationsIn('t.dart', 'SizedBox.fromSize(size: Size(w, h))'),
+        isEmpty);
+    expect(_spacingViolationsIn('t.dart', 'BorderSide(width: AppSizes.strokeHair)'),
+        isEmpty);
+    // 嵌套调用里的 spacing: 不算这一层（深度闸）。
+    expect(_spacingViolationsIn('t.dart', 'Row(children: [Wrap(spacing: 10)])'),
+        hasLength(1), reason: '嵌套的 Wrap 自己会被扫到，恰好 1 条');
+  });
 
   test('带子 widget 的 SizedBox 也要扫', () {
     expect(
@@ -1131,9 +1308,9 @@ Text('x', style: TextStyle(
     // 别把别的令牌直接拿过来当这个 alpha（0.42 / 0.18 是按 202 → 122 与
     // 5~11 → 85 这两笔实测账量出来的，不是随手借一个数）。
     for (final double other in <double>[
-      AppTokens.lensStretch,
-      AppTokens.lensSquash,
-      AppTokens.lensVelocityRef / 1000,
+      AppMotion.lensStretch,
+      AppMotion.lensSquash,
+      AppMotion.lensVelocityRef / 1000,
     ]) {
       expect(dark.first.a, isNot(closeTo(other, 0.01)),
           reason: '$other 是别处的令牌值 —— 边光的 alpha 是量出来的，不是借来的');

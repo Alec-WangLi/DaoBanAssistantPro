@@ -1,4 +1,4 @@
-import '../design_tokens.dart';
+import '../app_motion.dart';
 
 /// 透镜在**升程满档**时的两个外扩量（逻辑 px），以及**光谱层随尺寸的缩放**。
 ///
@@ -14,7 +14,7 @@ class LiquidLensMetrics {
     required this.protrude,
     required this.liftWidth,
     this.rimScale = 1.0,
-    this.velocityRef = AppTokens.lensVelocityRef,
+    this.velocityRef = AppMotion.lensVelocityRef,
   });
 
   /// 按胶囊高度取默认值。
@@ -24,9 +24,9 @@ class LiquidLensMetrics {
   /// —— 而「底栏逐像素不变」是抽共享件这一路的验收。护栏在
   /// `test/liquid_lens_test.dart` 的「几何默认值 = 底栏那档」。
   factory LiquidLensMetrics.forCapsule(double capsuleH) => LiquidLensMetrics(
-        protrude: capsuleH * AppTokens.lensLiftRatio,
-        liftWidth: capsuleH * AppTokens.lensLiftRatio,
-        rimScale: capsuleH / AppTokens.lensRimRefCapsuleH,
+        protrude: capsuleH * AppMotion.lensLiftRatio,
+        liftWidth: capsuleH * AppMotion.lensLiftRatio,
+        rimScale: capsuleH / AppMotion.lensRimRefCapsuleH,
       );
 
   /// 满升程时**纵向每侧**探出多少。

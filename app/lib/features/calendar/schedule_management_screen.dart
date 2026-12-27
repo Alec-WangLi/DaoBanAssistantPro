@@ -26,6 +26,7 @@ import 'schedule_editor_screen.dart';
 import 'schedule_span_label.dart';
 import 'shift_template_picker_screen.dart';
 import '../../core/clock.dart';
+import '../../core/app_sizes.dart';
 
 /// 排班管理：列出所有排班表，可单独编辑、新增、删除。
 class ScheduleManagementScreen extends ConsumerWidget {
@@ -158,7 +159,7 @@ class ScheduleManagementScreen extends ConsumerWidget {
       // 工装 / 用例量它落点的抓手。
       key: const Key('management-action-bar'),
       width: contentW - 32,
-      height: 56,
+      height: AppSizes.sizeActionBar,
       child: GlassButton(
         primary: true,
         icon: const Icon(Icons.add_outlined),

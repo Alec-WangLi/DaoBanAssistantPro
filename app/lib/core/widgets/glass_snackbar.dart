@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_motion.dart';
 import '../design_tokens.dart';
 import '../glass/glass.dart';
 import 'app_icon.dart';
@@ -31,12 +32,13 @@ void showGlassSnack(
         behavior: SnackBarBehavior.floating,
         backgroundColor: Colors.transparent,
         elevation: 0,
+        // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         // 带动作的那一条要留给手指够得着的工夫（2 秒是「看一眼就够」的档，不够点）；
         // 没动作的照旧 2 秒。
         duration: actionLabel == null
-            ? const Duration(seconds: 2)
-            : const Duration(seconds: 5),
+            ? AppMotion.durSnackShort
+            : AppMotion.durSnackLong,
         content: _GlassSnackContent(
           isDark: isDark,
           icon: icon,

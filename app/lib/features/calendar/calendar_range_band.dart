@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/glass/liquid_lens.dart';
 import 'range_band.dart';
 
@@ -168,21 +169,21 @@ class _CalendarRangeBandState extends State<CalendarRangeBand>
     _lift = LiquidLensSpring(
         target: 1,
         value: 0,
-        omega: AppTokens.lensLiftOmega,
-        zeta: AppTokens.lensLiftZeta);
+        omega: AppMotion.lensLiftOmega,
+        zeta: AppMotion.lensLiftZeta);
     _tip = LiquidLensSpring(
         target: widget.tipCell.toDouble(),
         value: widget.tipCell.toDouble(),
-        omega: AppTokens.lensSlideOmega,
-        zeta: AppTokens.lensSlideZeta);
+        omega: AppMotion.lensSlideOmega,
+        zeta: AppMotion.lensSlideZeta);
     _bulge = LiquidLensSpring(
         target: 0,
-        omega: AppTokens.lensStretchOmega,
-        zeta: AppTokens.lensStretchZeta);
+        omega: AppMotion.lensStretchOmega,
+        zeta: AppMotion.lensStretchZeta);
     _ring = LiquidLensSpring(
         target: 0,
-        omega: AppTokens.lensUnlitOmega,
-        zeta: AppTokens.lensUnlitZeta);
+        omega: AppMotion.lensUnlitOmega,
+        zeta: AppMotion.lensUnlitZeta);
     _tipRow = _targetTipRow;
     _tipPos = _tip.value;
     _syncTicker();
@@ -240,12 +241,12 @@ class _CalendarRangeBandState extends State<CalendarRangeBand>
   /// **方向只有 0° / 180°**：末端只在**行内**动（跨行那一下是直接跳的，见 `_tipRow`），
   /// 所以速度永远沿 x。真去 `atan2` 也只是这两个值，不如写清楚。
   void _retargetRing() {
-    final bool moving = _vx.abs() > AppTokens.lensRingFullSpeed;
+    final bool moving = _vx.abs() > AppMotion.lensRingFullSpeed;
     if (moving) _motionAngle = _vx >= 0 ? 0 : 180;
     _ring
       ..target = moving ? 1 : 0
-      ..omega = moving ? AppTokens.lensLitOmega : AppTokens.lensUnlitOmega
-      ..zeta = moving ? AppTokens.lensLitZeta : AppTokens.lensUnlitZeta;
+      ..omega = moving ? AppMotion.lensLitOmega : AppMotion.lensUnlitOmega
+      ..zeta = moving ? AppMotion.lensLitZeta : AppMotion.lensUnlitZeta;
   }
 
   void _onTick(Duration elapsed) {
@@ -327,7 +328,7 @@ class _CalendarRangeBandState extends State<CalendarRangeBand>
       bulge: _bulge.value,
       motion: _ring.value.clamp(0.0, 1.0),
       motionAngleDeg: _motionAngle,
-      rimScale: (widget.cellH - 2 * inset) / AppTokens.lensRimRefCapsuleH,
+      rimScale: (widget.cellH - 2 * inset) / AppMotion.lensRimRefCapsuleH,
     );
 
     return SizedBox(

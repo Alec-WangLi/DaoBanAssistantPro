@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/haptics.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/seasonal_tokens.dart';
@@ -516,7 +517,7 @@ void main() {
       expect(container.read(christmasCelebrationTickProvider), 1);
       expect(find.byType(ChristmasCelebration), findsOneWidget);
       expect(find.byKey(const Key('christmas-celebration-title')), findsOneWidget);
-      await tester.pump(AppTokens.durCelebration);
+      await tester.pump(AppMotion.durCelebration);
       await tester.pump(const Duration(milliseconds: 16));
       expect(find.byType(ChristmasCelebration), findsNothing);
 
@@ -541,7 +542,7 @@ void main() {
       expect(container.read(christmasCelebrationTickProvider), 2);
       expect(AppTokens.christmasLook, ChristmasLook.off,
           reason: '过场播放中点开关要穿透生效（关掉圣诞外观）');
-      await tester.pump(AppTokens.durCelebration);
+      await tester.pump(AppMotion.durCelebration);
       await tester.pump(const Duration(milliseconds: 16));
       expect(find.byType(ChristmasCelebration), findsNothing);
       // 过场已卸载；页面上其他收尾动画（如开关槽的 AnimatedContainer）还会

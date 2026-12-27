@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_sizes.dart';
 import '../../core/design_tokens.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
@@ -124,13 +125,14 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       body: CenteredContent(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
+              // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
               AppTokens.spaceLg, 0, AppTokens.spaceLg, AppTokens.spaceSm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               if (_files.length > 1)
                 SizedBox(
-                  height: 44,
+                  height: AppSizes.sizePillTall,
                   child: ListView.separated(
                     key: const Key('log-day-chips'),
                     scrollDirection: Axis.horizontal,

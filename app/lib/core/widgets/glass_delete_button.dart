@@ -99,8 +99,9 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
         },
         radius: 18,
         child: SizedBox(
-          width: 36,
-          height: 36,
+          // design-tokens-ignore: 删除钮视觉尺寸 36（命中区由外层 44 撑开），不是节奏间距
+          width: 36, // design-tokens-ignore: 删除钮视觉尺寸 36，不是节奏间距
+          height: 36, // design-tokens-ignore: 删除钮视觉尺寸 36，不是节奏间距
           child: AppIcon(
             Icons.delete_outlined,
             size: AppTokens.iconMd,

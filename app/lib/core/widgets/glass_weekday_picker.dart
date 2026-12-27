@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../haptics.dart';
 import '../l10n.dart';
 
@@ -59,8 +60,8 @@ class GlassWeekdayPicker extends StatelessWidget {
         onChanged(selected ? value & ~bit : value | bit);
       },
       child: AnimatedContainer(
-        duration: AppTokens.durMed,
-        curve: Curves.easeOutBack,
+        duration: AppMotion.durMed,
+        curve: AppMotion.curveOvershoot,
         // 宽度由等分决定、不再用横向内边距撑；纵向内边距保留原值。
         padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSm),
         alignment: Alignment.center,

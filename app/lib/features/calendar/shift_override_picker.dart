@@ -17,6 +17,7 @@ import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_sheet_header.dart';
 import '../../domain/shift_rotation.dart';
+import '../../core/app_sizes.dart';
 
 /// 选择层的结果：改成某个班次、恢复轮转，或「请假 / 加班」这两种日级动作。
 ///
@@ -355,6 +356,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
               if (_noteDirty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
+                      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
                       AppTokens.spaceMd, 0, AppTokens.spaceMd, AppTokens.spaceXs),
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -365,7 +367,7 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                         key: const Key('shift-override-save-note'),
                         onTap: _saveNoteOnly,
                         accent: true,
-                        height: 36,
+                        height: AppSizes.sizePillCompact,
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppTokens.spaceMd),
                         child: Text(

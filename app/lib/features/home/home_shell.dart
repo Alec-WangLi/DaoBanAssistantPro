@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'glass_nav_bar.dart';
 
 import '../../core/app_info.dart';
-import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/holiday_sync.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/glass_snackbar.dart';
@@ -79,6 +79,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   ///
   /// ⚠️ 这两个是**重试节奏**，不是界面过渡时长，所以没走 `AppTokens`。
   static const int _widgetPushMaxRetries = 2;
+  // design-tokens-ignore: 小组件推送重试节奏，不是界面过渡时长
   static const Duration _widgetPushRetryDelay = Duration(seconds: 3);
 
   @override
@@ -294,7 +295,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // 是旧快照。让它跑完只会白推一遍，还可能把新的一发挤掉（`_inFlight`）。
     _pushRetry?.cancel();
     _pushDebounce?.cancel();
-    _pushDebounce = Timer(AppTokens.durSlow, () {
+    _pushDebounce = Timer(AppMotion.durSlow, () {
       if (mounted) _pushWidgetSnapshot();
     });
   }

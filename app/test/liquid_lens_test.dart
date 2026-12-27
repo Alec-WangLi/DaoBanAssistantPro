@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens_metrics.dart';
 import 'package:shiftassistantpro/core/widgets/lens_warped_cell.dart';
@@ -94,10 +95,10 @@ void main() {
     // 那是照用户反馈第 6 条「没有标准档那种缓慢优雅」定的。2026-10-01 用户说
     // 「点按吸附过去太快，不够优雅」，于是挑了慢一档。**反馈变了，判据跟着变** ——
     // 别把旧那条当成「原本的契约」。
-    final double ms = settleMs(AppTokens.lensSlideOmega, AppTokens.lensSlideZeta);
+    final double ms = settleMs(AppMotion.lensSlideOmega, AppMotion.lensSlideZeta);
     expect(ms, inInclusiveRange(160, 300),
         reason: '位置滑过去是 ${ms}ms，不是「慢一档」那档（目标 200ms 上下）');
-    expect(ms, greaterThan(AppTokens.durFast.inMilliseconds.toDouble() + 40),
+    expect(ms, greaterThan(AppMotion.durFast.inMilliseconds.toDouble() + 40),
         reason: '还是跟标准档一样快 —— 那就退回上一版的毛病了');
   });
 
@@ -105,8 +106,8 @@ void main() {
     // Apple 自己的数字（UIKitCore 逆向）：Lift ζ=0.625 / response 0.27s、
     // Unlift ζ=0.7 / response 0.5s。**两条方向不同是有意的** —— 提起要跟手、
     // 落下要从容。用户说「太快、不够优雅」时，我用的是一条 ω=38 的弹簧（快一倍）。
-    final double lift = settleMs(AppTokens.lensLiftOmega, AppTokens.lensLiftZeta);
-    final double drop = settleMs(AppTokens.lensDropOmega, AppTokens.lensDropZeta);
+    final double lift = settleMs(AppMotion.lensLiftOmega, AppMotion.lensLiftZeta);
+    final double drop = settleMs(AppMotion.lensDropOmega, AppMotion.lensDropZeta);
     // ignore: avoid_print
     print('[probe] 弹簧整定：提起 ${lift}ms / 落下 ${drop}ms');
     expect(lift, inInclusiveRange(160, 400), reason: '提起是 ${lift}ms —— 不该拖沓也不该窜');
@@ -170,7 +171,7 @@ void main() {
       final s = LiquidLensShape.of(
           itemW: 90, capsuleH: 52, pad: 6, centerPage: 0, lift: 1, velocity: 0);
       expect(s.height, closeTo(52 - 12 + 2 * AppTokens.navLensProtrude, 0.001));
-      expect(s.width, closeTo(90 + AppTokens.lensLiftWidth, 0.001));
+      expect(s.width, closeTo(90 + AppMotion.lensLiftWidth, 0.001));
     });
 
     test('metrics 真的进几何：protrude 只管纵向、liftWidth 只管横向', () {
@@ -221,9 +222,9 @@ void main() {
       // 800px/s 走 7 帧、峰值形变 0.77；开关一格 25px，同样 800px/s 只走 2 帧、
       // 峰值 0.22（**越快反而越短**）。全局那一档在 25px 的轨道上够不着。
       expect(const LiquidLensMetrics(protrude: 10, liftWidth: 10).velocityRef,
-          AppTokens.lensVelocityRef);
+          AppMotion.lensVelocityRef);
       expect(LiquidLensMetrics.forCapsule(30).velocityRef,
-          AppTokens.lensVelocityRef);
+          AppMotion.lensVelocityRef);
     });
 
     test('静止：是一枚胶囊（两端半径相等、且等于高的一半）', () {
@@ -242,17 +243,17 @@ void main() {
     });
 
     test('拖动：沿运动方向拉伸、垂直方向压缩（面积近似守恒）', () {
-      final s = at(lift: 1, velocity: AppTokens.lensVelocityRef);
+      final s = at(lift: 1, velocity: AppMotion.lensVelocityRef);
       expect(s.width, greaterThan(itemW));
       expect(s.height,
           lessThan(capsuleH - 2 * pad + 2 * AppTokens.navLensProtrude));
     });
 
     test('拖动：前缘比后缘圆（向右拖时右端半径更大），向左拖镜像', () {
-      final right = at(lift: 1, velocity: AppTokens.lensVelocityRef);
+      final right = at(lift: 1, velocity: AppMotion.lensVelocityRef);
       expect(right.rightRadius, greaterThan(right.leftRadius));
 
-      final left = at(lift: 1, velocity: -AppTokens.lensVelocityRef);
+      final left = at(lift: 1, velocity: -AppMotion.lensVelocityRef);
       expect(left.leftRadius, greaterThan(left.rightRadius));
     });
 
@@ -283,7 +284,7 @@ void main() {
       // 「lift=1 的高 − lift=0 的高」恒等于 2×protrude，**跟 s 一点关系都没有**。
       // 乘进去的话这个差会随 s 缩水（`20 × (1 − squash·s)`）。
       for (final double s in <double>[0.0, 0.25, 0.5, 0.75, 1.0]) {
-        final double v = s * AppTokens.lensVelocityRef;
+        final double v = s * AppMotion.lensVelocityRef;
         final up = at(lift: 1, velocity: v);
         final down = at(lift: 0, velocity: v);
         expect(up.height - down.height,
@@ -364,7 +365,7 @@ void main() {
       //
       // 空隙的中点（在水平中轴上）：`c1.dx + rl` 与 `c2.dx − rr` 的均值，
       // 展开后 = `centerX + leftRadius − rightRadius`。
-      final s = at(lift: 1, velocity: AppTokens.lensVelocityRef);
+      final s = at(lift: 1, velocity: AppMotion.lensVelocityRef);
       expect(s.rightRadius, greaterThan(s.leftRadius),
           reason: '这一档本该是「前缘大、后缘小」（向右拖 → 右端是前缘），'
               '不然空隙不存在、这条白测');
@@ -647,7 +648,7 @@ void main() {
     // 它分得开「走色相的环」与「给主色加了个亮边」。
     const accent = Color(0xFF12B5A5);
     final List<int> px = await shotLens(tester,
-        lift: 1, accent: accent, velocity: AppTokens.lensVelocityRef);
+        lift: 1, accent: accent, velocity: AppMotion.lensVelocityRef);
     expect(maxHueDelta(px, accent), greaterThan(30),
         reason: '动了却不走色相 —— 那是「给主色加了个亮边」，不是走色相');
   });
@@ -682,7 +683,7 @@ void main() {
       final List<int> px = await shotLens(tester,
           lift: 1,
           accent: accent,
-          velocity: AppTokens.lensVelocityRef,
+          velocity: AppMotion.lensVelocityRef,
           stretch: 1,
           metrics:
               LiquidLensMetrics(protrude: 10, liftWidth: 10, rimScale: rimScale),
@@ -738,14 +739,14 @@ void main() {
     // 这条立刻红。
     const accent = Color(0xFF12B5A5);
     final List<int> on = await shotLens(tester,
-        lift: 1, accent: accent, velocity: AppTokens.lensVelocityRef, stretch: 1);
+        lift: 1, accent: accent, velocity: AppMotion.lensVelocityRef, stretch: 1);
     final List<int> off = await shotLens(tester,
         lift: 1, accent: accent, velocity: 1, stretch: 1);
 
     // 轮廓上沿在 x = 60 那一列上的位置：直接用形状问，不靠估。
     final LiquidLensShape shape = LiquidLensShape.of(
         itemW: 120, capsuleH: 64, pad: 0, centerPage: 0, lift: 1,
-        velocity: AppTokens.lensVelocityRef, stretch: 1);
+        velocity: AppMotion.lensVelocityRef, stretch: 1);
     final Path path = shape.toPath();
     int edgeY = 0;
     for (int y = 0; y < 120; y++) {
@@ -816,10 +817,10 @@ void main() {
     final List<int> still =
         await shotLens(tester, lift: 1, accent: accent, stretch: 0);
     final List<int> slow = await shotLens(tester,
-        lift: 1, accent: accent, velocity: AppTokens.lensRingFullSpeed,
+        lift: 1, accent: accent, velocity: AppMotion.lensRingFullSpeed,
         stretch: 0);
     final List<int> fast = await shotLens(tester,
-        lift: 1, accent: accent, velocity: AppTokens.lensVelocityRef * 3,
+        lift: 1, accent: accent, velocity: AppMotion.lensVelocityRef * 3,
         stretch: 0);
 
     expect(ringArea(still, accent), 0, reason: '静止时还有彩色 —— 那圈彩虹不该出现');
@@ -882,7 +883,7 @@ void main() {
     // 而不是 0：`motion` 只有 0.017，落在 0.05 那道门之下 = 不画。
     const accent = Color(0xFF12B5A5);
     final List<int> on = await shotLens(tester,
-        lift: 1, accent: accent, velocity: AppTokens.lensVelocityRef,
+        lift: 1, accent: accent, velocity: AppMotion.lensVelocityRef,
         stretch: 1);
     final List<int> off = await shotLens(tester,
         lift: 1, accent: accent, velocity: 1, stretch: 1);
@@ -1017,7 +1018,7 @@ void main() {
       Future<List<int>> anchored(double deg) => shotLens(tester,
           lift: 0,
           accent: accent,
-          velocity: AppTokens.lensVelocityRef,
+          velocity: AppMotion.lensVelocityRef,
           stretch: noStretch,
           motionAngleDeg: deg);
 
@@ -1065,7 +1066,7 @@ void main() {
     // 本体那层挂在 `ClipPath` 底下，外半边会被裁掉（那就是「只往内散」的实现方式）。
     const accent = Color(0xFF12B5A5);
     final List<int> on = await shotLens(tester,
-        lift: 1, accent: accent, velocity: AppTokens.lensVelocityRef,
+        lift: 1, accent: accent, velocity: AppMotion.lensVelocityRef,
         stretch: 1);
     final List<int> off = await shotLens(tester,
         lift: 1, accent: accent, velocity: 1, stretch: 1);
@@ -1179,8 +1180,8 @@ void main() {
 
     test('正好在透镜边缘的图标变形最大', () {
       final w = at(150, 100); // t = 1
-      expect(1 - w.scaleX, closeTo(AppTokens.lensIconPinch, 0.01));
-      expect(w.dx, closeTo(AppTokens.lensIconPush, 0.1));
+      expect(1 - w.scaleX, closeTo(AppMotion.lensIconPinch, 0.01));
+      expect(w.dx, closeTo(AppMotion.lensIconPush, 0.1));
     });
 
     test('离透镜一个半宽以外的图标完全不动', () {
@@ -1576,8 +1577,8 @@ void main() {
 
     test('不给 stretchY：宽高与今天逐字相同', () {
       final LiquidLensShape sh = s(sx: 1);
-      expect(sh.width, closeTo(88 * (1 + AppTokens.lensStretch) + 10, 0.001));
-      expect(sh.height, closeTo(44 * (1 - AppTokens.lensSquash) + 20, 0.001));
+      expect(sh.width, closeTo(88 * (1 + AppMotion.lensStretch) + 10, 0.001));
+      expect(sh.height, closeTo(44 * (1 - AppMotion.lensSquash) + 20, 0.001));
     });
 
     test('纵向那一份独立：给 vy 时高变高、宽变窄，且不影响横向那一条', () {

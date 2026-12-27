@@ -27,6 +27,7 @@ import '../../domain/shift_rotation.dart';
 import '../alarm/alarm_service.dart';
 import 'shift_color_picker.dart';
 import '../../core/clock.dart';
+import '../../core/app_sizes.dart';
 
 /// 排班方案编辑器。
 ///
@@ -89,7 +90,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
   /// 圆角取它的一半（= `AppTokens.pillOf(_saveButtonHeight)` 的半径）。
   /// **`kFloatingSaveInset = 92` 是按这个 48 推出来的**（16 + 48 + 16 + 12），
   /// 改它必须一并重算那条常量。
-  static const double _saveButtonHeight = 48;
+  static const double _saveButtonHeight = AppSizes.sizeButtonCompact;
 
   bool _loaded = false;
   bool _notFound = false;

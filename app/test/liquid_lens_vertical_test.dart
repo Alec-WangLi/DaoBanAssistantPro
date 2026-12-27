@@ -12,7 +12,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens_metrics.dart';
 
@@ -117,7 +117,7 @@ void main() {
     // 这条是**记录代价**，不是护栏变松：正半圆的半径被短边定死，两端必然同半径。
     // 字段（leftRadius / rightRadius）留着 —— 横向档要用；竖直档的轮廓不看它们。
     final LiquidLensShape s =
-        vertical(stretch: 1, velocity: AppTokens.lensVelocityRef);
+        vertical(stretch: 1, velocity: AppMotion.lensVelocityRef);
     expect(s.width, lessThan(s.height), reason: '这一档本该是竖直的');
     expect(s.leftRadius, isNot(closeTo(s.rightRadius, 0.001)),
         reason: '前提变了：前后缘半径本该还分得开（这是字段，不是轮廓）');

@@ -22,7 +22,7 @@ double _phase(WidgetTester tester) => (tester
         .painter! as dynamic)
     .debugPhase as double;
 
-/// 光晕的一步（`_tick` = `AppTokens.durSlow` = 340ms）。多推 60ms，确保跨过边界。
+/// 光晕的一步（`_tick` = `AppMotion.durSlow` = 340ms）。多推 60ms，确保跨过边界。
 const Duration _tick = Duration(milliseconds: 400);
 
 Future<void> _pumpGlow(WidgetTester tester) async {

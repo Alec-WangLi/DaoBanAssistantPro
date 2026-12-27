@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../layout.dart';
 import '../motion.dart';
 import '../glass/glass.dart';
+import '../app_sizes.dart';
 
 /// 液态玻璃按钮。
 ///
@@ -35,7 +37,7 @@ class GlassButton extends StatefulWidget {
     required this.onPressed,
     required this.child,
     this.primary = false,
-    this.height = 56,
+    this.height = AppSizes.sizeButton,
     this.radius = AppTokens.radiusM,
     this.padding = EdgeInsets.zero,
     this.icon,
@@ -132,7 +134,7 @@ class _GlassButtonState extends State<GlassButton> {
 
     final button = QScale(
       pressed: _pressed,
-      scale: AppTokens.pressScale,
+      scale: AppMotion.pressScale,
       child: SizedBox(
         height: widget.height,
         child: ClipRRect(

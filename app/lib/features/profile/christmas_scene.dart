@@ -9,13 +9,14 @@
 //   playful → 莓酒红：大玻璃雪球（球里长着圣诞树）、糖果拐杖、礼盒。
 //
 // 动效只有两处，都很克制：
-//   · 暖窗 / 路灯 / 雪球进页面时**亮一次**（`AppTokens.durSceneLight`），之后静止；
+//   · 暖窗 / 路灯 / 雪球进页面时**亮一次**（`AppMotion.durSceneLight`），之后静止；
 //   · 卡内落雪复用日历页的 `ChristmasSnow`（独立 Ticker + 三格图集），
 //     `disableAnimations` 画静止雪不建 Ticker、退后台 / 省电档停表。
 // 颜色只从 `ChristmasPalette` + `OrnamentColors` 派生，不写色值字面量（D1）。
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/l10n.dart';
 import '../../core/theme/christmas_snow.dart';
 import '../../core/widgets/seasonal_ornament_art.dart';
@@ -32,7 +33,7 @@ class _ChristmasSceneState extends State<ChristmasScene>
     with SingleTickerProviderStateMixin {
   late final AnimationController _light = AnimationController(
     vsync: this,
-    duration: AppTokens.durSceneLight,
+    duration: AppMotion.durSceneLight,
   );
   bool _lit = false;
 

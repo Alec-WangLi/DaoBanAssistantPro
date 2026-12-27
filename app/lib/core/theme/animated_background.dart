@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../glass/glass.dart';
 import '../lifecycle.dart';
 import 'app_colors.dart';
@@ -80,12 +81,12 @@ class FlowingBackground extends StatefulWidget {
 class _FlowingBackgroundState extends State<FlowingBackground>
     with WidgetsBindingObserver {
   /// 一个来回的总时长（与从前 `AnimationController` 的 26 秒一致）。
-  static const Duration _period = Duration(seconds: 26);
+  static const Duration _period = AppMotion.durAmbientCycle;
 
   /// 每次推进的间隔。借最慢那一档时长令牌（`design_tokens_test` 不许界面层写时长
   /// 字面量）—— 它只是个**采样步长**、不是过渡时长，值在这一档上下差几十毫秒对观感
   /// 毫无影响（每步位移不到 1dp），所以没必要为它另立一档令牌。
-  static const Duration _tick = AppTokens.durSlow;
+  static const Duration _tick = AppMotion.durSlow;
 
   double _t = 0; // 0..1 的循环位置
   Timer? _timer;

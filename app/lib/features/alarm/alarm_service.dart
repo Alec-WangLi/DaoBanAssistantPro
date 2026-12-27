@@ -1385,6 +1385,7 @@ class AlarmService {
     } catch (e) {
       await appendLog('testAlarm: cancel 异常: $e');
     }
+    // design-tokens-ignore: 测试闹钟排在 10 秒后，是排程偏移不是过渡时长
     final fire = appNow().add(const Duration(seconds: 10));
     await scheduleNativeAlarm(testId, fire, L10n.testAlarmShort);
     await logInfo('testAlarm: 排定成功，约 ${fire.toIso8601String()} 触发');

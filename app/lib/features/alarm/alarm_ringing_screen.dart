@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/glass/glass.dart';
 import '../../core/glass/liquid_lens.dart';
 import '../../core/glass/liquid_lens_metrics.dart';
@@ -67,7 +68,9 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
   static const double _thumbWShort = 46;
   static const double _thumbHShort = 33;
   // 底部留白至少要盖住「再睡一会」按钮（高 52、离底 24），否则滑块压在按钮上。
+  // design-tokens-ignore: 底部留白推导值：盖住 52 高的按钮 + 24 底距，不是节奏间距
   static const double _gapBelow = 96;
+  // design-tokens-ignore: 短屏底部留白推导值（与 _gapBelow 同源），不是节奏间距
   static const double _gapBelowShort = 84;
   // 可用高再矮一档（工作机横屏 780×360 − 系统栏 72 = 288）：上面那块（时钟 +
   // 间距 + 标签胶囊）至少得留下这么多，轨道才能真在 288 里站住。原先矮屏只有
@@ -108,14 +111,14 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
     super.initState();
     _enter = AnimationController(
       vsync: this,
-      duration: AppTokens.durRingEnter,
+      duration: AppMotion.durRingEnter,
     )..forward();
-    _scale = CurvedAnimation(parent: _enter, curve: Curves.easeOutBack);
+    _scale = CurvedAnimation(parent: _enter, curve: AppMotion.curveOvershoot);
     _slide = AnimationController(
       vsync: this,
-      duration: AppTokens.durSlow,
+      duration: AppMotion.durSlow,
     );
-    _thumbLift = AnimationController(vsync: this, duration: AppTokens.durMed);
+    _thumbLift = AnimationController(vsync: this, duration: AppMotion.durMed);
     _loadSnoozeMinutes();
   }
 
@@ -179,8 +182,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
       _finish();
     } else {
       _slide.animateTo(0.0,
-          duration: AppTokens.durSlow,
-          curve: Curves.easeOutBack);
+          duration: AppMotion.durSlow,
+          curve: AppMotion.curveOvershoot);
     }
   }
 
@@ -238,7 +241,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen>
               onVerticalDragEnd: _onBodyDragEnd,
               child: AnimatedOpacity(
                 opacity: (1 - _bodyDragDy.abs() / 300).clamp(0.0, 1.0),
-                duration: AppTokens.durFast,
+                duration: AppMotion.durFast,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [

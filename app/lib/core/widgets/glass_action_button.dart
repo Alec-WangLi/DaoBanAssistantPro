@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../glass/glass.dart';
@@ -157,7 +158,7 @@ class _GlassActionButtonState extends State<GlassActionButton> {
 
     return QScale(
       pressed: _pressed,
-      scale: AppTokens.pressScale,
+      scale: AppMotion.pressScale,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppTokens.radiusM),
         child: GlassBlur(

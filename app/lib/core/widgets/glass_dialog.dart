@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../nav_tokens.dart';
 import 'app_icon.dart';
 import 'glass_title_row.dart';
 import 'seasonal_ornament.dart';
+import '../app_sizes.dart';
 
 /// 抓一个「关掉本弹窗」的回调，给弹窗里的动作在 `await` 之后用。
 ///
@@ -126,12 +128,13 @@ class _GlassDialogState extends State<GlassDialog> {
           );
     return Dialog(
       backgroundColor: Colors.transparent,
+      // design-tokens-ignore: 弹窗竖向外边距 40（横屏矮窗要收窄），不是节奏间距
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: Container(
         // 给测试一个抓手：断言「操作按钮在面板里」（见 todo_dialog_test.dart
         // 的键盘用例 —— 按钮被挤出面板时，点它只会点到遮罩）。
         key: const Key('glass-dialog-panel'),
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: const BoxConstraints(maxWidth: AppSizes.dialogMaxWidth),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
         decoration: BoxDecoration(
           color: surface,
@@ -176,6 +179,7 @@ class _GlassDialogState extends State<GlassDialog> {
     final scroll = SizedBox(
       width: double.infinity,
       child: SingleChildScrollView(
+        // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
         padding: EdgeInsets.only(bottom: hasActions ? _actionsH + _gap : 0),
         child: widget.content,
       ),
@@ -317,7 +321,7 @@ class GlassMaterialize extends StatelessWidget {
         if (raw >= 1) return inner!;
         final bool leaving = animation.status == AnimationStatus.reverse;
         final double t =
-            (leaving ? Curves.easeInCubic : Curves.easeOutCubic).transform(raw);
+            (leaving ? AppMotion.curveExit : AppMotion.curveEnter).transform(raw);
         final double blur = blurSigma * (1 - t);
         Widget out =
             Transform.scale(scale: minScale + (1 - minScale) * t, child: inner);
@@ -355,10 +359,10 @@ class _GlassOverlayRoute<T> extends PopupRoute<T> {
   final String barrierLabel;
 
   @override
-  Duration get transitionDuration => AppTokens.durGlassIn;
+  Duration get transitionDuration => AppMotion.durGlassIn;
 
   @override
-  Duration get reverseTransitionDuration => AppTokens.durGlassOut;
+  Duration get reverseTransitionDuration => AppMotion.durGlassOut;
 
   @override
   bool get barrierDismissible => dismissible;
@@ -462,7 +466,7 @@ class _SheetEntranceState extends State<_SheetEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: AppTokens.durGlassIn,
+    duration: AppMotion.durGlassIn,
   )..forward();
 
   @override

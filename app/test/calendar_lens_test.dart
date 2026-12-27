@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
+import 'package:shiftassistantpro/core/app_motion.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens.dart';
 import 'package:shiftassistantpro/core/glass/liquid_lens_metrics.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_lens.dart';
@@ -85,7 +86,7 @@ void main() {
       // ⚠️ 基准要用**形状自己那一份形变强度**：外面喂进来的速度会先过一次低通，
       // 拿原始采样去反推会差一档（900 进来的实际是 0.9，不是 1.0）。
       final double base =
-          innerH * (1 - AppTokens.lensSquash * lens.shape.stretch);
+          innerH * (1 - AppMotion.lensSquash * lens.shape.stretch);
       expect(
         lens.shape.height - base,
         closeTo(2 * CalendarLens.protrude * lens.lift, 0.6),

@@ -46,6 +46,7 @@ InputDecoration glassInputDecoration(BuildContext context,
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppTokens.radiusM),
       borderSide: BorderSide(
+          // design-tokens-ignore: 聚焦描边 1.6 是视觉加粗值，不是描边阶梯（批次 4 再收编）
           color: Theme.of(context).colorScheme.primary, width: 1.6),
     ),
   );

@@ -51,7 +51,7 @@
 
 | 编号 | 规则一句话 | 护栏 | 强度 |
 |---|---|---|---|
-| D1 | 令牌唯一来源，界面层不写字面量；间距 7 节奏档 + 光学 4 档令牌 | `test/design_tokens_test.dart` | 半机器（4 目录；`EdgeInsetsDirectional`、`Duration(seconds:)`、三元 fontWeight、letterSpacing 不扫；节奏档集合与 5 项扩扫 = 目标态，批次 2） |
+| D1 | 令牌唯一来源，界面层不写字面量；间距 7 节奏档 + 光学 4 档令牌 | `test/design_tokens_test.dart` | 半机器（4 目录；节奏档 + 扩扫已落地；`Duration(seconds:)` 见 D21；三元 fontWeight、letterSpacing 不扫） |
 | D2 | 层级只靠字号/字重/明度；图标兜底色 = onSurface；alpha 全进令牌 | `design_tokens_test`（禁 alpha 字面量）+ 角色令牌 + `theme_icon_ink_test`（两档 iconTheme 与裸 Icon 解析） | 半机器（`navInactiveForeground` 在扫描网外、3:1 为批次 4 目标态；图标用例只钉主题与「关于」页） |
 | D3 | 白字压实心主色按需压到刚过 AA（危险红走 D19） | `design_tokens_test`（4.5 判）+ `glass_segment_ink_test` / `recurring_month_grid_ink_test`（渲真件读字色）+ `solid_accent_guard_test`（调用点扫描） | 半机器（盲区：填色存在局部变量里、`LinearGradient` 的停靠点；`TextStyle.color` 不在此列） |
 | D4 | 玻璃两档；省电档结构/交互一字不变 | `glass_tier_test`（结构 + 反方向像素 + **中性纯色底两档逐像素相同**）+ `glass_white_on_white_test`（白底描边可辨识） | 机器拦（盲区：只验 `GlassBlur` 那一层，`GlassPanel` 的配方差异仍靠 D1 的令牌守；白底只盖四处） |
@@ -84,13 +84,13 @@
 | E15 | 注释中文、写"为什么"、文件头写全路径 | 无 | 自守 |
 | E16 | 测试按 `stem_test` / 行为命名分工 | 无 | 自守 |
 | E17 | 仓库卫生：worktree 与派生产物 | `.gitignore` | 自守（`prune` 不回收，只能 `remove`） |
-| D17 | 弹层只走三入口；破坏性动作红（D19）+ 具名确认 | `glass_overlay_guard_test` | 半机器（红与对比度由 color_contrast_pairs_test 守，目标态批次 4） |
+| D17 | 弹层只走三入口；破坏性动作红（D19）+ 具名确认 | `glass_overlay_guard_test` | 半机器（红与对比度由 color_contrast_pairs_test 守，danger 批次 4） |
 | E18 | 新代码先答落点四问 | 无 | 自守 |
 | E19 | 抽件不改行为；同一算式只许一处 | 无 | 自守 |
 | D18 | 图标单一集 + `_outlined` 一代 + `AppIcons` 名册 | `design_tokens_test`（图标尺寸字面量）；app_icon_guard_test 待建 | 半机器（`Icons.*` 扫描/禁词/`tooltip:` = 目标态，批次 3） |
-| D19 | 颜色角色成对、状态层、scrim 0.45、对比度门槛 | `design_tokens_test`（alpha 字面量）；color_contrast_pairs_test 待建 | 半机器（危险色/警告色/scrim/状态令牌 = 目标态，批次 4） |
-| D20 | 间距 7 节奏档 + 光学 4 档令牌；圆角/尺寸用法表 | `design_tokens_test`（`_spacingOk`） | 半机器（升档/扩扫 = 目标态，批次 2；控件高度令牌 = 批次 4） |
-| D21 | 曲线令牌化；描边/阴影阶梯；`disableAnimations` | `design_tokens_test`（`Curves.` 规则） | 半机器（目标态，批次 4） |
+| D19 | 颜色角色成对、状态层、scrim 0.45、对比度门槛 | `color_contrast_pairs_test` + `ui_literals_guard_test` | 半机器（危险/警告/scrim/状态令牌 = 目标态批次 4） |
+| D20 | 间距 7 节奏档 + 光学 4 档令牌；圆角/尺寸用法表 | `design_tokens_test` + `AppSizes` | 半机器（已落地批次 2；控件高度扫描 = 批次 4） |
+| D21 | 曲线令牌化；描边/阴影阶梯；`disableAnimations` | `ui_literals_guard_test` | 半机器（曲线/时长已落地批次 2；描边/阴影 = 批次 4；`disableAnimations` 靠工装） |
 | D22 | 令牌登记表、命名白名单、`removedTokens` | token_registry_guard_test 待建；`scripts/standards_check.py` | 机器拦（目标态，批次 5；登记表内容自守） |
 | E20 | 共享件完成清单（令牌/三档/屏单/守卫/48dp/图标） | 无 | 自守 |
 
@@ -118,5 +118,5 @@
 证据：`docs/decisions/evidence/2026-11-26-standards-audit/README.md`。
 
 2026-11-08 登记的那批待补护栏已全部补完（v0.14.1 + v0.14.2 两轮），§4 强度已同步。
-2026-12-28 批次 1 新增 D18–D22 与 E20，其中「目标态，批次 2–5」的护栏尚未建（条目与矩阵已标现状）。
+2026-12-28 批次 1 新增 D18–D22 与 E20；批次 2 已落地 AppMotion/AppSizes、节奏档 + 扩扫、两份新守卫；批次 3–5 仍标目标态。
 三类新护栏（`solid_accent_guard` / `clock_guard` / `glass_tier`）的盲区写在 §4 对应行，**别当成「全守住了」**。下次审计直接从 §4 的强度标记查起。

@@ -59,6 +59,7 @@ Widget _sectionCard(BuildContext context, HelpFaqSection section) {
         if (section.heading != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg,
+                // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
                 AppTokens.spaceMd, AppTokens.spaceLg, 0),
             child: Text(
               section.heading!.value,

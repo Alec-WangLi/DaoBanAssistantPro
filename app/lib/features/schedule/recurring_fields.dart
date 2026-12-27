@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/clock.dart';
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/haptics.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/glass_pickers.dart';
@@ -355,8 +356,8 @@ class _MonthDayGrid extends StatelessWidget {
                       return GestureDetector(
                         onTap: () => _toggle(day),
                         child: AnimatedContainer(
-                          duration: AppTokens.durMed,
-                          curve: Curves.easeOutBack,
+                          duration: AppMotion.durMed,
+                          curve: AppMotion.curveOvershoot,
                           padding: const EdgeInsets.symmetric(
                               vertical: AppTokens.spaceSm),
                           alignment: Alignment.center,

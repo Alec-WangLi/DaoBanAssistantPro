@@ -161,6 +161,7 @@ class _ShiftColorPickerBodyState extends State<ShiftColorPickerBody> {
                 GlassSheetHeader(title: widget.title ?? L10n.shiftColor),
                 Flexible(
                   child: SingleChildScrollView(
+                    // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
                     padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg, 0,
                         AppTokens.spaceLg, AppTokens.spaceMd),
                     child: Column(
@@ -348,6 +349,7 @@ class _ShiftColorPickerBodyState extends State<ShiftColorPickerBody> {
   /// 形态照 `GlassDialog` 那一套（`Align(centerRight)` 套 `Wrap`，两层缺一不可）。
   Widget _actionsRow(BuildContext context) {
     return Padding(
+      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
       padding: const EdgeInsets.fromLTRB(AppTokens.spaceLg, 0,
           AppTokens.spaceLg, AppTokens.spaceLg),
       child: Align(

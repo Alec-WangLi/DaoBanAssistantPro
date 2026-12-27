@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/l10n.dart';
 
 /// 环形图的一段。
@@ -110,8 +111,8 @@ class ShiftDonut extends StatelessWidget {
           tween: Tween<double>(begin: 0, end: 1),
           duration: MediaQuery.of(context).disableAnimations
               ? Duration.zero
-              : AppTokens.durSlow,
-          curve: Curves.easeOutCubic,
+              : AppMotion.durSlow,
+          curve: AppMotion.curveEnter,
           builder: (context, t, _) => Stack(
             alignment: Alignment.center,
             children: [
@@ -344,8 +345,8 @@ class MonthlyHoursBars extends StatelessWidget {
       tween: Tween<double>(begin: 0, end: 1),
       duration: MediaQuery.of(context).disableAnimations
           ? Duration.zero
-          : AppTokens.durSlow,
-      curve: Curves.easeOutCubic,
+          : AppMotion.durSlow,
+      curve: AppMotion.curveEnter,
       builder: (context, t, _) => Column(
         children: [
           SizedBox(

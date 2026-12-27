@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/centered_content.dart';
@@ -45,7 +46,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       final ctx = _widgetsKey.currentContext;
       if (ctx == null) return;
       Scrollable.ensureVisible(ctx,
-          duration: AppTokens.durMed, alignment: 0.1);
+          duration: AppMotion.durMed, alignment: 0.1);
     });
   }
 

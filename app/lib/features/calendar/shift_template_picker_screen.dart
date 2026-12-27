@@ -18,6 +18,7 @@ import '../../domain/schedule_template.dart';
 import '../../domain/shift_rotation.dart';
 import '../../domain/shift_templates.dart';
 import '../../core/clock.dart';
+import '../../core/app_sizes.dart';
 
 /// 选择页的返回值。
 ///
@@ -169,6 +170,7 @@ class _ShiftTemplatePickerScreenState
       // 两行：一句「没找到」，一句「那接下来怎么办」。只有前一句时这里是个
       // 死胡同 —— 而用户是照着搜索框的提示语（「搜索，如…上24休48」）搜过来的。
       out.add(Padding(
+        // design-tokens-ignore: 28 是空态/加载器的容器与顶距推导值，不是节奏间距
         padding: const EdgeInsets.fromLTRB(8, 28, 8, 24),
         child: Column(
           children: [
@@ -222,7 +224,7 @@ class _ShiftTemplatePickerScreenState
           if (onManage != null)
             GlassPill(
               onTap: onManage,
-              height: 36,
+              height: AppSizes.sizePillCompact,
               child: Text(
                 L10n.manageTemplates,
                 style: AppTokens.labelSecondary.copyWith(

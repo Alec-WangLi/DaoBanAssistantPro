@@ -519,8 +519,9 @@ class _DownloadProgressDialogState extends State<_DownloadProgressDialog> {
                 style: AppTokens.rowSecondary.copyWith(color: muted)),
           ] else ...[
             const SizedBox(
-              width: 28,
-              height: 28,
+              // design-tokens-ignore: 28 是加载器的容器尺寸，不是节奏间距
+              width: 28, // design-tokens-ignore: 加载器容器 28，不是节奏间距
+              height: 28, // design-tokens-ignore: 加载器容器 28，不是节奏间距
               child: GlassLoading(size: 24),
             ),
             const SizedBox(height: AppTokens.gapIconTextLg),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/glass/liquid_lens.dart';
 import '../../core/glass/liquid_lens_metrics.dart';
 
@@ -123,18 +124,18 @@ class _CalendarLensState extends State<CalendarLens>
     );
     _ring = LiquidLensSpring(
       target: 0,
-      omega: AppTokens.lensUnlitOmega,
-      zeta: AppTokens.lensUnlitZeta,
+      omega: AppMotion.lensUnlitOmega,
+      zeta: AppMotion.lensUnlitZeta,
     );
     _stretchX = LiquidLensSpring(
       target: 0,
-      omega: AppTokens.lensStretchOmega,
-      zeta: AppTokens.lensStretchZeta,
+      omega: AppMotion.lensStretchOmega,
+      zeta: AppMotion.lensStretchZeta,
     );
     _stretchY = LiquidLensSpring(
       target: 0,
-      omega: AppTokens.lensStretchOmega,
-      zeta: AppTokens.lensStretchZeta,
+      omega: AppMotion.lensStretchOmega,
+      zeta: AppMotion.lensStretchZeta,
     );
     // 挂载时就把这一帧的速度吃进来 —— 与 `didUpdateWidget` 那条同一个道理：
     // **不能只更新读**。只读更新那一侧的话，带着速度挂上来的这一枚（切档位、
@@ -153,15 +154,15 @@ class _CalendarLensState extends State<CalendarLens>
   /// 提起与落下是两条不同的弹簧（Apple 的 Lift / Unlift）—— 落下更从容。
   /// 写成同一个 ω 的话，松手那一下会「啪」地弹回去。
   static double _liftOmegaFor(bool up) =>
-      up ? AppTokens.lensLiftOmega : AppTokens.lensDropOmega;
+      up ? AppMotion.lensLiftOmega : AppMotion.lensDropOmega;
   static double _liftZetaFor(bool up) =>
-      up ? AppTokens.lensLiftZeta : AppTokens.lensDropZeta;
+      up ? AppMotion.lensLiftZeta : AppMotion.lensDropZeta;
 
   /// 环的门：**「动不动」，不是「多快」**（60px/s 就封顶）—— 那以下按比例淡入
   /// 只是为了慢速收尾时不眨一下；而**渐变本身**由 [_ring] 那条弹簧给。
   void _retargetRing() {
     final bool moving =
-        math.max(_vx.abs(), _vy.abs()) > AppTokens.lensRingFullSpeed;
+        math.max(_vx.abs(), _vy.abs()) > AppMotion.lensRingFullSpeed;
     if (moving) {
       // 亮峰锚到**运动方向**上：前缘亮一档、尾缘暗一档（轮廓一个像素都不动）。
       // 门以下**不动它** —— 熄灭那 400ms 里要是把锚点转回 225°，看过去就是
@@ -170,8 +171,8 @@ class _CalendarLensState extends State<CalendarLens>
     }
     _ring
       ..target = moving ? 1 : 0
-      ..omega = moving ? AppTokens.lensLitOmega : AppTokens.lensUnlitOmega
-      ..zeta = moving ? AppTokens.lensLitZeta : AppTokens.lensUnlitZeta;
+      ..omega = moving ? AppMotion.lensLitOmega : AppMotion.lensUnlitOmega
+      ..zeta = moving ? AppMotion.lensLitZeta : AppMotion.lensUnlitZeta;
   }
 
   @override
@@ -287,7 +288,7 @@ class _CalendarLensState extends State<CalendarLens>
       metrics: LiquidLensMetrics(
         protrude: CalendarLens.protrude,
         liftWidth: CalendarLens.liftWidth,
-        rimScale: widget.size.height / AppTokens.lensRimRefCapsuleH,
+        rimScale: widget.size.height / AppMotion.lensRimRefCapsuleH,
         velocityRef: CalendarLens.velocityRef,
       ),
       cornerR: AppTokens.radiusM,

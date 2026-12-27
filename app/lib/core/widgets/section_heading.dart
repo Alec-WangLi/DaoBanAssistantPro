@@ -27,6 +27,7 @@ class SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
+          // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
           AppTokens.spaceXs, 0, AppTokens.spaceXs, AppTokens.spaceSm),
       child: Text(title, style: AppTokens.titleStrong),
     );

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../nav_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens.dart';
@@ -144,7 +145,7 @@ class _GlassCheckState extends State<GlassCheck>
           onTapCancel: () => _setPressed(false),
           child: QScale(
             pressed: _pressed,
-            scale: AppTokens.pillGrow,
+            scale: AppMotion.pillGrow,
             child: SizedBox(
               width: widget.size,
               height: widget.size,

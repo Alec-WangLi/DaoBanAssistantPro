@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../nav_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens_controller.dart';
@@ -174,8 +175,8 @@ class _GlassSwitchState extends State<GlassSwitch>
       behavior: HitTestBehavior.opaque,
       onTap: widget.enabled ? _toggle : null,
       child: AnimatedContainer(
-        duration: AppTokens.durMed,
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.durMed,
+        curve: AppMotion.curveEnter,
         width: widget.width,
         height: widget.height,
         padding: const EdgeInsets.all(AppTokens.padChipV),
@@ -203,8 +204,8 @@ class _GlassSwitchState extends State<GlassSwitch>
           ),
         ),
         child: AnimatedAlign(
-          duration: AppTokens.durMed,
-          curve: Curves.easeOutBack,
+          duration: AppMotion.durMed,
+          curve: AppMotion.curveOvershoot,
           alignment: widget.value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             width: thumbSize,

@@ -171,26 +171,39 @@
 | `outline` / `outlineVariant` / `focusRing` | L1 | 待定（需 ≥3:1） | 可交互控件边框 / 分隔线 / 焦点环 | ≥3:1（装饰分隔线不考核） |
 | alpha 令牌 | L1 | 现存 52 个不同 alpha 值收编（D2） | 界面层禁 `withValues(alpha: 数字)` | — |
 
-## 3. 新增尺寸 / 动效 / 图标令牌（D18–D21，批次 2–4 落地）
+## 3. 新增尺寸 / 动效 / 图标令牌（D18–D21）
 
-**拆分（E14：`design_tokens.dart` 793 行）**：批次 2 拆出 `AppSizes`（尺寸 / 触达 / 描边 / 阴影）与 `AppMotion`（曲线 / 时长 / 弹簧），
-同值令牌替换、零视觉改动；`AppIcons` 单独文件（批次 3）。
+**拆分（E14）**：批次 2 已落地（2026-12-28）—— `AppMotion`（`core/app_motion.dart`）拿走全部时长 / 曲线 /
+弹簧 / 透镜常量（44 个既有成员原值原注释搬入 + 3 条新曲线 + 3 条新时长），`AppSizes`
+（`core/app_sizes.dart`）拿尺寸 / 触达 / 描边；`design_tokens.dart` 793 → 566 行。`AppTokens` 类名与
+文件名不改；`AppIcons` 单独文件在批次 3。下表「状态」列：已落地 = 批次 2 完成；待落地 = 批次 3/4。
+
+### 3.1 已落地（批次 2，零视觉改动）
+
+| 类 | 令牌 | 值 | 用途 | 状态 |
+|---|---|---|---|---|
+| `AppMotion` | `curveEnter` / `curveExit` / `curveOvershoot` / `curveFade` | `Curves.easeOutCubic` / `easeInCubic` / `easeOutBack` / `easeOut` | 现有 4 种曲线原样命名；lib 内 23 行 / 32 次已同值替换 | 已落地 |
+| `AppMotion` | `curveStandard` / `curveEmphasizedDecel` / `curveEmphasizedAccel` | `Cubic(0.2,0,0,1)` / `Cubic(0.05,0.7,0.1,1)` / `Cubic(0.3,0,0.8,0.15)` | M3 标准曲线，只给新组件 | 已落地 |
+| `AppMotion` | `durSnackShort` / `durSnackLong` | 2s / 5s | 提示条停留（`glass_snackbar.dart`） | 已落地 |
+| `AppMotion` | `durAmbientCycle` | 26s | 流动背景循环周期（`animated_background.dart`） | 已落地 |
+| `AppMotion` | `durFast/Med/Slow/RingEnter/GlassIn/GlassOut/SceneLight/Celebration`、`qSpring`、`pressScale`、`pillGrow`、`lens*` 33 个（含 `lensLiftRatio`/`lensRimRefCapsuleH`/`lensEdgeFade`/`lensMaxStep`/`lensHoldDelay`） | 原值 | 从 `AppTokens` 原值原注释搬入；引用已全仓改 `AppMotion.*` | 已落地 |
+| `AppSizes` | `tapTargetMin` | 48 | 命中区下限（D15）；本批只定义，换用在批次 4 | 已定义 |
+| `AppSizes` | `iconXl` | 48 | 大图标（收编 4 处 `iconLg * 2`），批次 3 换用 | 已定义 |
+| `AppSizes` | `sizePillCompact` / `sizePill` / `sizePillTall` | 36 / 40 / 44 | GlassPill 紧凑入口（6 处）/ 默认 / 高胶囊（3 处） | 已落地（同值） |
+| `AppSizes` | `sizeSegment` | 44 | GlassSegment 默认；38/34/40 特例不动（批次 4 并回） | 已落地（同值） |
+| `AppSizes` | `sizeButton` / `sizeButtonCompact` | 56 / 48 | GlassButton 默认 / 编辑页保存胶囊 | 已落地（同值） |
+| `AppSizes` | `sizeActionBar` | 56 | 操作条（闹钟 / 排班管理） | 已落地（同值） |
+| `AppSizes` | `sizeNavCapsule` / `sizeNavCapsuleShort` | 64 / 52 | 底栏胶囊（常规 / 短屏） | 已落地（同值） |
+| `AppSizes` | `dialogMaxWidth` | 420 | 弹窗最大宽 | 已落地（同值） |
+| `AppSizes` | `strokeHair` / `strokeThick` | 1 / 2 | 描边宽度（本批只定义，换用在批次 4） | 已定义 |
+| `AppTokens` | `rhythmScale` | `[4,8,12,16,20,24,32]` | 节奏档全集，`design_tokens_test._spacingOk` 从这里派生 | 已落地 |
+
+### 3.2 待落地（批次 3/4）
 
 | 令牌 | 层 | 值 | 用途 | 批次 |
 |---|---|---|---|---|
-| `tapTargetMin` | L2 | 48 | 命中区下限（D15） | 4 |
-| `iconXl` | L2 | 48 | 大图标（收编 4 处 iconLg * 2） | 3 |
-| `sizePillCompact / sizePill / sizePillTall` | L2 | 36 / 40 / 44 | GlassPill 高度 | 4 |
-| `sizeSegment` | L2 | 44 | GlassSegment 默认；38/34/40 特例并回 | 4 |
-| `sizeButton / sizeButtonCompact` | L2 | 56 / 48 | GlassButton 默认 / 编辑页保存 | 4 |
-| `sizeActionBar` | L2 | 56 | 操作条 | 4 |
-| `sizeNavCapsule / sizeNavCapsuleShort` | L2 | 64 / 52 | 底栏胶囊 | 4 |
-| `dialogMaxWidth` | L2 | 420 | 弹窗最大宽 | 4 |
-| `strokeHair / strokeThick` | L2 | 1 / 2 | 描边宽度 | 4 |
 | `elevCard / elevFloating / elevDialog` | L2 | 配方（收编 BoxShadow 20 处 + glassShadow） | 阴影阶梯 | 4 |
-| `curveEnter / curveExit / curveOvershoot / curveFade` | L2 | easeOutCubic / easeInCubic / easeOutBack / easeOut | 现有 4 种原样命名 | 4 |
-| `curveStandard / curveEmphasizedDecel / curveEmphasizedAccel` | L2 | Cubic(0.2,0,0,1) / Cubic(0.05,0.7,0.1,1) / Cubic(0.3,0,0.8,0.15) | M3 标准曲线，只给新组件 | 4 |
-| `durSnackShort / durSnackLong` | L2 | 2s / 5s | 收口 Duration(seconds:) | 4 |
+| `dangerSolid` / `onDanger` / `dangerInk` / `warning*` / `scrim` / 状态层 | L1 | 见 §2 | 语义色补齐 | 4 |
 | `AppIcons.<角色>` | L2 | const IconData（Material Icons `_outlined` 一代） | 产品层图标语义名册（D18）；`Icons.*` 只许在 app_icons.dart | 3 |
 
 ## 4. 命名规则（D22）

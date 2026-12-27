@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/app_motion.dart';
 import '../../core/glass/glass.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets/app_icon.dart';
@@ -57,7 +58,7 @@ class _SalaryMethodCardState extends State<SalaryMethodCard> {
                   const SizedBox(width: AppTokens.spaceSm),
                   AnimatedRotation(
                     turns: _open ? 0.5 : 0,
-                    duration: AppTokens.durFast,
+                    duration: AppMotion.durFast,
                     child: AppIcon(Icons.expand_more,
                         size: AppTokens.iconSm, color: muted),
                   ),

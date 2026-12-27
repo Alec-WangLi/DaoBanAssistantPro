@@ -30,6 +30,7 @@ import '../alarm/alarm_service.dart';
 import 'recurring_panel.dart';
 import 'recurring_fields.dart';
 import '../../core/clock.dart';
+import '../../core/app_sizes.dart';
 
 /// 归档行左侧那个空位的边长 —— 必须与 `GlassCheck` 的默认尺寸（28）一致，否则
 /// 归档区的文字缩进会比主列表差一档。
@@ -151,7 +152,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
                     onTap: () => showRecurringTodosDialog(context),
                     accent: true,
                     // 比顶栏那颗矮一档：这一行旁边是页面标题，不是年月胶囊。
-                    height: 36,
+                    height: AppSizes.sizePillCompact,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -259,8 +260,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
               Container(
             // 工装 / 用例量它落点的抓手（宽屏下它要跟着 720 的内容栏走）。
             key: const Key('todo-fab'),
-            width: 56,
-            height: 56,
+            width: AppSizes.sizeButton,
+            height: AppSizes.sizeButton,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
@@ -324,7 +325,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
             // 36 = `GlassPill` 的**紧凑入口**那一档（分组标题旁、列表行 trailing
             // 那种），与本页顶栏那颗「重复待办」入口同档 —— `GlassPill` 的注释
             // 把「已完成 N 条」列在这一档，这里显式传上，别让它落到默认的 40。
-            height: 36,
+            height: AppSizes.sizePillCompact,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

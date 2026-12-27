@@ -94,7 +94,7 @@ void main() {
       }
     }
 
-    // 启动阶段：首帧那几次触发被 340ms 尾去抖合并成第一发（`AppTokens.durSlow`）。
+    // 启动阶段：首帧那几次触发被 340ms 尾去抖合并成第一发（`AppMotion.durSlow`）。
     await advance(1200);
     final afterStartup = pushes;
 

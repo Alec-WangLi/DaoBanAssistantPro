@@ -86,6 +86,7 @@ class OverlaySchedulesSection extends ConsumerWidget {
               else
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
+                      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
                       AppTokens.spaceSm, AppTokens.spaceXs, AppTokens.spaceSm, 0),
                   child: Text(
                     L10n.overlayLimitReached,

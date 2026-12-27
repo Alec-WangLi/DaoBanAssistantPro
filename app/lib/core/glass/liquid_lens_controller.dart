@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../design_tokens.dart';
+import '../app_motion.dart';
 import 'liquid_lens.dart';
 
 /// 一枚**会提起、会滑动、会形变、会亮起来**的玻璃滴的动画状态机。
@@ -37,7 +37,7 @@ class LiquidLensController extends ChangeNotifier {
     required TickerProvider vsync,
     int initialSlot = 0,
     this.followFinger = true,
-    this.velocityRef = AppTokens.lensVelocityRef,
+    this.velocityRef = AppMotion.lensVelocityRef,
   }) {
     _page = initialSlot.toDouble();
     _slotCentre = initialSlot + 0.5;
@@ -86,13 +86,13 @@ class LiquidLensController extends ChangeNotifier {
   late final LiquidLensSpring _lift = LiquidLensSpring(target: 0);
   late final LiquidLensSpring _stretch = LiquidLensSpring(
     target: 0,
-    omega: AppTokens.lensStretchOmega,
-    zeta: AppTokens.lensStretchZeta,
+    omega: AppMotion.lensStretchOmega,
+    zeta: AppMotion.lensStretchZeta,
   );
   late final LiquidLensSpring _lit = LiquidLensSpring(
     target: 0,
-    omega: AppTokens.lensLitOmega,
-    zeta: AppTokens.lensLitZeta,
+    omega: AppMotion.lensLitOmega,
+    zeta: AppMotion.lensLitZeta,
   );
 
   late final Ticker _ticker;
@@ -313,7 +313,7 @@ class LiquidLensController extends ChangeNotifier {
 
   void _armHoldTimer() {
     _holdTimer?.cancel();
-    _holdTimer = Timer(AppTokens.lensHoldDelay, () {
+    _holdTimer = Timer(AppMotion.lensHoldDelay, () {
       _heldLongEnough = true;
       _syncTicker();
     });
@@ -355,14 +355,14 @@ class LiquidLensController extends ChangeNotifier {
   void _onTick(Duration elapsed) {
     // 第一帧没有上一帧可比 —— 按「一步」算，用 `lensMaxStep` 而不是另写字面量。
     final bool first = _lastTick == null;
-    final Duration dt = first ? AppTokens.lensMaxStep : elapsed - _lastTick!;
+    final Duration dt = first ? AppMotion.lensMaxStep : elapsed - _lastTick!;
     _lastTick = elapsed;
 
     // **提起与落下用两条不同的弹簧**（Apple 自己的数字：Lift 快、Unlift 从容）。
     // 弹簧自己不会「换档」，所以在这里按目标显式切 —— 只改加速度，速度连续。
     final bool lifting = _liftTarget > 0.5;
-    _lift.omega = lifting ? AppTokens.lensLiftOmega : AppTokens.lensDropOmega;
-    _lift.zeta = lifting ? AppTokens.lensLiftZeta : AppTokens.lensDropZeta;
+    _lift.omega = lifting ? AppMotion.lensLiftOmega : AppMotion.lensDropOmega;
+    _lift.zeta = lifting ? AppMotion.lensLiftZeta : AppMotion.lensDropZeta;
     _retarget();
     _lift.step(dt);
 
@@ -396,10 +396,10 @@ class LiquidLensController extends ChangeNotifier {
     _stretch.step(dt);
 
     // 亮度也走它自己的弹簧，**亮起与熄灭用两条**。目标仍是「动不动」。
-    final bool lighting = _velocityPx.abs() > AppTokens.lensRingFullSpeed / 2;
-    _lit.omega = lighting ? AppTokens.lensLitOmega : AppTokens.lensUnlitOmega;
-    _lit.zeta = lighting ? AppTokens.lensLitZeta : AppTokens.lensUnlitZeta;
-    _lit.target = (_velocityPx.abs() / AppTokens.lensRingFullSpeed).clamp(0.0, 1.0);
+    final bool lighting = _velocityPx.abs() > AppMotion.lensRingFullSpeed / 2;
+    _lit.omega = lighting ? AppMotion.lensLitOmega : AppMotion.lensUnlitOmega;
+    _lit.zeta = lighting ? AppMotion.lensLitZeta : AppMotion.lensUnlitZeta;
+    _lit.target = (_velocityPx.abs() / AppMotion.lensRingFullSpeed).clamp(0.0, 1.0);
     _lit.step(dt);
 
     // **全部静止就自己停下。** 漏了这一段，ticker 就只会被手势停掉 —— 而手势停下

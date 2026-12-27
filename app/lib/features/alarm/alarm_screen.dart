@@ -31,6 +31,7 @@ import '../../state/app_settings.dart';
 import 'alarm_service.dart';
 import 'custom_alarm_dialog.dart';
 import '../../core/clock.dart';
+import '../../core/app_sizes.dart';
 
 /// 横屏双排的最小可用宽：两列各 ~292dp（600 − 两列间距 16）。
 ///
@@ -345,6 +346,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
   Widget _titleRow(BuildContext context, {required bool withActions}) {
     final title = Text(L10n.titleAlarm, style: AppTokens.bigNumber);
     final Widget base = Padding(
+      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: withActions
           ? Row(
@@ -413,6 +415,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       BuildContext context, NextAlarmInfo info, DateTime now) {
     final primary = Theme.of(context).colorScheme.primary;
     return Padding(
+      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
       padding: const EdgeInsets.fromLTRB(16, 0, 16, AppTokens.spaceSm),
       child: Row(
         key: const Key('alarm-next-summary'),
@@ -485,6 +488,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
           wreath: wreath);
     }
     return ListView.builder(
+      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
       physics: const BouncingScrollPhysics(),
       itemCount: shiftAlarms.length,
@@ -512,6 +516,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
     return ListView.builder(
       // 这是页面上最下面那段列表，而底部按钮条**悬浮**在它上面：不留底部空白
       // 的话最后一行会被压住（它的删除键点不到）。与待办页同一个常量。
+      // design-tokens-ignore: 显式 0 边距：这一侧不留白，0 不在节奏档内
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
       physics: const BouncingScrollPhysics(),
       itemCount: alarms.length,
@@ -530,7 +535,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
       // 工装 / 用例量它落点的抓手。
       key: const Key('alarm-action-bar'),
       width: width,
-      height: 56,
+      height: AppSizes.sizeActionBar,
       child: Row(
         children: [
           Expanded(

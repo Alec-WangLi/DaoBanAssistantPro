@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import '../app_motion.dart';
 import '../nav_tokens.dart';
 import '../glass/glass.dart';
 import '../glass/liquid_lens_controller.dart';
@@ -11,6 +12,7 @@ import '../haptics.dart';
 import '../motion.dart';
 import 'lens_warped_cell.dart';
 import 'liquid_track.dart';
+import '../app_sizes.dart';
 
 /// 胶囊分段选择器：与底部导航滑块同款手感。
 ///
@@ -35,7 +37,7 @@ class GlassSegment extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.itemBuilder,
-    this.height = 44,
+    this.height = AppSizes.sizeSegment,
   });
 
   final int count;
@@ -227,15 +229,15 @@ class _GlassSegmentState extends State<GlassSegment>
                 // 滑块
                 AnimatedPositioned(
                   duration:
-                      _lens.dragging ? Duration.zero : AppTokens.durFast,
-                  curve: Curves.easeOutCubic,
+                      _lens.dragging ? Duration.zero : AppMotion.durFast,
+                  curve: AppMotion.curveEnter,
                   left: _lens.page * itemW + inset,
                   top: inset,
                   bottom: inset,
                   width: itemW - inset * 2,
                   child: QScale(
                     pressed: _lens.pressed,
-                    scale: AppTokens.pillGrow,
+                    scale: AppMotion.pillGrow,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(
