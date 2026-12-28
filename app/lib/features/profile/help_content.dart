@@ -343,8 +343,8 @@ const List<HelpFaqGroup> helpFaqGroups = [
           (
             question: L10nText('字太小', 'The text is too small'),
             answer: L10nText(
-              '「我的 → 外观设置 → 字体大小」，四档，App 自己管，不跟系统走。',
-              'Me → Appearance settings → Text size. Four steps, managed by the app rather than by the system setting.',
+              '「我的 → 外观设置 → 字体大小」，四档，在系统字号基础上再放大或缩小，最终不超过系统字号的 1.5 倍。',
+              'Me → Appearance settings → Text size. Four steps that scale on top of the system font size, capped at 1.5× the system size.',
             ),
           ),
           (

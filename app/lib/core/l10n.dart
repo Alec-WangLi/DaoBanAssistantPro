@@ -1813,8 +1813,8 @@ class L10n {
             '"Liquid glass" lights up the glass rim, and the slider and switch swell into a lens while you press them — turn it off to save battery'),
         t('「触觉反馈」控制开关、选中、拖选与改班时的轻微震动，默认开',
             'Haptic feedback (a light buzz when you flip a switch, pick an option, drag-select or apply a day change) is on by default and lives here too'),
-        t('「字体大小」四档，App 自己管，不跟系统字号走',
-            '"Text size" has four steps, managed by the app rather than by the system font setting'),
+        t('「字体大小」四档，在系统字号基础上再按 App 档位放大或缩小，最终不超过系统字号的 1.5 倍',
+            '"Text size" has four steps that scale on top of the system font size, capped at 1.5× the system size'),
         t('解锁支持者后，「外观设置」里还有「圣诞外观」入口（1 月 6 日后会提示圣诞季已过，不会替您自动关闭）',
             'After unlocking Supporter, Appearance settings also offers the Christmas look (after January 6 it notes Christmas is over, but never turns it off for you)'),
       ];
