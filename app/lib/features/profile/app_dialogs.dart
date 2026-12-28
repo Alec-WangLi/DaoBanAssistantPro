@@ -50,6 +50,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.21\n'
+    '· 可点范围修复：日历顶栏的年月 /「今天」胶囊、请假弹层的类型与时长标签、统计页的翻月圆钮，以前上下多出来的点击区不生效，现在点在视觉边缘外一点也能触发\n'
+    '· 补齐可点范围：日历顶栏的翻月与统计圆钮、待办行尾的删除钮、设置里的开关，视觉大小不变，可点范围扩大到 48dp 左右，读屏也会按更大的区域朗读\n'
+    '· 帮助页的字体大小说明改为与新规则一致：四档字号在系统字号基础上再放大或缩小，最终不超过系统字号的 1.5 倍；上一版更新日志第三条里的「我的页主题」更正为「我的页主色调」\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.20\n'
     '· 界面图标统一换代：全 App 的图标换成同一套圆角线框风格，观感与之前略有不同属于本次统一的一部分；之前没有说明的图标按钮补了长按提示（如排班编辑里的加减周期天数 / 班组、清除颜色 / 日期）\n'
     '· 颜色与状态统一：弹窗遮罩加深到 45% 黑；删除 / 清空类危险操作的红色加深，白字更清晰；删除类红色图标与红字统一色值；禁用态按钮更淡\n'
@@ -104,16 +110,15 @@ const String _changelogZh =
         'v0.15.12\n'
     '· 修了单班组排班下日历「今日」信息卡的一处显示问题：有富余的日子（如单行农历 + 调班备注）段间距被多摊了一遍，备注会被挤出卡片底边、要往卡里滑才看得到；现在富余按卡片里实际画出的段数均摊，整月每天的内容都完整落在卡片内\n'
     '· 多班组排班不受影响；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
-    '\n'
-        'v0.15.11\n'
-    '· 「填写我的工资资料」升级：第三组「排班与口径」首次打开时会按当前排班、本月统计与工资设置自动带入——排班方式（方案名、班次顺序与上下班时间）、每班时长、每班扣休息、本月上班班数 / 夜班班数、加班费归属、工时制度、月标准口径、加班基数、社保 / 公积金基数（仅手动基数时），可随时修改或清空\n'
-    '· 切换工资条月份时，排班方式、每班时长与上班 / 夜班班数会按所选月份重新计算；改动后可点「重新带入」按当前 App 数据恢复全部自动项（不会动工资条、个税 App、奖金发放方式与备注）\n'
-    '· 工资条金额、个税 App 数字、奖金发放方式与备注仍需手动填写；所有资料依然只保存在填写页内存与剪贴板，不写入手机、不上传\n'
-    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.21\n'
+    '· Tap area fix: the month / Today capsules in the calendar top bar, the leave type and duration chips in the leave sheet, and the month arrows on Statistics had spare vertical tap area that did not respond; tapping just outside the visual edge now triggers them\n'
+    '· Tap targets filled in: the month arrows and stats button in the calendar top bar, the delete button at the end of a todo row and switches in Settings keep their visual size but gain about a 48dp tap area, and screen readers announce the larger area too\n'
+    '· The Help page font size note now matches the new rule: the four text size steps scale on top of the system font size and end up at no more than 1.5x the system size; the third item of the previous release notes now reads accent colour on the Me page instead of theme\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.20\n'
     '· Unified icon refresh: icons across the app now use one rounded outline set, so they may look slightly different - that is part of the unification; icon buttons that had no hint now show a long-press tooltip (such as cycle days / teams plus and minus and clear color / date in the schedule editor)\n'
     '· Unified colors and states: the dialog scrim is now 45% black; destructive buttons (delete / clear confirmations) use a deeper red with clearer white text; red delete icons and red text share one color; disabled buttons look lighter\n'
@@ -168,13 +173,6 @@ const String _changelogEn =
             'v0.15.12\n'
     '· Fixed a layout issue on the calendar Today info card with single-team schedules: on days with spare room (such as a one-line lunar date plus a shift note), the spare height was spread across the section gaps twice, pushing the note below the card edge so you had to scroll inside the card to see it; the spare height is now divided by the number of gaps actually drawn, and every day of the month fits inside the card\n'
     '· Multi-team schedules are unaffected; no new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.11\n'
-    '· Fill my pay details is upgraded: when you first open group 3, Schedule and conventions, it is filled in from your current schedule, this month stats and pay settings - shift pattern (scheme name, shift order and shift times), shift length, break per shift, shifts worked / night shifts this month, overtime ownership, working-hours system, monthly standard, overtime base and social insurance / housing fund base (manual base only); edit or clear any field\n'
-    '· Changing the payslip month recalculates the shift pattern, shift length and worked / night shift counts for that month; tap Refill to restore all auto fields from the current app data (payslip figures, tax app figures, bonus pattern and notes are not touched)\n'
-    '· Payslip figures, tax app figures, bonus pattern and notes are still filled in by hand; everything stays only in the page memory and clipboard - never saved to the phone or uploaded\n'
-    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
                 ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

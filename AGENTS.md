@@ -212,9 +212,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.21(+269) 测试版**：真机验收两批修复——`HitTargetPassthrough` 包紧 Row/Wrap 透传命中层，修 48dp 命中区在紧父容器上下扩展失效（日历顶栏年月 /「今天」胶囊、请假弹层类型 / 时长标签、统计翻月圆钮）；日历顶栏圆钮（40dp）/ 待办删除钮（36dp）/ `GlassSwitch` 补 48dp 命中与语义；帮助页字体大小说明对齐字号公式「系统字号 × App 档、上限 1.5 倍」、v0.15.20 更新日志第三条更正「我的页主色调」；Windows 不变量基线去 30 条已修缺陷、Linux 切片刷新（visual run 52307640092）；无新表无迁移 schema 25；beta 用例 **2139**，视觉 `+4426`。
 - **v0.15.20(+268) 测试版**：UI 标准化五批——规范层重排四份 + D18–D22/E20；拆 `AppMotion`/`AppSizes` 并收口曲线时长间距；`AppIcons` 名册 130 角色 + `_outlined` 一代 + 8 处 tooltip；颜色 `dangerSolid`/`dangerInk`/`warning` 四件套/`scrim` 黑 45%；`HitTarget` 48dp 命中区、字号 = min(1.5, 系统×App档)、图标随字号、`GlassSegment` 并回 44、待办副标题 3 行；`token_registry_guard_test` 双向守卫 + `ui-tech-debt.md`；双平台视觉基线刷新；无新表无迁移 schema 25；beta 用例 **2129**，视觉 `+4426`。
 - **v0.15.19(+267) 测试版**：工资 AI 填写助手提示词与解析同步 v0.15.17 通用模板新键（`templateId` 先判综合工时再判计时）；年假按天计——每个选中日期 `(leaveMinutes:1440, days:1)`（`shift_day_extras.days`，schema 24→25），下夜休班日也能记年假，弹层隐藏分钟档并给提示，格子「年」/ 信息卡 / 统计页 / 工资明细与 CSV 按天显示；`salaryDayFactsFor` 两条分支把请假分钟夹到当天班次时长（12h 班 1 天年假按 720 分钟扣），混假明细按封顶后实际分钟并列；beta 用例 2068 → **2089**，视觉 `+4426`。
-- **v0.15.18(+266) 测试版**：工资页明细行与工时卡按 `shownItems` 过滤显示（`visibleSalaryLines`，隐藏不删值、不改 `result` 合计与到手；年视图同名合并两侧 itemId 不一致置 null、空态按完整行判断）；年终奖录入弹层提示按 `taxEnabled` / `yearEndTaxMode` 选文案（中英成对）；无新表无迁移；另含四批自动化测试基建（模拟器 workflow 触发扩容、工资测试 +14、Robolectric 37→203、integration_test 6 流程与多文件冒烟脚本）；beta 用例 2047 → **2068**，视觉 `+4426`。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）
