@@ -20,6 +20,7 @@ import '../../core/widgets/centered_content.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_switch.dart';
+import '../../core/widgets/hit_target.dart';
 import '../../core/widgets/section_heading.dart';
 import '../../state/app_settings.dart';
 import 'supporter_screen.dart';
@@ -126,7 +127,10 @@ class AppearanceScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  Row(
+                  // v0.15.21（真机 C7）：开关的 48dp 命中光晕靠外层透传层穿出紧 Row
+                  //（行高 = 文字两行 ≈ 40 < 48），落在玻璃卡 16dp 内边距里。
+                  HitTargetPassthrough(
+                    child: Row(
                     children: [
                       Expanded(
                         child: Column(
@@ -154,8 +158,10 @@ class AppearanceScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  ),
                   const SizedBox(height: 16),
-                  Row(
+                  HitTargetPassthrough(
+                    child: Row(
                     children: [
                       Expanded(
                         child: Column(
@@ -175,6 +181,7 @@ class AppearanceScreen extends ConsumerWidget {
                         onChanged: notifier.setHapticsEnabled,
                       ),
                     ],
+                  ),
                   ),
                 ],
               ),

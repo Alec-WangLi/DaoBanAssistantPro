@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' as drift show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/core/widgets/glass_segment.dart';
+import 'package:shiftassistantpro/core/widgets/glass_step_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_sheet_panel.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
@@ -361,6 +363,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(fired.length, afterMode + 1, reason: '下钻到某月恰好一记 select');
 
+    await _dispose(tester);
+  });
+
+  testWidgets('C5（v0.15.21）：翻月圆钮视觉顶外 1dp 可点，语义高 ≥48', (tester) async {
+    final db = await _seed(tester);
+    await _pump(tester, db);
+    expect(find.text(L10n.yearMonth(DateTime(2026, 10, 1))), findsOneWidget);
+    final Finder next = find.ancestor(
+        of: find.byIcon(Icons.chevron_right_outlined),
+        matching: find.byType(GlassStepButton));
+    final SemanticsHandle h = tester.ensureSemantics();
+    await tester.pump();
+    final SemanticsNode node = tester.getSemantics(next);
+    expect(node.rect.height, greaterThanOrEqualTo(48 - 0.01),
+        reason: 'C7：翻月圆钮语义矩形高 ≥ 48（当前 ${node.rect}）');
+    h.dispose();
+    final Rect r = tester.getRect(next);
+    await tester.tapAt(Offset(r.center.dx, r.top - 1));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.yearMonth(DateTime(2026, 11, 1))), findsOneWidget,
+        reason: 'C5：圆钮视觉顶外 1dp 应翻到下月');
     await _dispose(tester);
   });
 }

@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/clock.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/core/widgets/glass_pill.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
 import 'package:shiftassistantpro/features/calendar/calendar_screen.dart';
 import 'package:shiftassistantpro/state/app_settings.dart';
@@ -141,6 +142,48 @@ void main() {
     expect(_shrinkOf(tester, L10n.yearMonth(DateTime(2026, 5, 15))),
         greaterThanOrEqualTo(0.99),
         reason: '英文最宽月名最多缩 1%；超过就不是兜底而是字号掉档了');
+    await teardownVisual(tester);
+  });
+
+  testWidgets('C1/C7（v0.15.21）：顶栏 40dp 圆钮/胶囊视觉顶外 2dp 可点，语义 ≥48',
+      (tester) async {
+    await _pumpCalendar(tester,
+        width: 360, font: AppFontSize.standard, when: DateTime(2026, 12, 15));
+    expect(find.byKey(const Key('header-single-row')), findsOneWidget);
+    final SemanticsHandle h = tester.ensureSemantics();
+    await tester.pump();
+    for (final String tip in <String>[
+      L10n.prevMonth,
+      L10n.nextMonth,
+      L10n.statistics,
+    ]) {
+      final SemanticsNode node = tester.getSemantics(find.byTooltip(tip));
+      expect(node.rect.height, greaterThanOrEqualTo(48 - 0.01),
+          reason: '$tip 语义矩形高应 ≥ 48（C7）');
+      expect(node.rect.width, greaterThanOrEqualTo(48 - 0.01),
+          reason: '$tip 语义矩形宽应 ≥ 48（C7）');
+    }
+    h.dispose();
+
+    // 上个月圆钮（视觉 40）：点在视觉顶外 2dp（48 命中区内）要能翻月（C1）。
+    expect(find.text('2026年12月'), findsOneWidget);
+    final Rect prev = tester.getRect(find.byTooltip(L10n.prevMonth));
+    await tester.tapAt(Offset(prev.center.dx, prev.top - 2));
+    for (int i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('2026年11月'), findsOneWidget,
+        reason: 'C1：上个月圆钮视觉顶外 2dp 应触发翻月');
+    // 「今天」胶囊（视觉 40）：同一点法回到本月。
+    final Finder today = find.ancestor(
+        of: find.text(L10n.today), matching: find.byType(GlassPill));
+    final Rect tr = tester.getRect(today);
+    await tester.tapAt(Offset(tr.center.dx, tr.top - 2));
+    for (int i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('2026年12月'), findsOneWidget,
+        reason: 'C1：「今天」胶囊视觉顶外 2dp 应触发跳回本月');
     await teardownVisual(tester);
   });
 }

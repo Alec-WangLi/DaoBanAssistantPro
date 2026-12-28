@@ -31,6 +31,7 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_segment.dart';
 import '../../core/widgets/glass_step_button.dart';
+import '../../core/widgets/hit_target.dart';
 
 class StatsPeriodHeader extends StatelessWidget {
   const StatsPeriodHeader({
@@ -91,7 +92,10 @@ class StatsPeriodHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppTokens.spaceSm),
-        Row(
+        // v0.15.21（真机 C5）：这一行高 44（紧贴圆钮视觉），不套透传层的话圆钮
+        // 48dp 命中区的上下 2dp 光晕被 Row 的 size.contains 拦掉。
+        HitTargetPassthrough(
+          child: Row(
           children: [
             GlassStepButton(
                 icon: AppIcons.chevronPrevious, onTap: onPrev),
@@ -122,6 +126,7 @@ class StatsPeriodHeader extends StatelessWidget {
             GlassStepButton(
                 icon: AppIcons.chevronNext, onTap: onNext),
           ],
+        ),
         ),
         const SizedBox(height: AppTokens.spaceSm),
         // 靠右用 `Row` + `mainAxisAlignment.end`，**不要用 `Wrap` / `Align`**：

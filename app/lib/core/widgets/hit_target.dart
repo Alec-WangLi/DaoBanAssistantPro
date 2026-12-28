@@ -100,3 +100,47 @@ class RenderHitTarget extends RenderProxyBox {
     );
   }
 }
+
+/// 紧父容器里的命中透传层（D15，v0.15.21）：套在**紧贴视觉尺寸**的
+/// `Row` / `Wrap` 外，让后代 [HitTarget] 的扩展区仍然收得到命中。
+///
+/// **为什么需要**：`HitTarget` 是 `RenderProxyBox`、尺寸 = child，所以父 `Row` /
+/// `Wrap` 的盒子也只有视觉那么高。Flutter 的 `RenderBox.hitTest` 在**每一层**
+/// 先判 `size.contains(position)`：落在父盒之外、48dp 命中矩形之内的点会被父盒
+/// 直接拒掉，轮不到后代的 `HitTarget.hitTest`（真机 C1 / C3 / C5：日历顶栏的
+/// 年月与「今天」、统计翻月圆钮、请假 chip 都是这样纵向扩展失效的）。
+///
+/// **做法**：自身尺寸 = child（不占布局、不撑高，视觉不变）；命中测试先走正常
+/// 路径，正常路径失败时把**原始坐标**直接交给 `child.hitTestChildren`（绕过
+/// child 自身的 `size.contains` 闸门、不改坐标），由后代 [HitTarget] 用自己的
+/// 扩展矩形判定。**不做钳制** —— 钳到 child 边界会让多行 `Wrap` 里的点落到错误
+/// 的子件上。
+///
+/// **语义中性**：不设语义边界、不合并子语义（与 [HitTarget] 不同）—— 包一整条
+/// `Row` / `Wrap` 时，一排按钮仍是各自独立的语义节点。只该包在紧盒子外（若有
+/// 中间层盒子也紧贴，那层外面同样要包）；父盒本身有富余高度时不需要它。
+///
+/// ⚠️ 横向：紧 Row 里相邻可点件的间距小于两者光晕之和时，光晕会在**空白间隔**
+/// 里相交（例：日历顶栏 40dp 圆钮 + 6dp 间距 → 两侧各伸 4dp，在 6dp 空白里
+/// 重叠 2dp，不压任何视觉区）；`Row` 的命中顺序是从后往前，交由布局顺序决定
+/// 谁先接住。间距不够的现场（两行窄档 32dp + 4dp）沿用既有 32dp 胶囊的 48dp
+/// 光晕，不另开例外。
+class HitTargetPassthrough extends SingleChildRenderObjectWidget {
+  const HitTargetPassthrough({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderHitTargetPassthrough();
+}
+
+/// [HitTargetPassthrough] 的渲染对象：尺寸 = child；正常命中失败时把原始坐标
+/// 交给 child 的子级命中链（见 [HitTargetPassthrough]）。
+class RenderHitTargetPassthrough extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    final RenderBox? c = child;
+    if (c == null || size.isEmpty) return false;
+    return c.hitTestChildren(result, position: position);
+  }
+}

@@ -4,6 +4,7 @@ import '../../core/app_icons.dart';
 import '../design_tokens.dart';
 import '../l10n.dart';
 import 'app_icon.dart';
+import 'hit_target.dart';
 
 /// 统一「删除」按钮：红色调圆形玻璃底 + 删除图标，替换散落的裸删除 IconButton。
 class GlassDeleteButton extends StatelessWidget {
@@ -94,7 +95,10 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
   Widget build(BuildContext context) {
     final muted = AppTokens.inkMuted(context);
     final dangerInk = AppTokens.dangerInk(context);
-    return Tooltip(
+    // D15（v0.15.21，真机 C7）：紧凑删除键视觉 36×36，套 HitTarget 把命中区与
+    // 语义矩形补到 48（不占布局、视觉不变）。
+    return HitTarget(
+      child: Tooltip(
       message: widget.tooltip ?? L10n.delete,
       child: InkResponse(
         onTap: widget.onPressed,
@@ -103,7 +107,7 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
         },
         radius: 18,
         child: SizedBox(
-          // design-tokens-ignore: 删除钮视觉尺寸 36（命中区由外层 44 撑开），不是节奏间距
+          // design-tokens-ignore: 删除钮视觉尺寸 36（命中区由 HitTarget 不占布局补到 48），不是节奏间距
           width: 36, // design-tokens-ignore: 删除钮视觉尺寸 36，不是节奏间距
           height: 36, // design-tokens-ignore: 删除钮视觉尺寸 36，不是节奏间距
           child: AppIcon(
@@ -112,6 +116,7 @@ class _CompactDeleteButtonState extends State<_CompactDeleteButton> {
             color: _pressed ? dangerInk : muted,
           ),
         ),
+      ),
       ),
     );
   }

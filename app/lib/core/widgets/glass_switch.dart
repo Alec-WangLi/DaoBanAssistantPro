@@ -7,6 +7,7 @@ import '../glass/glass.dart';
 import '../glass/liquid_lens_controller.dart';
 import '../glass/liquid_lens_metrics.dart';
 import '../haptics.dart';
+import 'hit_target.dart';
 import 'liquid_track.dart';
 
 /// 玻璃开关：圆钮 + 玻璃轨道 + Q弹回弹。
@@ -160,13 +161,17 @@ class _GlassSwitchState extends State<GlassSwitch>
     final double thumbSize = widget.height - 6;
 
     // 档位判据只在这里读。**置灰一律走标准档** —— 见 [GlassSwitch.enabled]。
-    return ValueListenableBuilder<bool>(
+    final Widget body = ValueListenableBuilder<bool>(
       valueListenable: liquidGlassActive,
       builder: (BuildContext context, bool liquid, Widget? _) =>
           (liquid && widget.enabled)
               ? _buildLiquid(context, isDark, accent)
               : _buildStandard(isDark, accent, thumbSize),
     );
+    // D15（v0.15.21，真机 C7）：开关 56×30 套 HitTarget —— 命中区与语义矩形补到 48
+    // 高（不占布局、视觉不变）。置灰（enabled=false）不可点，不套（与 GlassPill 无
+    // onTap 不套同一条口径）。
+    return widget.enabled ? HitTarget(child: body) : body;
   }
 
   /// **标准档**：加液态档之前那一棵，一个字都没改。
@@ -230,67 +235,79 @@ class _GlassSwitchState extends State<GlassSwitch>
   }
 
   /// **液态档**：玻璃轨道 + 一枚按住会纵向拉长的**主色玻璃滴**（与底栏、分段器同款）。
+  ///
+  /// 手势层（`GestureDetector`）在 v0.15.21 挪到了整个 56×30 盒子的最外层（原来是
+  /// 内缩 `padChipV` 的 50×24 内容区）：① 视觉上整条轨道都可点，与标准档一致；
+  /// ② 外层 `HitTarget` 把扩展区的点钳回盒子边界时落在手势层上（落在 3dp 边圈
+  /// 里会没人接住）。坐标减 `padChipV` 换算回内容区，按下 / 拖动与原来一致。
   Widget _buildLiquid(BuildContext context, bool isDark, Color accent) {
+    // 与 `LiquidTrack` 的 `(maxWidth − 2·pad) / slots` 同值：56 → (56−6)/2 = 25。
+    final double itemW = (widget.width - 2 * AppTokens.padChipV) / 2;
     return SizedBox(
       width: widget.width,
       height: widget.height,
-      child: LiquidTrack(
-        slots: 2,
-        capsuleH: widget.height,
-        pad: AppTokens.padChipV,
-        controller: _lens,
-        metrics: _metrics,
-        // 白芯在小钮上是坏的：它会渲成一道**横穿钮身的白线**（放大看很清楚）。
-        // v0.10.9 关掉它的理由是「白上画白等于没画」—— 那按的是**钮的颜色**，
-        // 于是钮一改成主色它就带着缺陷回来了。这里按**控件尺寸**判，与颜色无关。
-        showRingCore: false,
-        // 这一层是**底栏特有**的读法，46px 宽的轨道上它是几道乱线（样图实测）。
-        showRefractedEdge: false,
-        // 「已打开」= 玻璃里叠一层主色淡染。**浓度跟着滴的位置走**（见
-        // `LiquidTrack.trackTint` 的说明）—— 原先读的是 `widget.value`，那只能在
-        // 松手那一刻跳一下，而滴还在弹簧上慢慢滑。
-        trackTint: (double t) => accent.withValues(alpha: 0.35 * t),
-        contentBuilder: (BuildContext context, double itemW) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // ⚠️ **先 `setItemW`**：不给的话控制器里的每格宽度还是默认的 1，
-          // `press` 拿它去算「手指在第几格」会算出几十格，钮被甩出轨道外面。
-          onTapDown: (d) {
-            _lens.setItemW(itemW);
-            // **`moveToSlot: false`** —— 开关点哪儿都只是拨一下，钮不跟着手指跑。
-            _lens.press(d.localPosition.dx, moveToSlot: false);
-          },
-          onTapUp: (_) {
-            _lens.release();
-            _toggle();
-          },
-          onTapCancel: _lens.tapCancel,
-          // **拖动**（用户 2026-10-01：「长按想拖动的时候，它拖不动，好像没有加这个
-          // 动作」）。松手时钮落在哪一端就切到哪一端；拖回原处则什么都不做。
-          //
-          // **不设「必须先按住 110ms」的闸门**：那个闸门只管「拉长」这个视觉，
-          // 不该管能不能拖。`press` 那边仍然是 `moveToSlot: false`、控制器仍然是
-          // `followFinger: false` —— 点按不挪钮，只有真横向拖起来才走。
-          onHorizontalDragStart: (DragStartDetails d) {
-            _lens.setItemW(itemW);
-            _lens.dragStart(d.localPosition.dx);
-          },
-          onHorizontalDragUpdate: (DragUpdateDetails d) {
-            _lens.setItemW(itemW);
-            _lens.dragUpdate(d.localPosition.dx);
-          },
-          onHorizontalDragEnd: (DragEndDetails _) {
-            if (_lens.release() != (widget.value ? 1 : 0)) _toggle();
-          },
-          onHorizontalDragCancel: () {
-            // 拖动被系统打断：**位置也要回退**。`cancel()` 自己不动 `_page`，底栏与
-            // 分段器都是在调用点补一发 `snapTo` —— 开关原先漏了这一发，于是那一次
-            // 之后 `_page` 停在拖到的位置，**下一次**拖动会按陈旧的值算抓取偏移、
-            // 钮跳一下。
-            if (_lens.cancel()) _lens.snapTo(widget.value ? 1.5 : 0.5);
-          },
-          child: const SizedBox.expand(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // ⚠️ **先 `setItemW`**：不给的话控制器里的每格宽度还是默认的 1，
+        // `press` 拿它去算「手指在第几格」会算出几十格，钮被甩出轨道外面。
+        onTapDown: (d) {
+          _lens.setItemW(itemW);
+          // **`moveToSlot: false`** —— 开关点哪儿都只是拨一下，钮不跟着手指跑。
+          _lens.press(_contentDx(d.localPosition.dx), moveToSlot: false);
+        },
+        onTapUp: (_) {
+          _lens.release();
+          _toggle();
+        },
+        onTapCancel: _lens.tapCancel,
+        // **拖动**（用户 2026-10-01：「长按想拖动的时候，它拖不动，好像没有加这个
+        // 动作」）。松手时钮落在哪一端就切到哪一端；拖回原处则什么都不做。
+        //
+        // **不设「必须先按住 110ms」的闸门**：那个闸门只管「拉长」这个视觉，
+        // 不该管能不能拖。`press` 那边仍然是 `moveToSlot: false`、控制器仍然是
+        // `followFinger: false` —— 点按不挪钮，只有真横向拖起来才走。
+        onHorizontalDragStart: (DragStartDetails d) {
+          _lens.setItemW(itemW);
+          _lens.dragStart(_contentDx(d.localPosition.dx));
+        },
+        onHorizontalDragUpdate: (DragUpdateDetails d) {
+          _lens.setItemW(itemW);
+          _lens.dragUpdate(_contentDx(d.localPosition.dx));
+        },
+        onHorizontalDragEnd: (DragEndDetails _) {
+          if (_lens.release() != (widget.value ? 1 : 0)) _toggle();
+        },
+        onHorizontalDragCancel: () {
+          // 拖动被系统打断：**位置也要回退**。`cancel()` 自己不动 `_page`，底栏与
+          // 分段器都是在调用点补一发 `snapTo` —— 开关原先漏了这一发，于是那一次
+          // 之后 `_page` 停在拖到的位置，**下一次**拖动会按陈旧的值算抓取偏移、
+          // 钮跳一下。
+          if (_lens.cancel()) _lens.snapTo(widget.value ? 1.5 : 0.5);
+        },
+        child: LiquidTrack(
+          slots: 2,
+          capsuleH: widget.height,
+          pad: AppTokens.padChipV,
+          controller: _lens,
+          metrics: _metrics,
+          // 白芯在小钮上是坏的：它会渲成一道**横穿钮身的白线**（放大看很清楚）。
+          // v0.10.9 关掉它的理由是「白上画白等于没画」—— 那按的是**钮的颜色**，
+          // 于是钮一改成主色它就带着缺陷回来了。这里按**控件尺寸**判，与颜色无关。
+          showRingCore: false,
+          // 这一层是**底栏特有**的读法，46px 宽的轨道上它是几道乱线（样图实测）。
+          showRefractedEdge: false,
+          // 「已打开」= 玻璃里叠一层主色淡染。**浓度跟着滴的位置走**（见
+          // `LiquidTrack.trackTint` 的说明）—— 原先读的是 `widget.value`，那只能在
+          // 松手那一刻跳一下，而滴还在弹簧上慢慢滑。
+          trackTint: (double t) => accent.withValues(alpha: 0.35 * t),
+          // 内容区只剩布局占位（视觉由 LiquidTrack 自己画）；手势在外层。
+          contentBuilder: (BuildContext context, double _) =>
+              const SizedBox.expand(),
         ),
       ),
     );
   }
+
+  /// 外层手势坐标（整盒原点）→ 内容区坐标（内缩 `padChipV`），与原内容区坐标一致。
+  double _contentDx(double dx) => dx - AppTokens.padChipV;
 }

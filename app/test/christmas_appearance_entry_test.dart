@@ -4,10 +4,13 @@
 // 用户说「反正用户也可以关掉」，那就得先找得到；1 月 6 日之后开着时该行提示
 // 「圣诞季已过，可随时关闭」（**不自动关**用户的主题）。
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiftassistantpro/core/clock.dart';
+import 'package:shiftassistantpro/core/glass/glass.dart';
+import 'package:shiftassistantpro/core/widgets/glass_switch.dart';
 import 'package:shiftassistantpro/core/design_tokens.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
 import 'package:shiftassistantpro/features/profile/appearance_screen.dart';
@@ -88,5 +91,29 @@ void main() {
         reason: '节后要提示可以关掉，但不替用户自动关');
     expect(AppTokens.christmasLook, isNot(ChristmasLook.off),
         reason: '提示归提示，主题仍然开着');
+  });
+
+  testWidgets('D15（v0.15.21）：外观页开关语义高 ≥48，视觉顶外 1dp 可拨（标准 / 液态）',
+      (tester) async {
+    for (final bool liquid in <bool>[false, true]) {
+      liquidGlassActive.value = liquid;
+      addTearDown(() => liquidGlassActive.value = false);
+      await _pump(tester, <String, Object>{});
+      final Finder sw = find.byType(GlassSwitch).last;
+      expect(tester.getSize(sw).height, 30,
+          reason: 'liquid=$liquid：开关布局仍 30 高（命中扩展不占布局）');
+      final SemanticsHandle h = tester.ensureSemantics();
+      await tester.pump();
+      final SemanticsNode node = tester.getSemantics(sw);
+      expect(node.rect.height, greaterThanOrEqualTo(48 - 0.01),
+          reason: 'liquid=$liquid：外观页开关语义矩形 ${node.rect} 高应 ≥ 48');
+      h.dispose();
+      final bool before = tester.widget<GlassSwitch>(sw).value;
+      final Rect r = tester.getRect(sw);
+      await tester.tapAt(Offset(r.center.dx, r.top - 1));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GlassSwitch>(sw).value, !before,
+          reason: 'liquid=$liquid：视觉顶外 1dp（48 命中区内）应拨动开关');
+    }
   });
 }

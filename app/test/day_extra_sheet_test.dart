@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
+import 'package:shiftassistantpro/core/widgets/glass_choice_chip.dart';
 import 'package:shiftassistantpro/core/widgets/glass_dialog.dart';
 import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/features/calendar/day_extra_sheet.dart';
@@ -219,5 +220,21 @@ void main() {
         initialNote: '上次的备注', onResult: (_) {});
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, '上次的备注');
+  });
+
+  testWidgets('C3（v0.15.21）：请假 chip 视觉顶外 3dp（48 命中区内）也能选中',
+      (tester) async {
+    DayExtraSelection? result;
+    await _pumpHost(tester, onResult: (r) => result = r);
+    final Finder chip = find.ancestor(
+        of: find.text(L10n.leaveKindLabel('annual')!),
+        matching: find.byType(GlassChoiceChip));
+    final Rect r = tester.getRect(chip);
+    await tester.tapAt(Offset(r.center.dx, r.top - 3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(L10n.confirm));
+    await tester.pumpAndSettle();
+    expect(result!.leaveKind, 'annual',
+        reason: 'C3：视觉顶外 3dp 的点击应选中该 chip');
   });
 }

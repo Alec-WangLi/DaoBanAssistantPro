@@ -26,6 +26,7 @@ import '../../core/widgets/glass_input.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_sheet_header.dart';
 import '../../core/widgets/glass_sheet_panel.dart';
+import '../../core/widgets/hit_target.dart';
 import '../../domain/day_extra.dart';
 import '../../domain/shift_rotation.dart';
 
@@ -331,7 +332,12 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
                           style: AppTokens.microText.copyWith(color: muted),
                         ),
                       ] else ...[
-                        Wrap(
+                        // v0.15.21（真机 C3）：Wrap 的行高 = chip 视觉 32（紧盒子），
+                        // 不套透传层的话 48dp 命中区的上下 8dp 光晕会被 Wrap 的
+                        // size.contains 拦掉。相邻行 runSpacing 8 → 48dp 语义矩形
+                        // 本来就重叠 8dp（既有取舍，见 hit_target.dart）。
+                        HitTargetPassthrough(
+                          child: Wrap(
                           spacing: AppTokens.spaceSm,
                           runSpacing: AppTokens.spaceSm,
                           children: [
@@ -357,6 +363,7 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
                                 onTap: () => _selectMinutes(m),
                               ),
                           ],
+                        ),
                         ),
                         const SizedBox(height: AppTokens.spaceLg),
                         Row(
@@ -466,7 +473,11 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
   ///
   /// 自定义类型长按删除 —— 删除**不动历史记录**（记录里存的是名字），确认弹窗
   /// 里写明了这一点。
-  Widget _leaveKindChips(Color primary) {    return Wrap(
+  Widget _leaveKindChips(Color primary) {
+    // v0.15.21（真机 C3）：请假类型 chip 所在的紧 Wrap —— 包透传层，48dp 命中区
+    // 的上下 8dp 光晕才收得到命中（行距 8dp → 相邻 48dp 语义矩形本来重叠 8dp）。
+    return HitTargetPassthrough(
+      child: Wrap(
       spacing: AppTokens.spaceSm,
       runSpacing: AppTokens.spaceSm,
       children: [
@@ -492,6 +503,7 @@ class _DayExtraSheetState extends State<_DayExtraSheet> {
           onTap: _addCustomType,
         ),
       ],
+    ),
     );
   }
 }

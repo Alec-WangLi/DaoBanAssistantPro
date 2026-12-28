@@ -22,6 +22,7 @@ import '../../core/widgets/glass_pickers.dart';
 import '../../core/widgets/glass_pill.dart';
 import '../../core/widgets/glass_pressable.dart';
 import '../../core/widgets/glass_snackbar.dart';
+import '../../core/widgets/hit_target.dart';
 import '../../core/widgets/seasonal_ornament.dart';
 import '../../data/app_repository.dart';
 import '../../domain/day_extra.dart';
@@ -1113,63 +1114,72 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       return Padding(
         key: const Key('header-two-row'),
         padding: pad,
-        child: Column(
-          children: [
-            Row(
-              children: [
-                _circleIcon(context, AppIcons.chevronPrevious, L10n.prevMonth,
-                    _prev, size: narrowSide),
-                const SizedBox(width: narrowGap),
-                Expanded(
-                  child: GlassPill(
-                    onTap: _showMonthPicker,
-                    height: narrowSide,
-                    // 年月这几个字跟着网格一起滑（见 `_monthSlide`），方向才一致。
-                    child: _monthSlide(
-                      month: _month,
-                      tag: 'pill',
-                      // `FittedBox(scaleDown)` 是**兜底**：上面那个「一行放不放得下」
-                      // 是预估（差几个 dp 就可能误判 —— 实测英文特大档差约 1dp），
-                      // 而这里要的是「绝不省略」。设计 §2 的第 2 档降级：缩，不省略。
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          L10n.yearMonth(_month),
-                          maxLines: 1,
-                          style: AppTokens.titleStrong,
+        // v0.15.21：两行档的 Row 高 32（紧贴视觉），外边包透传层（外层给 Padding
+        // 里的上下留白，内层给每个紧 Row）—— 否则 48dp 命中区的纵向光晕被父盒
+        // 的 size.contains 拦掉（真机 C1 同源）。
+        child: HitTargetPassthrough(
+          child: Column(
+            children: [
+              HitTargetPassthrough(
+                child: Row(
+                  children: [
+                    _circleIcon(context, AppIcons.chevronPrevious, L10n.prevMonth,
+                        _prev, size: narrowSide),
+                    const SizedBox(width: narrowGap),
+                    Expanded(
+                      child: GlassPill(
+                        onTap: _showMonthPicker,
+                        height: narrowSide,
+                        // 年月这几个字跟着网格一起滑（见 `_monthSlide`），方向才一致。
+                        child: _monthSlide(
+                          month: _month,
+                          tag: 'pill',
+                          // `FittedBox(scaleDown)` 是**兜底**：上面那个「一行放不放得下」
+                          // 是预估（差几个 dp 就可能误判 —— 实测英文特大档差约 1dp），
+                          // 而这里要的是「绝不省略」。设计 §2 的第 2 档降级：缩，不省略。
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              L10n.yearMonth(_month),
+                              maxLines: 1,
+                              style: AppTokens.titleStrong,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: narrowGap),
+                    _circleIcon(context, AppIcons.chevronNext, L10n.nextMonth,
+                        _next, size: narrowSide),
+                  ],
                 ),
-                const SizedBox(width: narrowGap),
-                _circleIcon(context, AppIcons.chevronNext, L10n.nextMonth,
-                    _next, size: narrowSide),
-              ],
-            ),
-            const SizedBox(height: narrowGap),
-            Row(
-              children: [
-                const Spacer(),
-                // 统计入口与「今天」同一组、靠右：两行档里它原来孤零零挂在
-                // 最左边，读起来像另一个月历控件（v0.13.17 用户反馈）。
-                _circleIcon(context, AppIcons.chartPie, L10n.statistics,
-                    _openStats, size: narrowSide),
-                const SizedBox(width: narrowGap),
-                GlassPill(
-                  onTap: _today,
-                  accent: true,
-                  height: narrowSide,
-                  // 窄档连年月都要省着放，「今天」只留图标（整屏的窄档同样如此）。
-                  child: const AppIcon(
-                    AppIcons.today,
-                    size: AppTokens.iconMd,
-                    color: Colors.white,
-                  ),
+              ),
+              const SizedBox(height: narrowGap),
+              HitTargetPassthrough(
+                child: Row(
+                  children: [
+                    const Spacer(),
+                    // 统计入口与「今天」同一组、靠右：两行档里它原来孤零零挂在
+                    // 最左边，读起来像另一个月历控件（v0.13.17 用户反馈）。
+                    _circleIcon(context, AppIcons.chartPie, L10n.statistics,
+                        _openStats, size: narrowSide),
+                    const SizedBox(width: narrowGap),
+                    GlassPill(
+                      onTap: _today,
+                      accent: true,
+                      height: narrowSide,
+                      // 窄档连年月都要省着放，「今天」只留图标（整屏的窄档同样如此）。
+                      child: const AppIcon(
+                        AppIcons.today,
+                        size: AppTokens.iconMd,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -1227,9 +1237,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       // 宽横屏沿用同一个 key：它仍然是「一行档」，只是排布不同。
       key: const Key('header-single-row'),
       padding: pad,
-      child: Row(
-        mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
-        children: [
+      // v0.15.21：Row 高 = 视觉高（40），紧盒子外必须套透传层，后代的 HitTarget
+      // （年月 / 今天 / 圆形钮）扩展才收得到命中（真机 C1）。
+      child: HitTargetPassthrough(
+        child: Row(
+          mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
+          children: [
           _circleIcon(
               context, AppIcons.chevronPrevious, L10n.prevMonth, _prev),
           const SizedBox(width: AppTokens.gapIconText),
@@ -1271,6 +1284,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -1326,7 +1340,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       VoidCallback onTap,
       {double size = 40}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Tooltip(
+    // D15（v0.15.21，真机 C7）：手搓圆钮 40dp 也套 HitTarget —— 命中区与语义矩形
+    // 补到 48（不占布局），扩展区靠外层 `HitTargetPassthrough` 透传进来。
+    return HitTarget(
+      child: Tooltip(
       message: tooltip,
       // 按压反馈 = 玻璃的 Q 弹缩放（`GlassPressable` 没有 `onTap`，点击由
       // `GestureDetector` 承载）。水波纹只该出现在弹层的 `ListTile` 里 ——
@@ -1361,6 +1378,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                 color: Theme.of(context).colorScheme.onSurface),
           ),
         ),
+      ),
       ),
     );
   }

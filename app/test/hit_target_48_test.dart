@@ -17,6 +17,7 @@ import 'package:shiftassistantpro/core/widgets/glass_choice_chip.dart';
 import 'package:shiftassistantpro/core/widgets/glass_pill.dart';
 import 'package:shiftassistantpro/core/widgets/glass_segment.dart';
 import 'package:shiftassistantpro/core/widgets/glass_step_button.dart';
+import 'package:shiftassistantpro/core/widgets/hit_target.dart';
 import 'package:shiftassistantpro/features/home/glass_nav_bar.dart';
 
 void main() {
@@ -209,9 +210,9 @@ void main() {
     for (final bool liquid in <bool>[false, true]) {
       liquidGlassActive.value = liquid;
       final List<int> picked = <int>[];
-      // Center 的盒子铺满整屏（有富余）：HitTarget 的扩展区只有落在祖先盒内才
-      // 收得到命中（祖先 RenderBox 按自己边界裁剪）；紧贴 child 的父盒会把扩展区
-      // 裁掉 —— 这正是「不占布局」的代价，见 `hit_target.dart`。
+      // Center 的盒子铺满整屏（有富余）：HitTarget 的扩展区要落在祖先盒内才收得到
+      // 命中；紧贴 child 的父盒（Row/Wrap）由调用点套 `HitTargetPassthrough` 透传
+      // （v0.15.21，见本文件末尾）。
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SizedBox(
@@ -249,8 +250,8 @@ void main() {
       AppSizes.sizePillTall,
     ]) {
       int taps = 0;
-      // 命中扩展区只能落在祖先盒子内（RenderBox.hitTest 在父级按自身边界裁剪），
-      // 所以给它一个有富余的父级（高 100 的 Row）：pill 视觉宽 20、高 h。
+      // 给 Row 一个有富余的父级（高 100）：紧 Row 里由 `HitTargetPassthrough` 透传
+      // （见本文件末尾）；这里验的是 `HitTarget` 自身的矩形判定。
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SizedBox(
@@ -258,7 +259,7 @@ void main() {
             height: 100,
             child: Row(
               children: [
-                // 左侧留 20：让 r.left−1 落在 Row 盒内（祖先按自身边界裁剪命中）。
+                // 左侧留 20：让 r.left−1 落在 Row 盒内（有富余的父盒不裁命中）。
                 const SizedBox(width: 20),
                 GlassPill(
                   onTap: () => taps++,
@@ -351,6 +352,189 @@ void main() {
         expect(cap.height, greaterThanOrEqualTo(AppSizes.tapTargetMin),
             reason: 'liquid=$liquid vp=$vp：底栏胶囊高 ≥ 48');
       }
+    }
+  });
+
+  // ── 紧父容器（v0.15.21 真机 C1 / C3 / C5）─────────────────────────────
+  // 真机实测：`HitTarget` 套在视觉 36–44 的控件上、父 Row/Wrap 高度紧贴视觉时，
+  // 视觉外 1–3dp、48 语义矩形内的点在父盒的 `size.contains` 闸门就被拦掉。
+  // 修法：调用点在紧 Row/Wrap 外包一层语义中性的 `HitTargetPassthrough`。
+  testWidgets('HitTargetPassthrough：紧 Row(40) 里 GlassPill 视觉顶外 2dp 可点，布局不变',
+      (tester) async {
+    int taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            // 模拟日历顶栏：上下留白在 Padding 里（12 / 8），Row 自身紧贴 40。
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: HitTargetPassthrough(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassPill(
+                    onTap: () => taps++,
+                    height: AppSizes.sizePill,
+                    padding: EdgeInsets.zero,
+                    child: const SizedBox(width: 80, height: 20),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final Finder pill = find.byType(GlassPill);
+    expect(tester.getSize(pill).height, AppSizes.sizePill,
+        reason: '透传层不占布局：pill 仍是 40 高');
+    final Rect r = tester.getRect(pill);
+    await tester.tapAt(Offset(r.center.dx, r.top - 2));
+    expect(taps, 1, reason: '紧 Row 里视觉顶外 2dp（48 命中区内）也要点得中');
+    await tester.tapAt(Offset(r.center.dx, r.bottom + 2));
+    expect(taps, 2, reason: '视觉底外 2dp 可点');
+    await tester.tapAt(Offset(r.center.dx, r.top - 5));
+    expect(taps, 2, reason: '40→48 只扩 4dp，视觉外 5dp 在命中区外，不响应');
+  });
+
+  testWidgets('HitTargetPassthrough：紧 Row(44) 里 GlassStepButton 视觉顶外 1dp 可点',
+      (tester) async {
+    int taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: HitTargetPassthrough(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassStepButton(
+                    icon: AppIcons.chevronPrevious,
+                    onTap: () => taps++,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final Finder step = find.byType(GlassStepButton);
+    expect(tester.getSize(step).height, AppSizes.sizePillTall,
+        reason: '透传层不占布局：step 仍是 44 高');
+    final Rect r = tester.getRect(step);
+    await tester.tapAt(Offset(r.center.dx, r.top - 1));
+    expect(taps, 1, reason: '紧 Row 里视觉顶外 1dp（44→48）可点');
+    await tester.tapAt(Offset(r.center.dx, r.bottom + 1));
+    expect(taps, 2, reason: '视觉底外 1dp 可点');
+  });
+
+  testWidgets('HitTargetPassthrough：紧 Wrap(32) 里 GlassChoiceChip 视觉顶外 3dp 可点',
+      (tester) async {
+    int taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: HitTargetPassthrough(
+              child: Wrap(
+                spacing: AppSizes.tapTargetMin,
+                children: [
+                  GlassChoiceChip(
+                    label: '事假',
+                    color: Colors.teal,
+                    selected: false,
+                    onTap: () => taps++,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final Finder chip = find.byType(GlassChoiceChip);
+    expect(tester.getSize(chip).height, GlassChoiceChip.visualHeight,
+        reason: '透传层不占布局：chip 仍是 32 高');
+    final Rect r = tester.getRect(chip);
+    await tester.tapAt(Offset(r.center.dx, r.top - 3));
+    expect(taps, 1, reason: '紧 Wrap 里视觉顶外 3dp（48 命中区内）也要点得中');
+    await tester.tapAt(Offset(r.center.dx, r.top - 9));
+    expect(taps, 1, reason: '32→48 上下各扩 8dp，视觉外 9dp 在命中区外，不响应');
+  });
+
+  testWidgets('HitTargetPassthrough 语义中性：紧 Row 里两颗 GlassPill 仍是两个 tap 节点',
+      (tester) async {
+    Widget pill(String label) => GlassPill(
+          onTap: () {},
+          padding: EdgeInsets.zero,
+          child: Text(label),
+        );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: HitTargetPassthrough(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [pill('甲'), const SizedBox(width: 16), pill('乙')],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final SemanticsHandle h = tester.ensureSemantics();
+    await tester.pump();
+    final List<SemanticsNode> nodes = tapNodes(tester);
+    expect(nodes.length, 2,
+        reason: '透传层不设语义边界、不合并子语义：一排按钮不能并成一个节点');
+    expect(nodes.where((n) => n.label.contains('甲')).length, 1);
+    expect(nodes.where((n) => n.label.contains('乙')).length, 1);
+    h.dispose();
+  });
+
+  testWidgets('E1① 核对：工作/休息 GlassSegment 布局高在 1.0× 与 1.5× 都是 44',
+      (tester) async {
+    for (final double scale in <double>[1.0, 1.5]) {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(400, 800),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 300,
+                child: GlassSegment(
+                  count: 2,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  itemBuilder: (i, selected) => Center(
+                    child: Text(
+                      i == 0 ? '工作' : '休息',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? Colors.white : Colors.black,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.getSize(find.byType(GlassSegment)).height,
+          AppSizes.sizeSegment,
+          reason: 'scale=$scale：GlassSegment 是固定 44 高（文本不撑高布局）');
     }
   });
 }

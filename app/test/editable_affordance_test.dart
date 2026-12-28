@@ -351,4 +351,48 @@ void main() {
 
     await teardownVisual(tester);
   });
+
+  testWidgets('C7（v0.15.21）：待办行尾删除钮语义 ≥48，视觉顶外 2dp 可点', (tester) async {
+    await _pump(tester, const ScheduleScreen(), seed: (db) async {
+      await AppRepository(db)
+          .addEvent(title: '交班记录', date: dateOnly(kAnchor));
+    });
+    expect(find.text('交班记录'), findsOneWidget);
+    final Finder del = find.byType(GlassDeleteButton);
+    expect(del, findsOneWidget);
+
+    final SemanticsHandle h = tester.ensureSemantics();
+    await tester.pump();
+    final List<SemanticsNode> nodes = <SemanticsNode>[];
+    void visit(SemanticsNode n) {
+      final SemanticsData d = n.getSemanticsData();
+      if (!n.isMergedIntoParent &&
+          d.hasAction(SemanticsAction.tap) &&
+          (n.label.contains(L10n.delete) || d.tooltip.contains(L10n.delete))) {
+        nodes.add(n);
+      }
+      n.visitChildren((SemanticsNode c) {
+        visit(c);
+        return true;
+      });
+    }
+
+    visit(tester.binding.renderViews.first.owner!.semanticsOwner!
+        .rootSemanticsNode!);
+    expect(nodes, isNotEmpty, reason: '待办删除钮的 tap 语义节点要在');
+    for (final SemanticsNode n in nodes) {
+      expect(n.rect.height, greaterThanOrEqualTo(48 - 0.01),
+          reason: '删除钮语义矩形高 ${n.rect} 应 ≥ 48（C7）');
+      expect(n.rect.width, greaterThanOrEqualTo(48 - 0.01),
+          reason: '删除钮语义矩形宽 ${n.rect} 应 ≥ 48（C7）');
+    }
+    h.dispose();
+
+    final Rect r = tester.getRect(del);
+    await tester.tapAt(Offset(r.center.dx, r.top - 2));
+    await _settle(tester);
+    expect(find.text('交班记录'), findsNothing,
+        reason: '视觉顶外 2dp（48 命中区内）应触发删除');
+    await _dispose(tester);
+  });
 }
