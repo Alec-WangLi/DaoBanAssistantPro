@@ -20,36 +20,6 @@
             "426x38": 1
           }
         },
-        "tap|Next month|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|Previous month|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|Statistics|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|上个月|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|下个月|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
         "tap|日历\\n闹钟\\n待办\\n我的|min=48x48": {
           "linux": {
             "154x38": 1,
@@ -58,12 +28,6 @@
           "windows": {
             "154x38": 1,
             "426x38": 1
-          }
-        },
-        "tap|统计|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
           }
         }
       },
@@ -270,44 +234,6 @@
       }
     },
     "01_calendar": {
-      "tap": {
-        "tap|Next month|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|Previous month|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|Statistics|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|上个月|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|下个月|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        },
-        "tap|统计|min=48x48": {
-          "linux": {
-            "32x32": 1,
-            "40x40": 1
-          }
-        }
-      },
       "contrast": {
         "contrast|2 todos|min=4.5|font=12": {
           "linux": {
@@ -518,8 +444,7 @@
       "tap": {
         "tap|, actions: [tap]|min=48x48": {
           "linux": {
-            "24x24": 2,
-            "56x30": 4
+            "24x24": 2
           },
           "windows": {
             "24x24": 2
@@ -531,11 +456,6 @@
           },
           "windows": {
             "68x46": 2
-          }
-        },
-        "tap|Delete|min=48x48": {
-          "linux": {
-            "36x36": 3
           }
         },
         "tap|Name\\ne.g.|min=48x48": {
@@ -566,11 +486,6 @@
             "461x46": 1,
             "480x46": 2,
             "88x46": 1
-          }
-        },
-        "tap|删除|min=48x48": {
-          "linux": {
-            "36x36": 3
           }
         },
         "tap|名称\\n如「午休」|min=48x48": {
@@ -884,16 +799,6 @@
           "windows": {
             "28x28": 3
           }
-        },
-        "tap|Delete|min=48x48": {
-          "linux": {
-            "36x36": 3
-          }
-        },
-        "tap|删除|min=48x48": {
-          "linux": {
-            "36x36": 3
-          }
         }
       },
       "contrast": {
@@ -1024,13 +929,6 @@
       }
     },
     "07_profile": {
-      "tap": {
-        "tap|, actions: [tap]|min=48x48": {
-          "linux": {
-            "56x30": 1
-          }
-        }
-      },
       "contrast": {
         "contrast|Alarm|min=3|font=16": {
           "linux": {
