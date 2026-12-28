@@ -50,6 +50,10 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.22\n'
+    '· 修复弹窗底部动作按钮（取消 / 删除等）的点击范围：点在按钮视觉边缘外 1dp 也能触发；按钮外观、48dp 可点范围与弹窗布局都不变\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.21\n'
     '· 可点范围修复：日历顶栏的年月 /「今天」胶囊、请假弹层的类型与时长标签、统计页的翻月圆钮，以前上下多出来的点击区不生效，现在点在视觉边缘外一点也能触发\n'
     '· 补齐可点范围：日历顶栏的翻月与统计圆钮、待办行尾的删除钮、设置里的开关，视觉大小不变，可点范围扩大到 48dp 左右，读屏也会按更大的区域朗读\n'
@@ -106,13 +110,13 @@ const String _changelogZh =
     '· 桌面「今日」小组件现在会显示您当天写的备注：调班备注（「备注：…」）与请假 / 加班备注（「请假备注：…」「加班备注：…」），与日历页底部信息卡同源同格式；没有备注的日子卡片与原来完全一样\n'
     '· 备注最多显示两行，超出用省略号收尾；在 App 里改了当天的备注，回到桌面卡片立刻更新\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留；若桌面上已有旧版「今日」卡片，需重启桌面或删卡重加才能看到新增的备注行\n'
-    '\n'
-        'v0.15.12\n'
-    '· 修了单班组排班下日历「今日」信息卡的一处显示问题：有富余的日子（如单行农历 + 调班备注）段间距被多摊了一遍，备注会被挤出卡片底边、要往卡里滑才看得到；现在富余按卡片里实际画出的段数均摊，整月每天的内容都完整落在卡片内\n'
-    '· 多班组排班不受影响；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
             ;
 
 const String _changelogEn =
+            'v0.15.22\n'
+    '· Fixed the tap area of dialog action buttons at the bottom (Cancel / Delete, etc.): tapping 1dp outside the button visual edge now triggers them too; the button look, the 48dp tap target and the dialog layout are unchanged\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.21\n'
     '· Tap area fix: the month / Today capsules in the calendar top bar, the leave type and duration chips in the leave sheet, and the month arrows on Statistics had spare vertical tap area that did not respond; tapping just outside the visual edge now triggers them\n'
     '· Tap targets filled in: the month arrows and stats button in the calendar top bar, the delete button at the end of a todo row and switches in Settings keep their visual size but gain about a 48dp tap area, and screen readers announce the larger area too\n'
@@ -169,10 +173,6 @@ const String _changelogEn =
     '· The Today home-screen widget now shows the note you wrote for the day: shift notes (Note: ...) and leave / overtime notes (Leave note: ..., Overtime note: ...), taken from the same source and in the same format as the info card at the bottom of the calendar page; days without a note look exactly as before\n'
     '· Notes show up to two lines with an ellipsis when longer; edit a note in the app and the widget card updates right away\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact; if the Today card is already on your home screen, restart the launcher or remove and re-add it to see the new note line\n'
-    '\n'
-            'v0.15.12\n'
-    '· Fixed a layout issue on the calendar Today info card with single-team schedules: on days with spare room (such as a one-line lunar date plus a shift note), the spare height was spread across the section gaps twice, pushing the note below the card edge so you had to scroll inside the card to see it; the spare height is now divided by the number of gaps actually drawn, and every day of the month fits inside the card\n'
-    '· Multi-team schedules are unaffected; no new tables and no database migration - install over the previous version and your data stays intact\n'
                 ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

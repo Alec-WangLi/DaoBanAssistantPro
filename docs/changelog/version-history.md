@@ -69,3 +69,4 @@
 → 0.15.19(+267) 测试版（工资 AI 填写助手同步通用模板新键；年假按天计、跨天夜班两天覆盖、schema v25；年假扣款按班次时长封顶、明细 / 导出按天；详见 `docs/changelog/v0.15.md`）
 → 0.15.20(+268) 测试版（UI 标准化五批：AppIcons 名册与 _outlined 换代 / 颜色状态令牌 scrim 45% 与 dangerSolid / 48dp 命中区 / 字号=系统×App档上限 1.5× / AppMotion+AppSizes 拆分与令牌登记表守卫 / 双平台视觉基线刷新；无新表无迁移 schema 25；详见 `docs/changelog/v0.15.md`）
 → 0.15.21(+269) 测试版（真机验收修复：HitTargetPassthrough 修紧父容器命中区上下扩展失效（日历顶栏年月 / 今天、请假标签、统计翻月圆钮）；日历顶栏圆钮 / 待办删除钮 / 开关补齐 48dp 命中与语义；帮助页字体说明对齐字号公式、更新日志「我的页主色调」更正；无新表无迁移 schema 25；详见 `docs/changelog/v0.15.md`）
+→ 0.15.22(+270) 测试版（GlassDialog 动作区两层 HitTargetPassthrough + 面板 16dp 底内边距挪进 Stack，修弹窗底部动作按钮视觉边缘外 1dp 命中带；布局与像素不变；无新表无迁移 schema 25；详见 `docs/changelog/v0.15.md`）
