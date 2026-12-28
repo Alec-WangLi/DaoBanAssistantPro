@@ -19,6 +19,7 @@
 //   2. 窄弹层 —— 三颗按钮折行、且一颗都不越出面板（v0.9.18 修的那条，别退化）。
 // 只留其中一条，另一种错法就能悄悄回来。
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shiftassistantpro/core/l10n.dart';
@@ -201,6 +202,124 @@ void main() {
           reason: '短弹窗里按钮就贴着正文下方 16 —— 浮起来之后这条间距不该变');
       expect(view.bottom, greaterThan(save.top),
           reason: '内容区的视口同样铺到面板底边（只是内容没长到那儿）');
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 动作按钮的 48dp 命中带（v0.15.22，真机 C4）
+  // ---------------------------------------------------------------------------
+  //
+  // v0.15.21 真机实测：「取消」「删除」语义 bounds 48dp ✓，但点在**视觉按钮外**
+  // 1dp 的带里（语义 rect 内）不触发 —— 动作区 `Positioned → Align → Wrap` 两层
+  // 都紧贴按钮视觉高 46，`GlassActionButton` 根上 `HitTarget` 的 1dp 纵向扩展被
+  // 父盒 `size.contains` 截断。修法：Align 外与 Wrap 外各套一层语义中性的
+  // `HitTargetPassthrough`（不占布局、不合并语义）。
+  group('C4 动作按钮 48dp 命中带', () {
+    testWidgets('视觉外 1dp 带可点、语义 rect 外不触发、布局不变、语义仍是两颗',
+        (tester) async {
+      int cancelTaps = 0;
+      int deleteTaps = 0;
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => GlassDialog(
+                    title: '删除这条闹钟？',
+                    content: const Text('删掉之后就不响了。'),
+                    actions: [
+                      GlassActionButton(
+                        onPressed: () => cancelTaps++,
+                        label: '取消',
+                      ),
+                      const SizedBox(width: 8),
+                      GlassActionButton(
+                        variant: GlassActionVariant.danger,
+                        onPressed: () => deleteTaps++,
+                        label: '删除',
+                      ),
+                    ],
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final Finder cancel = find.widgetWithText(GlassActionButton, '取消');
+      final Finder delete = find.widgetWithText(GlassActionButton, '删除');
+      final Rect r = tester.getRect(cancel);
+      final Rect rd = tester.getRect(delete);
+      expect(r.height, closeTo(46, 0.01), reason: '视觉/布局高仍是 46，不撑高');
+      final double ext = (48 - r.height) / 2; // 上下各扩 1dp
+      expect(ext, greaterThan(0.5));
+
+      // 动作区高度不变、仍贴面板内容底缘（透传层不占布局）。
+      final Rect panel = _panel(tester);
+      final Rect wrap = tester.getRect(find.descendant(
+        of: find.byType(GlassDialog),
+        matching: find.byType(Wrap),
+      ));
+      expect(wrap.height, closeTo(r.height, 0.01),
+          reason: '动作区（Align/Wrap）高度仍是按钮视觉高');
+      expect(r.bottom, closeTo(panel.bottom - _panelBorder - 16, 0.5),
+          reason: '动作行仍贴在面板内容底缘，没被扩出的层顶高');
+
+      // 语义：两颗动作仍是各自独立的 tap 节点，rect 高 ≥ 48、宽 ≥ 48。
+      final SemanticsHandle h = tester.ensureSemantics();
+      await tester.pump();
+      final List<SemanticsNode> taps = <SemanticsNode>[];
+      void visit(SemanticsNode n) {
+        if (!n.isMergedIntoParent &&
+            n.getSemanticsData().hasAction(SemanticsAction.tap)) {
+          taps.add(n);
+        }
+        n.visitChildren((SemanticsNode c) {
+          visit(c);
+          return true;
+        });
+      }
+
+      visit(tester.binding.renderViews.first.owner!.semanticsOwner!
+          .rootSemanticsNode!);
+      final List<SemanticsNode> actionNodes = taps
+          .where((n) =>
+              n.label.contains('取消') || n.label.contains('删除'))
+          .toList();
+      expect(actionNodes.length, 2,
+          reason: '透传层语义中性：取消/删除不能并成一个节点');
+      for (final SemanticsNode n in actionNodes) {
+        expect(n.rect.height, greaterThanOrEqualTo(48 - 0.01),
+            reason: '${n.label} 语义矩形高 ${n.rect} 应 ≥ 48');
+        expect(n.rect.width, greaterThanOrEqualTo(48 - 0.01),
+            reason: '${n.label} 语义矩形宽 ${n.rect} 应 ≥ 48');
+      }
+      h.dispose();
+
+      // 视觉外、语义 rect 内的带：必须触发。
+      await tester.tapAt(Offset(r.center.dx, r.top - ext / 2));
+      expect(cancelTaps, 1, reason: '视觉上沿外 0.5dp（语义 rect 内）要触发');
+      await tester.tapAt(Offset(r.center.dx, r.bottom + ext / 2));
+      expect(cancelTaps, 2, reason: '视觉下沿外 0.5dp（语义 rect 内）要触发');
+      await tester.tapAt(Offset(rd.center.dx, rd.top - ext / 2));
+      expect(deleteTaps, 1, reason: '「删除」视觉上沿外 0.5dp 要触发');
+
+      // 语义 rect 外：不触发。
+      await tester.tapAt(Offset(r.center.dx, r.top - ext - 0.5));
+      expect(cancelTaps, 2, reason: '上沿语义 rect 外不触发');
+      await tester.tapAt(Offset(r.center.dx, r.bottom + ext + 0.5));
+      expect(cancelTaps, 2, reason: '下沿语义 rect 外不触发');
     });
   });
 }

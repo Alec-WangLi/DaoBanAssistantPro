@@ -9,6 +9,7 @@ import '../design_tokens.dart';
 import '../nav_tokens.dart';
 import 'app_icon.dart';
 import 'glass_title_row.dart';
+import 'hit_target.dart';
 import 'seasonal_ornament.dart';
 
 /// 抓一个「关掉本弹窗」的回调，给弹窗里的动作在 `await` 之后用。
@@ -60,6 +61,12 @@ class GlassDialog extends StatefulWidget {
 class _GlassDialogState extends State<GlassDialog> {
   /// 标题与内容之间、以及正文与动作行之间的间距。
   static const double _gap = 16;
+
+  /// 面板底内边距。有动作行时这一步**放进 `_body` 的 `Stack` 盒内**（外层
+  /// Container 底边距改 0），让 `Stack` 的盒子一直盖到面板底边 —— 否则动作按钮
+  /// 下方那 1dp 命中扩展带落在 `Stack` 盒外，`Stack.hitTest` 的 `size.contains`
+  /// 就把它拒了（v0.15.22 真机 C4）。位置与像素不变。
+  static const double _panelBottomPad = 16;
 
   /// 动作行的高度 —— **量出来的**，首帧先用这个估值顶上。
   ///
@@ -116,13 +123,14 @@ class _GlassDialogState extends State<GlassDialog> {
             clipBehavior: Clip.none,
             children: <Widget>[
               body,
-              // 负偏移 = 把面板内边距（左 20 / 上 20 / 右 20 / 下 16，与 Container 的
-              // padding 同一个数）还原回「面板整矩形」，挂件的坐标系就是面板坐标。
-              const Positioned(
+              // 负偏移 = 把面板内边距（左 20 / 上 20 / 右 20；下有动作行时底边距
+              // 已移进 `_body` 的 `Stack`，`body` 盒子已到面板底边，故为 0）还原回
+              // 「面板整矩形」，挂件的坐标系就是面板坐标。
+              Positioned(
                 left: -20,
                 right: -20,
                 top: -20,
-                bottom: -16,
+                bottom: hasActions ? 0 : -_panelBottomPad,
                 child: SeasonalOrnament(kind: SeasonalOrnamentKind.dialogTrim),
               ),
             ],
@@ -136,7 +144,7 @@ class _GlassDialogState extends State<GlassDialog> {
         // 的键盘用例 —— 按钮被挤出面板时，点它只会点到遮罩）。
         key: const Key('glass-dialog-panel'),
         constraints: const BoxConstraints(maxWidth: AppSizes.dialogMaxWidth),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, hasActions ? 0 : _panelBottomPad),
         decoration: BoxDecoration(
           color: surface,
           borderRadius: BorderRadius.circular(AppTokens.radiusXL),
@@ -196,11 +204,18 @@ class _GlassDialogState extends State<GlassDialog> {
       width: double.infinity,
       child: Stack(
         children: [
-          scroll,
+          // 面板底内边距放在 Stack 里（外层 Container 底边距已有动作行时为 0）：
+          // Stack 盒子一直盖到面板底边，动作按钮下方 1dp 的命中扩展带才落在
+          // Stack 的 `size.contains` 之内（v0.15.22 真机 C4）；滚动视图的位置与
+          // 尺寸不变（底边仍是面板底边往上 16）。
+          Padding(
+            padding: const EdgeInsets.only(bottom: _panelBottomPad),
+            child: scroll,
+          ),
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
+            bottom: _panelBottomPad,
             // `Align` + `Wrap` **两个都不能少**（2026-10-01 用户真机反馈「好多按钮
             // 都跑到左边去了」，一查就是这个位置）：
             //
@@ -215,14 +230,25 @@ class _GlassDialogState extends State<GlassDialog> {
             //
             // **别为了靠右退回 `Row`**，也别为了别的便利把它挪出 `Align`；
             // 两条都有几何用例钉着（`test/glass_dialog_test.dart`）。
+            //
+            // **命中透传（v0.15.22，真机 C4）**：`Positioned` 只给 left/right/
+            // bottom，`Align` 与 `Wrap` 两层高度都紧贴按钮视觉高（46），
+            // `GlassActionButton` 根上 `HitTarget` 的 1dp 纵向扩展会被其中任意
+            // 一层的 `size.contains` 拒掉。两层各套一层语义中性的
+            // `HitTargetPassthrough`（RenderProxyBox：尺寸 = child，不占布局、
+            // 不合并语义 —— 量到的动作行高与两颗独立按钮的语义节点都不变）。
             child: KeyedSubtree(
               key: _actionsKey,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  runSpacing: 8,
-                  children: widget.actions,
+              child: HitTargetPassthrough(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: HitTargetPassthrough(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      runSpacing: 8,
+                      children: widget.actions,
+                    ),
+                  ),
                 ),
               ),
             ),
