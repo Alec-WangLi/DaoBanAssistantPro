@@ -50,6 +50,13 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.20\n'
+    '· 界面图标统一换代：全 App 的图标换成同一套圆角线框风格，观感与之前略有不同属于本次统一的一部分；之前没有说明的图标按钮补了长按提示（如排班编辑里的加减周期天数 / 班组、清除颜色 / 日期）\n'
+    '· 颜色与状态统一：弹窗遮罩加深到 45% 黑；删除 / 清空类危险操作的红色加深，白字更清晰；删除类红色图标与红字统一色值；禁用态按钮更淡\n'
+    '· 可点范围更大：顶部年月胶囊、「今天」、分段选择器（主题 / 语言 / 字号 / 工作休息等）、小标签、步骤圆钮与弹窗动作按钮的可点范围扩大到 48dp 左右，视觉尺寸不变；分段器三处偏矮的（排班编辑工作 / 休息、闹钟锚点、我的页主题）统一到标准 44 高\n'
+    '· 字号与系统字号联动：字号改为「系统字号 × App 字号档」，总倍率上限 1.5 倍（以前完全忽略系统字号）；图标随字号同比例放大；底栏在 1.5 倍下自动缩小防溢出；待办副标题最多显示 3 行，英文长副标题不再截断\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.19\n'
     '· 年假改为按「天」计：选「年假」后不再调小时数，按您勾选的日期每天记 1 天（最少 1 天、不可拆）；跨天夜班请把班次开始日和次日一起勾上，下夜休班那天也能记年假并显示「年」标记；弹层有提示，信息卡显示「年假 N 天」，统计页、工资明细的请假扣款行与导出的 CSV 里年假也都按天显示\n'
     '· 工资里的年假扣款更准：按当天班次时长封顶（12 小时班休 1 天年假只扣 12 小时，不再按 24 小时扣）；同月既有年假又有事假等其他假时，明细行两段并列显示，不再漏掉其他假\n'
@@ -104,12 +111,16 @@ const String _changelogZh =
     '· 工资条金额、个税 App 数字、奖金发放方式与备注仍需手动填写；所有资料依然只保存在填写页内存与剪贴板，不写入手机、不上传\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
     '\n'
-        'v0.15.10\n'
-    '· 修了工资页月视图的一处提示：「年终奖个税暂按并入综合所得估算」这行小字在没填年终奖时也会一直显示，填了年终奖后又会和上方警告卡重复；现在只在开了个税且本月年终奖大于 0 时，由警告卡提示一次\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.20\n'
+    '· Unified icon refresh: icons across the app now use one rounded outline set, so they may look slightly different - that is part of the unification; icon buttons that had no hint now show a long-press tooltip (such as cycle days / teams plus and minus and clear color / date in the schedule editor)\n'
+    '· Unified colors and states: the dialog scrim is now 45% black; destructive buttons (delete / clear confirmations) use a deeper red with clearer white text; red delete icons and red text share one color; disabled buttons look lighter\n'
+    '· Larger tap areas: the top month capsule, Today, segmented controls (theme / language / font size / work-rest, etc.), small chips, step buttons and dialog action buttons now have about 48dp tap areas without changing their visual size; three shorter segmented controls (work / rest in the schedule editor, alarm anchor, theme on the Me page) are unified to the standard 44 height\n'
+    '· Font size follows the system: font size is now system font size × app font level, capped at 1.5x overall (system font size used to be ignored); icons scale with the font; the bottom bar shrinks at 1.5x to avoid overflow; todo subtitles show up to 3 lines so long English subtitles are not cut off\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.19\n'
     '· Annual leave is now counted in whole days: after choosing Annual leave there are no hour controls - each date you select gets 1 day (at least 1 day, not splittable); for overnight shifts select both the shift start day and the next day, and the night-off rest day also takes annual leave and shows the Y marker; the sheet has a hint, the info card shows Annual leave N days, and annual leave is shown in days on Statistics, in the leave deduction line of the pay details and in exported CSV files\n'
     '· Annual leave deduction in pay is more accurate: it is capped at that day shift length (a 12-hour shift with 1 day of annual leave deducts 12 hours, not 24); when a month has both annual leave and other leave such as personal leave, the detail line shows both parts and no longer drops the other leave\n'
@@ -163,9 +174,6 @@ const String _changelogEn =
     '· Changing the payslip month recalculates the shift pattern, shift length and worked / night shift counts for that month; tap Refill to restore all auto fields from the current app data (payslip figures, tax app figures, bonus pattern and notes are not touched)\n'
     '· Payslip figures, tax app figures, bonus pattern and notes are still filled in by hand; everything stays only in the page memory and clipboard - never saved to the phone or uploaded\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.10\n'
-    '· Fixed a hint on the pay page month view: the note that year-end bonus tax is estimated as part of comprehensive income used to stay visible even with no year-end bonus and appeared twice once a bonus was set; it now shows once in the warnings card only when income tax is on and this month year-end bonus is above 0\n'
     '\n'
                 ;
 
