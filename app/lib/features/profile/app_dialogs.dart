@@ -50,6 +50,13 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.23\n'
+    '· 工资设置：日薪制现在可以单独设置加班基数（默认按日薪，与之前一致；也可选「自定义」按元/天填，工作日超时加班费与法定节假日补差改按这个基数算，基本日薪不变）\n'
+    '· 工资设置：加班倍率（工作日 / 休息日 / 法定节假日）现在可以设为 0，设为 0 时该类加班不再计加班费\n'
+    '· 日历「调整班次」：整天请假时格子、底栏信息卡、桌面小组件与闹钟页的班次胶囊会直接换成请假（显示假别），不再只挂原班次；半天 / 部分请假、年假落在休班日仍照旧保留原班次并加请假标记，有附加排班时只替换请假的那一层，当天的加班标记照常保留\n'
+    '· 方案里没有休班班次时（例如上 12 休 12 的两班倒），「调整班次」里会多出一个「休息」选项，点它把当天改成休息，日历、统计、工资与闹钟都按休息日算\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.22\n'
     '· 修复弹窗底部动作按钮（取消 / 删除等）的点击范围：点在按钮视觉边缘外 1dp 也能触发；按钮外观、48dp 可点范围与弹窗布局都不变\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
@@ -105,14 +112,16 @@ const String _changelogZh =
     '· 新增第 4 张桌面小组件「工资工时」（4×2）：今日工作倒计时（上班前倒数到上班、上班中倒数到下班，下班 / 休息日 / 无排班显示对应短文案；原生每秒自己走，跨零点的夜班也算得对）+ 本月累计工时（截至今天的正常工时与加班，与统计页同口径）+ 发薪日倒计时（在「工资设置 → 桌面小组件」填每月发薪日 1–31，当月没有这一天按月末算；留空则不显示）\n'
     '· 预计工资默认隐藏：工资设置页新增「在桌面小组件显示预计工资」开关（默认关），打开后才显示本月预计应发；发薪日与预计工资整块受支持者工资开关控制，未开启或未配置工资时不显示；在 App 里改发薪日、改工资或拨开关，桌面卡片立刻更新\n'
     '· 没有新表、没有数据库迁移（发薪日存在工资配置 JSON 里，旧配置自动读成未设置），覆盖安装即可，原有数据全部保留；新卡在桌面小部件里单独添加，已有的三张卡不受影响\n'
-    '\n'
-        'v0.15.13\n'
-    '· 桌面「今日」小组件现在会显示您当天写的备注：调班备注（「备注：…」）与请假 / 加班备注（「请假备注：…」「加班备注：…」），与日历页底部信息卡同源同格式；没有备注的日子卡片与原来完全一样\n'
-    '· 备注最多显示两行，超出用省略号收尾；在 App 里改了当天的备注，回到桌面卡片立刻更新\n'
-    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留；若桌面上已有旧版「今日」卡片，需重启桌面或删卡重加才能看到新增的备注行\n'
             ;
 
 const String _changelogEn =
+            'v0.15.23\n'
+    '· Pay settings: daily-pay mode can now set its own overtime base (default follows the daily rate, as before; or choose Custom and enter an amount per day - weekday overtime pay and statutory holiday top-ups use this base while the basic daily pay stays the same)\n'
+    '· Pay settings: overtime multipliers (weekday / rest day / statutory holiday) can now be set to 0; at 0 that type of overtime adds no overtime pay\n'
+    '· Calendar Adjust shift: when you take a full-day leave, the shift capsule in the calendar cell, the bottom info card, the home-screen widget and the alarm page is replaced by the leave label instead of just tagging the original shift; half-day or partial leave, and annual leave on a rest day, keep the original shift with the leave tag as before; with extra schedules only the leave lane is replaced and the overtime tag stays\n'
+    '· When a schedule has no rest shift (for example the 12-on 12-off two-shift pattern), Adjust shift now offers a Rest option that turns the day into a rest day; the calendar, statistics, pay and alarms all treat it as a rest day\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.22\n'
     '· Fixed the tap area of dialog action buttons at the bottom (Cancel / Delete, etc.): tapping 1dp outside the button visual edge now triggers them too; the button look, the 48dp tap target and the dialog layout are unchanged\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact\n'
@@ -168,11 +177,6 @@ const String _changelogEn =
     '· New fourth home-screen widget, Pay & Hours (4x2): a countdown to the end of today shift (before work counts down to the start, during work to the end; after work / rest day / no shift shows a short status; the widget ticks natively every second and handles overnight shifts) + hours so far this month (regular plus overtime up to today, same basis as Statistics) + a payday countdown (set the monthly payday 1-31 under Pay settings > Home-screen widget; months without that day use the last day; leave it empty to hide)\n'
     '· Estimated pay stays hidden by default: Pay settings gains a Show estimated pay on the widget switch (off by default); payday and estimated pay are shown only while the supporter pay feature is on and pay is configured; changes to the payday, pay settings or switches update the card right away\n'
     '· No new tables and no database migration (the payday lives in the pay config JSON; older configs read as not set) - install over the previous version and your data stays intact; add the new card from the widget picker, the existing three cards are unchanged\n'
-    '\n'
-            'v0.15.13\n'
-    '· The Today home-screen widget now shows the note you wrote for the day: shift notes (Note: ...) and leave / overtime notes (Leave note: ..., Overtime note: ...), taken from the same source and in the same format as the info card at the bottom of the calendar page; days without a note look exactly as before\n'
-    '· Notes show up to two lines with an ellipsis when longer; edit a note in the app and the widget card updates right away\n'
-    '· No new tables and no database migration - install over the previous version and your data stays intact; if the Today card is already on your home screen, restart the launcher or remove and re-add it to see the new note line\n'
                 ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;
