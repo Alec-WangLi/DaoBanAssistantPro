@@ -50,6 +50,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.24\n'
+    '· 修复桌面「整月」小组件字体忽大忽小：在一台机器上刚开机或刚添加时字很大、农历被裁掉，点一下「今天」或箭头后又变小、农历出现。现在按卡片真实尺寸缩放，缺省值取声明的最小高度，两次渲染保持一致\n'
+    '· 桌面小组件渲染日志改为写入 App 日志（我的 → 查看日志可看到每张卡每次渲染读到的尺寸与缩放系数），下次再遇到异常可直接排查\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.23\n'
     '· 工资设置：日薪制现在可以单独设置加班基数（默认按日薪，与之前一致；也可选「自定义」按元/天填，工作日超时加班费与法定节假日补差改按这个基数算，基本日薪不变）\n'
     '· 工资设置：加班倍率（工作日 / 休息日 / 法定节假日）现在可以设为 0，设为 0 时该类加班不再计加班费\n'
@@ -108,13 +113,14 @@ const String _changelogZh =
     '· 整月卡标题栏加高到 44dp 更好点按，并新增「今天」按钮回到本月；周末列颜色淡一档，空态增加标题与说明；三张卡都支持读屏朗读（班次、备注、月历各格）\n'
     '· 浅色与深色壁纸下文字对比度都按 4.5:1 校准；桌面月历统计前缀改为「本月班次」以免与「本月工时」混淆；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留；桌面已有旧「今日」或「整月」卡片时需重启桌面或删卡重加才能看到新布局\n'
     '\n'
-        'v0.15.14\n'
-    '· 新增第 4 张桌面小组件「工资工时」（4×2）：今日工作倒计时（上班前倒数到上班、上班中倒数到下班，下班 / 休息日 / 无排班显示对应短文案；原生每秒自己走，跨零点的夜班也算得对）+ 本月累计工时（截至今天的正常工时与加班，与统计页同口径）+ 发薪日倒计时（在「工资设置 → 桌面小组件」填每月发薪日 1–31，当月没有这一天按月末算；留空则不显示）\n'
-    '· 预计工资默认隐藏：工资设置页新增「在桌面小组件显示预计工资」开关（默认关），打开后才显示本月预计应发；发薪日与预计工资整块受支持者工资开关控制，未开启或未配置工资时不显示；在 App 里改发薪日、改工资或拨开关，桌面卡片立刻更新\n'
-    '· 没有新表、没有数据库迁移（发薪日存在工资配置 JSON 里，旧配置自动读成未设置），覆盖安装即可，原有数据全部保留；新卡在桌面小部件里单独添加，已有的三张卡不受影响\n'
             ;
 
 const String _changelogEn =
+            'v0.15.24\n'
+    '· Fixed the Month home-screen widget text jumping between sizes: on some phones it started large with the lunar line cut off, then shrank and showed the lunar line after tapping Today or an arrow. It now scales by the card real size, falls back to the declared minimum height, and stays consistent across renders\n'
+    '· Widget render logs are now written to the in-app log (Me > View log shows the size and scale read by each card on every render) so future glitches can be diagnosed directly\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.23\n'
     '· Pay settings: daily-pay mode can now set its own overtime base (default follows the daily rate, as before; or choose Custom and enter an amount per day - weekday overtime pay and statutory holiday top-ups use this base while the basic daily pay stays the same)\n'
     '· Pay settings: overtime multipliers (weekday / rest day / statutory holiday) can now be set to 0; at 0 that type of overtime adds no overtime pay\n'
@@ -173,10 +179,6 @@ const String _changelogEn =
     '· The Month card header is taller (44dp) for easier tapping and gains a Today button to jump back to this month; weekend columns are tinted one step lighter, empty states gain a title and hint, and all three cards support screen-reader descriptions (shifts, notes and each calendar cell)\n'
     '· Text contrast on light and dark wallpapers is tuned to at least 4.5:1; the month widget tally prefix now reads Shifts this month to tell it apart from Hours this month; no new tables and no database migration - install over the previous version and your data stays intact; if an old Today or Month card is already on your home screen, restart the launcher or remove and re-add it to see the new layout\n'
     '\n'
-            'v0.15.14\n'
-    '· New fourth home-screen widget, Pay & Hours (4x2): a countdown to the end of today shift (before work counts down to the start, during work to the end; after work / rest day / no shift shows a short status; the widget ticks natively every second and handles overnight shifts) + hours so far this month (regular plus overtime up to today, same basis as Statistics) + a payday countdown (set the monthly payday 1-31 under Pay settings > Home-screen widget; months without that day use the last day; leave it empty to hide)\n'
-    '· Estimated pay stays hidden by default: Pay settings gains a Show estimated pay on the widget switch (off by default); payday and estimated pay are shown only while the supporter pay feature is on and pay is configured; changes to the payday, pay settings or switches update the card right away\n'
-    '· No new tables and no database migration (the payday lives in the pay config JSON; older configs read as not set) - install over the previous version and your data stays intact; add the new card from the widget picker, the existing three cards are unchanged\n'
                 ;
 
 String get appChangelog => L10n.isEn ? _changelogEn : _changelogZh;

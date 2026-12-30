@@ -212,9 +212,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.24(+272) 测试版**：桌面月历小组件「字体忽大忽小」修复（vivo 反馈）——options 缺失先用上次有效尺寸（`WidgetStore.setWidgetSize`）再退缺省；`DEFAULT_MONTH_H_DP` 498→320（声明最小高）；`monthCellPlan` 紧凑档（三行档 s<0.5 藏农历）；三卡渲染日志 `AlarmLog.diagnostic` 落盘并带 `rawOpt=`/`hideLunar=`；Dart 用例 **2174**，JVM 206 测；无新表 schema 25。
 - **v0.15.23(+271) 测试版**：工资——日薪加班基数可选自定义（默认按日薪，自定义按元/天，工作日超时/法定补差/明细时薪用加班基数、基本日薪不变），加班倍率下限 1→0；日历——整天请假（`leaveMinutes >= 班次时长`）显示层替换班次胶囊（格子/信息卡/小组件/闹钟页，按轨、部分请假与年假落休班日不替换、加班「加」保留，`domain/day_leave_display.dart`），无休班方案「调整班次」给「休息」选项（覆盖 `classId=-1` 哨兵，空白表仍 null）；两批经审查返工；无新表无迁移 schema 25；beta 用例 **2173**，视觉 `+4426`。
 - **v0.15.22(+270) 测试版**：修弹窗底部动作按钮（取消 / 删除等）视觉边缘外 1dp 点不触发（C4）——`Align` 外与 `Wrap` 外各包一层语义中性 `HitTargetPassthrough`，面板 16dp 底内边距从 `Container` 挪进 `_body` 的 `Stack`（非定位 child 包 `Padding`、动作行 `Positioned(bottom:16)`、圣诞挂件 `bottom: hasActions ? 0 : -16`），布局与像素不变；`glass_dialog_test` +1；无新表无迁移 schema 25；beta 用例 **2140**，视觉 `+4426`。
-- **v0.15.21(+269) 测试版**：真机验收两批修复——`HitTargetPassthrough` 包紧 Row/Wrap 透传命中层，修 48dp 命中区在紧父容器上下扩展失效（日历顶栏年月 /「今天」胶囊、请假弹层类型 / 时长标签、统计翻月圆钮）；日历顶栏圆钮（40dp）/ 待办删除钮（36dp）/ `GlassSwitch` 补 48dp 命中与语义；帮助页字体大小说明对齐字号公式「系统字号 × App 档、上限 1.5 倍」、v0.15.20 更新日志第三条更正「我的页主色调」；Windows 不变量基线去 30 条已修缺陷、Linux 切片刷新（visual run 52307640092）；无新表无迁移 schema 25；beta 用例 **2139**，视觉 `+4426`。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）
