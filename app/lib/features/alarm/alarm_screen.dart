@@ -27,6 +27,7 @@ import '../../core/widgets/section_heading.dart';
 import '../../data/app_repository.dart';
 import '../../domain/custom_alarm_rule.dart';
 import '../../domain/day_extra.dart';
+import '../../domain/day_leave_display.dart';
 import '../../domain/schedule_chain.dart';
 import '../../domain/shift_ref.dart';
 import '../../domain/shift_rotation.dart';
@@ -126,6 +127,15 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen>
         final lanes = chain.shiftsOn(date);
         for (final lane in lanes) {
           final t = lane.shift;
+          // B1（2026-12-30）：整天请假的那一轨不排闹钟（planShiftAlarms 同判据），
+          // 「未来 30 天」列表也不显示它的原班次行。
+          if (isFullDayLeave(
+              t,
+              lane.isManual || lane.scheduleId == null
+                  ? null
+                  : dayExtras[day]?[lane.scheduleId])) {
+            continue;
+          }
           // 手动临时班次的总开关关着时那一行仍要保留（合成班次的 alarmEnabled
           // 表示「配没配提醒」），由 enabled 值画成关；主轨 / 叠加沿用原判据。
           if (t.isRest ||

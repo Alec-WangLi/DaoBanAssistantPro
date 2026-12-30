@@ -105,6 +105,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       'hourly': _yuan(c.hourlyRateCents),
       'daily': _yuan(c.dailyRateCents),
       'otCustom': _yuan(c.overtimeBaseCustomCents),
+      'dailyOtBase': _yuan(c.dailyOvertimeBaseCustomCents),
       'socialManual': _yuan(c.socialBaseManualCents),
       'housingManual': _yuan(c.housingBaseManualCents),
       'housingMin': _yuan(c.housingBaseMinCents),
@@ -240,6 +241,8 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       dailyRateCents: cents('daily', b.dailyRateCents),
       overtimeBaseCustomCents:
           cents('otCustom', b.overtimeBaseCustomCents),
+      dailyOvertimeBaseCustomCents:
+          cents('dailyOtBase', b.dailyOvertimeBaseCustomCents),
       socialBaseManualCents: cents('socialManual', b.socialBaseManualCents),
       housingBaseManualCents:
           cents('housingManual', b.housingBaseManualCents),
@@ -253,11 +256,11 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       taxPriorWithheldCents: cents('taxPrior', b.taxPriorWithheldCents),
       annuityCents: cents('annuity', b.annuityCents),
       overtimeWorkdayPercent:
-          _parseNumInt('rateWd', min: 1, max: 1000) ?? b.overtimeWorkdayPercent,
+          _parseNumInt('rateWd', min: 0, max: 1000) ?? b.overtimeWorkdayPercent,
       overtimeRestPercent:
-          _parseNumInt('rateRest', min: 1, max: 1000) ?? b.overtimeRestPercent,
+          _parseNumInt('rateRest', min: 0, max: 1000) ?? b.overtimeRestPercent,
       overtimeHolidayPercent:
-          _parseNumInt('rateHoliday', min: 1, max: 1000) ??
+          _parseNumInt('rateHoliday', min: 0, max: 1000) ??
               b.overtimeHolidayPercent,
       dailyStandardMinutes: dailyHours == null
           ? b.dailyStandardMinutes
@@ -298,6 +301,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     final hourly = _parseCents('hourly');
     final daily = _parseCents('daily');
     final otCustom = _parseCents('otCustom');
+    final dailyOtBase = _parseCents('dailyOtBase');
     final socialManual = _parseCents('socialManual');
     final housingManual = _parseCents('housingManual');
     final housingMin = _parseCents('housingMin');
@@ -308,9 +312,9 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
     final taxOther = _parseCents('taxOther');
     final taxPrior = _parseCents('taxPrior');
     final annuity = _parseCents('annuity');
-    final rateWd = _parseNumInt('rateWd', min: 1, max: 1000);
-    final rateRest = _parseNumInt('rateRest', min: 1, max: 1000);
-    final rateHoliday = _parseNumInt('rateHoliday', min: 1, max: 1000);
+    final rateWd = _parseNumInt('rateWd', min: 0, max: 1000);
+    final rateRest = _parseNumInt('rateRest', min: 0, max: 1000);
+    final rateHoliday = _parseNumInt('rateHoliday', min: 0, max: 1000);
     final dailyStdHours = _parseNum('dailyStdHours');
     final monthDays = _parseNum('monthDays');
     final monthStdHours = _parseNum('monthStdHours');
@@ -336,6 +340,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       if (rel('hourly')) (hourly, L10n.salaryHourlyRateLabel),
       if (rel('daily')) (daily, L10n.salaryDailyRateLabel),
       if (rel('otCustom')) (otCustom, L10n.salaryOvertimeBaseCustomLabel),
+      if (rel('dailyOtBase')) (dailyOtBase, L10n.salaryDailyOtBaseCustomLabel),
       if (rel('socialManual')) (socialManual, L10n.salarySocialBaseManualLabel),
       if (rel('housingManual')) (housingManual, L10n.salaryHousingBaseManualLabel),
       if (rel('housingMin')) (housingMin, L10n.salaryHousingBaseMinLabel),
@@ -400,6 +405,8 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
       hourlyRateCents: hourly ?? _cfg.hourlyRateCents,
       dailyRateCents: daily ?? _cfg.dailyRateCents,
       overtimeBaseCustomCents: otCustom ?? _cfg.overtimeBaseCustomCents,
+      dailyOvertimeBaseCustomCents:
+          dailyOtBase ?? _cfg.dailyOvertimeBaseCustomCents,
       overtimeWorkdayPercent: rateWd ?? _cfg.overtimeWorkdayPercent,
       overtimeRestPercent: rateRest ?? _cfg.overtimeRestPercent,
       overtimeHolidayPercent: rateHoliday ?? _cfg.overtimeHolidayPercent,
@@ -563,7 +570,7 @@ class _SalarySettingsFormState extends ConsumerState<SalarySettingsForm> {
                 style: AppTokens.microText.copyWith(color: muted)),
           ]),
           _section(L10n.salaryGroupOvertime, hint: L10n.salaryHintOvertime),
-          _overtimeGroup(showBase: false),
+          _overtimeGroup(showBase: false, showDailyBase: true),
           _section(L10n.salaryGroupHours, hint: L10n.salaryHintHours),
           _group([
             _numField('dailyStdHours', L10n.salaryDailyStandardLabel, suffix: L10n.salaryUnitHour),

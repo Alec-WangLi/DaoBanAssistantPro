@@ -6,6 +6,10 @@
 
 part of 'salary_config.dart';
 
+/// 日薪加班基数口径（2026-12-30）：旧 JSON 缺键 / 脏值回落「按日薪」。
+DailyOvertimeBaseMode dailyOvertimeBaseModeFrom(Object? raw) =>
+    DailyOvertimeBaseMode.fromName(raw is String ? raw : null);
+
 /// 按月补发 / 补扣 → 规范 JSON 字符串（键 `yyyy-MM` 升序，值 = 分）。
 ///
 /// 入参的键是 `年 × 100 + 月`；越界或 0 值直接丢掉。不合法输入返回 `{}`。

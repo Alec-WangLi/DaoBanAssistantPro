@@ -413,7 +413,10 @@ void fillDailySalary(
   final std =
       config.dailyStandardMinutes > 0 ? config.dailyStandardMinutes : 480;
   final rate = config.dailyRateCents;
-  final hourly = rate > 0 ? salaryRoundDiv(rate * 60, std) : 0;
+  // 加班基数（2026-12-30）：默认 = 日薪（旧行为）；自定义时加班费 / 法定补差 /
+  // 明细小时工资用 `dailyOvertimeBaseCents()`，基本日薪仍按 [rate]。
+  final otBase = config.dailyOvertimeBaseCents();
+  final hourly = otBase > 0 ? salaryRoundDiv(otBase * 60, std) : 0;
   final holidayPct = config.overtimeHolidayPercent;
   var days = 0, wdMin = 0, hdDays = 0, worked = 0, otPay = 0;
   final paidFacts = <SalaryDayFact>[];
@@ -433,9 +436,9 @@ void fillDailySalary(
     if (f.kind == SalaryDayKind.workday && mins > std) {
       final over = mins - std;
       wdMin += over;
-      // 日薪 ÷ 日标准小时的精确分子一次舍完：rate × 分钟 × 倍率 ÷ (分钟 × 100)。
+      // 加班基数 ÷ 日标准小时的精确分子一次舍完：otBase × 分钟 × 倍率 ÷ (分钟 × 100)。
       final p = salaryRoundDiv(
-          rate * over * config.overtimeWorkdayPercent, std * 100);
+          otBase * over * config.overtimeWorkdayPercent, std * 100);
       otPay += p;
       dayPay += p;
     } else if (f.kind == SalaryDayKind.statutoryHoliday) {
@@ -443,7 +446,7 @@ void fillDailySalary(
       // 法定节假日按 holidayPct 合计：日薪之外再补（holidayPct − 100）%。
       final extraPct = holidayPct > 100 ? holidayPct - 100 : 0;
       if (extraPct > 0) {
-        final p = salaryRoundDiv(rate * extraPct, 100);
+        final p = salaryRoundDiv(otBase * extraPct, 100);
         otPay += p;
         dayPay += p;
       }
@@ -466,11 +469,12 @@ void fillDailySalary(
       detail: L10n.salaryDailyDetail(days, formatYuan(rate)),
     ));
   }
+  // 倍率 0 时照月薪制做法仍出明细行（金额 0），不隐藏加班时长。
   if (wdMin > 0) {
     draft.lines.add(SalaryLine(
       label: L10n.salaryLineOvertimeWorkday,
       amountCents: salaryRoundDiv(
-          rate * wdMin * config.overtimeWorkdayPercent, std * 100),
+          otBase * wdMin * config.overtimeWorkdayPercent, std * 100),
       detail: L10n.salaryOvertimeDetail(
           wdMin, formatYuan(hourly), config.overtimeWorkdayPercent),
       itemId: 'overtime',
@@ -481,9 +485,9 @@ void fillDailySalary(
     if (extraPct > 0) {
       draft.lines.add(SalaryLine(
         label: L10n.salaryLineOvertimeHoliday,
-        amountCents: salaryRoundDiv(rate * hdDays * extraPct, 100),
+        amountCents: salaryRoundDiv(otBase * hdDays * extraPct, 100),
         detail: L10n.salaryDailyHolidayDetail(
-            hdDays, formatYuan(rate), holidayPct),
+            hdDays, formatYuan(otBase), holidayPct),
         itemId: 'overtime',
       ));
     }

@@ -24,7 +24,7 @@ import '../../domain/shift_rotation.dart';
 ///
 /// `noteOnly` 是 2026-12-09（issue #18）补的第五条：用户只想改备注、不动班次。
 /// 在这之前备注只有「点某个班次」一条提交路径，改完直接退出弹层就丢了。
-enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly, manual, piece }
+enum ShiftOverrideIntent { change, restore, leave, overtime, noteOnly, manual, piece, rest }
 
 class ShiftOverrideChoice {
   const ShiftOverrideChoice.change(ShiftClass this.shift,
@@ -72,6 +72,14 @@ class ShiftOverrideChoice {
         note = null,
         noteChanged = false,
         intent = ShiftOverrideIntent.piece;
+
+  /// 无休班方案里的「休息」选项（2026-12-30）：写覆盖表 classId = -1 哨兵。
+  const ShiftOverrideChoice.rest()
+      : shift = null,
+        restore = false,
+        note = null,
+        noteChanged = false,
+        intent = ShiftOverrideIntent.rest;
 
   final ShiftClass? shift;
   final bool restore;
@@ -321,6 +329,31 @@ class _ShiftOverrideSheetState extends State<_ShiftOverrideSheet> {
                                   color: primary)
                               : null,
                           onTap: () => _pickClass(c),
+                        ),
+                      ),
+                    // 无休班班次的方案（如内置 two_shift_weekly 上12休12）：
+                    // 固定多给一个「休息」选项（2026-12-30）。选中写覆盖表
+                    // classId = -1 哨兵，`shiftOn` 返回内置休班。有休班的方案
+                    // 不额外显示（沿用点休班）。
+                    if (!schedule.classes.any((c) => c.isRest))
+                      GlassPressable(
+                        child: ListTile(
+                          key: const Key('shift-override-rest'),
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.spaceMd),
+                          minLeadingWidth: 12,
+                          horizontalTitleGap: AppTokens.gapIconText,
+                          leading: _ClassDot(
+                              color: Color(restOverrideClass().color)),
+                          title: Text(L10n.rest,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          trailing: widget.currentClass?.isRest == true
+                              ? AppIcon(AppIcons.selected,
+                                  size: AppTokens.iconMd, color: primary)
+                              : null,
+                          onTap: () => Navigator.pop(
+                              context, const ShiftOverrideChoice.rest()),
                         ),
                       ),
                   ],

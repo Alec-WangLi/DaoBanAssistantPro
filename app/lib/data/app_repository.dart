@@ -145,8 +145,13 @@ class ActiveSchedule {
               startDay: r.startDay, classIndex: indexById[r.classId]!),
     ];
     // 同口径：覆盖行的 classId 也换算成 classes 下标。
+    // 「休息」哨兵 -1（2026-12-30）不是班次下标，原样保留 -1 交给 `shiftOn`。
     final dayOverrides = <int, int>{};
     for (final r in overrideRows) {
+      if (r.classId == kRestOverrideClassId) {
+        dayOverrides[r.day] = kRestOverrideClassId;
+        continue;
+      }
       final idx = indexById[r.classId];
       // 查不到的（班次被删、历史脏数据）直接忽略 —— 那天回退到轮转。
       if (idx != null) dayOverrides[r.day] = idx;

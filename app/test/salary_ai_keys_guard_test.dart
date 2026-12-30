@@ -75,6 +75,8 @@ const Set<String> _notAiKeys = {
   'version', // 不是业务字段
   'name', // 姓名不进 AI（隐私；现有用例钉着 name=某人 进 ignored）
   'payday', // 只影响桌面卡片倒计时，不是工资口径
+  'dailyOvertimeBaseMode', // 日薪侧加班基数（2026-12-30），AI 助手暂不认
+  'dailyOvertimeBaseCustomCents', // 同上
 };
 
 /// 每个 AI 键一个合法样例（全部虚构数字）。

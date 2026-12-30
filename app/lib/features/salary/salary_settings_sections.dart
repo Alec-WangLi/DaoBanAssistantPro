@@ -133,8 +133,12 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
     ]);
   }
 
-  Widget _overtimeGroup({required bool showBase}) {
+  Widget _overtimeGroup({required bool showBase, bool showDailyBase = false}) {
     return _group([
+      if (showDailyBase) ...[
+        ..._dailyOtBaseWidgets(),
+        const SizedBox(height: AppTokens.spaceSm),
+      ],
       if (showBase) ...[
         _chipLabel(L10n.salaryOvertimeBaseLabel),
         _choiceRow<OvertimeBaseMode>([
@@ -448,13 +452,13 @@ extension _SalarySettingsSections on _SalarySettingsFormState {
       overtimeBaseCustomCents:
           _parseCents('otCustom') ?? _cfg.overtimeBaseCustomCents,
       overtimeWorkdayPercent:
-          _parseNumInt('rateWd', min: 1, max: 1000) ??
+          _parseNumInt('rateWd', min: 0, max: 1000) ??
               _cfg.overtimeWorkdayPercent,
       overtimeRestPercent:
-          _parseNumInt('rateRest', min: 1, max: 1000) ??
+          _parseNumInt('rateRest', min: 0, max: 1000) ??
               _cfg.overtimeRestPercent,
       overtimeHolidayPercent:
-          _parseNumInt('rateHoliday', min: 1, max: 1000) ??
+          _parseNumInt('rateHoliday', min: 0, max: 1000) ??
               _cfg.overtimeHolidayPercent,
       dailyStandardMinutes:
           ((_parseNum('dailyStdHours') ?? 8) * 60).round().clamp(60, 1440),

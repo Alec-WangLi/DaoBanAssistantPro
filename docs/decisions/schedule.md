@@ -46,3 +46,11 @@
 - **谁守门**：`shift_palette_test`（16 颗 × 4 卡底，下界 1.350188）；`widget_beauty_a11y_guard_test`（AA 矩阵）——**机器拦**。
 - **例外与豁免**：卡底以 int 形式存（`shift_palette.dart:11-15` 有注释说明为何不存 `Color`），改门槛要动常量。盘里一颗都不许多。
 - **反模式**：往盘里塞正黄 `#FFCC00`（白卡上 1.22 必红）——「黄」只能是琥珀/暗金/橄榄。
+
+## 整天请假显示层替换 + 无休班方案的「休息」哨兵（2026-12-30，批次 B）
+
+- **口径**：① 某天某轨整天请假（`leaveMinutes >= shiftDurationMinutes(该轨班次)`，算不出时长 / 休班不替换；部分请假不替换；年假落休班日保留「休」+「年」）时，**显示层**把该轨胶囊 / 文案换成假别名（`L10n.leaveKindShort`，颜色 `kLeaveDisplayColor = 0xFFF2A93B`），原班次不显示；同一天晚上加班的「加」标记保留；按轨替换（只替换有请假记录的 `scheduleId` 那一轨）；农历行的「假」前缀保留（既有「每格都显『年』」用例依赖它）。② 方案 `classes` 里没有 `isRest` 班次时（如内置 `two_shift_weekly` 上12休12），调整班次弹层固定多给一个「休息」选项（Key `shift-override-rest`，返回 `ShiftOverrideIntent.rest`）；有休班的方案不额外显示；**空白表不放开**（`adjustDays` 仍直接返回、`shiftOn` 遇 -1 对空白表仍返回 null）。
+- **落到哪**：判据与展示类 `domain/day_leave_display.dart`（`isFullDayLeave` / `displayShiftOf` / `displayColorOf` / `leaveDisplayClass`）；四处显示消费者统一调用：日历格子与信息卡（`calendar_screen.dart` `_dayCell` / `_infoCard` / `_infoShiftRow`）、桌面小组件（`widget_snapshot.dart`，整天请假时 `isRest`/`mainIsRest` 为真、`mainTimeRange`/`workStartMs` 置空、`shiftNote` 略去该轨）、闹钟页「未来 30 天」（`alarm_screen.dart`，整天请假那一轨不显示行）。数据层 `shiftOn`/`shiftsOn` **不改语义**（工资 / 统计 / 闹钟照旧读数据层；整天请假抑制闹钟由既有 `planShiftAlarms` 负责）。
+- **哨兵**：覆盖表 `ShiftDayOverrides.classId = -1`（`kRestOverrideClassId`），不新增表、不迁移（schema 25 不变）。`ActiveSchedule.toDomain` 保留 -1；`ShiftSchedule.shiftOn` 遇 -1 返回 `restOverrideClass()`（`isRest: true`、名称 `L10n.rest`、简称 `L10n.restShort`、颜色 `0xFF9AA0B4`、无起止时间）；`saveSchedule` 悬空清理按正数 id 删，-1 天然豁免；`clearDayOverrides*` / 恢复轮转照常清除；统计按休息日、闹钟不响。
+- **谁守门**：`test/rest_override_leave_display_test.dart`（判据、仓库层 -1 往返、统计 / 闹钟）、`test/rest_override_leave_ui_test.dart`（格子 / 信息卡 / 快照 / 弹层）、`test/alarm_screen_test.dart`（30 天列表整天请假不出行）。
+- **反模式**：不要用「合成假班次」去改数据层判据（v0.9.15 教训）；不要为 -1 新增表或迁移；不要把空白表放进「休息」选项。

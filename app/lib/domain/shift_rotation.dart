@@ -228,6 +228,23 @@ DateTime shiftAnchoredMoment(
 
 const int _dayMinutes = 1440;
 
+/// 「休息」按天覆盖的哨兵 classId（2026-12-30）。
+///
+/// 方案没有休班班次时（内置 `two_shift_weekly` 上12休12 只有白班 / 夜班），
+/// 弹层固定多给一个「休息」选项，写覆盖表时 classId 记 -1。`shiftOn` 遇到它
+/// 返回 [restOverrideClass]；`saveSchedule` 的悬空清理按正数 id 删，天然豁免。
+/// 不新增表、不迁移。
+const int kRestOverrideClassId = -1;
+
+/// 「休息」哨兵覆盖对应的内置休班：名称 / 简称 / 颜色与内置休班（`_rest`）一致。
+ShiftClass restOverrideClass() => ShiftClass(
+      name: L10n.rest,
+      abbr: L10n.restShort,
+      isRest: true,
+      // 与内置休班（shift_templates.dart `_rest`）同色 0xFF9AA0B4；无 UI 令牌。
+      color: 0xFF9AA0B4,
+    );
+
 /// 两个闹钟列表逐条相等（本文件不引 Flutter，拿不到 `listEquals`）。
 bool _sameAlarms(List<ShiftAlarm> a, List<ShiftAlarm> b) {
   if (identical(a, b)) return true;
@@ -497,6 +514,12 @@ class ShiftSchedule implements ShiftSource {
   @override
   ShiftClass? shiftOn(DateTime date) {
     final ov = dayOverrides[dayNumber(date)];
+    // 「休息」哨兵（2026-12-30）：方案里没有任何休班班次时，弹层给的「休息」
+    // 选项写 `classId = -1`；这里换成一个内置休班返回。空白表仍返回 null
+    // （空白表不放开，见 docs/decisions/schedule.md）。
+    if (ov == kRestOverrideClassId) {
+      return isBlank ? null : restOverrideClass();
+    }
     if (ov != null && ov >= 0 && ov < classes.length) return classes[ov];
     return teamShift(ourTeamIndex, date);
   }

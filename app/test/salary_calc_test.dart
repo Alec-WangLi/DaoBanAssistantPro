@@ -1552,4 +1552,200 @@ void main() {
     expect(visibleSalaryLines(mergedPlain.lines, const ['tax']),
         isNot(contains(plainBonus)));
   });
+
+  // ── 2026-12-30：加班倍率 0 + 日薪独立加班基数 ──────────────────────────
+
+  test('加班倍率 0：月薪工作日 / 休息日 / 法定节假日加班费均为 0，不除零', () {
+    final cfg = _base.copyWith(
+      overtimeWorkdayPercent: 0,
+      overtimeRestPercent: 0,
+      overtimeHolidayPercent: 0,
+    );
+    final wd = _calc(
+      config: cfg,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work12())),
+    );
+    expect(wd.overtimeWorkdayMinutes, 240);
+    expect(wd.overtimeCents, 0);
+    expect(wd.grossBeforeTaxCents, 435000);
+
+    final rd = _calc(
+      config: cfg,
+      from: _d(2026, 11, 7),
+      to: _d(2026, 11, 7),
+      chain: _chain(_always(_rest())),
+      extras: {
+        _n(2026, 11, 7): {1: const DayExtra(overtimeMinutes: 120)},
+      },
+    );
+    expect(rd.overtimeRestMinutes, 120);
+    expect(rd.overtimeCents, 0);
+
+    final hd = _calc(
+      config: cfg,
+      from: _d(2026, 10, 1),
+      to: _d(2026, 10, 1),
+      chain: _chain(_always(_work12())),
+    );
+    expect(hd.overtimeHolidayMinutes, 720);
+    expect(hd.overtimeCents, 0);
+
+    // 综合工时超额也走工作日倍率 0。
+    final comp = _calc(
+      config: cfg.copyWith(comprehensive: true, monthlyStandardMinutes: 60),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work12())),
+    );
+    expect(comp.overtimeWorkdayMinutes, 660);
+    expect(comp.overtimeCents, 0);
+  });
+
+  test('加班倍率 0：时薪 / 日薪模式也不除零，倍率 0 的部分为 0', () {
+    // 时薪：显式时薪 30 元/小时，正常段照付，超时 / 休息日 / 法定按 0%。
+    const hourly = SalaryConfig(
+      mode: SalaryPayMode.hourly,
+      hourlyRateCents: 3000,
+      overtimeWorkdayPercent: 0,
+      overtimeRestPercent: 0,
+      overtimeHolidayPercent: 0,
+    );
+    final excess = _calc(
+      config: hourly,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      extras: {
+        _n(2026, 11, 2): {0: const DayExtra(overtimeMinutes: 600)},
+      },
+    );
+    expect(excess.overtimeCents, 24000,
+        reason: '10h：8h × 30 = 240 元正常 + 2h × 0% = 0');
+    final rest = _calc(
+      config: hourly,
+      from: _d(2026, 11, 7),
+      to: _d(2026, 11, 7),
+      extras: {
+        _n(2026, 11, 7): {1: const DayExtra(overtimeMinutes: 120)},
+      },
+    );
+    expect(rest.overtimeCents, 0);
+    final hol = _calc(
+      config: hourly,
+      from: _d(2026, 10, 1),
+      to: _d(2026, 10, 1),
+      extras: {
+        _n(2026, 10, 1): {0: const DayExtra(overtimeMinutes: 480)},
+      },
+    );
+    expect(hol.overtimeCents, 0);
+
+    // 日薪：出勤日照拿日薪；超时 / 法定补差 0 元。工作日加班明细行照月薪制
+    // 做法仍出（金额 0），法定补差 extraPct 为 0 时不出行。
+    const daily = SalaryConfig(
+      mode: SalaryPayMode.daily,
+      dailyRateCents: 30000,
+      overtimeWorkdayPercent: 0,
+      overtimeHolidayPercent: 0,
+    );
+    final ot = _calc(
+      config: daily,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      extras: {
+        _n(2026, 11, 2): {0: const DayExtra(overtimeMinutes: 600)},
+      },
+    );
+    expect(ot.baseCents, 30000);
+    expect(ot.overtimeCents, 0);
+    final zeroLine = ot.lines
+        .singleWhere((l) => l.label == L10n.salaryLineOvertimeWorkday);
+    expect(zeroLine.amountCents, 0);
+    expect(zeroLine.detail, contains('0%'));
+    final hd = _calc(
+      config: daily,
+      from: _d(2026, 10, 1),
+      to: _d(2026, 10, 1),
+      extras: {
+        _n(2026, 10, 1): {0: const DayExtra(overtimeMinutes: 480)},
+      },
+    );
+    expect(hd.baseCents, 30000);
+    expect(hd.overtimeCents, 0);
+    expect(hd.lines.map((l) => l.label),
+        isNot(contains(L10n.salaryLineOvertimeHoliday)),
+        reason: '法定补差 extraPct 为 0 时不出行');
+  });
+
+  test('日薪加班基数：默认按日薪 = 旧行为；自定义时加班费 / 法定补差 / 明细小时工资用加班基数', () {
+    const base = SalaryConfig(mode: SalaryPayMode.daily, dailyRateCents: 30000);
+    const custom = SalaryConfig(
+      mode: SalaryPayMode.daily,
+      dailyRateCents: 30000,
+      dailyOvertimeBaseMode: DailyOvertimeBaseMode.custom,
+      dailyOvertimeBaseCustomCents: 20000,
+    );
+
+    // 默认：和旧口径逐分一致（10h → 超 2h × 37.5 × 1.5 = 112.5 元）。
+    final dflt = _calc(
+      config: base,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      extras: {
+        _n(2026, 11, 2): {0: const DayExtra(overtimeMinutes: 600)},
+      },
+    );
+    expect(dflt.baseCents, 30000);
+    expect(dflt.overtimeCents, 11250);
+    final dfltLine = dflt.lines
+        .firstWhere((l) => l.label == L10n.salaryLineOvertimeWorkday);
+    expect(dfltLine.detail, contains('¥37.5'));
+
+    // 自定义 200 元/天：日薪仍是 300，加班按 200 ÷ 8 = 25 元/小时算。
+    final ot = _calc(
+      config: custom,
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      extras: {
+        _n(2026, 11, 2): {0: const DayExtra(overtimeMinutes: 600)},
+      },
+    );
+    expect(ot.baseCents, 30000, reason: '基本日薪不变');
+    expect(ot.overtimeCents, 7500, reason: '2h × 25 元 × 1.5 = 75 元');
+    expect(ot.grossBeforeTaxCents, 37500);
+    final otLine = ot.lines
+        .firstWhere((l) => l.label == L10n.salaryLineOvertimeWorkday);
+    expect(otLine.amountCents, 7500);
+    expect(otLine.detail, contains('¥25'), reason: '明细小时工资用加班基数');
+    expect(otLine.detail, isNot(contains('¥37.5')));
+
+    // 法定节假日：日薪 300 + 补差 200 × 200% = 400 → 700 元。
+    final hd = _calc(
+      config: custom,
+      from: _d(2026, 10, 1),
+      to: _d(2026, 10, 1),
+      extras: {
+        _n(2026, 10, 1): {0: const DayExtra(overtimeMinutes: 480)},
+      },
+    );
+    expect(hd.baseCents, 30000);
+    expect(hd.overtimeCents, 40000);
+    expect(hd.grossBeforeTaxCents, 70000);
+    final hdLine = hd.lines
+        .firstWhere((l) => l.label == L10n.salaryLineOvertimeHoliday);
+    expect(hdLine.detail, contains('¥200'));
+
+    // 时薪 / 月薪不受日薪加班基数影响。
+    final monthly = _calc(
+      config: _base.copyWith(
+          dailyOvertimeBaseMode: DailyOvertimeBaseMode.custom,
+          dailyOvertimeBaseCustomCents: 100),
+      from: _d(2026, 11, 2),
+      to: _d(2026, 11, 2),
+      chain: _chain(_always(_work12())),
+    );
+    expect(monthly.overtimeCents, 15000,
+        reason: '月薪仍按月度加班基数：4h × 25 × 1.5 = 150 元');
+  });
 }

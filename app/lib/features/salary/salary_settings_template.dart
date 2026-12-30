@@ -214,6 +214,8 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
             const SizedBox(height: AppTokens.gapIconText),
             Text(L10n.salaryDailyRateHint,
                 style: AppTokens.microText.copyWith(color: muted)),
+            const SizedBox(height: AppTokens.spaceMd),
+            ..._dailyOtBaseWidgets(),
           ],
           if (_mode == SalaryPayMode.piece) ...[
             const SizedBox(height: AppTokens.spaceMd),
@@ -573,6 +575,11 @@ extension _SalaryTemplateSections on _SalarySettingsFormState {
       case 'otCustom':
         return _mode == SalaryPayMode.monthly &&
             _cfg.overtimeBaseMode == OvertimeBaseMode.custom;
+      case 'dailyOtBase':
+        // 日薪加班基数输入框在核心字段区（日薪模式 + 自定义），不受勾项控制；
+        // 与月薪 otCustom 一样放在核心区而不是勾项分区。
+        return _mode == SalaryPayMode.daily &&
+            _cfg.dailyOvertimeBaseMode == DailyOvertimeBaseMode.custom;
       case 'rateWd':
       case 'rateRest':
       case 'rateHoliday':

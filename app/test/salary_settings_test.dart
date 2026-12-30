@@ -738,4 +738,63 @@ void main() {
     expect(parseSalaryConfig(sp.getString(kSalaryConfigKey)).payday, 0);
     await _dispose(tester);
   });
+
+  // ── 2026-12-30：加班倍率下限 0 + 日薪独立加班基数 ─────────────────────────
+
+  testWidgets('2026-12-30 加班倍率填 0 保存后读回仍是 0，不是 1', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _enter(tester, 'basic', '5000');
+    await _enter(tester, 'rateWd', '0');
+    await _enter(tester, 'rateRest', '0');
+    await _enter(tester, 'rateHoliday', '0');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsNothing);
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.overtimeWorkdayPercent, 0);
+    expect(cfg.overtimeRestPercent, 0);
+    expect(cfg.overtimeHolidayPercent, 0);
+    await _dispose(tester);
+  });
+
+  testWidgets('2026-12-30 旧表单日薪分支：加班基数默认按日薪；切自定义填金额保存落盘', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-mode-daily')));
+    await _enter(tester, 'daily', '300');
+    expect(find.text(L10n.salaryOvertimeBaseLabel), findsOneWidget);
+    expect(find.byKey(const Key('salary-daily-ot-base-daily')),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-field-dailyOtBase')), findsNothing,
+        reason: '默认按日薪时不显示自定义金额输入框');
+
+    await _tap(tester, find.byKey(const Key('salary-daily-ot-base-custom')));
+    expect(find.byKey(const Key('salary-field-dailyOtBase')),
+        findsOneWidget);
+    await _enter(tester, 'dailyOtBase', '200');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsNothing);
+
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.mode, SalaryPayMode.daily);
+    expect(cfg.dailyRateCents, 30000);
+    expect(cfg.dailyOvertimeBaseMode, DailyOvertimeBaseMode.custom);
+    expect(cfg.dailyOvertimeBaseCustomCents, 20000);
+    await _dispose(tester);
+  });
+
+  testWidgets('2026-12-30 旧表单日薪分支：不选自定义时保存仍是按日薪', (tester) async {
+    final db = await _emptyDb();
+    await _pump(tester, db);
+    await _tap(tester, find.byKey(const Key('salary-mode-daily')));
+    await _enter(tester, 'daily', '300');
+    await _tap(tester, find.byKey(const Key('salary-save-button')));
+    final sp = await SharedPreferences.getInstance();
+    final cfg = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(cfg.dailyOvertimeBaseMode, DailyOvertimeBaseMode.dailyRate);
+    expect(cfg.dailyOvertimeBaseCustomCents, 0);
+    await _dispose(tester);
+  });
 }

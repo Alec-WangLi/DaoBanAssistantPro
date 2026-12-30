@@ -68,6 +68,18 @@ enum OvertimeBaseMode {
   }
 }
 
+/// 日薪制的加班基数口径（2026-12-30）。
+enum DailyOvertimeBaseMode {
+  /// 按日薪（默认，= 旧行为）：加班费与法定补差直接用 `dailyRateCents`。
+  dailyRate,
+
+  /// 自定义：按元/天另填 `dailyOvertimeBaseCustomCents`（0 时回落按日薪）。
+  custom;
+
+  static DailyOvertimeBaseMode fromName(String? s) =>
+      s == 'custom' ? custom : dailyRate;
+}
+
 /// 社保公积金缴费基数口径。
 enum SocialBaseMode {
   /// 按当月应发合计（自动）。
@@ -169,6 +181,8 @@ class SalaryConfig {
     this.dailyRateCents = 0,
     this.overtimeBaseMode = OvertimeBaseMode.basic,
     this.overtimeBaseCustomCents = 0,
+    this.dailyOvertimeBaseMode = DailyOvertimeBaseMode.dailyRate,
+    this.dailyOvertimeBaseCustomCents = 0,
     this.overtimeWorkdayPercent = 150,
     this.overtimeRestPercent = 200,
     this.overtimeHolidayPercent = 300,
@@ -244,6 +258,9 @@ class SalaryConfig {
   // ── 加班 ───────────────────────────────────────────────────────────────
   final OvertimeBaseMode overtimeBaseMode;
   final int overtimeBaseCustomCents;
+  /// 日薪制加班基数口径（默认按日薪 = 旧行为）与自定义金额（分/天）。
+  final DailyOvertimeBaseMode dailyOvertimeBaseMode;
+  final int dailyOvertimeBaseCustomCents;
 
   /// 加班倍率（百分数）：工作日延长 / 休息日 / 法定节假日。
   final int overtimeWorkdayPercent;
@@ -386,6 +403,15 @@ class SalaryConfig {
         OvertimeBaseMode.custom => overtimeBaseCustomCents,
       };
 
+  /// 日薪制的加班基数（分/天）：自定义且金额 > 0 用自定义，否则按日薪。
+  /// 只作用于日薪制的工作日超时加班、法定节假日补差与明细小时工资；
+  /// 基本日薪（出勤天数 × 日薪）仍用 [dailyRateCents]。
+  int dailyOvertimeBaseCents() =>
+      dailyOvertimeBaseMode == DailyOvertimeBaseMode.custom &&
+              dailyOvertimeBaseCustomCents > 0
+          ? dailyOvertimeBaseCustomCents
+          : dailyRateCents;
+
   /// 时薪制实际使用的时薪（分/小时）：填了 hourlyRateCents 直接用它，否则
   /// 按「加班基数」折算出小时工资（同一套 21.75 / 8 口径）。
   int effectiveHourlyCents() {
@@ -410,6 +436,8 @@ class SalaryConfig {
     int? dailyRateCents,
     OvertimeBaseMode? overtimeBaseMode,
     int? overtimeBaseCustomCents,
+    DailyOvertimeBaseMode? dailyOvertimeBaseMode,
+    int? dailyOvertimeBaseCustomCents,
     int? overtimeWorkdayPercent,
     int? overtimeRestPercent,
     int? overtimeHolidayPercent,
@@ -471,6 +499,10 @@ class SalaryConfig {
       overtimeBaseMode: overtimeBaseMode ?? this.overtimeBaseMode,
       overtimeBaseCustomCents:
           overtimeBaseCustomCents ?? this.overtimeBaseCustomCents,
+      dailyOvertimeBaseMode:
+          dailyOvertimeBaseMode ?? this.dailyOvertimeBaseMode,
+      dailyOvertimeBaseCustomCents:
+          dailyOvertimeBaseCustomCents ?? this.dailyOvertimeBaseCustomCents,
       overtimeWorkdayPercent:
           overtimeWorkdayPercent ?? this.overtimeWorkdayPercent,
       overtimeRestPercent: overtimeRestPercent ?? this.overtimeRestPercent,
@@ -557,6 +589,8 @@ class SalaryConfig {
         'dailyRateCents': dailyRateCents,
         'overtimeBaseMode': overtimeBaseMode.name,
         'overtimeBaseCustomCents': overtimeBaseCustomCents,
+        'dailyOvertimeBaseMode': dailyOvertimeBaseMode.name,
+        'dailyOvertimeBaseCustomCents': dailyOvertimeBaseCustomCents,
         'overtimeWorkdayPercent': overtimeWorkdayPercent,
         'overtimeRestPercent': overtimeRestPercent,
         'overtimeHolidayPercent': overtimeHolidayPercent,
@@ -658,12 +692,19 @@ class SalaryConfig {
           : null),
       overtimeBaseCustomCents:
           intOf('overtimeBaseCustomCents', d.overtimeBaseCustomCents),
+      // 日薪加班基数（2026-12-30）：旧 JSON 缺键 → 按日薪、自定义 0。
+      dailyOvertimeBaseMode:
+          dailyOvertimeBaseModeFrom(raw['dailyOvertimeBaseMode']),
+      dailyOvertimeBaseCustomCents: intOf(
+          'dailyOvertimeBaseCustomCents', d.dailyOvertimeBaseCustomCents,
+          max: 9999999999),
+      // 加班倍率下限 0（2026-12-30）：允许 0（= 该类加班不算钱）。
       overtimeWorkdayPercent:
-          intOf('overtimeWorkdayPercent', d.overtimeWorkdayPercent, min: 1, max: 1000),
+          intOf('overtimeWorkdayPercent', d.overtimeWorkdayPercent, min: 0, max: 1000),
       overtimeRestPercent:
-          intOf('overtimeRestPercent', d.overtimeRestPercent, min: 1, max: 1000),
+          intOf('overtimeRestPercent', d.overtimeRestPercent, min: 0, max: 1000),
       overtimeHolidayPercent:
-          intOf('overtimeHolidayPercent', d.overtimeHolidayPercent, min: 1, max: 1000),
+          intOf('overtimeHolidayPercent', d.overtimeHolidayPercent, min: 0, max: 1000),
       holidayTotalMode: boolOf('holidayTotalMode', d.holidayTotalMode),
       dailyStandardMinutes:
           intOf('dailyStandardMinutes', d.dailyStandardMinutes, min: 60, max: 1440),

@@ -278,7 +278,7 @@ otherAllowance=300
     expect(c.basicCents, 0);
     expect(c.fixedCents, 50000);
     expect(c.pensionBp, 800, reason: '非法值不改默认');
-    expect(c.overtimeWorkdayPercent, 150);
+    expect(c.overtimeWorkdayPercent, 0, reason: '倍率下限 0：rateWorkday=0 合法生效');
     expect(c.overtimeHolidayPercent, 300);
     expect(c.dailyStandardMinutes, 480);
     expect(c.monthPaidDaysCenti, 2175);
@@ -289,7 +289,9 @@ otherAllowance=300
     expect(c.otherAllowanceCents, 30000);
     expect(r.ignored, contains('basic=abc'));
     expect(r.ignored, contains('pension=abc'));
-    expect(r.ignored, contains('rateworkday=0'));
+    // 2026-12-30：倍率下限放开到 0 —— rateWorkday=0 现在是合法值（不再进 ignored）。
+    expect(r.ignored, isNot(contains('rateworkday=0')));
+    expect(c.overtimeWorkdayPercent, 0);
     expect(r.ignored, contains('rateholiday=5000'));
     expect(r.ignored, contains('monthadjust=bad'));
     expect(r.ignored, contains('mode=nope'));

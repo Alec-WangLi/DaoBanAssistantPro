@@ -911,6 +911,9 @@ class L10n {
       'Teams offset by segment — all swap shifts on the same day of the month, just to different shifts.');
 
   static String get rest => t('休息', 'Rest');
+
+  /// 「休息」按天覆盖（哨兵 -1）的内置休班简称（与内置休班「休」一致）。
+  static String get restShort => t('休', 'R');
   static String get work => t('工作', 'Work');
   static String get workday => t('上班', 'Workday');
   static String get followHoliday => t('跟随法定节假日（无班次）', 'Follow legal holidays (no shifts)');
@@ -2213,7 +2216,7 @@ class L10n {
           '综合工时制：工作日与休息日工时合并，超过月标准工时的部分按工作日倍率，法定节假日单独算。\n'
           '每班扣休息分钟：从每个上班班次的时长里先扣掉。\n'
           '时薪制：工时 × 时薪，工作日超出日标准部分按工作日倍率，休息日 / 法定按对应倍率；没填时薪时按加班基数折算。\n'
-          '日薪制：出勤天数 × 日薪，工作日超时按（日薪 ÷ 日标准工时）折小时另算，法定节假日按倍率补差。\n'
+          '日薪制：出勤天数 × 日薪，工作日超时与法定节假日补差按加班基数（默认 = 日薪）÷ 日标准工时 折算另算。\n'
           '计件制：Σ 件数 × 工序单价（按录入时的单价快照）。\n'
           '社保公积金：缴费基数（当月应发或手填，夹在上下限内）× 各比例；个税按累计预扣法（5000 元/月减除、专项附加扣除、7 级超额累进）。',
       'Monthly: basic + fixed + night allowance + overtime + other allowances − leave deduction; social insurance, housing fund, tax and other deductions come off gross.\n'
@@ -2223,7 +2226,7 @@ class L10n {
           'Comprehensive working hours: weekday and rest-day hours are pooled; hours above the monthly standard use the weekday multiplier; statutory holidays are calculated separately.\n'
           'Break per shift: deducted from each working shift before anything else.\n'
           'Hourly: hours × rate, weekday excess at the weekday multiplier, rest days and holidays at their multipliers; falls back to the overtime base when no rate is set.\n'
-          'Daily: days worked × daily rate; weekday overtime uses daily rate ÷ standard daily hours, statutory holidays add the multiplier difference.\n'
+          'Daily: days worked × daily rate; weekday overtime and the statutory-holiday top-up use the overtime base (default = daily rate) ÷ standard daily hours.\n'
           'Piecework: Σ quantity × process unit price (snapshot at entry time).\n'
           'Social insurance & housing fund: contribution base (gross or manual, clamped to min/max) × rates; income tax uses cumulative withholding (5,000/month allowance, special deductions, 7 progressive brackets).');
 
@@ -2271,6 +2274,14 @@ class L10n {
   static String get salaryOvertimeBaseCustom => t('自定义', 'Custom');
   static String get salaryOvertimeBaseCustomLabel =>
       t('自定义基数', 'Custom base');
+  // 日薪加班基数（2026-12-30）：默认按日薪（= 旧行为），可自定义元/天。
+  static String get salaryDailyOtBaseByDaily => t('按日薪', 'Daily rate');
+  static String get salaryDailyOtBaseCustom => t('自定义', 'Custom');
+  static String get salaryDailyOtBaseCustomLabel =>
+      t('加班基数（元/天）', 'Overtime base (CNY/day)');
+  static String get salaryDailyOtBaseHint => t(
+      '加班费与法定节假日补差按加班基数算；默认按日薪，另有加班基数时选「自定义」。',
+      'Overtime and statutory-holiday top-up use the overtime base; default is the daily rate — pick Custom when the company uses another base.');
   static String get salaryOvertimeRatesLabel => t('加班倍率', 'Multipliers');
   static String get salaryRateWeekday => t('工作日 %', 'Weekday %');
   static String get salaryRateRest => t('休息日 %', 'Rest day %');
@@ -2350,8 +2361,8 @@ class L10n {
   static String get salaryGroupDailyRate => t('日薪', 'Daily rate');
   static String get salaryDailyRateLabel => t('日薪（元/天）', 'Daily rate (CNY/day)');
   static String get salaryDailyRateHint => t(
-      '加班时薪按 日薪 ÷ 日标准工时 折算。',
-      'Overtime uses daily rate ÷ standard hours per day.');
+      '加班时薪按 加班基数 ÷ 日标准工时 折算（默认加班基数 = 日薪）。',
+      'Overtime uses the overtime base ÷ standard hours per day (default base = daily rate).');
   static String get salaryGroupPiece => t('工序表', 'Processes');
   static String get salaryGroupOther => t('其他加项 / 扣项', 'Other additions / deductions');
   static String get salarySaveFailed => t('保存失败，请重试', 'Could not save — try again');
@@ -3109,7 +3120,7 @@ class L10n {
 - night 是「每班金额」，不是当月合计：必须用当月夜班津贴合计 ÷ 当月夜班班数换算；如果我没给当月夜班班数，不要输出 night，并写明需要我补充夜班班数。
 - comprehensive（综合工时制）：只有我明确说了是综合工时，或你能用加班费验算出来时才写 true；不能确定就不要写（不要写 false）。
 - monthStandardMode / monthStandardHours：只有 comprehensive=true 且知道公司口径时才写；综合工时按月标准常见「当月法定工作日 × 日标准工时」（monthStandardMode=statutoryWorkdays）或固定小时数（monthStandardMode=fixed 加 monthStandardHours）。
-- overtimeBaseMode 与 overtimeBaseCustom：用「工资条加班费 ÷ 加班小时数 ÷ 倍率」与候选基数换算出的小时工资对比，能对上才写；没有加班小时数或对不上就不要写，并把疑问写进说明。
+- overtimeBaseMode 与 overtimeBaseCustom：用「工资条加班费 ÷ 加班小时数 ÷ 倍率」与候选基数换算出的小时工资对比，能对上才写；没有加班小时数或对不上就不要写，并把疑问写进说明（overtimeBaseMode / overtimeBaseCustom 仅月薪制生效；日薪制的加班基数在设置页手填，不在这里输出。）
 - taxSpecial（专项附加扣除）：只能来自个税 App 的专项附加扣除；绝不能把工资条上的「个人所得税」税额当成专项附加扣除；我没提供个税 App 专项附加信息就不要输出这一行（不要写 0）。
 - breakMinutes（每班扣休息分钟）：不确定就不要写。
 - 奖金按是否固定分流：每月固定 → bonus=金额（默认月度奖金）；当月浮动 / 绩效 / 一次性 → monthlyBonus=YYYY-MM:金额（只覆盖该月，不改默认 bonus）；补发 / 补扣仍用 monthAdjust。
@@ -3168,7 +3179,7 @@ Be especially careful with these fields (omit the line if unsure):
 - night is the amount per night shift, not the monthly total: derive it as total night allowance in the month / number of night shifts; if I did not give the number of night shifts, omit night and say you need it.
 - comprehensive: write true only if I said the company uses comprehensive working hours or you can prove it from the overtime pay; if unsure omit the line (do not write false).
 - monthStandardMode / monthStandardHours: write only when comprehensive=true and the company rule is known; comprehensive monthly standard is often statutory workdays x daily hours (monthStandardMode=statutoryWorkdays) or a fixed number of hours (monthStandardMode=fixed plus monthStandardHours).
-- overtimeBaseMode and overtimeBaseCustom: compare payslip overtime / overtime hours / multiplier with the hourly rate from each candidate base; write only if it matches, otherwise omit and mention the doubt in the notes.
+- overtimeBaseMode and overtimeBaseCustom: compare payslip overtime / overtime hours / multiplier with the hourly rate from each candidate base; write only if it matches, otherwise omit and mention the doubt in the notes. (overtimeBaseMode / overtimeBaseCustom apply to monthly pay only; the daily overtime base is entered in Settings and is not output here.)
 - taxSpecial (special additional deductions): comes only from the tax app; never put the income-tax amount from the payslip into taxSpecial; if I did not provide tax-app special deductions, omit this line (do not write 0).
 - breakMinutes: omit if unsure.
 - Bonus routing: fixed every month -> bonus=amount (default monthly bonus); month-specific variable / performance / one-off -> monthlyBonus=YYYY-MM:amount (overrides that month only and leaves bonus unchanged); back pay / deduction still uses monthAdjust.

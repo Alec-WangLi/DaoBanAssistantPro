@@ -2,7 +2,7 @@
 //
 // 工资配置模型：默认值、copyWith、JSON 往返、容错解析（脏值 / 缺字段 / 越界）、
 // 小时工资折算与「是否填过」判据。
-import 'dart:convert' show jsonEncode;
+import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiftassistantpro/domain/salary_config.dart';
@@ -166,7 +166,7 @@ void main() {
     expect(dirty.nightMode, NightAllowanceMode.perShift);
     expect(dirty.overtimeBaseMode, OvertimeBaseMode.basic);
     expect(dirty.socialBaseMode, SocialBaseMode.gross);
-    expect(dirty.overtimeWorkdayPercent, 1);
+    expect(dirty.overtimeWorkdayPercent, 0, reason: '倍率下限 0');
     expect(dirty.overtimeRestPercent, 1000);
     expect(dirty.dailyStandardMinutes, 60);
     expect(dirty.monthPaidDaysCenti, 3100);
@@ -773,5 +773,86 @@ void main() {
       expect(c.taxMode, SalaryIncomeTaxMode.labor);
       expect(c.yearEndTaxMode, YearEndBonusTaxMode.separate);
     });
+  });
+
+  // ── 2026-12-30：加班倍率可为 0；日薪独立加班基数 ──────────────────────────
+  test('加班倍率下限 0：0 读回仍是 0，负值夹到 0，上限仍 1000', () {
+    final zero = SalaryConfig.fromJson(<String, Object?>{
+      'overtimeWorkdayPercent': 0,
+      'overtimeRestPercent': 0,
+      'overtimeHolidayPercent': 0,
+    });
+    expect(zero.overtimeWorkdayPercent, 0);
+    expect(zero.overtimeRestPercent, 0);
+    expect(zero.overtimeHolidayPercent, 0);
+    final round = SalaryConfig.fromJson(jsonDecode(
+        jsonEncode(zero.toJson())) as Map<String, Object?>);
+    expect(round.overtimeWorkdayPercent, 0, reason: '保存后读回仍是 0，不是 1');
+    expect(round, zero);
+
+    final neg = SalaryConfig.fromJson(<String, Object?>{
+      'overtimeWorkdayPercent': -5,
+      'overtimeRestPercent': 1001,
+    });
+    expect(neg.overtimeWorkdayPercent, 0);
+    expect(neg.overtimeRestPercent, 1000);
+  });
+
+  test('日薪加班基数：默认按日薪；自定义模式与金额往返；枚举容错', () {
+    const d = SalaryConfig();
+    expect(d.dailyOvertimeBaseMode, DailyOvertimeBaseMode.dailyRate);
+    expect(d.dailyOvertimeBaseCustomCents, 0);
+    expect(
+        const SalaryConfig(dailyRateCents: 30000).dailyOvertimeBaseCents(),
+        30000,
+        reason: '默认按日薪 = 旧行为');
+    expect(
+        const SalaryConfig(
+                dailyRateCents: 30000,
+                dailyOvertimeBaseMode: DailyOvertimeBaseMode.custom,
+                dailyOvertimeBaseCustomCents: 20000)
+            .dailyOvertimeBaseCents(),
+        20000);
+    expect(
+        const SalaryConfig(
+                dailyRateCents: 30000,
+                dailyOvertimeBaseMode: DailyOvertimeBaseMode.custom)
+            .dailyOvertimeBaseCents(),
+        30000,
+        reason: '自定义金额为 0 时回落日薪');
+
+    final c = d.copyWith(
+      dailyRateCents: 30000,
+      dailyOvertimeBaseMode: DailyOvertimeBaseMode.custom,
+      dailyOvertimeBaseCustomCents: 20000,
+    );
+    expect(c.dailyOvertimeBaseCustomCents, 20000);
+    final back = SalaryConfig.fromJson(
+        jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>);
+    expect(back, c);
+    expect(back.dailyOvertimeBaseMode, DailyOvertimeBaseMode.custom);
+    expect(back.dailyOvertimeBaseCustomCents, 20000);
+
+    // 缺字段（旧配置）→ 按日薪、自定义 0。
+    final legacy = SalaryConfig.fromJson(<String, Object?>{
+      'mode': 'daily',
+      'dailyRateCents': 30000,
+    });
+    expect(legacy.dailyOvertimeBaseMode, DailyOvertimeBaseMode.dailyRate);
+    expect(legacy.dailyOvertimeBaseCustomCents, 0);
+    expect(legacy, const SalaryConfig(mode: SalaryPayMode.daily,
+        dailyRateCents: 30000));
+
+    // 脏值：未知枚举回落按日薪，负金额夹到 0。
+    final dirty = SalaryConfig.fromJson(<String, Object?>{
+      'dailyOvertimeBaseMode': 'bogus',
+      'dailyOvertimeBaseCustomCents': -100,
+    });
+    expect(dirty.dailyOvertimeBaseMode, DailyOvertimeBaseMode.dailyRate);
+    expect(dirty.dailyOvertimeBaseCustomCents, 0);
+    expect(DailyOvertimeBaseMode.fromName('custom'),
+        DailyOvertimeBaseMode.custom);
+    expect(DailyOvertimeBaseMode.fromName('x'),
+        DailyOvertimeBaseMode.dailyRate);
   });
 }

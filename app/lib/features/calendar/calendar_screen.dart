@@ -26,6 +26,7 @@ import '../../core/widgets/hit_target.dart';
 import '../../core/widgets/seasonal_ornament.dart';
 import '../../data/app_repository.dart';
 import '../../domain/day_extra.dart';
+import '../../domain/day_leave_display.dart';
 import '../../domain/day_summary.dart';
 import '../../domain/lunar_info.dart';
 import '../../domain/piece_work.dart';
@@ -1624,11 +1625,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       // 只该把班次还回轮转表；v0.13.20 最初实现时连带清掉备注，用户指出不该清。
       // 要删备注走弹层里「只改备注 → 清空 → 保存备注」那条路。
     } else {
+      // 无休班方案的「休息」选项（2026-12-30）：写 -1 哨兵，`shiftOn` 返回内置休班。
+      final isRestChoice = choice.intent == ShiftOverrideIntent.rest;
+      final classId = isRestChoice ? kRestOverrideClassId : choice.shift!.id!;
       if (explicitLane && targetScheduleId != null) {
         await repo.setDayOverridesForSchedule(targetScheduleId, days,
-            classId: choice.shift!.id!);
+            classId: classId);
       } else {
-        await repo.setDayOverrides(days, classId: choice.shift!.id!);
+        await repo.setDayOverrides(days, classId: classId);
       }
       // **只在用户动过备注框时写**：多天区间里各天的备注可能不同，弹层里预填的是
       // 空值，照「空即删除」写库会把那些天的备注一起抹掉。
@@ -1648,7 +1652,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       context,
       choice.restore
           ? L10n.restoredRotation(days.length)
-          : L10n.adjustedDays(days.length, choice.shift!.name),
+          : L10n.adjustedDays(
+              days.length,
+              choice.intent == ShiftOverrideIntent.rest
+                  ? L10n.rest
+                  : choice.shift!.name),
     );
   }
 
@@ -2205,6 +2213,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           // 液态档才有：这一格的内容听那个「挤压场中心」自己变。
           // 标准档传 null ⇒ **一个 LensWarpScope 都不挂**，那棵树与今天逐字节相同。
           extra: view.cellExtra,
+          entryExtras: view.entryExtras,
           hasNote: view.hasNoteMarker,
           warpCenter: liquidGlassActive.value ? cellCenter : null));
     }
@@ -2245,7 +2254,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   Widget _dayCell(BuildContext context, DateTime date, List<DayShift> entries,
       LunarInfo lunar, double cellW, double cellH, bool isToday, bool solid,
       bool inRange,
-      {DayExtra? extra, bool hasNote = false, Offset? warpCenter}) {
+      {DayExtra? extra,
+      List<DayExtra?> entryExtras = const [],
+      bool hasNote = false,
+      Offset? warpCenter}) {
+    DayExtra? extraAt(int i) => i < entryExtras.length ? entryExtras[i] : null;
+    bool replacedAt(int i) => isFullDayLeave(entries[i].shift, extraAt(i));
+    // 所有**带请假**的轨都整天替换了（没有请假轨时为 false，不能空真）：
+    // 同一天晚上加班的「加」标记要保留（B1）。
+    final leaveLaneIdx = <int>[
+      for (var i = 0; i < entries.length; i++)
+        if ((extraAt(i)?.leaveMinutes ?? 0) > 0) i,
+    ];
+    final bool allLeaveReplaced =
+        leaveLaneIdx.isNotEmpty && leaveLaneIdx.every(replacedAt);
     final lunarColor = lunar.isLegalHoliday
         ? AppTokens.holiday
         : AppTokens.inkMuted(context);
@@ -2253,7 +2275,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     final primary = Theme.of(context).colorScheme.primary;
     final bool multi = entries.length > 1;
     final DayShift? firstEntry = entries.isEmpty ? null : entries.first;
-    final ShiftClass? shift = multi ? null : firstEntry?.shift;
+    // 整天请假替换（B1，2026-12-30）：显示层把这一轨换成「假」类胶囊，
+    // 数据层 shiftOn 不变（工资 / 统计 / 闹钟读数据层）。
+    final ShiftClass? shift = multi
+        ? null
+        : (firstEntry == null
+            ? null
+            : displayShiftOf(firstEntry.shift, extraAt(0)));
     final bool adjusted = multi
         ? entries.any((e) => e.adjusted)
         : (firstEntry?.adjusted ?? false);
@@ -2321,11 +2349,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               if (extra != null && extra.leaveMinutes > 0)
                 TextSpan(
                   // 有类型时显示类型首字（年 / 事 / 病 / 调 / 其），没类型仍是「假」。
+                  // 整天请假替换后农历行保留这个前缀（与胶囊重复，但既有的
+                  // 「每格都显『年』」回归用例依赖它；见 docs/decisions/schedule.md）。
                   text: '${L10n.leaveKindShort(extra.leaveKind)} ',
                   style: lunarStyle
                       .copyWith(color: primary, fontWeight: FontWeight.w700),
                 )
               else if (extra != null && extra.overtimeMinutes > 0)
+                TextSpan(
+                  text: '${L10n.cellOvertimeTag} ',
+                  style: lunarStyle
+                      .copyWith(color: primary, fontWeight: FontWeight.w700),
+                ),
+              // 整天请假替换后，同一天晚上的加班「加」标记也要保留（B1）。
+              if (extra != null &&
+                  extra.leaveMinutes > 0 &&
+                  extra.overtimeMinutes > 0 &&
+                  allLeaveReplaced)
                 TextSpan(
                   text: '${L10n.cellOvertimeTag} ',
                   style: lunarStyle
@@ -2345,7 +2385,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
 
     final children = <Widget>[dateLine];
     if (multi) {
-      final onDuty = entries.where((e) => !e.shift.isRest).toList();
+      // 整天请假替换后的展示类（isRest: true）参与过滤：替换成「假」的那一轨
+      // 与原休班一样不进 onDuty，不再被当成出勤轨挤掉真正的休班轨。
+      final onDuty = <DayShift>[
+        for (var i = 0; i < entries.length; i++)
+          if (!displayShiftOf(entries[i].shift, extraAt(i)).isRest) entries[i],
+      ];
       final visible = onDuty.isEmpty ? <DayShift>[entries.first] : onDuty;
       children.add(const SizedBox(height: AppTokens.gapHair));
       children.add(Padding(
@@ -2363,11 +2408,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       if (i > 0) const SizedBox(width: AppTokens.gapHair),
                       _shiftChip(
                         context,
-                        visible[i].shift,
+                        displayShiftOf(visible[i].shift,
+                            extraAt(entries.indexOf(visible[i]))),
                         s,
                         solid,
                         ValueKey('day-chip-${date.day}-${visible[i].slot}'),
-                        colorOverride: Color(visible[i].displayColor),
+                        colorOverride: _displayColor(
+                            visible[i].displayColor,
+                            visible[i].shift,
+                            extraAt(entries.indexOf(visible[i]))),
                         compact: true,
                       ),
                     ],
@@ -2378,7 +2427,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  visible.map((e) => e.shift.shortLabel).join('/'),
+                  visible
+                      .map((e) => displayShiftOf(e.shift,
+                              extraAt(entries.indexOf(e))).shortLabel)
+                      .join('/'),
                   maxLines: 1,
                   style: AppTokens.scaled(AppTokens.microStrong, s).copyWith(
                     color: AppTokens.inkFor(
@@ -2410,7 +2462,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                       ValueKey('day-chip-${date.day}'),
                       colorOverride: firstEntry == null
                           ? null
-                          : Color(firstEntry.displayColor)),
+                          : _displayColor(firstEntry.displayColor,
+                              firstEntry.shift, extraAt(0))),
                   // 右上角那个点 = 这天被单独调过班（`day-adjusted-N`）。
                   //
                   // **左上角那个「有闹钟」的点 v0.11.20 又去掉了**：用户装上
@@ -2552,6 +2605,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
   /// 底色走 [AnimatedContainer]，选中/取消时渐变过去而不是硬切；文字色是跳变的
   /// —— 两个候选（`inkFor` 与 `onSolid`）各自在对应底色上可读，中间态可接受，
   /// 而 Color.lerp 两个可读色反而会穿过不可读区。
+  /// 显示层颜色：整天请假替换成 [AppTokens.chartLeave]，否则原色。
+  /// UI 层直接取令牌（domain 的 `displayColorOf` 只给快照这类 int 场景）。
+  Color _displayColor(int base, ShiftClass shift, DayExtra? extra) =>
+      isFullDayLeave(shift, extra) ? AppTokens.chartLeave : Color(base);
+
   Widget _shiftChip(BuildContext context, ShiftClass shift, double s,
       bool solid, Key key,
       {Color? colorOverride, bool compact = false}) {
@@ -2882,7 +2940,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       required Color muted}) {
     final suffix = isFirst ? '' : '-${entry.slot}';
     final canAdjust = entry.schedule.classes.isNotEmpty;
-    final shift = entry.shift;
+    // 整天请假替换（B1）：显示层把这一轨换成假别名，数据层不变。
+    final fullDayLeave = isFullDayLeave(entry.shift, extra);
+    final shift = displayShiftOf(entry.shift, extra);
+    final displayColor = _displayColor(entry.displayColor, entry.shift, extra);
     return GlassPressable(
       key: isFirst
           ? const Key('info-card-shift-entry')
@@ -2900,7 +2961,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
               width: 12,
               height: 12,
               decoration: BoxDecoration(
-                  color: Color(entry.displayColor), shape: BoxShape.circle),
+                  color: displayColor, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -2926,21 +2987,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                         TextSpan(
                           text: shift.name,
                           style: AppTokens.titleStrong.copyWith(
-                            color: AppTokens.inkFor(Color(entry.displayColor),
+                            color: AppTokens.inkFor(displayColor,
                                 Theme.of(context).colorScheme.surface),
                           ),
                         ),
-                        if (shift.startMinute != null &&
+                        if (!fullDayLeave &&
+                            shift.startMinute != null &&
                             shift.endMinute != null)
                           TextSpan(
                             text: '  ${_timeRange(shift)}',
                             style: AppTokens.rowPrimary,
                           ),
-                        TextSpan(
-                          text: '   ${alarmNote(shift)}',
-                          style:
-                              AppTokens.rowSecondary.copyWith(color: muted),
-                        ),
+                        if (!fullDayLeave)
+                          TextSpan(
+                            text: '   ${alarmNote(shift)}',
+                            style:
+                                AppTokens.rowSecondary.copyWith(color: muted),
+                          ),
                         if (extra != null && extra.leaveMinutes > 0)
                           TextSpan(
                             text:
@@ -3016,7 +3079,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     // 别退回「给空白表合成一个班次」那一版（v0.9.15 试过）：那是拿显示去迁就判据。
     // 「有没有班表在管」是**另一件事**，由 `view.hasSchedule` 回答（只有
     // 「整月没有任何班表」时才写「这段时间没有排班」）。
-    final shift = entries.isEmpty ? null : entries.first.shift;
+    final shift = entries.isEmpty
+        ? null
+        : displayShiftOf(
+            entries.first.shift,
+            view.entryExtras.isEmpty ? null : view.entryExtras.first);
     final fallbackExtra = view.fallbackExtra;
     final isToday = _selected == dateOnly(appNow());
     final muted = AppTokens.inkMuted(context);
@@ -3024,7 +3091,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
     // 与下面的 `accent`（跟着当天第一条班次色走）不是一回事。
     final primary = Theme.of(context).colorScheme.primary;
     final accent = entries.isNotEmpty
-        ? Color(entries.first.displayColor)
+        ? _displayColor(entries.first.displayColor, entries.first.shift,
+            view.entryExtras.isEmpty ? null : view.entryExtras.first)
         : primary;
 
     // 短屏（手机横屏 / 小窗）走单行紧凑版：360×360 这类窗口里网格才是主角，
@@ -3137,7 +3205,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                             width: 12,
                             height: 12,
                             decoration: BoxDecoration(
-                                color: Color(entries.first.displayColor),
+                                color: _displayColor(
+                                    entries.first.displayColor,
+                                    entries.first.shift,
+                                    view.entryExtras.isEmpty
+                                        ? null
+                                        : view.entryExtras.first),
                                 shape: BoxShape.circle),
                           ),
                         ),
@@ -3241,7 +3314,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                                 width: 10,
                                 height: 10,
                                 decoration: BoxDecoration(
-                                    color: Color(entries[ei].displayColor),
+                                    color: _displayColor(
+                                        entries[ei].displayColor,
+                                        entries[ei].shift,
+                                        ei < view.entryExtras.length
+                                            ? view.entryExtras[ei]
+                                            : null),
                                     shape: BoxShape.circle),
                               ),
                             ),
@@ -3255,8 +3333,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
                                     child: Text(
-                                      '${entries[ei].sourceLabel} · ${entries[ei].shift.name}'
-                                      '${entries[ei].shift.startMinute != null && entries[ei].shift.endMinute != null ? '  ${_timeRange(entries[ei].shift)}' : ''}',
+                                      '${entries[ei].sourceLabel} · ${displayShiftOf(entries[ei].shift, ei < view.entryExtras.length ? view.entryExtras[ei] : null).name}'
+                                      '${entries[ei].shift.startMinute != null && entries[ei].shift.endMinute != null && !isFullDayLeave(entries[ei].shift, ei < view.entryExtras.length ? view.entryExtras[ei] : null) ? '  ${_timeRange(entries[ei].shift)}' : ''}',
                                       maxLines: 1,
                                       style: AppTokens.rowSecondary,
                                     ),

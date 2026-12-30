@@ -239,4 +239,66 @@ void main() {
     expect(saved.overtimeBaseCustomCents, 2500);
     await disposeSalary(tester);
   });
+
+  // ── 2026-12-30：模板布局 日薪加班基数 + 倍率 0 ──────────────────────────
+
+  testWidgets('模板布局 日薪：核心区默认按日薪；选自定义填金额保存落盘，基本日薪不变',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(templateConfig('standard').toJson()),
+    });
+    final db = await emptyDb();
+    await pumpSettings(tester, db);
+
+    await tapSalary(tester, find.byKey(const Key('salary-mode-daily')));
+    expect(find.byKey(const Key('salary-field-daily')), findsOneWidget);
+    expect(find.byKey(const Key('salary-daily-ot-base-daily')),
+        findsOneWidget);
+    expect(find.byKey(const Key('salary-field-dailyOtBase')), findsNothing);
+    await enterSalary(tester, const Key('salary-field-daily'), '300');
+    await tapSalary(tester, find.byKey(const Key('salary-daily-ot-base-custom')));
+    expect(find.byKey(const Key('salary-field-dailyOtBase')), findsOneWidget);
+    await enterSalary(tester, const Key('salary-field-dailyOtBase'), '200');
+    // 倍率填 0 保存后读回 0。
+    await enterSalary(tester, const Key('salary-field-rateWd'), '0');
+    await tapSalary(tester, find.byKey(const Key('salary-save-button')));
+
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.mode, SalaryPayMode.daily);
+    expect(saved.dailyRateCents, 30000);
+    expect(saved.dailyOvertimeBaseMode, DailyOvertimeBaseMode.custom);
+    expect(saved.dailyOvertimeBaseCustomCents, 20000);
+    expect(saved.overtimeWorkdayPercent, 0);
+    await disposeSalary(tester);
+  });
+
+  testWidgets('模板布局：日薪自定义基数在月薪下隐藏，非法输入不拦保存并回退旧值',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kSupporterUnlockedKey: true,
+      kSalaryEnabledKey: true,
+      kSalaryConfigKey: jsonEncode(templateConfig('standard')
+          .copyWith(
+              dailyOvertimeBaseMode: DailyOvertimeBaseMode.custom,
+              dailyOvertimeBaseCustomCents: 20000)
+          .toJson()),
+    });
+    final db = await emptyDb();
+    await pumpSettings(tester, db);
+    await tapSalary(tester, find.byKey(const Key('salary-mode-daily')));
+    await enterSalary(tester, const Key('salary-field-dailyOtBase'), 'abc');
+    // 保持自定义模式（输入框可见）切到月薪 → 字段隐藏，保存时跳过校验。
+    await tapSalary(tester, find.byKey(const Key('salary-mode-monthly')));
+    await tapSalary(tester, find.byKey(const Key('salary-save-button')));
+    expect(find.byType(SalarySettingsScreen), findsNothing,
+        reason: '日薪隐藏字段不参与校验，保存应成功');
+    final sp = await SharedPreferences.getInstance();
+    final saved = parseSalaryConfig(sp.getString(kSalaryConfigKey));
+    expect(saved.dailyOvertimeBaseCustomCents, 20000, reason: '隐藏字段回退旧值');
+    expect(saved.mode, SalaryPayMode.monthly);
+    await disposeSalary(tester);
+  });
 }

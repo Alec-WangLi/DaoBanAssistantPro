@@ -6,6 +6,45 @@
 part of 'salary_settings_form.dart';
 
 extension _SalaryTemplateItemSections on _SalarySettingsFormState {
+  /// 日薪制的加班基数选择（2026-12-30）：按日薪（默认）/ 自定义（元/天）。
+  /// 模板布局的加班分组与旧表单日薪分支共用。
+  List<Widget> _dailyOtBaseWidgets() {
+    final primary = Theme.of(context).colorScheme.primary;
+    return [
+      _chipLabel(L10n.salaryOvertimeBaseLabel),
+      Wrap(
+        spacing: AppTokens.spaceSm,
+        runSpacing: AppTokens.spaceSm,
+        children: [
+          for (final (v, label, keyName) in [
+            (
+              DailyOvertimeBaseMode.dailyRate,
+              L10n.salaryDailyOtBaseByDaily,
+              'salary-daily-ot-base-daily'
+            ),
+            (
+              DailyOvertimeBaseMode.custom,
+              L10n.salaryDailyOtBaseCustom,
+              'salary-daily-ot-base-custom'
+            ),
+          ])
+            GlassChoiceChip(
+              key: Key(keyName),
+              label: label,
+              color: primary,
+              selected: _cfg.dailyOvertimeBaseMode == v,
+              onTap: () => _setState(
+                  () => _cfg = _cfg.copyWith(dailyOvertimeBaseMode: v)),
+            ),
+        ],
+      ),
+      if (_cfg.dailyOvertimeBaseMode == DailyOvertimeBaseMode.custom)
+        _yuanField('dailyOtBase', L10n.salaryDailyOtBaseCustomLabel),
+      Text(L10n.salaryDailyOtBaseHint,
+          style: AppTokens.microText.copyWith(color: AppTokens.inkMuted(context))),
+    ];
+  }
+
   // ── 自定义加 / 减项 ────────────────────────────────────────────────────────
 
   Widget _customItemsGroup({required bool add}) {

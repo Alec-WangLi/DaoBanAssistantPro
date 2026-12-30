@@ -264,7 +264,8 @@ SalaryAiImportResult parseSalaryAiReply(
       case 'raterest':
       case 'rateholiday':
         final v = _parseNum(raw);
-        if (v == null || v < 1 || v > 1000) {
+        // 2026-12-30：倍率下限 1 → 0（与配置读取 / 表单一致）。
+        if (v == null || v < 0 || v > 1000) {
           ignored.add('$key=$display');
           continue;
         }

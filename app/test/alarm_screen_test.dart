@@ -25,6 +25,7 @@ import 'package:shiftassistantpro/core/widgets/glass_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_delete_button.dart';
 import 'package:shiftassistantpro/core/widgets/glass_switch.dart';
 import 'package:shiftassistantpro/data/app_repository.dart';
+import 'package:shiftassistantpro/domain/day_extra.dart';
 import 'package:shiftassistantpro/domain/schedule_chain.dart';
 import 'package:shiftassistantpro/domain/shift_rotation.dart';
 import 'package:shiftassistantpro/features/alarm/alarm_screen.dart';
@@ -673,6 +674,29 @@ void main() {
     // 空态的指路语也得跟着入口走：按钮条没了，「点下方」就是一句错话。
     expect(find.text(L10n.noCustomAlarmsCorner), findsOneWidget);
     expect(find.text(L10n.noCustomAlarms), findsNothing);
+
+    await _dispose(tester);
+  });
+
+  // B1（2026-12-30）：整天请假的那一轨不出现在「未来 30 天」列表里（原班次行
+  // 不再显示，与 planShiftAlarms 的整天请假抑制同一判据）。
+  testWidgets('整天请假：那一轨的未来 30 天行不再显示', (tester) async {
+    final db = await _pumpAlarmScreen(
+      tester,
+      name: '白班',
+      startMinute: 8 * 60,
+      endMinute: 20 * 60,
+      alarms: const [ShiftAlarm(minute: 7 * 60)],
+    );
+    final date = dateOnly(kAnchor).add(const Duration(days: 2));
+    expect(_dayRow(date), findsOneWidget);
+
+    final repo = AppRepository(db);
+    final sid = await repo.currentScheduleId() ?? 0;
+    await repo.setDayExtra(dayNumber(date), DayExtraKind.leave, 720,
+        scheduleId: sid);
+    await _settle(tester);
+    expect(_dayRow(date), findsNothing);
 
     await _dispose(tester);
   });

@@ -17,6 +17,7 @@ library;
 
 import '../../core/l10n.dart';
 import '../../domain/day_extra.dart';
+import '../../domain/day_leave_display.dart';
 import '../../domain/day_summary.dart';
 import '../../domain/lunar_info.dart';
 import '../../domain/salary_config.dart';
@@ -162,6 +163,15 @@ Map<String, Object?> buildWidgetSnapshot({
     // 「这一天有没有班表在管」是另一件事，见顶层 `hasSchedule`。
     // 当天生效的全部轨（主排班 slot 0、叠加 slot 1..3、手动临时 slot 4）。
     final lanes = chain?.shiftsOn(date) ?? const <DayShift>[];
+    // B1（2026-12-30）：整天请假的轨在快照里显示成假别名（与 App 日历同一判据）。
+    DayExtra? laneExtra(DayShift l) =>
+        l.isManual || l.scheduleId == null
+            ? null
+            : dayExtras[dayNumber(date)]?[l.scheduleId];
+    ShiftClass displayShift(DayShift l) =>
+        displayShiftOf(l.shift, laneExtra(l));
+    int displayColor(DayShift l) =>
+        displayColorOf(l.displayColor, l.shift, laneExtra(l));
     // 主班次：主排班轨优先（shiftsOn 恒把它排在最前）；主排班当天无班
     // （空白表 / 无）时回退第一条轨；手动临时班次只在当天没有别的轨时才顶上。
     final mainLane = _mainLaneOf(lanes);
@@ -180,7 +190,7 @@ Map<String, Object?> buildWidgetSnapshot({
     int? workStartMs;
     int? workEndMs;
     for (final lane in lanes) {
-      final s = lane.shift;
+      final s = displayShift(lane);
       if (s.startMinute == null || s.endMinute == null) continue;
       final start = dayStart.add(Duration(minutes: s.startMinute!));
       var end = dayStart.add(Duration(minutes: s.endMinute!));
@@ -226,29 +236,33 @@ Map<String, Object?> buildWidgetSnapshot({
       'weekday': L10n.weekday(date.weekday - 1),
       'dateShort': L10n.monthDay(date),
       'hasShift': lanes.isNotEmpty,
-      'isRest': lanes.isEmpty || lanes.every((e) => e.shift.isRest),
-      'shiftName': lanes.map((e) => e.shift.name).join(' / '),
-      'shiftAbbr': lanes.map((e) => e.shift.shortLabel).join(' / '),
+      'isRest': lanes.isEmpty ||
+          lanes.every((e) => displayShift(e).isRest),
+      'shiftName': lanes.map((e) => displayShift(e).name).join(' / '),
+      'shiftAbbr': lanes.map((e) => displayShift(e).shortLabel).join(' / '),
       // 主排班恒在首位、主班次也优先取主排班（无则回退第一条），所以旧 color
       // 取的就是主班次的展示色，不需要另加 mainColor。
-      'color': lanes.isEmpty ? 0 : lanes.first.displayColor,
+      'color': lanes.isEmpty ? 0 : displayColor(lanes.first),
       'timeRange': timeRange,
       // ── 桌面小组件整改 · 批次 1：主班次化（可选字段，只增不改）──
       // 旧 shiftName / shiftAbbr / timeRange / shiftNote / isRest 保留多轨 join
       // 语义（旧渲染器与旧快照回退依赖它们）；以下 main* 只描述主班次，下游
       // 渲染器改读它们后，附加排班不会再拼进周条 / 今日卡标题。
-      'mainShiftName': mainShift?.name ?? '',
-      'mainShiftAbbr': mainShift?.shortLabel ?? '',
+      'mainShiftName': mainShift == null ? '' : displayShift(mainLane!).name,
+      'mainShiftAbbr':
+          mainShift == null ? '' : displayShift(mainLane!).shortLabel,
       // 单一主班次时与旧 shiftNote 完全一致；多轨且主班次是休班时给 null ——
       // 否则卡片上会出现「休息日 · 不响闹钟」+「另 N 班」的自相矛盾。
       'mainShiftNote': mainShift == null
           ? null
-          : (extraLaneCount > 0 && mainShift.isRest)
+          : (isFullDayLeave(mainShift, laneExtra(mainLane!)) ||
+                  (extraLaneCount > 0 && displayShift(mainLane).isRest))
               ? null
-              : alarmNote(mainShift),
-      'mainTimeRange':
-          mainLane == null ? null : _laneTimeRange(mainLane),
-      'mainIsRest': mainShift?.isRest ?? true,
+              : alarmNote(displayShift(mainLane)),
+      'mainTimeRange': mainLane == null || displayShift(mainLane).isRest
+          ? null
+          : _laneTimeRange(mainLane),
+      'mainIsRest': mainShift == null || displayShift(mainLane!).isRest,
       'extraLaneCount': extraLaneCount,
       'extraLabel': extraLaneCount == 0
           ? null
@@ -267,9 +281,7 @@ Map<String, Object?> buildWidgetSnapshot({
       // **挂在每条 day 上**（而不是 todayCard 里）：todayCard 只要跨天就整块留空，
       // 而小组件跨天刷新时**只重渲染旧快照、不跑 Dart** —— 挂那边等于每天过零点
       // 它消失、直到用户打开一次 App。
-      'shiftNote': lanes.isEmpty
-          ? null
-          : lanes.map((e) => alarmNote(e.shift)).join(' / '),
+      'shiftNote': _lanesShiftNote(lanes, laneExtra),
       // v0.15.13：用户自己写的当天备注（调班备注 / 请假加班备注），与日历底栏
       // 信息卡同源同格式。挂每条 day 上（与 shiftNote 同理），跨天对表右移后跟着
       // 那一天走。没有备注的日子为 null（原生据此设 GONE，不占位）。
@@ -474,6 +486,17 @@ String? _laneTimeRange(DayShift lane) {
     formatClock(s.endMinute!),
     s.endsNextDay,
   );
+}
+
+String? _lanesShiftNote(
+    List<DayShift> lanes, DayExtra? Function(DayShift) laneExtra) {
+  if (lanes.isEmpty) return null;
+  final notes = <String>[
+    for (final e in lanes)
+      if (!isFullDayLeave(e.shift, laneExtra(e)))
+        alarmNote(displayShiftOf(e.shift, laneExtra(e))),
+  ];
+  return notes.isEmpty ? null : notes.join(' / ');
 }
 
 /// 桌面今日卡的「本月统计」：**只计主班次**，每天至多计一次。
