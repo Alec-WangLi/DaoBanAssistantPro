@@ -470,13 +470,28 @@ void main() {
       return (s, true, wFix + wTight * s);
     }
 
-    double monthScale(double raw, double cw, double ch) {
+    // 月历单格 plan：宽度只约束 s，降档只看高度；返回 (s, hideLunar, 渲染高)。
+    final mcCompactBelow = c('MONTH_COMPACT_BELOW');
+    final mcDayLine = c('MONTH_CELL_DAY_LINE_H');
+    final mcPillH = c('MONTH_CELL_PILL_H');
+    final mcCompactFix = c('MONTH_CELL_COMPACT_FIXED_H');
+    final mcCompactSca = c('MONTH_CELL_COMPACT_SCALABLE_H');
+    (double, bool, double) monthPlan(double raw, double cw, double ch) {
       final f = fontFactor(raw);
-      final w = cw / mcW;
-      final h = (ch - mcFix) / mcSca;
-      final v = [f, w, h].reduce((a, b) => a < b ? a : b);
-      return v < 0.01 ? 0.01 : v;
+      final w = (cw / mcW).clamp(0.01, double.infinity).toDouble();
+      final fullH = (ch - mcFix) / mcSca;
+      if (fullH >= mcCompactBelow) {
+        final s = [f, w, fullH].reduce((a, b) => a < b ? a : b);
+        final ss = s < 0.01 ? 0.01 : s;
+        return (ss, false, mcFix + mcSca * ss);
+      }
+      final compactH = (ch - mcCompactFix) / mcCompactSca;
+      final s = [f, w, compactH].reduce((a, b) => a < b ? a : b);
+      final ss = s < 0.01 ? 0.01 : s;
+      return (ss, true, mcCompactFix + mcCompactSca * ss);
     }
+
+    double monthScale(double raw, double cw, double ch) => monthPlan(raw, cw, ch).$1;
 
     // 受控跟随：夹在 [0.9, 1.2]
     expect(fMin, 0.9);
@@ -625,12 +640,13 @@ void main() {
 
     // 月历格：K90 4×5 六行月（格 42.5×67），font 1.0 → 1.0；font 2.0 → ≤1.2 且装得下
     expect(monthScale(1.0, 42.5, 67), closeTo(1.0, 1e-6));
+    expect(monthPlan(1.0, 42.5, 67).$2, false, reason: 'K90 六行月 67dp 格高装得下三行');
     final mBig = monthScale(2.0, 42.5, 67);
     expect(mBig, lessThanOrEqualTo(1.2));
     expect(mBig, greaterThan(1.0));
     expect(mcFix + mcSca * mBig, lessThanOrEqualTo(67 + 0.01));
     expect(monthScale(0.85, 42.5, 67), closeTo(0.9, 1e-6));
-    // 批次 5：月历标题行 28→44dp（命中区 ≥44dp），654→6 行月 cellH 重算为
+    // 批次 5：月历标题行 28→44dp（命中区 ≥44dp），6 行月 cellH 按 498 重算为
     // `((498 − 16 − 44 − 20) / 6) − 4 = 65.67dp`；物理下界按周几行 20dp 略保守取 65.0dp。
     // 在系统字号上限 1.2 下必须留出 ≥4dp 安全余量，不够就降 s（安全余量 5dp 已计入 fixed）。
     for (final cellH in [65.67, 65.0]) {
@@ -644,6 +660,47 @@ void main() {
       expect(cellH - (5 + 50 * sBig), greaterThanOrEqualTo(4),
           reason: '6 行月 $cellH dp 在 2.0 字号下余量不足 4dp（s=$sBig）');
     }
+
+    // 2026-12-31 vivo 反馈（字体忽大忽小）：缩放必须按真实格高算（s≈0.52–0.56），
+    // 而不是缺省 498 把 s 顶到 1.0、把农历裁掉；只有格小到三行档 s<0.5 才藏农历。
+    //  · 声明最小高 320dp → 6 行月格高 36dp：三行档 hFit=(36−10)/50=0.52 ≥0.5 → 三行档；
+    //  · 5 行月格高 ((320−80)/5)−4=44dp：三行档 hFit=0.68 → 三行档；
+    for (final rows in [5, 6]) {
+      final cellH = ((320 - 16 - 44 - 20) / rows) - 4;
+      final p = monthPlan(1.0, 131 / 3, cellH);
+      expect(p.$2, false, reason: '声明最小高 320dp（$rows 行月 cellH=$cellH）仍应显示农历');
+      expect(p.$1, closeTo((cellH - 10) / 50, 1e-6));
+      expect(p.$3, lessThanOrEqualTo(cellH + 0.01),
+          reason: '三行档模型高 ${p.$3} > cellH=$cellH（$rows 行月）');
+      // 图一那种「s=1.0 裁农历」的旧算式（三行档 10+50×1.0=60 > 36）必须被挡住：
+      expect(mcFix + mcSca * 1.0, greaterThan(cellH),
+          reason: '前提：$rows 行月 cellH=$cellH 装不下三行 s=1.0 —— 旧算式就是在这里裁掉农历的');
+    }
+    // vivo 真实 options 高≈330dp（6 行月 cellH=((330−80)/6)−4≈37.67）：三行档
+    // s=(37.67−10)/50=0.553 —— 与截图量出来的 0.55 对上。
+    final vivoH = ((330 - 16 - 44 - 20) / 6) - 4;
+    final vivoPlan = monthPlan(1.0, 131 / 3, vivoH);
+    expect(vivoPlan.$2, false, reason: 'vivo 真实 options 330dp 那次是带农历的三行档（图二）');
+    expect(vivoPlan.$1, closeTo((vivoH - 10) / 50, 1e-6));
+    expect(vivoPlan.$1, inInclusiveRange(0.5, 0.6));
+    // 缺省高（options 缺失回退）= 声明最小高 320：缺省那次 s=0.52 与真实 0.553 同档，
+    // 两次渲染不再一个 1.0 一个 0.55。
+    expect(c('DEFAULT_MONTH_H_DP'), 320);
+    final defaultPlan = monthPlan(1.0, 131 / 3, ((320 - 16 - 44 - 20) / 6) - 4);
+    expect((defaultPlan.$1 - vivoPlan.$1).abs(), lessThan(0.05),
+        reason: '缺省那次与真实 options 那次的 s 差应 <0.05（不再忽大忽小）');
+    // 三行档与紧凑档的边界：fullH = MONTH_COMPACT_BELOW(0.5) 处切换（cellH = 10 + 50×0.5 = 35）。
+    expect(mcCompactBelow, 0.5);
+    expect(monthPlan(1.0, 131 / 3, 35.0).$2, false);
+    expect(monthPlan(1.0, 131 / 3, 34.9).$2, true);
+    // 紧凑档：格高 28dp（如 250dp 短卡 6 行月 24.33dp 的邻居档）s=(cellH−5)/37.5，模型高 ≤ cellH。
+    final tiny = monthPlan(1.0, 131 / 3, 28.0);
+    expect(tiny.$2, true);
+    expect(tiny.$1, closeTo((28 - 5) / 37.5, 1e-6));
+    expect(tiny.$3, lessThanOrEqualTo(28 + 0.01));
+    // 紧凑档内容常量：37.5 = 日数字行盒 19.5（13dp × 1.5em）+ 胶囊盒 18；固定 5 = 胶囊上距 3 + 余量 2。
+    expect(mcCompactFix, 5);
+    expect(mcDayLine + mcPillH, closeTo(mcCompactSca, 1e-6));
 
     // 全区间不变量：渲染高 ≤ 可用高（不过裁）、日期与统计行宽 ≤ 可用宽
     for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
@@ -668,9 +725,10 @@ void main() {
             reason: 'week 不变量破了：ch=$ch font=$raw');
         final cellH = ((ch - 16 - 44 - 20) / 6) - 4;
         if (cellH > mcFix + 2) {
-          final ms = monthScale(raw, 42.5, cellH);
-          expect(mcFix + mcSca * ms, lessThanOrEqualTo(cellH + 0.01),
-              reason: 'month 不变量破了：cellH=$cellH font=$raw');
+          final mp = monthPlan(raw, 42.5, cellH);
+          expect(mp.$3, lessThanOrEqualTo(cellH + 0.01),
+              reason: 'month 不变量破了：cellH=$cellH font=$raw hideLunar=${mp.$2} s=${mp.$1}');
+          expect(mp.$1, lessThanOrEqualTo(fontFactor(raw) + 1e-6));
         }
       }
     }
@@ -719,7 +777,7 @@ void main() {
     expect(today.contains('textWidthPx(context, paydayText'), true);
   });
 
-  test('真机 options 校准：缺省卡尺寸按 Redmi K90 Pro Max 实测（351 / 89 / 396 / 498）', () {
+  test('真机 options 校准：缺省卡尺寸按实测，但月历缺省取声明最小高 320（不信任 498）', () {
     final raw = File(ktPath).readAsStringSync();
     int c(String name) {
       final m = RegExp('const val $name = (\\d+)').firstMatch(raw);
@@ -727,16 +785,77 @@ void main() {
       return int.parse(m!.group(1)!);
     }
     // 2026-12-23 真机 OPTION_APPWIDGET_MIN_WIDTH=351（三张 4 列卡），MIN_HEIGHT：
-    // 周条 89 / 今日卡 396 / 月历 498 —— 与物理卡实测（宽 341.7 / 高 87 / 393.5）同量级。
+    // 周条 89 / 今日卡 396 —— 与物理卡实测（宽 341.7 / 高 87 / 393.5）同量级。
     expect(c('DEFAULT_CARD_W_DP'), 351);
     expect(c('DEFAULT_WEEK_H_DP'), 89);
     expect(c('DEFAULT_TODAY_H_DP'), 396);
-    expect(c('DEFAULT_MONTH_H_DP'), 498);
+    // 月历缺省**故意不是** K90 实测的 498：vivo 反馈（2026-12-30）里 options 时有时无，
+    // 缺省 498 会把小卡的格高算成 65.7dp → s=1.0 → 农历被裁、点一下又变 s≈0.55。
+    // 缺省取 widget_month_info.xml 的 minHeight（声明的最小高，保守下界）。
+    expect(c('DEFAULT_MONTH_H_DP'), 320);
+    final info = File('android/app/src/main/res/xml/widget_month_info.xml').readAsStringSync();
+    final minH = RegExp(r'android:minHeight="(\d+)dp"').firstMatch(info);
+    expect(minH, isNotNull);
+    expect(c('DEFAULT_MONTH_H_DP'), int.parse(minH!.group(1)!),
+        reason: 'DEFAULT_MONTH_H_DP 必须与 widget_month_info.xml 的 minHeight 同源');
     expect(raw.contains('OPTION_APPWIDGET_MIN_WIDTH'), true);
     // 三个渲染入口都用 cardSizeDp（同一套 options 读取）
     final kt = _stripKotlinComments(raw);
     expect(RegExp(r'cardSizeDp\(context, widgetId,').allMatches(kt).length,
         greaterThanOrEqualTo(3));
+  });
+
+  test('options 缺失回退 + 渲染日志落盘 + 月历紧凑档藏农历（vivo 反馈 2026-12-30）', () {
+    final raw = File(ktPath).readAsStringSync();
+    final kt = _stripKotlinComments(raw);
+    // ① 渲染日志必须落盘（AlarmLog.diagnostic），不再只进 logcat —— 诊断包里要能看到
+    //    options 原值、缺省来源与最终 s，下次才能钉死。
+    for (final card in ['week', 'month', 'today']) {
+      expect(kt.contains('AlarmLog.diagnostic(context, "WidgetRenderer $card card='), true,
+          reason: 'WidgetRenderer $card 渲染日志没落盘（AlarmLog.info 只进 logcat）');
+    }
+    expect(RegExp(r'AlarmLog\.info\(context, "WidgetRenderer (week|month|today) card=').hasMatch(kt),
+        false,
+        reason: '三张卡的渲染日志必须全走 diagnostic（落盘）');
+    expect(kt.contains(r'rawOpt=${monthSize.raw}'), true,
+        reason: '月历渲染日志缺 rawOpt（options 原值/来源）');
+    expect(kt.contains(r'hideLunar=$hideLunar'), true,
+        reason: '月历渲染日志缺 hideLunar 档位');
+    // ② options 缺失 / 非正时：先用上次记下的有效尺寸（WidgetStore），再退缺省。
+    expect(kt.contains('WidgetStore.setWidgetSize(context, widgetId, rawW, rawH)'), true,
+        reason: '读到有效 options 时必须记下来（下次缺失沿用）');
+    expect(kt.contains('WidgetStore.widgetSize(context, widgetId)'), true,
+        reason: 'options 缺失时应回退上次记下的有效尺寸');
+    expect(RegExp(r'if \(rawW > 0 && rawH > 0\)').hasMatch(kt), true,
+        reason: 'options 必须判 >0（缺失时 Bundle.getInt 返回 0，不是缺省值）');
+    // 删卡清尺寸缓存（widgetId 会被系统复用）
+    final base = _stripKotlinComments(File(
+            'android/app/src/main/kotlin/com/daoban/shiftassistantpro/ShiftWidgetBase.kt')
+        .readAsStringSync());
+    expect(base.contains('WidgetStore.clearWidgetSizes(context, appWidgetIds)'), true,
+        reason: 'onDeleted 要清掉被删实例的尺寸缓存');
+    final store = _stripKotlinComments(File(
+            'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetStore.kt')
+        .readAsStringSync());
+    for (final fn in ['fun widgetSize(', 'fun setWidgetSize(', 'fun clearWidgetSizes(']) {
+      expect(store.contains(fn), true, reason: 'WidgetStore 缺 $fn');
+    }
+    // ③ 月历紧凑档：plan 返回 hideLunar，渲染侧两个方向都显式设满（宿主 reapply 只重放新动作）。
+    final month = kt.substring(kt.indexOf('private fun monthCard('),
+        kt.indexOf('private fun stripCellPx('));
+    expect(month.contains('val monthPlan = monthCellPlan('), true,
+        reason: 'monthCard 必须走 monthCellPlan（降档只看高度）');
+    expect(month.contains('val hideLunar = monthPlan.hideLunar'), true);
+    expect(
+        RegExp(r'if \(hideLunar\) \{\s*c\.setViewVisibility\(R\.id\.wg_mc_lunar, android\.view\.View\.GONE\)\s*\} else \{\s*c\.setViewVisibility\(R\.id\.wg_mc_lunar, android\.view\.View\.VISIBLE\)')
+            .hasMatch(month),
+        true,
+        reason: '农历行必须按 hideLunar 双向显隐（GONE / VISIBLE 都要显式设）');
+    // 紧凑档里日数字 / 胶囊照画、农历不上色不写字（只在 else 支里）
+    expect(month.contains('c.setTextViewText(R.id.wg_mc_lunar, d.lunarShort)'), true);
+    expect(kt.contains('internal fun monthCellPlan('), true);
+    expect(kt.contains('internal const val MONTH_CELL_DAY_LINE_H = 19.5f'), true);
+    expect(kt.contains('internal const val MONTH_CELL_PILL_H = 18f'), true);
   });
 
   test('横向预算：班次备注 maxWidth 给徽章让位；放不下的班组胶囊隐藏而不是被挤扁', () {

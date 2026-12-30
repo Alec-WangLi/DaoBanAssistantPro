@@ -20,7 +20,9 @@ import android.widget.RemoteViews
 import java.time.LocalDate
 
 /**
- * 排版。**纯渲染**：不写盘、不排闹钟、不读除宿主配置之外的任何系统状态。
+ * 排版。**纯渲染**：不写业务状态、不排闹钟、不读除宿主配置之外的任何系统状态
+ * （每次渲染只往 `app_log.txt` 落一行诊断日志，见各卡 `AlarmLog.diagnostic`；
+ * 读到有效 options 时记进 `WidgetStore.setWidgetSize` 供下次缺失回退，不碰排班数据）。
  *
  * 与 ShiftWidgetBase 分开是为了能单独读懂它 —— 这个类里没有一行涉及
  * 「什么时候刷新」「刷新排在哪」，只有「给我一份快照，我给你一棵 RemoteViews 树」。
@@ -185,14 +187,23 @@ object WidgetRenderer {
     internal const val WIDGET_COMPACT_BELOW = 0.85f
 
     /**
-     * 无可用尺寸时的缺省卡尺寸（dp）：2026-12-23 在 Redmi K90 Pro Max 上实测
-     * OPTION_APPWIDGET_MIN_WIDTH/MIN_HEIGHT：三张 4 列卡均为宽 351；高 = 周条 89 /
-     * 今日卡 396 / 月历 498（比物理卡高约 +0.6%，按 options 原值校准，避免整体误缩）。
+     * 启动器 options 缺失 / 非正时的缺省卡尺寸（dp）。
+     *
+     * 2026-12-23 在 Redmi K90 Pro Max 上实测 OPTION_APPWIDGET_MIN_WIDTH/MIN_HEIGHT：
+     * 三张 4 列卡均为宽 351；高 = 周条 89 / 今日卡 396 / 月历 498。
+     *
+     * ⚠️ **月历高故意不用 498**（vivo 反馈 2026-12-30）：那台机器（物理卡约 332dp 高）
+     * 上 options 时有时无，缺省 498 把 6 行月格高算成 65.7dp → s 顶到 1.0 → 三行内容
+     * 59dp 塞不进约 38dp 的真实格、农历被裁；点一下「今天」后 options 到位又变成
+     * s≈0.56 —— 两张截图差 1.8 倍就是这么来的。缺省取**声明的最小高**
+     * （`widget_month_info.xml` 的 minHeight=320dp）保守下界：6 行月格高 36dp →
+     * s=0.52，与真实 options（≈332dp → 0.56）同一档，宁小勿裁。读到过一次有效
+     * options 后还会记下来（`WidgetStore.setWidgetSize`），之后缺失沿用真实尺寸。
      */
     private const val DEFAULT_CARD_W_DP = 351
     private const val DEFAULT_WEEK_H_DP = 89
     private const val DEFAULT_TODAY_H_DP = 396
-    private const val DEFAULT_MONTH_H_DP = 498
+    private const val DEFAULT_MONTH_H_DP = 320
 
     // ── 批次 5：三卡间距 / 圆角基线（与 XML / drawable 同源，由 widget_beauty_guard_test 对账） ──
     /** 外层卡片圆角（`widget_card_*` / `widget_page_*` 的 22dp）与内嵌块圆角（格子/玻璃块 12dp）。 */
@@ -307,6 +318,21 @@ object WidgetRenderer {
     internal const val MONTH_CELL_FIXED_H = 10f
     internal const val MONTH_CELL_SCALABLE_H = 50f
     /**
+     * 月历紧凑档（格小到三行档缩得读不出来时隐藏农历，只留日数字 + 胶囊两行；2026-12-31）：
+     * 固定段 = 胶囊上距 3 + 安全余量 2；可缩放段 = 日数字行盒 19.5（13dp × 1.5em）
+     * + 胶囊盒 18。是否降档只看高度。
+     *
+     * 阈值 **0.5**（不是今日卡的 0.85）：vivo 那台真实格高约 38dp，三行档 s≈0.56 仍装得下
+     * 且农历是用户要的信息（App 日历格同样只缩不藏），若按 0.85 藏农历，缺省 320 那次
+     * 与真实 options 那次还会差 16%。三行档 s<0.5 ⇔ 格高 <35dp（约 250dp 短卡 / 声明最小高
+     * 以下的异常 options），那时才切紧凑档。
+     */
+    internal const val MONTH_COMPACT_BELOW = 0.5f
+    internal const val MONTH_CELL_DAY_LINE_H = 19.5f
+    internal const val MONTH_CELL_PILL_H = 18f
+    internal const val MONTH_CELL_COMPACT_FIXED_H = 5f
+    internal const val MONTH_CELL_COMPACT_SCALABLE_H = MONTH_CELL_DAY_LINE_H + MONTH_CELL_PILL_H
+    /**
      * 月历标题行高（dp，批次 5 由 28 提到 44）：‹ / 月份 / 今天 / › 都是可点控件，
      * 命中区要求 ≥44×44dp；`monthCellPx` 用它反推格高、`widget_month_card.xml` 同源。
      */
@@ -353,6 +379,10 @@ object WidgetRenderer {
      * 不新烤位图：同一张 `tintedChip` 位图照旧按 (颜色, 尺寸) 复用。
      */
     private const val ADJACENT_PILL_ALPHA = 0.45f
+
+    /** 上一次月历渲染的尺寸来源（opt / cache / default）—— 只在来源切换时打一行 logcat。 */
+    @Volatile
+    private var lastSizeSource: String? = null
 
     /** 系统 fontScale → 受控系数（夹在上下限内，不裸跟随）。 */
     internal fun systemFontFactor(fontScaleRaw: Float): Float =
@@ -472,13 +502,29 @@ object WidgetRenderer {
         return WeekPlan(minOf(f, tightH, wScale), true)
     }
 
-    /** 月历单格统一缩放：宽（单格宽 / 33）与高（(格高 − 固定)/50）取 min，与系统字号系数合并。 */
-    internal fun monthCellScale(fontScaleRaw: Float, cellW: Float, cellH: Float): Float {
+    internal data class MonthPlan(val scale: Float, val hideLunar: Boolean)
+
+    /**
+     * 月历单格统一 plan：宽度（cellW / 33）只约束 s，**降档只看高度**（与今日卡同一口径）。
+     *   · 三行档（日 / 胶囊 / 农历）：hFit = (cellH − 10) / 50，≥ MONTH_COMPACT_BELOW(0.5) 用它；
+     *   · 紧凑档（隐藏农历，只留日数字 + 胶囊）：hFit = (cellH − 5) / 37.5。
+     * 最终 s = min(系统字号系数, 宽度 fit, 所选档位的高度 fit)，下限 0.01 ——
+     * 绝不靠「s 顶大再把农历裁掉」（vivo 反馈 2026-12-30 的图一）。
+     */
+    internal fun monthCellPlan(fontScaleRaw: Float, cellW: Float, cellH: Float): MonthPlan {
         val f = systemFontFactor(fontScaleRaw)
-        val wScale = cellW / MONTH_CELL_DESIGN_W
-        val hScale = (cellH - MONTH_CELL_FIXED_H) / MONTH_CELL_SCALABLE_H
-        return minOf(f, wScale, hScale).coerceAtLeast(0.01f)
+        val wScale = (cellW / MONTH_CELL_DESIGN_W).coerceAtLeast(0.01f)
+        val fullH = (cellH - MONTH_CELL_FIXED_H) / MONTH_CELL_SCALABLE_H
+        if (fullH >= MONTH_COMPACT_BELOW) {
+            return MonthPlan(minOf(f, wScale, fullH).coerceAtLeast(0.01f), false)
+        }
+        val compactH = (cellH - MONTH_CELL_COMPACT_FIXED_H) / MONTH_CELL_COMPACT_SCALABLE_H
+        return MonthPlan(minOf(f, wScale, compactH).coerceAtLeast(0.01f), true)
     }
+
+    /** 月历单格缩放系数（[monthCellPlan] 的 s）。 */
+    internal fun monthCellScale(fontScaleRaw: Float, cellW: Float, cellH: Float): Float =
+        monthCellPlan(fontScaleRaw, cellW, cellH).scale
 
     /**
      * 月历标题的 shrink-only 字号（dp，基准 16 → 下限 11；批次 5 收尾）：
@@ -509,12 +555,37 @@ object WidgetRenderer {
         v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, baseDp * s)
     }
 
-    /** 读启动器给的可用尺寸（dp）。缺省值按 4 列卡实测校准，避免误缩成紧凑档。 */
-    private fun cardSizeDp(context: Context, widgetId: Int, defaultH: Int): Pair<Float, Float> {
+    /**
+     * 一次渲染解析出的卡尺寸（dp）+ 来源（诊断日志用）。
+     * [raw] 形如 `opt=351x498` / `cache=330x355` / `default=351x320`。
+     */
+    private data class CardSize(val w: Float, val h: Float, val raw: String)
+
+    /**
+     * options 原值 → 实际用到的尺寸（dp）：
+     *   1) 两个值都 >0 → 用它，并记进 [WidgetStore.setWidgetSize]（下次缺失时沿用）；
+     *   2) 缺失 / 非正 → 用上次记下的有效尺寸（与上次画面一致）；
+     *   3) 从没读到过 → 缺省（宽 [DEFAULT_CARD_W_DP] × 高 [defaultH]；月历缺省是
+     *      声明的最小高 320，故意保守，见 [DEFAULT_MONTH_H_DP] 注释）。
+     */
+    private fun resolvedSize(context: Context, widgetId: Int, rawW: Int, rawH: Int, defaultH: Int): CardSize {
+        if (rawW > 0 && rawH > 0) {
+            WidgetStore.setWidgetSize(context, widgetId, rawW, rawH)
+            return CardSize(rawW.toFloat(), rawH.toFloat(), "opt=${rawW}x$rawH")
+        }
+        val cached = WidgetStore.widgetSize(context, widgetId)
+        if (cached != null) {
+            return CardSize(cached.first.toFloat(), cached.second.toFloat(), "cache=${cached.first}x${cached.second}")
+        }
+        return CardSize(DEFAULT_CARD_W_DP.toFloat(), defaultH.toFloat(), "default=${DEFAULT_CARD_W_DP}x$defaultH")
+    }
+
+    /** 读启动器给的可用尺寸（dp）并走 [resolvedSize] 的缺省回退。 */
+    private fun cardSizeDp(context: Context, widgetId: Int, defaultH: Int): CardSize {
         val opt = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
-        val w = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
-        val h = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, defaultH)
-        return w.toFloat() to h.toFloat()
+        val rawW = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val rawH = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        return resolvedSize(context, widgetId, rawW, rawH, defaultH)
     }
 
     /** WCAG 相对亮度（sRGB 线性化）—— 与 App 的 `AppTokens.contrastRatio` 同一套算式。 */
@@ -619,10 +690,13 @@ object WidgetRenderer {
      * ⚠️ **行数必须按当月真实可见行数传进来**：5 行月每行约 77dp、6 行月约 65dp
      * （差约 18%），拿固定值去反推会让其中一档明显偏矮、四角露出白卡的角尖。
      */
-    private fun monthCellPx(context: Context, widgetId: Int, rows: Int): Pair<Int, Int> {
-        val opt = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
-        val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
-        val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, DEFAULT_MONTH_H_DP)
+    /**
+     * 月历单格像素尺寸。`monthCard` 每次渲染只解析一次卡尺寸（`cardSizeDp` → [CardSize]），
+     * 同一份喂给这里与字号 plan —— 不会出现两次读 options 之间值变了、位图与字号对不上。
+     */
+    private fun monthCellPx(context: Context, sz: CardSize, rows: Int): Pair<Int, Int> {
+        val wDp = sz.w
+        val hDp = sz.h
         val density = context.resources.displayMetrics.density
         val cellW = (((wDp - 2f * MONTH_PAD_DP) / 7f) - 4f) * density
         val cellH = (((hDp - 2f * MONTH_PAD_DP - MONTH_HEADER_DP - 20) / rows.toFloat()) - 4f) * density
@@ -947,13 +1021,18 @@ object WidgetRenderer {
             R.id.wg_ws_col1, R.id.wg_ws_col2, R.id.wg_ws_col3, R.id.wg_ws_col4,
             R.id.wg_ws_col5, R.id.wg_ws_col6, R.id.wg_ws_col7,
         )
-        // 「今天」那一列那块位图的尺寸（见 `stripCellPx` 的 KDoc）。一周只算一次。
-        val (colW, colH) = stripCellPx(context, widgetId)
         // 统一缩放 plan（批次 3）：周条与月历/今日卡同一套受控系统字号 + 宽高 fit。
-        val (weekCardW, weekCardH) = cardSizeDp(context, widgetId, DEFAULT_WEEK_H_DP)
+        // 尺寸每次渲染只解析一次（options → 上次有效值 → 缺省），格位图与字号共用。
+        val weekSize = cardSizeDp(context, widgetId, DEFAULT_WEEK_H_DP)
+        val weekCardW = weekSize.w
+        val weekCardH = weekSize.h
+        // 「今天」那一列那块位图的尺寸（见 `stripCellPx` 的 KDoc）。一周只算一次。
+        val (colW, colH) = stripCellPx(context, weekSize)
         val weekPlan = weekScalePlan(context.resources.configuration.fontScale, weekCardW, weekCardH)
         val s = weekPlan.scale
-        AlarmLog.info(context, "WidgetRenderer week card=${weekCardW.toInt()}x${weekCardH.toInt()} font=${context.resources.configuration.fontScale} s=$s hideWeekday=${weekPlan.hideWeekday}")
+        // 落盘（AlarmLog.diagnostic）：诊断包里要能看到 options 原值与最终 s ——
+        // 以前是 AlarmLog.info 只进 logcat，vivo 反馈那次诊断包一条渲染日志都没有。
+        AlarmLog.diagnostic(context, "WidgetRenderer week card=${weekCardW.toInt()}x${weekCardH.toInt()} rawOpt=${weekSize.raw} font=${context.resources.configuration.fontScale} s=$s hideWeekday=${weekPlan.hideWeekday}")
 
         for (col in columns.indices) {
             // **先清空再填** —— 这一句是「内容变了之后小组件重影」的修复，见本文件顶部
@@ -1190,18 +1269,34 @@ object WidgetRenderer {
         val leading = firstOfMonth.dayOfWeek.value - 1   // 周一 = 1 → 前导天数
         val gridStart = firstOfMonth.minusDays(leading.toLong())
         val cellRows = monthGridRows(snap, gridStart)
-        val (cellW, cellH) = monthCellPx(context, widgetId, cellRows)
+        // 尺寸每次渲染只解析一次（options → 上次有效值 → 缺省）：格位图尺寸与字号 plan 共用
+        // 同一组宽高（旧写法 monthCellPx 与 cardSizeDp 各读一次 options，多一次 binder IPC，
+        // 两次之间 options 变了还会让位图与字号对不上）。
+        val monthSize = cardSizeDp(context, widgetId, DEFAULT_MONTH_H_DP)
+        val mCardW = monthSize.w
+        val mCardH = monthSize.h
+        val (cellW, cellH) = monthCellPx(context, monthSize, cellRows)
 
         // 统一缩放（批次 3）：月历整卡所有字（标题/箭头/周几/格内日·胶囊·农历）共用同一个 s，
         // 不再只按行槽高放大到 1.25。格子尺寸取上面那一份（px → dp）。
-        val (mCardW, mCardH) = cardSizeDp(context, widgetId, DEFAULT_MONTH_H_DP)
         val cellDensity = context.resources.displayMetrics.density
-        val monthScale = monthCellScale(
+        val monthPlan = monthCellPlan(
             context.resources.configuration.fontScale,
             cellW / cellDensity,
             cellH / cellDensity,
         )
-        AlarmLog.info(context, "WidgetRenderer month card=${mCardW.toInt()}x${mCardH.toInt()} rows=$cellRows cell=${cellW}x$cellH font=${context.resources.configuration.fontScale} s=$monthScale")
+        val monthScale = monthPlan.scale
+        val hideLunar = monthPlan.hideLunar
+        // 落盘（AlarmLog.diagnostic）：rawOpt 记尺寸来源（opt=启动器原值 / cache=沿用上次
+        // 有效值 / default=缺省）—— 下次再遇「字体忽大忽小」直接看这一行就能钉死原因。
+        AlarmLog.diagnostic(context, "WidgetRenderer month card=${mCardW.toInt()}x${mCardH.toInt()} rawOpt=${monthSize.raw} rows=$cellRows cell=${cellW}x$cellH font=${context.resources.configuration.fontScale} s=$monthScale hideLunar=$hideLunar")
+        // 尺寸来源变了（options 出现 / 消失）才落一行 info 到 logcat（不写盘，避免刷屏）：
+        // 真机 adb logcat 上能直接看到「哪一次渲染开始回退」。
+        val srcKey = monthSize.raw.substringBefore('=')
+        if (srcKey != lastSizeSource) {
+            lastSizeSource = srcKey
+            AlarmLog.info(context, "WidgetRenderer size source -> ${monthSize.raw}")
+        }
 
         // ── 标题行：‹ 月份 › ──
         val title = snap.months.firstOrNull {
@@ -1505,15 +1600,21 @@ object WidgetRenderer {
                 c.setViewVisibility(R.id.wg_mc_extra_dot, android.view.View.GONE)
             }
 
-            c.setViewVisibility(R.id.wg_mc_lunar, android.view.View.VISIBLE)
-            c.setTextViewText(R.id.wg_mc_lunar, d.lunarShort)
-            // 农历字色（批次 5 注释校正）：今天格用的是**半透明 accent 玻璃块 + 中性 ink**，
-            // 不再有「块上字」那回事；法定节假日红字全年保留（含今天格）。
-            themedColor(
-                c, R.id.wg_mc_lunar, system, dark,
-                if (d.lunarIsHoliday) holiday else mutedLight,
-                if (d.lunarIsHoliday) holiday else mutedNight,
-            )
+            // 农历：紧凑档（真实格高装不下三行）整行隐藏，两个方向都显式设满
+            // （宿主 reapply 只重放新动作）；三行档才写字/上色。
+            if (hideLunar) {
+                c.setViewVisibility(R.id.wg_mc_lunar, android.view.View.GONE)
+            } else {
+                c.setViewVisibility(R.id.wg_mc_lunar, android.view.View.VISIBLE)
+                c.setTextViewText(R.id.wg_mc_lunar, d.lunarShort)
+                // 农历字色（批次 5 注释校正）：今天格用的是**半透明 accent 玻璃块 + 中性 ink**，
+                // 不再有「块上字」那回事；法定节假日红字全年保留（含今天格）。
+                themedColor(
+                    c, R.id.wg_mc_lunar, system, dark,
+                    if (d.lunarIsHoliday) holiday else mutedLight,
+                    if (d.lunarIsHoliday) holiday else mutedNight,
+                )
+            }
 
             v.addView(slotIds[slot], c)
         }
@@ -1536,10 +1637,10 @@ object WidgetRenderer {
      * 与横向那 6.7dp 同一个量级 —— 原来横向 8dp + 块 2dp 时，块离卡上下沿 8.7dp，
      * 可块**里面**只剩 3.7dp / 5.3dp。真机量出来的数写在两份布局的头注里。
      */
-    private fun stripCellPx(context: Context, widgetId: Int): Pair<Int, Int> {
-        val opt = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
-        val wDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_CARD_W_DP)
-        val hDp = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, DEFAULT_WEEK_H_DP)
+    /** 周条单格像素尺寸（与月历 `monthCellPx` 同理：与字号 plan 共用同一份 [CardSize]）。 */
+    private fun stripCellPx(context: Context, sz: CardSize): Pair<Int, Int> {
+        val wDp = sz.w
+        val hDp = sz.h
         val density = context.resources.displayMetrics.density
         val cellW = (((wDp - 16) / 7f) - 4f) * density
         val cellH = (hDp - 6) * density
@@ -1599,7 +1700,9 @@ object WidgetRenderer {
         // （COMPACT：隐藏其他班组 + 用户备注；MINIMAL：再隐藏农历），保证
         // 「本月统计 + 工作块（含发薪/预计工资）」不裁、不溢出。所有文字（含徽章、
         // 班组胶囊嵌套文字）共用同一个 s。
-        val (cardW, cardH) = cardSizeDp(context, widgetId, DEFAULT_TODAY_H_DP)
+        val todaySize = cardSizeDp(context, widgetId, DEFAULT_TODAY_H_DP)
+        val cardW = todaySize.w
+        val cardH = todaySize.h
         val (lunarLines, noteLines) = todayContentLines(
             context, snap, todayIndex, context.resources.configuration.fontScale, cardW,
         )
@@ -1610,7 +1713,7 @@ object WidgetRenderer {
         val s = todayPlan.scale
         val availW = cardW - TODAY_CARD_PAD_H
         val density = context.resources.displayMetrics.density
-        AlarmLog.info(context, "WidgetRenderer today card=${cardW.toInt()}x${cardH.toInt()} font=${context.resources.configuration.fontScale} s=$s mode=${todayPlan.mode}")
+        AlarmLog.diagnostic(context, "WidgetRenderer today card=${cardW.toInt()}x${cardH.toInt()} rawOpt=${todaySize.raw} font=${context.resources.configuration.fontScale} s=$s mode=${todayPlan.mode}")
 
         // ── 0. 左边那条通高的主色竖条 ──
         // 与 App 的信息卡对齐（`Positioned(left: 0, top/bottom: spaceLg, width: 6)`）：

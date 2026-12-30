@@ -354,6 +354,50 @@ object WidgetStore {
         e.apply()
     }
 
+    // ── 每个实例最近一次读到的有效 options 尺寸（2026-12-31） ─────────────────
+    //
+    // vivo 反馈（2026-12-30）：开机后第一次渲染 `getAppWidgetOptions` 拿不到值，
+    // 退回缺省 498dp 把月历算成 s=1.0（农历被裁）；点一下「今天」后 options 到位
+    // 又变成 s≈0.55 —— 同一张卡两次渲染差 1.8 倍。缺省值只是「从没读到过」的
+    // 兜底；只要读到过一次有效 options，就记下来，下次 options 缺失时沿用上次
+    // 的真实尺寸（与上次画面一致），不再退回缺省。
+
+    /** 最近一次有效 options 的 (宽, 高) dp；从没读到过返回 null。 */
+    @Synchronized
+    fun widgetSize(context: Context, widgetId: Int): Pair<Int, Int>? {
+        val p = prefs(context)
+        val w = p.getInt(sizeWKey(widgetId), 0)
+        val h = p.getInt(sizeHKey(widgetId), 0)
+        return if (w > 0 && h > 0) w to h else null
+    }
+
+    /** 记下有效 options；与已存相同则不写盘（每次渲染都会调用）。 */
+    @Synchronized
+    fun setWidgetSize(context: Context, widgetId: Int, w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val p = prefs(context)
+        if (p.getInt(sizeWKey(widgetId), 0) == w && p.getInt(sizeHKey(widgetId), 0) == h) return
+        p.edit()
+            .putInt(sizeWKey(widgetId), w)
+            .putInt(sizeHKey(widgetId), h)
+            .apply()
+    }
+
+    /** 删卡时清掉（widgetId 会被系统复用）。 */
+    @Synchronized
+    fun clearWidgetSizes(context: Context, widgetIds: IntArray) {
+        if (widgetIds.isEmpty()) return
+        val e = prefs(context).edit()
+        for (id in widgetIds) {
+            e.remove(sizeWKey(id))
+            e.remove(sizeHKey(id))
+        }
+        e.apply()
+    }
+
+    private fun sizeWKey(widgetId: Int) = "size_w_$widgetId"
+    private fun sizeHKey(widgetId: Int) = "size_h_$widgetId"
+
     /** 键名只在这里拼一次 —— 读、写、清三处各拼一遍，迟早会有一个地方拼歪。 */
     private fun monthKey(widgetId: Int) = "month_$widgetId"
 

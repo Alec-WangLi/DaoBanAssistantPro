@@ -693,9 +693,20 @@ class WidgetJvmGuardTest {
                                     extra += "missing/invisible slot$i"
                                     continue
                                 }
+                                // 2026-12-31：格高装不下三行时进紧凑档（藏农历）—— 由
+                                // `monthCellPlan` 现算期望档位（与渲染同一纯函数），不写死高度。
+                                val cellWdp = (((w - 16f) / 7f) - 4f)
+                                val cellHdp = (((h - 16f - 44f - 20f) / 6f) - 4f)
+                                val hideLunar = WidgetRenderer.monthCellPlan(f, cellWdp, cellHdp).hideLunar
                                 for (childIdName in listOf("wg_mc_day", "wg_mc_pill", "wg_mc_abbr", "wg_mc_lunar")) {
                                     val cid = context.resources.getIdentifier(childIdName, "id", context.packageName)
                                     val child = slot.findViewById<View?>(cid)
+                                    if (childIdName == "wg_mc_lunar" && hideLunar) {
+                                        if (child != null && WidgetJvmTestSupport.isVisible(root, child)) {
+                                            extra += "slot$i lunar visible although hideLunar=true"
+                                        }
+                                        continue
+                                    }
                                     if (child == null || !WidgetJvmTestSupport.isVisible(root, child)) {
                                         extra += "slot$i missing/invisible $childIdName"
                                     }
@@ -738,6 +749,175 @@ class WidgetJvmGuardTest {
             if (issues.isNotEmpty()) failures.add("[$label] $issues")
         }
         assertNoFailures("xxhdpi smoke", failures)
+    }
+
+    // ── 2026-12-31 vivo 反馈：options 缺失回退 / 紧凑档藏农历 / 渲染日志落盘 ──
+
+    /**
+     * 同一实例：先拿到真实 options（330×355）渲染一次 → 清掉 options（模拟 vivo 开机后
+     * 那次 options 缺失）再渲染一次 → 两次 s 与「农历显隐」必须一致（沿用上次记下的
+     * 有效尺寸），而不是退回缺省 498 把 s 顶到 1.0 裁掉农历。
+     */
+    @Test
+    fun monthCard_missingOptionsFallsBackToLastValidSizeNotDefault() {
+        val widgetId = nextWidgetId++
+        val snap = WidgetTestFixtures.snapshot(context, zh = true)
+        WidgetJvmTestSupport.setEnv(1.0f, true)
+        val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+        val shadow = org.robolectric.Shadows.shadowOf(mgr)
+        val info = android.appwidget.AppWidgetProviderInfo().apply {
+            provider = android.content.ComponentName(
+                context.packageName, MonthWidgetProvider::class.java.name,
+            )
+        }
+        shadow.putWidgetInfo(widgetId, info)
+        // 第一次：真实 options（vivo 物理卡约 330×355dp）
+        mgr.updateAppWidgetOptions(
+            widgetId,
+            android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 330)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 355)
+            },
+        )
+        val root1 = applyAt(context, snap, widgetId, 330, 355)
+        assertEquals("渲染读到有效 options 后应记下尺寸",
+            "330x355", WidgetStore.widgetSize(context, widgetId)?.let { "${it.first}x${it.second}" })
+        val lunar1 = lunarVisible(root1)
+        // 第二次：options 缺失（键在但值为 0 —— 与真机「没写这两个键」时 getInt 默认 0 等价；
+        // Robolectric 的 shadow 对空 Bundle 不会清掉旧值）
+        mgr.updateAppWidgetOptions(
+            widgetId,
+            android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            },
+        )
+        val root2 = applyAt(context, snap, widgetId, 330, 355)
+        val lunar2 = lunarVisible(root2)
+        assertEquals("options 缺失时农历显隐必须与上次一致", lunar1, lunar2)
+        val size2 = WidgetRenderer.monthCellPlan(
+            1.0f,
+            ((330f - 16f) / 7f) - 4f,
+            ((355f - 16f - 44f - 20f) / 6f) - 4f,
+        )
+        // 6 行月 cellH=((355−80)/6)−4=41.8dp：三行档 hFit=(41.8−10)/50=0.637 ≥0.5 → 不藏农历
+        assertEquals("330×355 6 行月 41.8dp 格高 → 三行档（显示农历）", false, size2.hideLunar)
+        assertEquals("两次都显示农历", true, lunar1)
+        // 渲染日志必须落盘（AlarmLog.diagnostic 写 app_log.txt），且带 options 来源与档位
+        val log = AlarmLog.read(context)
+        val monthLines = log.lines().filter { it.contains("WidgetRenderer month card=") }
+        assertEquals("两次渲染应各落一行诊断日志", 2, monthLines.size)
+        assertTrue("首行应带 rawOpt=opt=330x355: $monthLines", monthLines[0].contains("rawOpt=opt=330x355"))
+        assertTrue("次行应带 rawOpt=cache=330x355: $monthLines", monthLines[1].contains("rawOpt=cache=330x355"))
+        assertTrue("日志应带 hideLunar=false: $monthLines", monthLines[1].contains("hideLunar=false"))
+        // 两次渲染的 s 必须一致（沿用上次尺寸，而不是退回缺省 498 把 s 顶到 1.0）
+        assertTrue("两次 s 应一致: $monthLines", monthLines[0].substringAfter(" s=") == monthLines[1].substringAfter(" s="))
+    }
+
+    /** 从未读到过有效 options 的实例：月历缺省用声明最小高 320（不是 498），s≈0.52 不裁农历。 */
+    @Test
+    fun monthCard_neverHadOptionsUsesDeclaredMinHeight() {
+        val widgetId = nextWidgetId++
+        val snap = WidgetTestFixtures.snapshot(context, zh = true)
+        WidgetJvmTestSupport.setEnv(1.0f, true)
+        val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+        val shadow = org.robolectric.Shadows.shadowOf(mgr)
+        val info = android.appwidget.AppWidgetProviderInfo().apply {
+            provider = android.content.ComponentName(
+                context.packageName, MonthWidgetProvider::class.java.name,
+            )
+        }
+        shadow.putWidgetInfo(widgetId, info)
+        mgr.updateAppWidgetOptions(
+            widgetId,
+            android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            },
+        )
+        val root = applyAt(context, snap, widgetId, 351, 320)
+        // 6 行月 36dp 格高：三行档 s=0.52 ≥0.5 → 农历照显示、只是缩小（不是 498 那种 s=1.0 被裁）
+        assertEquals("缺省 351×320 应显示农历（三行档 s=0.52）", true, lunarVisible(root))
+        val log = AlarmLog.read(context)
+        assertTrue("缺省路径日志应带 rawOpt=default=351x320: $log",
+            log.contains("WidgetRenderer month card=351x320 rawOpt=default=351x320"))
+        assertTrue("缺省路径日志应带 hideLunar=false: $log", log.contains("hideLunar=false"))
+        val sStr = Regex(" s=([0-9.]+)").find(log)?.groupValues?.get(1)?.toFloatOrNull()
+        assertTrue("缺省路径日志缺 s: $log", sStr != null)
+        assertTrue("缺省路径 s 应约 0.52 而不是 1.0: $sStr", sStr!! in 0.50f..0.54f)
+        val issues = WidgetJvmTestSupport.textIssues(root) + WidgetJvmTestSupport.boundsIssues(root)
+        assertTrue("缺省尺寸渲染不应有排版问题: $issues", issues.isEmpty())
+    }
+
+    /** 格小到三行档 s<0.5（如 6 行月格高 28dp）才切紧凑档：农历 GONE、日数字/胶囊仍可见且不裁。 */
+    @Test
+    fun monthCard_compactTierHidesLunarOnlyWhenCellTooSmall() {
+        val widgetId = nextWidgetId++
+        val snap = WidgetTestFixtures.snapshot(context, zh = true)
+        WidgetJvmTestSupport.setEnv(1.0f, true)
+        val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+        val shadow = org.robolectric.Shadows.shadowOf(mgr)
+        val info = android.appwidget.AppWidgetProviderInfo().apply {
+            provider = android.content.ComponentName(
+                context.packageName, MonthWidgetProvider::class.java.name,
+            )
+        }
+        shadow.putWidgetInfo(widgetId, info)
+        // 高 248dp → 6 行月格高 ((248−80)/6)−4=24dp → 三行档 hFit=0.28 <0.5 → 紧凑档
+        mgr.updateAppWidgetOptions(
+            widgetId,
+            android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 351)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 248)
+            },
+        )
+        val root = applyAt(context, snap, widgetId, 351, 248)
+        assertEquals("24dp 格高应切紧凑档藏农历", false, lunarVisible(root))
+        val log = AlarmLog.read(context)
+        assertTrue("紧凑档日志应带 hideLunar=true: $log", log.contains("hideLunar=true"))
+        val issues = WidgetJvmTestSupport.textIssues(root) + WidgetJvmTestSupport.boundsIssues(root)
+        assertTrue("紧凑档渲染不应有排版问题: $issues", issues.isEmpty())
+        // 日数字与胶囊照画
+        val today = WidgetTestFixtures.ANCHOR_TODAY
+        val first = today.withDayOfMonth(1)
+        val gridStart = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        val slotIdx = (today.toEpochDay() - gridStart.toEpochDay()).toInt()
+        val slotId = context.resources.getIdentifier("wg_m_slot${slotIdx + 1}", "id", context.packageName)
+        val slot = root.findViewById<View>(slotId)
+        assertTrue("紧凑档日数字仍可见", WidgetJvmTestSupport.isVisible(root, slot.findViewById(R.id.wg_mc_day)))
+        assertTrue("紧凑档胶囊仍可见", WidgetJvmTestSupport.isVisible(root, slot.findViewById(R.id.wg_mc_pill)))
+    }
+
+    private fun applyAt(
+        context: Context,
+        snap: WidgetStore.Snapshot,
+        widgetId: Int,
+        wDp: Int,
+        hDp: Int,
+    ): View {
+        val rv = WidgetRenderer.render(context, snap, WidgetVariant.MONTH, widgetId)
+        val root = rv.apply(context, FrameLayout(context))
+        val d = context.resources.displayMetrics.density
+        val w = (wDp * d).toInt().coerceAtLeast(1)
+        val h = (hDp * d).toInt().coerceAtLeast(1)
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(0, 0, w, h)
+        return root
+    }
+
+    /** 任一月历格（今天那格必定在窗口内）的农历行是否可见。 */
+    private fun lunarVisible(root: View): Boolean {
+        val today = WidgetTestFixtures.ANCHOR_TODAY
+        val first = today.withDayOfMonth(1)
+        val gridStart = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        val slotIdx = (today.toEpochDay() - gridStart.toEpochDay()).toInt()
+        val slotId = context.resources.getIdentifier("wg_m_slot${slotIdx + 1}", "id", context.packageName)
+        val slot = root.findViewById<View?>(slotId) ?: return false
+        val lunar = slot.findViewById<View?>(R.id.wg_mc_lunar) ?: return false
+        return WidgetJvmTestSupport.isVisible(root, lunar)
     }
 
     private fun assertNoFailures(headline: String, failures: List<String>) {

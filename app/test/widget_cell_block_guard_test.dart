@@ -132,16 +132,24 @@ void main() {
     final kt = _read(
         'android/app/src/main/kotlin/com/daoban/shiftassistantpro/WidgetRenderer.kt');
     expect(kt.contains('WidgetChip.block('), true, reason: '一处都没用上块原语');
+    // 2026-12-31：options 统一由 cardSizeDp → resolvedSize 读一次（含缺省回退），
+    // monthCellPx / stripCellPx 改为吃同一份 CardSize —— 这里守「options 只在一个地方读、
+    // 格尺寸函数必须从 CardSize 取宽高」。
     for (final fn in ['monthCellPx', 'stripCellPx']) {
       final i = kt.indexOf('private fun $fn');
       expect(i, greaterThanOrEqualTo(0), reason: '$fn 不见了');
       final body = kt.substring(i, kt.indexOf('\n    }', i));
-      expect(body.contains('OPTION_APPWIDGET_MIN_WIDTH'), true,
-          reason: '$fn 没读 AppWidgetOptions —— 尺寸写死的话，5 行月与 6 行月'
+      expect(body.contains('sz.w') && body.contains('sz.h'), true,
+          reason: '$fn 没从 CardSize 取宽高 —— 尺寸写死的话，5 行月与 6 行月'
               '（格子高差约 18%）里必有一档的圆角被拉变形、四角露出白卡的角尖');
-      expect(body.contains('OPTION_APPWIDGET_MIN_HEIGHT'), true,
-          reason: '同上，高度那一路');
     }
+    final sizeFn = kt.indexOf('private fun cardSizeDp(');
+    expect(sizeFn, greaterThanOrEqualTo(0), reason: 'cardSizeDp 不见了');
+    final sizeBody = kt.substring(sizeFn, kt.indexOf('\n    }', sizeFn));
+    expect(sizeBody.contains('OPTION_APPWIDGET_MIN_WIDTH'), true,
+        reason: 'cardSizeDp 没读 AppWidgetOptions');
+    expect(sizeBody.contains('OPTION_APPWIDGET_MIN_HEIGHT'), true,
+        reason: '同上，高度那一路');
   });
 
   test('「今天」那格/那列的字**不许**走 onSolidInk（块是半透明的浅底）', () {
@@ -249,20 +257,32 @@ void main() {
     // （这条护栏第一版就是这么错的：它报「在循环里」，而代码其实已经提到了循环外）。
     final loop = kt.lastIndexOf('for (slot in 0 until 42)');
     expect(loop, greaterThanOrEqualTo(0), reason: '月历那个 42 格循环不见了');
+    // 2026-12-31：monthCellPx 拆成「读 options 的 wrapper」+「吃 CardSize 的重载」，
+    // monthCard 每次渲染只解析一次尺寸（cardSizeDp）并把同一份喂给格位图与字号 plan。
+    // 出现次数 = 定义 2 次 + 调用 1 次（wrapper 里转发 1 次 + monthCard 1 次 = 3 处调用）。
     final calls = RegExp(r'monthCellPx\(').allMatches(kt).toList();
     expect(calls.length, 2,
         reason: 'monthCellPx 出现了 ${calls.length} 次（应当是「定义 1 次 + 调用 1 次」）');
+    // 调用在 42 格循环外（取 monthCard 里那次调用 = 最后一次出现）
     final callAt = calls.last.start;
     expect(callAt, lessThan(loop),
         reason: 'monthCellPx 的调用落在 42 格循环**里面**了 —— 一格一次 binder IPC，'
             '应当提到循环外（`stripCellPx` 就是这么做的）');
     // ② 行数必须真的喂进去：写死 rows = 6 的话，5 行月那格会偏矮、四角露白尖。
-    final m = RegExp(r'monthCellPx\(context, widgetId, (\w+)\)').firstMatch(kt);
+    final m = RegExp(r'monthCellPx\(context, monthSize, (\w+)\)').firstMatch(kt);
     expect(m, isNotNull,
         reason: 'monthCellPx 的第三个实参不是变量 —— 行数写死就失去了「按真实行数反推」的意义');
     final arg = m!.group(1)!;
     expect(kt.contains('val $arg = monthGridRows('), true,
         reason: '传给 monthCellPx 的 $arg 不是 monthGridRows(...) 算出来的');
+    // ③ 尺寸每次渲染只解析一次：monthCard 里 cardSizeDp 只出现 1 次（旧写法与 monthCellPx
+    //    各读一次 options，多一次 binder IPC，两次之间 options 变了位图与字号还会对不上）。
+    final monthCard = kt.substring(kt.indexOf('private fun monthCard('),
+        kt.indexOf('private fun stripCellPx('));
+    expect(RegExp(r'cardSizeDp\(context, widgetId,').allMatches(monthCard).length, 1,
+        reason: 'monthCard 每次渲染只能解析一次卡尺寸');
+    expect(monthCard.contains('monthCellPx(context, monthSize, cellRows)'), true,
+        reason: '月历格位图必须用与字号 plan 同一份 CardSize');
   });
 
   test('两张 cell 布局里，块排在内容**之前**（后画的盖在上面）', () {

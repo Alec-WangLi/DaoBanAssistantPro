@@ -166,13 +166,23 @@ int _inkFor(int color, int surface, int tintAlpha, {double target = 4.5}) {
   return _lerpArgb(color, toward, 0.72);
 }
 
-// ── 批次 3 月历缩放镜像（用于 6 行月安全余量复核） ──
+// ── 批次 3 月历缩放镜像（用于 6 行月安全余量复核；2026-12-31 起含紧凑档 hideLunar） ──
 double _systemFontFactor(double raw) => raw.clamp(0.9, 1.2).toDouble();
-double _monthCellScale(double raw, double cellW, double cellH) {
-  final w = cellW / 33.0;
-  final h = (cellH - 10.0) / 50.0;
-  return math.min(_systemFontFactor(raw), math.min(w, h)).clamp(0.01, 9.0).toDouble();
+(double, bool, double) _monthCellPlan(double raw, double cellW, double cellH) {
+  final f = _systemFontFactor(raw);
+  final w = (cellW / 33.0).clamp(0.01, 9.0).toDouble();
+  final fullH = (cellH - 10.0) / 50.0;
+  if (fullH >= 0.5) {
+    final s = math.min(f, math.min(w, fullH)).clamp(0.01, 9.0).toDouble();
+    return (s, false, 10.0 + 50.0 * s);
+  }
+  final compactH = (cellH - 5.0) / 37.5;
+  final s = math.min(f, math.min(w, compactH)).clamp(0.01, 9.0).toDouble();
+  return (s, true, 5.0 + 37.5 * s);
 }
+
+double _monthCellScale(double raw, double cellW, double cellH) =>
+    _monthCellPlan(raw, cellW, cellH).$1;
 
 /// 与 Kotlin `monthTitleTextDp` 同一算式：shrink-only（16 → 下限 11），
 /// 按 `titleWidthAt16 × scale` 求比例（scale>1 时缩放后也不超可用宽）。
@@ -487,8 +497,9 @@ void main() {
 
       for (final cellH in [cellH6, 65.0]) {
         for (final raw in [0.85, 1.0, 1.15, 1.3, 2.0]) {
-          final s = _monthCellScale(raw, 131 / 3, cellH);
-          expect(10 + 50 * s, lessThanOrEqualTo(cellH + 0.01),
+          final p = _monthCellPlan(raw, 131 / 3, cellH);
+          expect(p.$2, false, reason: '6 行月 cellH=$cellH 应走三行档（不藏农历）');
+          expect(p.$3, lessThanOrEqualTo(cellH + 0.01),
               reason: '6 行月 cellH=$cellH font=$raw 模型高溢出');
         }
         final sBig = _monthCellScale(2.0, 131 / 3, cellH);
@@ -502,18 +513,19 @@ void main() {
       // 只缩不放，内容不溢出。
       for (final w in [260.0, 265.0, 270.0, 275.0]) {
         final cellW = ((w - 16) / 7) - 4;
-        final s = _monthCellScale(1.0, cellW, cellH6);
-        expect(s, lessThanOrEqualTo(1.0));
-        expect(10 + 50 * s, lessThanOrEqualTo(cellH6 + 0.01));
+        final p = _monthCellPlan(1.0, cellW, cellH6);
+        expect(p.$1, lessThanOrEqualTo(1.0));
+        expect(p.$3, lessThanOrEqualTo(cellH6 + 0.01));
       }
       // 250dp 短卡（Android <12 月历 minHeight 250）：5 行月 / 6 行月都算一遍，
-      // s 至少 0.01、仍满足不溢出（会明显缩小但可读性由真机复核）。
+      // 格高 30 / 24.33dp 使三行档 s<0.5 → 紧凑档藏农历；s 至少 0.01、仍满足不溢出。
       for (final rows in [5, 6]) {
         final cellH = ((250 - 16 - 44 - 20) / rows) - 4;
-        expect(cellH, greaterThan(10));
-        final s = _monthCellScale(2.0, 42.5, cellH);
-        expect(s, greaterThan(0.01));
-        expect(10 + 50 * s, lessThanOrEqualTo(cellH + 0.01));
+        expect(cellH, greaterThan(5));
+        final p = _monthCellPlan(2.0, 42.5, cellH);
+        expect(p.$2, true, reason: '250dp 短卡 $rows 行月（cellH=$cellH）应进紧凑档藏农历');
+        expect(p.$1, greaterThan(0.01));
+        expect(p.$3, lessThanOrEqualTo(cellH + 0.01));
       }
     });
 
