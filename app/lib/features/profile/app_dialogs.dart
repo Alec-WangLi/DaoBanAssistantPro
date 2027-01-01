@@ -50,6 +50,12 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.25\n'
+    '· 修复日历里拖动选中块后，在两格中间松手时选中块停在半路不归位的问题；拖动被系统打断时也会回到原来的格子\n'
+    '· 多轨格（同一天两条及以上班次）的日期与农历现在和普通格对齐，不再被挤得上下错位\n'
+    '· 桌面「整月」小组件：今天那一格的边框改为与其它格同宽（1dp），周几行固定高度，今天块的圆角不再被拉变形\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.24\n'
     '· 修复桌面「整月」小组件字体忽大忽小：在一台机器上刚开机或刚添加时字很大、农历被裁掉，点一下「今天」或箭头后又变小、农历出现。现在按卡片真实尺寸缩放，缺省值取声明的最小高度，两次渲染保持一致\n'
     '· 桌面小组件渲染日志改为写入 App 日志（我的 → 查看日志可看到每张卡每次渲染读到的尺寸与缩放系数），下次再遇到异常可直接排查\n'
@@ -106,16 +112,15 @@ const String _changelogZh =
     '· 修复几处偶发报错：删除排班模板、改排班、刷新权限等操作在页面已经关闭后继续执行引发的异常；全新安装时不再做一次无用的历史闹钟扫描\n'
     '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
     '\n'
-        'v0.15.15\n'
-    '· 桌面三张小组件统一字阶，字号随手机屏幕尺寸与系统字体大小在安全范围内自适应，放大后也不裁字、不溢出；有附加排班时，本周条与今日卡空间不够只显示主班次并标出「另 N 班」，桌面月历的统计也只计主班次（App 内日历信息卡不变）\n'
-    '· 今日卡（4×4）底部并入工作与工资信息：今日工作倒计时、本月工时、发薪日与可选的预计工资；原 4×2「工资工时」卡下线，桌面上若还有它请移除；工资设置里的发薪日与「显示预计工资」开关继续有效\n'
-    '· 系统小组件选择器更好认：卡名改为「本周」「今日」「整月」短名并带说明，预览从灰白骨架换成彩色无字示意图（与卡片布局同源）\n'
-    '· 整月卡标题栏加高到 44dp 更好点按，并新增「今天」按钮回到本月；周末列颜色淡一档，空态增加标题与说明；三张卡都支持读屏朗读（班次、备注、月历各格）\n'
-    '· 浅色与深色壁纸下文字对比度都按 4.5:1 校准；桌面月历统计前缀改为「本月班次」以免与「本月工时」混淆；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留；桌面已有旧「今日」或「整月」卡片时需重启桌面或删卡重加才能看到新布局\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.25\n'
+    '· Fixed the calendar selection block getting stuck halfway when you release a drag between two cells; a drag interrupted by the system also snaps back to its cell now\n'
+    '· Multi-shift cells (two or more shifts on one day) now line up with regular cells - the date and lunar line no longer sit higher or lower than their neighbors\n'
+    '· Month home-screen widget: the Today cell outline is now the same 1dp width as the other cells, and the weekday row has a fixed height so the Today block corner is no longer stretched\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.24\n'
     '· Fixed the Month home-screen widget text jumping between sizes: on some phones it started large with the lunar line cut off, then shrank and showed the lunar line after tapping Today or an arrow. It now scales by the card real size, falls back to the declared minimum height, and stays consistent across renders\n'
     '· Widget render logs are now written to the in-app log (Me > View log shows the size and scale read by each card on every render) so future glitches can be diagnosed directly\n'
@@ -171,13 +176,6 @@ const String _changelogEn =
     '· Fixed a possible crash of the Month home-screen widget on Android 8-11\n'
     '· Fixed a few occasional errors after a page was closed while an action was still running (deleting schedule templates, editing schedules, refreshing permissions); a fresh install no longer runs a needless sweep of old alarms\n'
     '· No new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.15\n'
-    '· All three home-screen widgets now share one text hierarchy, and font sizes adapt to the phone screen and system font size within a safe range so nothing is clipped or overflows; when extra shifts (additional teams) are enabled and space is short, the week strip and Today card show only the main shift plus an N more shifts label, and the monthly tally on the month widget counts only the main shift (the in-app calendar info card is unchanged)\n'
-    '· The Today card (4x4) now includes work and pay info at the bottom: today work countdown, hours this month, payday and optional estimated pay; the old 4x2 Pay & Hours card is retired, so remove it from your home screen if present; the payday and Show estimated pay settings under Pay settings still apply\n'
-    '· The system widget picker is easier to recognize: cards use short names (This week, Today, Month) with a description, and previews are colorful text-free illustrations matching the real card layout instead of gray placeholders\n'
-    '· The Month card header is taller (44dp) for easier tapping and gains a Today button to jump back to this month; weekend columns are tinted one step lighter, empty states gain a title and hint, and all three cards support screen-reader descriptions (shifts, notes and each calendar cell)\n'
-    '· Text contrast on light and dark wallpapers is tuned to at least 4.5:1; the month widget tally prefix now reads Shifts this month to tell it apart from Hours this month; no new tables and no database migration - install over the previous version and your data stays intact; if an old Today or Month card is already on your home screen, restart the launcher or remove and re-add it to see the new layout\n'
     '\n'
                 ;
 
