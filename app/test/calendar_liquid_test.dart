@@ -134,6 +134,98 @@ void main() {
       await disposeCalendar(tester);
     });
 
+    // 2027-01-01 用户实报：拖到两格中间松手，滑块就停在那里。
+    // 根因：拖拽期间相邻格没变过 → 没有重建 → `_flightTarget` 还是拖拽前那一格；
+    // 松手吸附回同一格（`_selected` 没变、不触发重建）时 `_syncBlockFlight` 被
+    // `_flightTarget == target` 提前返回挡掉，`_flightPos` 留在松手处。
+    testWidgets('拖到两格中间松手：块滑回吸附格，不卡在半路（液态档）',
+        (tester) async {
+      await pumpCalendar(tester, 'four_crew_three_shift', liquid: true);
+      // 锚点取 8 日（与上面拖选用例同一条：不押「今天」在网格里的位置）。
+      final int leading = DateTime(appNow().year, appNow().month, 1).weekday - 1;
+      final int anchor = leading == 6 ? 9 : 8;
+      final Finder anchorCard = find.byKey(ValueKey('day-card-$anchor'));
+      final Finder block = find.byKey(const Key('calendar-selection-block'));
+      await tester.tap(anchorCard);
+      await tester.pumpAndSettle();
+      final Offset startPos = tester.getTopLeft(block);
+      final double cellW = tester.getSize(anchorCard).width;
+
+      final TestGesture g =
+          await tester.startGesture(tester.getCenter(anchorCard));
+      // 拖到两格之间（约半格宽，含被吃掉的 slop）
+      for (int i = 0; i < 6; i++) {
+        await g.moveBy(Offset((cellW * 0.5 + 24) / 6, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final Offset midPos = tester.getTopLeft(block);
+      expect((midPos - startPos).distance, greaterThan(5.0),
+          reason: '拖动中块该跟手离开原格（没动说明手势没起来，用例测不到东西）');
+
+      await g.up();
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      final Offset endPos = tester.getTopLeft(block);
+      expect((endPos - startPos).distance, lessThan(0.5),
+          reason: '松手后应滑回吸附格（起点 $startPos，松手时 $midPos，落定 $endPos）');
+      await disposeCalendar(tester);
+    });
+
+    testWidgets('拖到两格中间松手：块回到吸附格（标准档对照组）', (tester) async {
+      await pumpCalendar(tester, 'four_crew_three_shift');
+      final int leading = DateTime(appNow().year, appNow().month, 1).weekday - 1;
+      final int anchor = leading == 6 ? 9 : 8;
+      final Finder anchorCard = find.byKey(ValueKey('day-card-$anchor'));
+      final Finder block = find.byKey(const Key('calendar-selection-block'));
+      await tester.tap(anchorCard);
+      await tester.pumpAndSettle();
+      final Offset startPos = tester.getTopLeft(block);
+      final double cellW = tester.getSize(anchorCard).width;
+
+      final TestGesture g =
+          await tester.startGesture(tester.getCenter(anchorCard));
+      for (int i = 0; i < 6; i++) {
+        await g.moveBy(Offset((cellW * 0.5 + 24) / 6, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+      expect((tester.getTopLeft(block) - startPos).distance, lessThan(0.5),
+          reason: '标准档落定后应回到吸附格');
+      await disposeCalendar(tester);
+    });
+
+    testWidgets('拖动被系统取消：块回到原格、不卡在半路（液态档）', (tester) async {
+      await pumpCalendar(tester, 'four_crew_three_shift', liquid: true);
+      final int leading = DateTime(appNow().year, appNow().month, 1).weekday - 1;
+      final int anchor = leading == 6 ? 9 : 8;
+      final Finder anchorCard = find.byKey(ValueKey('day-card-$anchor'));
+      final Finder block = find.byKey(const Key('calendar-selection-block'));
+      await tester.tap(anchorCard);
+      await tester.pumpAndSettle();
+      final Offset startPos = tester.getTopLeft(block);
+      final double cellW = tester.getSize(anchorCard).width;
+
+      final TestGesture g =
+          await tester.startGesture(tester.getCenter(anchorCard));
+      for (int i = 0; i < 6; i++) {
+        await g.moveBy(Offset((cellW * 0.5 + 24) / 6, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect((tester.getTopLeft(block) - startPos).distance, greaterThan(5.0));
+      await g.cancel();
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect((tester.getTopLeft(block) - startPos).distance, lessThan(0.5),
+          reason: '取消后块应回到原格，不该停在手指离开的位置');
+      await disposeCalendar(tester);
+    });
+
     // ── 滑行：点日期 / 点「今天」那一下，那枚块是**飞过去的** ──────────────
     //
     // 用户 2026-10-01：「点击当月的其他日期之后，再点『今天』，返回的动画也应该像

@@ -38,6 +38,7 @@ Future<_Fixture> _pumpOverlayCalendar(
   DateTime? overlayEnd,
   bool sameAsPrimary = false,
   Size size = const Size(420, 1600),
+  double textScale = 1.0,
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{
     kSupporterUnlockedKey: true,
@@ -122,7 +123,14 @@ Future<_Fixture> _pumpOverlayCalendar(
 
   await tester.pumpWidget(ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db)],
-    child: const MaterialApp(home: CalendarScreen()),
+    child: MaterialApp(
+      builder: (BuildContext context, Widget? child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: const CalendarScreen(),
+    ),
   ));
   await tester.pumpAndSettle();
   expect(find.byKey(const Key('lane-filter-bar')), findsOneWidget,
@@ -437,6 +445,53 @@ void main() {
     await tester.tap(find.byKey(Key('lane-filter-overlay-${f.overlayId}')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('多轨格日期与单轨格同基线（胶囊行占位固定为单轨自然高）', (tester) async {
+    // 叠加只覆盖 15 日一天 → 15 日是两轨格（胶囊被 FittedBox 缩），14/16 日是单轨格。
+    await _pumpOverlayCalendar(
+      tester,
+      overlayStart: DateTime(2026, 10, 15),
+      overlayEnd: DateTime(2026, 10, 15),
+    );
+    expect(find.byKey(const ValueKey('day-chip-15-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-chip-15-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-chip-14')), findsOneWidget);
+
+    Offset dateCenter(int day) => tester.getCenter(find.descendant(
+        of: find.byKey(ValueKey('day-card-$day')),
+        matching: find.text('$day')));
+
+    final multi = dateCenter(15);
+    final single = dateCenter(14);
+    expect((multi.dy - single.dy).abs(), lessThanOrEqualTo(1.0),
+        reason: '两轨格的日期不能因为胶囊行被缩而比单轨格下沉/上浮');
+
+    await disposeCalendar(tester);
+  });
+
+  testWidgets('多轨格日期与单轨格同基线：系统 / App 字号放大（textScaler 1.5×）下同样对齐',
+      (tester) async {
+    // 复审①（2027-01-01）：多轨占位高必须乘根部 textScaler —— `Text` 内部会把
+    // 字号再乘一次 textScaler，漏掉它的话大字号下单轨胶囊实际变高、占位不变，
+    // 两格基线又错开（15 日两轨格 vs 14 日单轨格）。
+    await _pumpOverlayCalendar(
+      tester,
+      overlayStart: DateTime(2026, 10, 15),
+      overlayEnd: DateTime(2026, 10, 15),
+      textScale: 1.5,
+    );
+    Offset dateCenter(int day) => tester.getCenter(find.descendant(
+        of: find.byKey(ValueKey('day-card-$day')),
+        matching: find.text('$day')));
+
+    final multi = dateCenter(15);
+    final single = dateCenter(14);
+    expect((multi.dy - single.dy).abs(), lessThanOrEqualTo(1.0),
+        reason: 'textScaler 1.5× 下两轨格日期也要与单轨格同基线');
+    expect(tester.takeException(), isNull);
+
     await disposeCalendar(tester);
   });
 

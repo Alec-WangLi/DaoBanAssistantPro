@@ -99,17 +99,20 @@
             android:text="&#8250;" />
     </LinearLayout>
 
-    <!-- 周几行：标题行已有 44dp 自身留白，这里不再加顶距；周几行（12dp 字 ≈16dp）
-         + 网格顶距 2dp 合计 ≤20dp，与 `monthCellPx` 里扣的 20dp 是同一笔账（批次 5）。 -->
+    <!-- 周几行：标题行已有 44dp 自身留白，这里不再加顶距。
+         **行高固定 20dp**（2027-01-01）：原先 wrap_content，行高随 monthScale（0.5~1.2）
+         变，真机上「实际格高 ≠ 烘焙今天块位图的格高」→ fitXY 拉伸，圆角被拉成椭圆。
+         20dp 与 `monthCellPx` 反推格高时扣的 20 是同一笔账（批次 5；改一个要一起改，
+         由 widget_beauty_a11y_guard_test 守）。7 个 TextView 撑满行高 + 居中。 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="20dp"
         android:orientation="horizontal">
 
     <TextView
         android:id="@+id/wg_m_wd1"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"
@@ -118,7 +121,7 @@
     <TextView
         android:id="@+id/wg_m_wd2"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"
@@ -127,7 +130,7 @@
     <TextView
         android:id="@+id/wg_m_wd3"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"
@@ -136,7 +139,7 @@
     <TextView
         android:id="@+id/wg_m_wd4"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"
@@ -145,7 +148,7 @@
     <TextView
         android:id="@+id/wg_m_wd5"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"
@@ -154,7 +157,7 @@
     <TextView
         android:id="@+id/wg_m_wd6"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"
@@ -163,7 +166,7 @@
     <TextView
         android:id="@+id/wg_m_wd7"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center"
         android:textSize="12dp"

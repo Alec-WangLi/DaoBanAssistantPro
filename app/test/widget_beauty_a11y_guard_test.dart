@@ -529,6 +529,61 @@ void main() {
       }
     });
 
+    test('月历周几行固定 20dp（与 monthCellPx 扣的 20 同源）；今天块描边 1dp 与白卡同源', () {
+      final month = _layout('month_card');
+      // 周几行：固定的 20dp，不再 wrap_content —— 否则行高随 monthScale 变，
+      // 真机上「实际格高 ≠ 烘焙今天块位图的格高」→ fitXY 拉伸，圆角被拉成椭圆。
+      final wdIdx = month.indexOf('@+id/wg_m_wd1');
+      final wdStart = month.lastIndexOf('<LinearLayout', wdIdx);
+      final wdTag = month.substring(wdStart, month.indexOf('>', wdStart) + 1);
+      expect(wdTag.contains('android:layout_height="20dp"'), true,
+          reason: '周几行必须固定 20dp（monthCellPx 按 20dp 扣格高，涨落会让块被拉伸）');
+      expect(wdTag.contains('layout_marginTop'), false,
+          reason: '周几行不留顶距（20dp 预算 = 周几行 20 + 网格顶距 2，见上一条）');
+      for (var i = 1; i <= 7; i++) {
+        final tag = _tagOf(month, 'wg_m_wd$i');
+        expect(tag.contains('android:layout_height="match_parent"'), true,
+            reason: 'wg_m_wd$i 要撑满 20dp 行高才能垂直居中');
+        expect(tag.contains('android:gravity="center"'), true,
+            reason: 'wg_m_wd$i 文字要垂直居中');
+        expect(tag.contains('android:layout_weight="1"'), true);
+        expect(tag.contains('android:textSize="12dp"'), true);
+        expect(tag.contains('android:maxLines="1"'), true);
+      }
+      // 同源：monthCellPx 扣的那一笔就是 20（与 XML 同一个数，不是另写一份）。
+      final kt = _kt();
+      final m = RegExp(
+              r'MONTH_HEADER_DP - ([0-9.]+)\) / rows\.toFloat\(\)')
+          .firstMatch(kt);
+      expect(m, isNotNull, reason: 'monthCellPx 的格高公式不见了/改写了');
+      expect(double.parse(m!.group(1)!), 20.0,
+          reason: 'monthCellPx 扣的周几行 + 网格顶距必须与 XML 的 20dp 周几行同源');
+      final wdH = double.parse(RegExp(r'android:layout_height="([0-9.]+)dp"')
+          .firstMatch(wdTag)!
+          .group(1)!);
+      expect(wdH, 20.0);
+      // 网格顶距保持 2dp 不变（brief：别顺手改它）。
+      expect(
+          _tagOf(month, 'wg_m_grid').contains('android:layout_marginTop="2dp"'), true);
+
+      // 月历今天块：描边 1dp（与邻格白卡 widget_cell_* 的 1dp 描边同源），
+      // 不再是 2dp（双层边显重）。周条那一处不在此断言。
+      final card = kt.substring(
+          kt.indexOf('private fun monthCard('), kt.indexOf('private fun stripCellPx('));
+      expect(RegExp(r'WidgetChip\.glassBlock\([^;]*?dpToPx\(context, 1\)\.toFloat\(\)',
+              dotAll: true)
+          .hasMatch(card), true,
+          reason: 'monthCard 的 glassBlock 描边必须走 dpToPx(context, 1)');
+      expect(RegExp(r'WidgetChip\.glassBlock\([^;]*?dpToPx\(context, 2\)\.toFloat\(\)',
+              dotAll: true)
+          .hasMatch(card), false,
+          reason: 'monthCard 的 glassBlock 仍是 2dp 描边');
+      for (final d in ['widget_cell_light', 'widget_cell_dark']) {
+        expect(_drawable(d).contains('android:width="1dp"'), true,
+            reason: '$d 白卡描边应为 1dp（与今天块描边同源）');
+      }
+    });
+
     test('尺寸与选中态：标题 16 粗 / 周几 12 / 日 13 粗 / 班次 12 / 农历 11 不分叉；周末 muted、节假日红保留', () {
       final cell = _layout('month_cell');
       final dayTag = _tagOf(cell, 'wg_mc_day');

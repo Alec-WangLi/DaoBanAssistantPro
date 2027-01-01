@@ -771,7 +771,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       _flightPos = target;
       return;
     }
-    if (_flightTarget == target) return; // 没变化（滑行途中每一帧都走到这里）
+    if (_flightTarget == target) {
+      // 目标没变（滑行途中每一帧都走到这里 —— 已经在飞了就别重起）。
+      // 但**拖拽松手又吸附回同一格**时也是走到这里：`_selected` 没变、
+      // 不触发「目标变了」那条路，而块还停在松手处（`_flightPos`）—— 必须
+      // 从那儿滑回去（2027-01-01 用户实报：两格中间松手、滑块停在那里）。
+      if (!_flying && _flightPos != target) {
+        _startBlockFlight(_flightPos);
+      }
+      return;
+    }
     final Offset? prev = _flightTarget;
     _flightTarget = target;
     if (prev == null) {
@@ -781,7 +790,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
       _flightPos = target;
       return;
     }
-    _flightFrom = _flightPos; // 中途被打断就从中途接着飞
+    _startBlockFlight(_flightPos); // 中途被打断就从中途接着飞
+  }
+
+  /// 从 [from] 起飞、滑到当前 [_flightTarget]。`from == target` 时直接落位。
+  void _startBlockFlight(Offset from) {
+    if (from == _flightTarget) {
+      _stopFlight();
+      _flightPos = from;
+      return;
+    }
+    _flightFrom = from;
     _flightElapsed = Duration.zero;
     _lastFlightStamp = null;
     _flying = true;
@@ -1916,7 +1935,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
             _selectFromPosition(d.localPosition, cellW, cellH);
           },
           onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () {},
+          // 点按被取消（长按 / 拖动赢下竞技场、或系统收走指针）：`onTapUp` 不会再来，
+          // 不把 `_pressed` 熄掉的话块会一直停在按下态（标准档 1.22 放大 / 液态档
+          // 保持升起）。与 `_clearGestureState` 同一口径。
+          onTapCancel: () {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          // 拖动被取消（系统收走指针等）：与松手同一条收尾，吸附到最近一格后
+          // 由 `_syncBlockFlight` 把块滑回去。
+          onPanCancel: _clearGestureState,
           onPanStart: (d) {
             final rect = _selectedRect(cellW, cellH);
             double startCol, startRow;
@@ -2399,28 +2426,49 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen>
           clipBehavior: Clip.none,
           children: [
             if (chip)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < visible.length; i++) ...[
-                      if (i > 0) const SizedBox(width: AppTokens.gapHair),
-                      _shiftChip(
-                        context,
-                        displayShiftOf(visible[i].shift,
-                            extraAt(entries.indexOf(visible[i]))),
-                        s,
-                        solid,
-                        ValueKey('day-chip-${date.day}-${visible[i].slot}'),
-                        colorOverride: _displayColor(
-                            visible[i].displayColor,
-                            visible[i].shift,
-                            extraAt(entries.indexOf(visible[i]))),
-                        compact: true,
-                      ),
-                    ],
-                  ],
+              // 中间行占位高度钉成「单轨胶囊的自然高度」：多个胶囊并排一行宽过
+              // 格子时 FittedBox 会把整行等比缩，**行高跟着塌**，于是居中 Column
+              // 里日期下沉、农历上浮，与邻居不在同一基线（2027-01-01 真机实测
+              // 同月单轨格日期字顶 716px、多轨格 735px）。固定高度后胶囊在里头
+              // 居中缩放，宽度照旧按 FittedBox 缩。
+              // 高度与 `_shiftChip` 的 AnimatedContainer 同源：字高 + 上下内边距
+              // + 上下各 1dp 描边。只用令牌算，不写字号字面量。
+              // ⚠️ 字高还要乘根部 textScaler（D13 生效倍率，最高 1.5×）：`Text`
+              // 内部会把字号再乘一次 textScaler，漏掉它的话系统/App 字号放大时
+              // 单轨胶囊实际变高、占位却不变，两格基线又会错开（2027-01-01 复审①）。
+              SizedBox(
+                height: AppTokens.cellShift.fontSize! *
+                        MediaQuery.textScalerOf(context).scale(14) /
+                        14 *
+                        AppTokens.cellShift.height! *
+                        s +
+                    AppTokens.padChipV * 2 * s +
+                    2,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < visible.length; i++) ...[
+                          if (i > 0) const SizedBox(width: AppTokens.gapHair),
+                          _shiftChip(
+                            context,
+                            displayShiftOf(visible[i].shift,
+                                extraAt(entries.indexOf(visible[i]))),
+                            s,
+                            solid,
+                            ValueKey('day-chip-${date.day}-${visible[i].slot}'),
+                            colorOverride: _displayColor(
+                                visible[i].displayColor,
+                                visible[i].shift,
+                                extraAt(entries.indexOf(visible[i]))),
+                            compact: true,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               )
             else

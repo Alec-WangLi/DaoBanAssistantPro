@@ -1493,6 +1493,8 @@ object WidgetRenderer {
             // 也**不带模糊**（模糊在页面背景那一层）。详见规格 §5。
             //
             // 尺寸在循环外算好了（`cellW` / `cellH`），这里只贴。
+            // 描边 1dp（2027-01-01）：与邻格白卡 `widget_cell_*` 的 1dp 描边同源，
+            // 原来 2dp 双层边显重。周条那一处不动。
             if (isToday) {
                 c.setViewVisibility(R.id.wg_mc_block, android.view.View.VISIBLE)
                 c.setImageViewBitmap(
@@ -1502,7 +1504,7 @@ object WidgetRenderer {
                         cellW,
                         cellH,
                         dpToPx(context, BLOCK_CORNER_DP.toInt()).toFloat(),
-                        dpToPx(context, 2).toFloat(),
+                        dpToPx(context, 1).toFloat(),
                     ),
                 )
             } else {
