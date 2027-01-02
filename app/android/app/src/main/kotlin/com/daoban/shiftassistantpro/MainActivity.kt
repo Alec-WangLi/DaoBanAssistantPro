@@ -1,10 +1,12 @@
 package com.daoban.shiftassistantpro
 
+import android.Manifest
 import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,14 +17,17 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.IOException
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -86,6 +91,9 @@ class MainActivity : FlutterActivity() {
         private const val REQ_SAVE_BACKUP = 40072
         private const val REQ_PICK_BACKUP = 40073
 
+        /** 存相册的存储权限请求（只有 API 26–28 会用到，见 `saveImageToGallery`）。 */
+        private const val REQ_SAVE_IMAGE_PERMISSION = 40074
+
         /** 自选铃声在私有目录里的子目录名（`filesDir/ringtone/`）。 */
         const val RINGTONE_DIR = "ringtone"
 
@@ -116,6 +124,16 @@ class MainActivity : FlutterActivity() {
     private var pendingPickBackupResult: MethodChannel.Result? = null
 
     /**
+     * 等存储权限（`WRITE_EXTERNAL_STORAGE`）回来才继续的「存相册」请求（API 26–28）。
+     * 权限回调里把字节写进 MediaStore 并把结果回给 Dart —— 照 [pendingSaveBackupResult]
+     * 的模式，同一时刻只挂一个。
+     */
+    private var pendingSaveImageResult: MethodChannel.Result? = null
+    private var pendingSaveImageBytes: ByteArray? = null
+    private var pendingSaveImageName: String? = null
+    private var pendingSaveImageMime: String? = null
+
+    /**
      * App 活着时收系统深浅色切换。
      *
      * 这是 API < 31（没有 `setColorInt`）与「宿主不重新应用 RemoteViews」时的兜底；
@@ -144,6 +162,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        // 权限弹窗还挂着时 Activity 被销毁：回调永远不会来，先把等待中的「存相册」
+        // 请求明确回错再清空 —— 否则 Dart 侧的 Future 一直悬挂，而且这 4 个字段
+        // 一直占着，之后每次存相册都会被「已有存相册在等待权限」挡掉。
+        pendingSaveImageResult?.error("SAVE_IMAGE_FAILED", "Activity 已销毁", null)
+        pendingSaveImageResult = null
+        pendingSaveImageBytes = null
+        pendingSaveImageName = null
+        pendingSaveImageMime = null
         // 响铃自停靠这个引用回来撤锁屏标志：Activity 没了就把它清掉，别让它挂着一个
         // 已经销毁的 Activity（那会把整个 Activity 泄漏到进程结束）。
         instance = null
@@ -579,6 +605,49 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (e: Exception) {
                             result.error("OPEN_URL_FAILED", e.message, null)
+                        }
+                    }
+                    "saveImageToGallery" -> {
+                        // 打赏页的微信收款码存系统相册（MediaStore.Images）：微信经营码
+                        // 没有公开的唤起付款页 scheme，只能「扫一扫 → 相册」识别。
+                        // 字节由 Dart 侧读 asset 后传过来（约 122 KB，远低于通道上限）。
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val rawName = call.argument<String>("name") ?: ""
+                        val mime = call.argument<String>("mime") ?: "image/png"
+                        if (bytes == null || bytes.isEmpty()) {
+                            result.error("SAVE_IMAGE_FAILED", "bytes 为空", null)
+                        } else if (Build.VERSION.SDK_INT < 29 &&
+                            ContextCompat.checkSelfPermission(
+                                this, Manifest.permission.WRITE_EXTERNAL_STORAGE
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            // API 26–28 写公共相册要存储权限（29+ 走 scoped storage 不要）。
+                            if (pendingSaveImageResult != null) {
+                                result.error("SAVE_IMAGE_FAILED", "已有存相册在等待权限", null)
+                            } else {
+                                pendingSaveImageResult = result
+                                pendingSaveImageBytes = bytes
+                                pendingSaveImageName = galleryFileName(rawName)
+                                pendingSaveImageMime = mime
+                                try {
+                                    requestPermissions(
+                                        arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                                        REQ_SAVE_IMAGE_PERMISSION
+                                    )
+                                } catch (e: Exception) {
+                                    // requestPermissions 同步抛错时回调不会来：不清空这 4 个
+                                    // 字段的话，之后每次点「微信」都只会得到「已有存相册在等待权限」。
+                                    pendingSaveImageResult = null
+                                    pendingSaveImageBytes = null
+                                    pendingSaveImageName = null
+                                    pendingSaveImageMime = null
+                                    result.error("SAVE_IMAGE_FAILED", e.message, null)
+                                }
+                            }
+                        } else {
+                            saveImageToGalleryAsync(
+                                bytes, galleryFileName(rawName), mime, result
+                            )
                         }
                     }
                     "installApk" -> {
@@ -1142,6 +1211,38 @@ class MainActivity : FlutterActivity() {
     // -----------------------------------------------------------------------
 
     /**
+     * 权限回调（目前只有 API 26–28 存相册要的 `WRITE_EXTERNAL_STORAGE`）。
+     * **必须调 super**：插件的权限回调也走这里转发（与 [onActivityResult] 同一个理由）。
+     */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_SAVE_IMAGE_PERMISSION) return
+        val result = pendingSaveImageResult
+        val bytes = pendingSaveImageBytes
+        val name = pendingSaveImageName ?: GALLERY_DEFAULT_NAME
+        val mime = pendingSaveImageMime ?: "image/png"
+        pendingSaveImageResult = null
+        pendingSaveImageBytes = null
+        pendingSaveImageName = null
+        pendingSaveImageMime = null
+        if (result == null || bytes == null) {
+            result?.error("SAVE_IMAGE_FAILED", "缺少待写入的图片", null)
+            return
+        }
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            result.error("SAVE_IMAGE_FAILED", "没有存储权限", null)
+            return
+        }
+        saveImageToGalleryAsync(bytes, name, mime, result)
+    }
+
+    /**
      * 文件选择器回来。[FlutterActivity] 是 `android.app.Activity`（不是
      * `ComponentActivity`），所以用不了 `registerForActivityResult`，只能走
      * `startActivityForResult` + 这个回调。
@@ -1275,6 +1376,67 @@ class MainActivity : FlutterActivity() {
                     tooLarge -> result?.error("BACKUP_TOO_LARGE", "备份文件太大", null)
                     !ok -> result?.error("READ_BACKUP_FAILED", "读取备份文件失败", null)
                     else -> result?.success(mapOf("path" to dest.absolutePath))
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * 把 [bytes] 写进系统相册（MediaStore.Images），结果回给 [result]。
+     *
+     * 写文件是磁盘 I/O：放后台线程、写完回主线程（照 [copyRingtoneIntoPrivateDir]
+     * 那套路）。API 29+ 用 `RELATIVE_PATH` + `IS_PENDING`：先挂起插入、写完再把
+     * `IS_PENDING` 放开，相册不会扫到半张图；任何一步失败都先 `delete(uri)` 把挂起的
+     * 空记录清掉再报错。API 26–28 走老的 `EXTERNAL_CONTENT_URI` + 文件名（权限已在
+     * 调用前确认过）。
+     */
+    private fun saveImageToGalleryAsync(
+        bytes: ByteArray,
+        name: String,
+        mime: String,
+        result: MethodChannel.Result,
+    ) {
+        Thread {
+            var uri: Uri? = null
+            try {
+                val values = galleryContentValues(name, mime)
+                uri = contentResolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                )
+                if (uri == null) {
+                    runOnUiThread {
+                        result.error("SAVE_IMAGE_FAILED", "相册插入失败", null)
+                    }
+                    return@Thread
+                }
+                val ok = contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                    true
+                } ?: false
+                if (!ok) throw IOException("openOutputStream 返回 null")
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val done = ContentValues().apply {
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    }
+                    val updated = contentResolver.update(uri, done, null, null)
+                    // update 返回 0 行 = 这条记录没有从挂起变可见（相册里看不见它）：
+                    // 不能报「已保存」，抛出去让下面的 catch 删掉那条挂起记录再回错。
+                    if (updated <= 0) {
+                        throw IOException("IS_PENDING 释放失败（update=$updated）")
+                    }
+                }
+                val uriStr = uri.toString()
+                AlarmLog.diagnostic(this, "gallery: 已存相册 $name（${bytes.size} 字节）→ $uriStr")
+                runOnUiThread { result.success(uriStr) }
+            } catch (e: Exception) {
+                AlarmLog.error(this, "gallery: 存相册失败 ${e.javaClass.name}: ${e.message}")
+                try {
+                    if (uri != null) contentResolver.delete(uri, null, null)
+                } catch (_: Exception) {
+                    // 清理失败不影响报错：那张挂起记录最多在相册里留一条空项。
+                }
+                runOnUiThread {
+                    result.error("SAVE_IMAGE_FAILED", e.message ?: "写入相册失败", null)
                 }
             }
         }.start()
@@ -1522,5 +1684,42 @@ internal fun rangesArg(raw: List<*>?): List<IntArray> =
         val from = (pair[0] as? Number)?.toInt() ?: return@mapNotNull null
         val to = (pair[1] as? Number)?.toInt() ?: return@mapNotNull null
         intArrayOf(from, to)
+    }
+
+/** 「存相册」在文件名不可用时的回落名（与 Dart 侧传的 name 同风格）。 */
+internal const val GALLERY_DEFAULT_NAME = "shiftassistant-donate.png"
+
+/**
+ * Dart 过通道递来的图片名 → 能直接当相册 `DISPLAY_NAME` 用的文件名。
+ *
+ * 去掉路径（`/` 与 `\` 之后的部分才算文件名）、把 `[^\p{L}\p{N}._-]` 换成 `_`、
+ * 去掉首尾的 `.`；剩下的为空（空串 / 只有分隔符 / 只有点）就回落
+ * [GALLERY_DEFAULT_NAME]。不碰 Activity 状态，纯函数，给 JVM 用例钉住。
+ */
+internal fun galleryFileName(raw: String): String {
+    val base = raw.substringAfterLast('/').substringAfterLast('\\').trim()
+    val safe = base.replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.')
+    return safe.ifEmpty { GALLERY_DEFAULT_NAME }
+}
+
+/**
+ * 「存相册」insert 用的 ContentValues。
+ *
+ * API 29+ 才带 `RELATIVE_PATH`（放到 `Pictures/ShiftAssistantPro/`）与
+ * `IS_PENDING = 1`（先挂起、写完再放开）；26–28 只给文件名与 MIME —— 老系统
+ * 不认这两个列，传了反而炸。判据直接读 `Build.VERSION.SDK_INT`（不走参数），
+ * Android Lint 的 NewApi 才认得出这是版本门槛；两档由 JVM 用例按 sdk 33 / 26 钉住。
+ */
+internal fun galleryContentValues(name: String, mime: String): ContentValues =
+    ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/ShiftAssistantPro"
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
     }
 

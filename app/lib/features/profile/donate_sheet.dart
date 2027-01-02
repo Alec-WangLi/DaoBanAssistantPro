@@ -5,12 +5,14 @@
 // 两个平台的能力不一样，文案必须如实写：
 //   · 支付宝的收款码内容是一串 `https://qr.alipay.com/...`，可以经
 //     `alipays://` scheme 直接唤起收款页；
-//   · 微信个人收款（`wxp://...`）没有公开的「唤起付款页」接口，只能展示二维码，
-//     让用户截图后用「扫一扫 → 相册」识别，或让另一台设备扫。
+//   · 微信经营收款码（`https://payapp.wechatpay.cn/sjt/qr/...`）没有公开的
+//     「唤起付款页」接口，只支持微信「扫一扫 → 相册」识别。所以点「微信」时先把
+//     收款码存进系统相册（MediaStore），再给出「打开微信」（`weixin://`）——
+//     用户点开微信、从相册里选那张二维码即可。保存失败回落到旧路子（截图后相册识别）。
 //
-// 因此这里没有「一键付款」的统一承诺：支付宝是一键，微信是扫码。收款码图片本身
-// 不参与唤起，只做展示；`alipayQrContent` 是从图片里解出来的收款链接，**不要**
-// 把账户、手机号之类的信息写进代码。
+// 因此这里没有「一键付款」的统一承诺：支付宝是一键，微信是存相册 + 扫一扫相册。
+// 收款码图片本身不参与唤起，只做展示/存相册；`alipayQrContent` 是从图片里解出来的
+// 收款链接，**不要**把账户、手机号之类的信息写进代码。
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -79,6 +81,10 @@ class _DonateSheetState extends State<DonateSheet> {
   /// 否则用户每点一次就又走一遍同样的失败路径、叠一层弹窗。
   bool _alipayFailed = false;
 
+  /// 刚点的「微信」有没有把收款码存进系统相册。成功时二维码弹窗改用「已保存到
+  /// 相册」文案并给「打开微信」；失败回落到旧文案（截图后相册识别）。
+  bool _wechatSaved = false;
+
   /// 「我已完成支付」正在走确认 / 写 prefs，防止连点叠两个确认弹窗。
   bool _unlockBusy = false;
 
@@ -122,7 +128,30 @@ class _DonateSheetState extends State<DonateSheet> {
     }
   }
 
-  void _payWechat() => _showQr(DonatePayKind.wechat);
+  /// 点「微信」：先把收款码存进系统相册（微信经营收款码只能走「扫一扫 → 相册」
+  /// 识别），再弹二维码弹窗。保存失败不拦路 —— 照旧弹窗、改回截图文案并提示一声。
+  Future<void> _payWechat() async {
+    final data = await rootBundle.load(DonatePayKind.wechat.asset);
+    final uri = await AlarmService.saveImageToGallery(
+        data.buffer.asUint8List(),
+        name: 'shiftassistant-donate-wechat.png');
+    if (!mounted) return;
+    _wechatSaved = uri != null;
+    if (!_wechatSaved) {
+      showGlassSnack(context, L10n.donateSaveWechatFailed,
+          icon: AppIcons.error);
+    }
+    _showQr(DonatePayKind.wechat);
+  }
+
+  /// 从二维码弹窗点「打开微信」：拉起微信（`weixin://`）。拉不起来就提示手动打开。
+  Future<void> _openWechat() async {
+    final ok = await AlarmService.openUrl('weixin://');
+    if (!ok && mounted) {
+      showGlassSnack(context, L10n.donateOpenWechatFailed,
+          icon: AppIcons.error);
+    }
+  }
 
   /// 「我已完成支付」：个人收款码没有回调，只能自报。确认后写本地状态，
   /// 然后把这一层关掉并回传 `true`，让「我的」页直接把支持者信推给用户。
@@ -182,6 +211,13 @@ class _DonateSheetState extends State<DonateSheet> {
             ? () {
                 Navigator.pop(dialogContext);
                 _payAlipay();
+              }
+            : null,
+        savedToGallery: kind == DonatePayKind.wechat && _wechatSaved,
+        onOpenWechat: kind == DonatePayKind.wechat && _wechatSaved
+            ? () {
+                Navigator.pop(dialogContext);
+                _openWechat();
               }
             : null,
       ),
@@ -298,6 +334,8 @@ class DonateQrDialog extends StatelessWidget {
     required this.kind,
     required this.amount,
     this.onOpenAlipay,
+    this.savedToGallery = false,
+    this.onOpenWechat,
   });
 
   final DonatePayKind kind;
@@ -305,6 +343,12 @@ class DonateQrDialog extends StatelessWidget {
 
   /// 非空时显示「打开支付宝」动作（只有支付宝且这次没失败才传）。
   final VoidCallback? onOpenAlipay;
+
+  /// 微信收款码这次已存进系统相册：正文改用「已保存到相册」文案。
+  final bool savedToGallery;
+
+  /// 非空时显示「打开微信」动作（只有微信且这次存相册成功才传）。
+  final VoidCallback? onOpenWechat;
 
   @override
   Widget build(BuildContext context) {
@@ -336,7 +380,9 @@ class DonateQrDialog extends StatelessWidget {
           Text(
             kind == DonatePayKind.alipay
                 ? L10n.donateScanAlipay
-                : L10n.donateScanWechat,
+                : savedToGallery
+                    ? L10n.donateScanWechatSaved
+                    : L10n.donateScanWechat,
             textAlign: TextAlign.center,
             style: AppTokens.rowSecondary
                 .copyWith(height: 1.45, color: AppTokens.inkMuted(context)),
@@ -349,6 +395,12 @@ class DonateQrDialog extends StatelessWidget {
             variant: GlassActionVariant.primary,
             onPressed: onOpenAlipay,
             label: L10n.donateOpenAlipay,
+          ),
+        if (onOpenWechat != null)
+          GlassActionButton(
+            variant: GlassActionVariant.primary,
+            onPressed: onOpenWechat,
+            label: L10n.donateOpenWechat,
           ),
       ],
     );

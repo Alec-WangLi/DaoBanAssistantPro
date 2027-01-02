@@ -212,9 +212,9 @@ features/salary/            工资计算页 / 设置页 / 弹层 / 入口卡（v
 
 ## 最近改动（只留最近 3 版；完整流水见 `docs/changelog/`）
 
+- **v0.15.26(+274) 测试版**：打赏——点「微信」把收款码 `assets/donate/wechat.png` 字节经 settings 通道 `saveImageToGallery` 存进系统相册（MediaStore：API 29+ RELATIVE_PATH + IS_PENDING，API 26–28 请求 WRITE_EXTERNAL_STORAGE 后写；`update=0` 视为失败删行回错），成功后二维码弹窗改「已保存到相册」文案并给「打开微信」(`weixin://`)，保存失败回落旧文案并提示；Kotlin `galleryFileName` / `galleryContentValues` 纯函数 + JVM 测 6 条（206→212）；Dart 用例 **2184**，视觉 `+4426`；无新表 schema 25。
 - **v0.15.25(+273) 测试版**：日历选中块两格中间松手停半路修复（`_syncBlockFlight` 同目标也滑回 + `_startBlockFlight`；`onPanCancel: _clearGestureState`、`onTapCancel` 清 `_pressed`）；多轨格（≥2 出勤轨）中间行固定为单轨胶囊高、居中缩放，日期/农历与单轨对齐；桌面月历今天块 `glassBlock` 描边 2→1dp、周几行 `wrap_content`→固定 20dp 与 `monthCellPx` 同源；Dart 用例 **2180**，视觉 `+4426`；无新表 schema 25。
 - **v0.15.24(+272) 测试版**：桌面月历小组件「字体忽大忽小」修复（vivo 反馈）——options 缺失先用上次有效尺寸（`WidgetStore.setWidgetSize`）再退缺省；`DEFAULT_MONTH_H_DP` 498→320（声明最小高）；`monthCellPlan` 紧凑档（三行档 s<0.5 藏农历）；三卡渲染日志 `AlarmLog.diagnostic` 落盘并带 `rawOpt=`/`hideLunar=`；Dart 用例 **2174**，JVM 206 测；无新表 schema 25。
-- **v0.15.23(+271) 测试版**：工资——日薪加班基数可选自定义（默认按日薪，自定义按元/天，工作日超时/法定补差/明细时薪用加班基数、基本日薪不变），加班倍率下限 1→0；日历——整天请假（`leaveMinutes >= 班次时长`）显示层替换班次胶囊（格子/信息卡/小组件/闹钟页，按轨、部分请假与年假落休班日不替换、加班「加」保留，`domain/day_leave_display.dart`），无休班方案「调整班次」给「休息」选项（覆盖 `classId=-1` 哨兵，空白表仍 null）；两批经审查返工；无新表无迁移 schema 25；beta 用例 **2173**，视觉 `+4426`。
 > 全量：`docs/changelog/v0.13.md` 与 `v0.12.md`（另有 v0.2~v0.11 七个文件、`releases.md` 正式版归纳、`version-history.md` 版本号链）。
 
 ## 跨端规划备忘（未来，勿与当前 Android 版混谈）

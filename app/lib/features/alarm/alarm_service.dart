@@ -1365,6 +1365,22 @@ class AlarmService {
     }
   }
 
+  /// 把一张图片字节保存到系统相册（MediaStore）。成功返回相册 uri 字符串，失败返回 null。
+  ///
+  /// 原生侧写文件是磁盘 I/O，失败（bytes 为空 / 写不进去 / 旧系统没给存储权限）会回
+  /// `SAVE_IMAGE_FAILED`。这里统一吞成 null 交给调用方回落 —— 提示由调用方按当前页面
+  /// 的语言与布局去弹，不在这里静默。
+  static Future<String?> saveImageToGallery(Uint8List bytes,
+      {required String name, String mime = 'image/png'}) async {
+    try {
+      final r = await _settingsChannel.invokeMethod<String>('saveImageToGallery',
+          {'bytes': bytes, 'name': name, 'mime': mime});
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 用系统安装器打开本地 [path] 指向的 APK（走 FileProvider，见 MainActivity.kt）。
   static Future<void> installApk(String path) async {
     try {

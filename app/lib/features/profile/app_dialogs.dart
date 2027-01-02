@@ -50,6 +50,11 @@ void showAppInfoDialog(
 }
 
 const String _changelogZh =
+        'v0.15.26\n'
+    '· 打赏弹层点「微信」现在会把收款码保存到系统相册（不再需要自己截图），并给出「打开微信」按钮：打开微信 →「扫一扫」→「相册」选刚才那张二维码就能付款\n'
+    '· 保存到相册失败时会提示，并回落到旧文案（截图后从相册识别）；支付宝的一键唤起不变\n'
+    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
+    '\n'
         'v0.15.25\n'
     '· 修复日历里拖动选中块后，在两格中间松手时选中块停在半路不归位的问题；拖动被系统打断时也会回到原来的格子\n'
     '· 多轨格（同一天两条及以上班次）的日期与农历现在和普通格对齐，不再被挤得上下错位\n'
@@ -104,17 +109,14 @@ const String _changelogZh =
     '· 社保与公积金可分开填基数（公积金基数留空 = 同社保基数，可另设上下限）；个税口径可选工资薪金累计预扣或劳务报酬预扣（单次 800 元以内不扣，详见设置页说明）；年终奖计税可选并入综合所得或单独计税，单独计税时另列「年终奖个税」扣款行\n'
     '· 旧工资配置保持原布局与原有计算，不做迁移；没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
     '\n'
-        'v0.15.16\n'
-    '· 桌面「今日」小组件不再溢出：窄卡片、矮卡片和系统大字号下会按实际文字行高与折行数缩放，本月班次、农历、当天备注与工作信息完整显示，不裁字也不越出卡片\n'
-    '· 响铃界面适配横屏：按可用高度调整上滑轨道，顶部时钟、标签与「上滑关闭」整块自适应缩放，横屏（含带说明的联动闹钟和特大字号）下都完整可见、可上滑关闭\n'
-    '· 英文界面小窗适配：底部导航栏四个标签在窄窗口下自动缩小为单行，不再折行顶出导航胶囊\n'
-    '· 修复 Android 8–11 上桌面「整月」小组件可能闪退的问题\n'
-    '· 修复几处偶发报错：删除排班模板、改排班、刷新权限等操作在页面已经关闭后继续执行引发的异常；全新安装时不再做一次无用的历史闹钟扫描\n'
-    '· 没有新表、没有数据库迁移，覆盖安装即可，原有数据全部保留\n'
-    '\n'
             ;
 
 const String _changelogEn =
+            'v0.15.26\n'
+    '· Tapping WeChat in the donate sheet now saves the QR code to your gallery (no more screenshot needed) and adds an Open WeChat button: open WeChat → Scan → Albums and pick that QR code to pay\n'
+    '· If saving to the gallery fails, a message shows and the old hint (screenshot it, pick it from Albums) is used; Alipay one-tap opening is unchanged\n'
+    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
+    '\n'
             'v0.15.25\n'
     '· Fixed the calendar selection block getting stuck halfway when you release a drag between two cells; a drag interrupted by the system also snaps back to its cell now\n'
     '· Multi-shift cells (two or more shifts on one day) now line up with regular cells - the date and lunar line no longer sit higher or lower than their neighbors\n'
@@ -168,14 +170,6 @@ const String _changelogEn =
     '· New custom addition / deduction lists (name + monthly amount, up to 30 items) and 8 Quick add presets (post pay, seniority pay, attendance bonus, meal allowance, transport allowance, heat allowance, mid-shift pay, nurse seniority): additions count toward gross, tax and social base, deductions come off net pay after tax\n'
     '· Social insurance and housing fund can use separate bases (leave the housing fund base empty to match the social base; it has its own floor and cap); income tax method can be salary (cumulative withholding) or labor remuneration withholding (no withholding up to 800 CNY per payment, see the note in settings); year-end bonus tax can be combined with comprehensive income or taxed separately, with a separate Year-end bonus tax deduction line\n'
     '· Existing pay configs keep the old layout and calculations with no migration; no new tables and no database migration - install over the previous version and your data stays intact\n'
-    '\n'
-            'v0.15.16\n'
-    '· The Today home-screen widget no longer overflows: on narrow or short cards and with large system fonts it scales by the measured text line height and wrap count, so shifts this month, lunar date, the day note and work info all stay complete inside the card\n'
-    '· The ringing screen now fits landscape: the swipe track adjusts to the available height and the top clock, labels and Swipe up to dismiss scale as one block, so everything stays visible and swipeable in landscape (including linked alarms with a detail line and extra-large fonts)\n'
-    '· English UI on small windows: the four bottom navigation labels now shrink to a single line on narrow windows instead of wrapping out of the capsule\n'
-    '· Fixed a possible crash of the Month home-screen widget on Android 8-11\n'
-    '· Fixed a few occasional errors after a page was closed while an action was still running (deleting schedule templates, editing schedules, refreshing permissions); a fresh install no longer runs a needless sweep of old alarms\n'
-    '· No new tables and no database migration - install over the previous version and your data stays intact\n'
     '\n'
                 ;
 

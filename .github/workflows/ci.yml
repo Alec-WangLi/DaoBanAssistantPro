@@ -111,7 +111,8 @@ env:
   # 2026-12-28：v0.15.21 收尾修复 —— +10（hit_target_48_test 新 5 条：透传层紧 Row/Wrap/语义中性/E1① 核对；日历顶栏 C1/C7、请假弹层 C3、统计翻月 C5、外观页开关、待办删除钮 C7 各 1）→ 2139。
   # 2026-12-30：工资侧加班倍率下限 0 + 日薪独立加班基数 —— +10（salary_config_test 2 / salary_calc_test 3 / salary_settings_test 3 / salary_template_actions_test 2）→ 2150。
   # 2027-01-01：v0.15.25 —— +5（calendar_liquid_test 3：两格中间松手液态/标准对照、拖动被取消；calendar_overlay_lane_test 2：多轨格日期同基线含 textScaler 1.5×；widget_beauty_a11y_guard_test 1：周几行 20dp + 今天块 1dp 描边）→ 2180。
-  EXPECTED_TESTS: '2180'
+  # 2027-01-02：打赏微信收款码存相册（方案 1）—— +4（donate_sheet_test：存相册成功文案+打开微信 / 保存失败回落 / 点打开微信走 weixin:// / 打开微信失败提示）→ 2184。
+  EXPECTED_TESTS: '2184'
   # 字体**不再靠环境变量把关**：三份字体已经进仓库（app/test/fonts/），
   # `ensureVisualFonts()` 缺一个就无条件抛错 —— 比一个「本地不设就不生效」的开关更严。
   # 2026-11-05 第一次 CI 红了 8 条，报错是 `Found 0 widgets with key

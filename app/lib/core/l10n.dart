@@ -477,8 +477,8 @@ class L10n {
       '点一下直接打开支付宝收款页；没装支付宝时会显示二维码',
       'Opens the Alipay payment page; if Alipay is not installed, the QR code is shown');
   static String get donateWechatHint => t(
-      '微信收款不能直接唤起付款页：截图后用「扫一扫」里的「相册」识别',
-      'WeChat payments cannot open the pay page directly: screenshot it, then pick it from Albums in WeChat Scan');
+      '点一下把收款码存到相册，再用微信「扫一扫」里的「相册」识别',
+      'Saves the QR code to your gallery — then pick it from Albums in WeChat Scan');
   static String get donateScanTitle => t('扫码支持', 'Scan to support');
   static String get donateScanAlipay => t(
       '用支付宝「扫一扫」，或截图后从相册识别',
@@ -486,6 +486,18 @@ class L10n {
   static String get donateScanWechat => t(
       '截图后用微信「扫一扫」里的「相册」识别，或让另一台设备扫',
       'Screenshot it, then pick it from Albums in WeChat Scan, or scan with another device');
+  // 2027-01-02 起点「微信」先把收款码存进系统相册（MediaStore），成功时用这条
+  // 代替上面的截图文案；保存失败仍回落到 donateScanWechat。
+  static String get donateScanWechatSaved => t(
+      '已保存到相册：打开微信 →「扫一扫」→「相册」，选择刚才那张二维码付款',
+      'Saved to your gallery: open WeChat → Scan → Albums and pick the QR code');
+  static String get donateOpenWechat => t('打开微信', 'Open WeChat');
+  static String get donateOpenWechatFailed => t(
+      '没能打开微信，请手动打开微信，在「扫一扫 → 相册」选刚保存的二维码',
+      'Could not open WeChat — open WeChat and pick the saved QR code from Scan → Albums');
+  static String get donateSaveWechatFailed => t(
+      '没能保存到相册，请截图后用「相册」识别',
+      'Could not save to the gallery — screenshot it and pick it from Albums');
   static String donateAmountHint(int yuan) =>
       t('付款时填 ¥$yuan', 'Enter ¥$yuan when paying');
   static String get donateQrMissing => t('二维码还没配置', 'QR code not configured');

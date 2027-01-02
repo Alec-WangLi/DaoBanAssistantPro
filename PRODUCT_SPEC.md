@@ -1,6 +1,6 @@
-# 倒班助手Pro · 产品与技术规格（现状规格 · v0.15.25）
+# 倒班助手Pro · 产品与技术规格（现状规格 · v0.15.26）
 
-> 本文档是**唯一权威规格**，反映当前实现现状（v0.15.25；0.14.1~0.14.32 为测试版，0.15.1~0.15.25 为测试版）。早期「MVP 确认稿」的功能已随 0.2~0.6 各版演进并入正文，不再单列历史章节。
+> 本文档是**唯一权威规格**，反映当前实现现状（v0.15.26；0.14.1~0.14.32 为测试版，0.15.1~0.15.26 为测试版）。早期「MVP 确认稿」的功能已随 0.2~0.6 各版演进并入正文，不再单列历史章节。
 
 ---
 
@@ -31,7 +31,7 @@
    - 维护成本能否承受（新表 / 数据迁移、原生侧改动、长期维护的规则）？成本高的，除非多个用户都提，否则不做。
 5. **回复口径**：已修复 / 已有 → 说明版本和入口路径；小而合理 → 可以排期，但不承诺时间；不做 → 说明理由（偏个人化 / 偏通用算薪 / 平台限制）；没有具体方案的吐槽 → 先邀请对方给出具体例子，不直接接单。
 
-## 2. 功能范围（现状 v0.15.25）
+## 2. 功能范围（现状 v0.15.26）
 
 ### 排班日历
 1. **两层轮换模型**：**班次定义**（一个班次只定义一次）+ **周期序列**（长度即周期，元素引用班次定义），周期长度 1–60 天；班组相位由「每班组一个周期起始日」表达。轮换算法为纯函数，某天班次由（日期 − 周期起始日）对周期取模得出，天数差用 UTC 日期整数，避免时区问题。
@@ -112,7 +112,7 @@
 ### v0.13.1 ~ v0.13.27 新增能力（2026-11，测试版）
 
 - **官网与国内下载镜像**（v0.13.1）：`site/` 一页静态站与 APK 同域（Cloudflare Pages），发版脚本第 9 步自动部署；`UpdateChecker` 三通道（官网清单 → 仓库清单 → GitHub API），国内不再先卡满 8 秒超时。
-- **关于页与打赏**（v0.13.2）：`AboutScreen`（作者 / 版本 / 官网 / 仓库 / Issues / 隐私）；打赏弹层（支付宝一键、微信扫码，5 / 10 / 20 元或自定义）。v0.14.17 起「问题反馈」下面多两行**酷安 / 小红书**：酷安直达作者主页（`coolmarket://www.coolapk.com/u/1181167`，未装回落网页），小红书 v0.14.18 起也直达作者主页（`xhsdiscover://user/656fdec200000000190135bb`，备用 `xiaohongshu://user/profile?user_id=…`，未装回落网页；这个 24 位 user_id 是从主页分享短链解析出来的，不是 10 位小红书号）；两个平台都没有公开的「直达私信」scheme，用户进主页后再点私信或评论。`FeedbackLinks` 是地址的唯一出处。
+- **关于页与打赏**（v0.13.2）：`AboutScreen`（作者 / 版本 / 官网 / 仓库 / Issues / 隐私）；打赏弹层（支付宝一键；微信先把收款码存到系统相册再「打开微信」，5 / 10 / 20 元或自定义）。v0.14.17 起「问题反馈」下面多两行**酷安 / 小红书**：酷安直达作者主页（`coolmarket://www.coolapk.com/u/1181167`，未装回落网页），小红书 v0.14.18 起也直达作者主页（`xhsdiscover://user/656fdec200000000190135bb`，备用 `xiaohongshu://user/profile?user_id=…`，未装回落网页；这个 24 位 user_id 是从主页分享短链解析出来的，不是 10 位小红书号）；两个平台都没有公开的「直达私信」scheme，用户进主页后再点私信或评论。`FeedbackLinks` 是地址的唯一出处。
 - **支持者专属**（v0.13.3）：`supporterUnlocked` 自报式解锁；`SupporterScreen` 首期是一封支持者来信；清空重置保留支持者状态。v0.14.15 起信后多一节「专属外观」，第一件是**圣诞外观** —— v0.14.16 起正式生效（A · 极夜霜光）：`AppTokens.christmasLook` 驱动主题强调色、页面/玻璃轻染、底栏与顶栏胶囊金边、日历雪，以及页内一张恒深的场景卡；关掉后逐像素回到中性档，响铃页始终中性。v0.14.23 起「支持者功能」区新增**附加排班**开关（默认关，详见 §2 排班日历 9d；打开 / 关闭后立即重排闹钟）。**v0.14.29**：① 日历落雪重做为独立 `Ticker` 逐帧驱动的 `ChristmasSnow`（`core/theme/christmas_snow.dart`：`_SnowClock` 单调累计、三层景深约 18 颗预烘雪片、一帧一次 `drawRawAtlas`、独立 `RepaintBoundary`；`disableAnimations` 时只画静止雪；退后台 / `TickerMode` 关 / 省电档 `glassBlurDisabled` 停表，拖动与换月只停光晕不停雪）；② 新增静态挂件 `SeasonalOrnament`（`core/widgets/seasonal_ornament.dart`：松枝金铃 `pineBell` / 冬青霜果 `hollyBerry` / 雪帽 `snowCap`，`IgnorePointer` 无动画、调色板为 null 时零节点），落点为底栏胶囊（`pineBell` + `snowCap`）、日历年月胶囊单行档（小号 `pineBell`）、`GlassDialog` 右上角（`hollyBerry`）、`GlassSheetPanel` 右上角（小号 `pineBell`），不改布局与命中区，宿主白名单由 `christmas_ornament_scope_guard_test` 守门；③ 外观设置页对已解锁支持者新增「专属外观 → 圣诞外观」入口行（进入 `SupporterScreen`），`christmasSeasonOver(now)`（12 月与 1 月 1–6 日之外）且开着时副标题提示「圣诞季已过，可随时关闭」，不自动关闭。
   **v0.14.30**：① 落雪换 144×64 三格预烘图集（六臂晶体 64 / 六臂星 64 / 圆点 16，`RSTransform` 六重对称自转、`twinkle 0.78–1.0`、`snowAlpha` 0.55、`snowLight` 压深到 `#6F5124`），仍是 18 颗（远 9 / 中 6 / 近 3）、一帧一次 `drawRawAtlas`；② `ChristmasPalette` 新增 `berryLight/Dark`（圣诞红）与 `pineLight/Dark`（松绿）角色色，挂件拆成 `seasonal_ornament.dart` / `seasonal_ornament_art.dart` / `seasonal_ornament_frames.dart`，六种 kind：`dialogTrim` / `sheetTrim` / `monthTrim` / `snowCap` / `navLeftCluster` / `navRightCluster` —— 弹窗与弹层是整圈框边（顶边松枝雪檐、双上角 / 两侧垂铃彩球、底雪线、左下礼盒），墨迹只在内边距环里（`debugInkRects` 自检路径外接矩形，不压标题 / 按钮 / 把手 / 图标文字）；底栏三簇（雪帽 56% 宽、两端帽簇在格宽 ≥80 时显示）；日历单行档 `monthTrim`，两行档不挂；③ `lensRimWeight` / `ornamentLensWarp` + `LensWarpedOrnament`：液态档下三簇随 `LiquidLensController` 以 `max(motion, dragging)` 门控做透镜边缘挤压（强度 0.85）、顶起 1.5dp 与冷暖色散鬼影 + 镜面高光，静止恒等；标准档不套变换。
   **v0.14.31**：① `SeasonalOrnament` 新增六种 kind：`cardTrim`（日历今日信息卡整圈：顶雪檐、底雪线、四角冬青、两侧松枝彩球金铃与礼盒、顶星暖光点，只画在 `contentInset` 留白环里，定高与内容不变；小窗紧凑卡同款）、`pageEave`（闹钟 / 待办 / 我的三页页顶 8dp 雪檐，`SeasonalPageEave`）、`titleCluster`（48×48 标题右上松枝金铃角簇）、`wreath`（88×88 蝴蝶结花环，空态上方；闹钟 200×400 极小窗不挂）、`santaHat`（44×36，斜搭待办新建 FAB，不扩 56×56 命中区）、`miniBell`（16×16，「下一次响铃」行首，与 `AppIcon` 同高不挤行）；待办「重复待办」胶囊顶 `snowCap(stretch:true)`；宿主白名单 5 → 8 文件（`alarm_screen` / `schedule_screen` / `profile_screen` 加入），仍由 `christmas_ornament_scope_guard_test` 守。② 支持者贺卡 `ChristmasScene`（`features/profile/christmas_scene.dart` + `christmas_scene_art.dart`）重做为 264dp 深色夜景卡，三档（frost 亮窗小木屋 + 路灯 + 圣诞树 / festive 戴圣诞帽雪人与金丝带圣诞树 / playful 玻璃雪球与糖果拐杖），卡内复用 `ChristmasSnow`，右上「12·25」金胶囊，标题升 `sectionTitle`。③ 打开圣诞外观过场 `core/widgets/christmas_celebration.dart`：`ChristmasCelebrationLayer` 挂 `ShiftAssistantApp.builder` 根部 `Stack`（idle 零节点、`IgnorePointer` 不挡点击、不新增路由），`SupporterScreen` 开关关→开时递增 `christmasCelebrationTickProvider` 触发；`ChristmasCelebrationPainter` / `ChristmasCelebrationView` 是 `progress` 纯函数（六发烟花错峰 + 弹性入场「圣诞快乐」贺卡 + 金尘 + 彩纸），总时长 `AppTokens.durCelebration` 2600ms，播完自动卸载；`disableAnimations` / 关档不播；第一发上天震一次 `Haptics.commit()`。
