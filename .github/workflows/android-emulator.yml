@@ -99,7 +99,8 @@ jobs:
           java-version: '17'
 
       # 同 android-lint.yml：不用 android-actions/setup-android（它的 v3 会装已下架的 `tools` 包）。
-      # 只补 compileSdk / build-tools；模拟器所需的 emulator / system image 由下面 action 自己装。
+      # 只补 compileSdk / build-tools；模拟器所需的 emulator / system image 在下一步显式预装
+      # （2027-01-02 起，不再依赖 action 自己静默下载）。
       - name: Android SDK 组件
         shell: bash
         run: |
@@ -109,6 +110,46 @@ jobs:
           echo "sdkmanager: $SM"
           yes | "$SM" --licenses > /dev/null || true
           "$SM" "platforms;android-37.0" "build-tools;36.0.0"
+
+      # 显式装 emulator 包 + 系统镜像，并自己带重试 + 完整日志。
+      # 2027-01-02 两次跑（run 53249084746 attempt 1/2）都挂在 android-emulator-runner 的
+      # `sdkmanager --install emulator --channel=0 > /dev/null`：只打印一行
+      # 「Warning: Failed to download package!」，真实报错被 `> /dev/null` 吞掉、没有重试，
+      # 随后清理阶段 `adb emu kill` 连不上 5554 把 job 判红（测试一步没跑到）。
+      # 这里预先装好：action 那边再调 sdkmanager 时包已在、不再下载；真失败也能看到
+      # 原始输出并重试 3 次（间隔 15s / 30s）。
+      - name: 预装 emulator 与系统镜像（显式、带重试）
+        shell: bash
+        env:
+          API_LEVEL: ${{ matrix.api-level }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/emulator-smoke-${API_LEVEL}"
+          mkdir -p "$out"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+          echo "sdkmanager: $SM"
+          pkg="system-images;android-${API_LEVEL};default;x86_64"
+          ok=0
+          for attempt in 1 2 3; do
+            echo "===== sdkmanager --install emulator $pkg (attempt $attempt) ====="
+            if "$SM" --install emulator "$pkg" 2>&1 | tee -a "$out/sdk-install.log"; then
+              ok=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 15))
+            fi
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::sdkmanager 安装 emulator / $pkg 三次都失败（完整日志见 sdk-install.log）"
+            exit 1
+          fi
+          # 装完核对两个必需件都在：emulator/emulator 可执行 + 镜像目录。
+          ls -ld "$SDK/emulator" "$SDK/system-images/android-${API_LEVEL}/default/x86_64"
+          test -x "$SDK/emulator/emulator"
+          test -d "$SDK/system-images/android-${API_LEVEL}/default/x86_64"
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:

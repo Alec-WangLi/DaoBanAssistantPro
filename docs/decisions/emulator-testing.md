@@ -54,7 +54,8 @@ sudo udevadm trigger --name-match=kvm
     schedule 下 `inputs.api_levels` 为空，回落默认三档。
 - 矩阵：`ubuntu-latest`，push 为 `30` 单档，dispatch/schedule 默认 `26,30,36`（26 = minSdk；30 = 探针已验证档；36 = 较新 API，与 targetSdk 同代）。
   镜像 `system-images;android-{26,30,36};default;x86_64` 都已核在 Google sys-img 仓库里；每档一个 job，`fail-fast: false`。
-- 流程：checkout → JDK 17 → `sdkmanager` 补 `platforms;android-37.0` / `build-tools;36.0.0` → Flutter 3.47.2
+- 流程：checkout → JDK 17 → `sdkmanager` 补 `platforms;android-37.0` / `build-tools;36.0.0`
+  → **`sdkmanager --install emulator system-images;android-<API>;default;x86_64`（2027-01-02 起显式预装，3 次重试 + 完整日志 `sdk-install.log`）** → Flutter 3.47.2
   → pub / sqlite3 原生库 / gradle 缓存 → `flutter pub get` → **`python3 ../scripts/prefetch_sqlite3_native.py linux-x64 android-x64`**
   （把 sqlite3 钩子要下载的 `libsqlite3.*` 预取进钩子共享缓存，日志写 `prefetch-sqlite3.log`；见下节 403 修复）
   → **向 CI 工作区的 `app/android/gradle.properties` 追加 `emulatorAbi=x86_64`** → **`flutter build apk --debug --no-pub --target-platform android-x64`**
